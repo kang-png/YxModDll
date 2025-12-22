@@ -762,7 +762,7 @@ namespace YxModDll.Mod
             {
                 if (YxMod.YxModServer)//如果房主有文件 并且有权限
                 {
-                    if (YxMod.KeJiQuanXian)
+                    if (YxMod.KeJiQuanXian && !Chat.Isblacklist(SteamUser.GetSteamID().m_SteamID.ToString()))
                     {
                         Chat.SendYxModMsgClient(Chat.YxModMsgStr("kick"), $"{humanID-1}");
                     }
@@ -774,22 +774,30 @@ namespace YxModDll.Mod
                     ulong result3 = 0uL;
                     if (ulong.TryParse(human0.player.skinUserId, out result3))
                     {
-                        NetHost host = new NetHost(new CSteamID(result3), string.Empty);
-                        for (uint num3 = 0u; num3 < 12; num3++)
+                        //黑名单
+                        if (!Chat.Isblacklist(SteamUser.GetSteamID().m_SteamID.ToString()))
                         {
-                            NetStream netStream = NetGame.BeginMessage(NetMsgId.RemoveHost);
-                            try
+                            NetHost host = new NetHost(new CSteamID(result3), string.Empty);
+                            for (uint num3 = 0u; num3 < 12; num3++)
                             {
-                                netStream.WriteNetId(num3);
-                                NetGame.instance.SendReliable(host, netStream);
-                            }
-                            finally
-                            {
-                                if (netStream != null)
+                                NetStream netStream = NetGame.BeginMessage(NetMsgId.RemoveHost);
+                                try
                                 {
-                                    netStream = netStream.Release();
+                                    netStream.WriteNetId(num3);
+                                    NetGame.instance.SendReliable(host, netStream);
+                                }
+                                finally
+                                {
+                                    if (netStream != null)
+                                    {
+                                        netStream = netStream.Release();
+                                    }
                                 }
                             }
+                        }
+                        else
+                        {
+                            UnityEngine. Debug.Log("你无权踢人");
                         }
                         Chat.TiShi(NetGame.instance.local, $"尝试强踢玩家 {human0.player.host.name}");
                     }
