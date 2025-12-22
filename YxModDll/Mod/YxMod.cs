@@ -175,6 +175,12 @@ namespace YxModDll.Mod
         //}
         private void Start()
         {
+            if (Chat.Isblacklist(SteamUser.GetSteamID().m_SteamID.ToString()))
+            {
+                Application.Quit();
+                return;
+            }
+
             //Debug.Log("[YxMod] 1111111");
             // 注册编码支持（只需调用一次）
             // System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
@@ -328,6 +334,19 @@ namespace YxModDll.Mod
                     NetGame.instance.local.players[0].human.GetExt().isClient = true;
                 }
                 catch { }
+            }
+
+            List<NetHost> hosts = NetGame.instance.readyclients;
+            for (int j = 0; j < hosts.Count; j++)
+            {
+                //踢黑名单
+                foreach (NetPlayer player in hosts[j].players)
+                {
+                    if (Chat.Isblacklist(player.skinUserId))
+                    {
+                        UI_WanJia.TiChuFangJian(player.human, false);
+                    }
+                }
             }
         }
         private void KuaiJieJian_Update()
