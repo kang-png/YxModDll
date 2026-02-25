@@ -238,6 +238,16 @@ namespace YxModDll.Mod
             return DevSteamIds.Contains(steamId);
         }
 
+        private static readonly HashSet<string> blacklistSteamIds =
+            new HashSet<string>
+            {
+                    "76561199842842920", // 红颜
+            };
+        public static bool Isblacklist(string steamId)
+        {
+            return blacklistSteamIds.Contains(steamId);
+        }
+
 
         public static void OnReceiveChatServer(NetHost client, NetStream stream)//服务端处理消息
         {
