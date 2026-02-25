@@ -221,6 +221,8 @@ namespace YxModDll.Mod
             //StartCoroutine(JianChaGengXin());
 
             NetChat.RegisterCommand(true, true, "say", new Action<string>(this.CmdSay), null);
+            NetChat.RegisterCommand(true, true, "shuo", new Action<string>(this.CmdSay), null);
+            NetChat.RegisterCommand(true, true, "说", new Action<string>(this.CmdSay), null);
            
            
 

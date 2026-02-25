@@ -2026,22 +2026,56 @@ namespace YxModDll.Mod
         }
 
 
+        // 预编译并复用正则，减少每次调用时的正则分配与编译开销
+        private static readonly Regex _regexItalic = new Regex(@"</?i>", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+        private static readonly Regex _regexBold = new Regex(@"</?b>", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+        private static readonly Regex _regexSize = new Regex(@"<size=\d+?>|</size>", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+        private static readonly Regex _regexColorTag = new Regex(@"<color=#[\da-fA-F]+?>|</color>", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
         private static string QuDiaoDaiMa(string daimaStr,string name)
         {
-            string text = daimaStr;//.ToLower();
-                               //Debug.Log(text);
-            text = Regex.Replace(text, @"<i>|</i>", "");
-            text = Regex.Replace(text, @"<b>|</b>", "");
-            text = Regex.Replace(text, @"<size=\d+?>|</size>", "");
-            text = Regex.Replace(text, @"<#", "<color=#");
-            //Debug.Log(text);
-            text = Regex.Replace(text, @"<color=#[\da-fA-F]+?>|</color>", "");
-            //text = Regex.Replace(text, $"{netHost}", "");
-            if(name != "")
+            if (string.IsNullOrEmpty(daimaStr))
             {
-                text = text.Replace($"{name}", "").Trim();
+                return string.Empty;
             }
-        
+
+            // 先做简单替换（无正则开销）
+            string text = daimaStr;
+
+            // 把 "<#" 快速替换为 "<color=#"（原代码使用 Regex.Replace，这里改用简单替换以提高性能）
+            if (text.IndexOf("<#", StringComparison.Ordinal) >= 0)
+            {
+                text = text.Replace("<#", "<color=#");
+            }
+
+            // 使用预编译的 Regex 来移除富文本标签，避免每次调用分配和编译正则
+            text = _regexItalic.Replace(text, string.Empty);
+            text = _regexBold.Replace(text, string.Empty);
+            text = _regexSize.Replace(text, string.Empty);
+
+            // 移除 color 开/闭标签
+            text = _regexColorTag.Replace(text, string.Empty);
+
+            // 移除名字（如果提供）并 trim
+            if (!string.IsNullOrEmpty(name))
+            {
+                // 直接使用 Replace (不使用插值) 减少临时分配
+                int idx = text.IndexOf(name, StringComparison.Ordinal);
+                if (idx >= 0)
+                {
+                    text = text.Remove(idx, name.Length).Trim();
+                }
+                else
+                {
+                    // 仍然 Trim 保持语义一致
+                    text = text.Trim();
+                }
+            }
+            else
+            {
+                text = text.Trim();
+            }
+
             return text;
         }
 

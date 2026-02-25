@@ -1196,8 +1196,9 @@ namespace YxModDll.Mod
                     for (int j = 0; j < rigidbodies2.Length; j++)
                     {
                         rigidbodies2[j].useGravity = true;
-                        rigidbodies2[j].drag = 0f;
+                        //igidbodies2[j].drag = 0f;
                     }
+                    human.ResetDrag();
                 }
 
                 return;
@@ -1215,8 +1216,9 @@ namespace YxModDll.Mod
                     for (int j = 0; j < rigidbodies2.Length; j++)
                     {
                         rigidbodies2[j].useGravity = true;
-                        rigidbodies2[j].drag = 0f;
+                        //rigidbodies2[j].drag = 0f;
                     }
+                    human.ResetDrag();
 
                     //if (App.state != AppSate.ServerLoadLobby)
                     //{

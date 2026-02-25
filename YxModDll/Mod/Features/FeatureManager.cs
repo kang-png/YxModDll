@@ -2608,41 +2608,41 @@ namespace YxModDll.Mod.Features
                 Chat.TiShi(NetGame.instance.local, "[YxMod] 已将 NativeTextureHeader.format 从 RGBA32 替换为 RGB24");
             }
         }
-        [HarmonyPatch(typeof(FileTools), "TextureFromBytes")]
-        [HarmonyPostfix]
-        public static void Patch_TextureFromBytes(ref Texture2D __result, string name, byte[] bytes)
-        {
-            //UnityEngine.Debug.Log("TextureFromBytes 补丁触发");
-            if (!UI_SheZhi.skinCheckEnabled || __result == null)
-                return;
+        //[HarmonyPatch(typeof(FileTools), "TextureFromBytes")]
+        //[HarmonyPostfix]
+        //public static void Patch_TextureFromBytes(ref Texture2D __result, string name, byte[] bytes)
+        //{
+        //    //UnityEngine.Debug.Log("TextureFromBytes 补丁触发");
+        //    if (!UI_SheZhi.skinCheckEnabled || __result == null)
+        //        return;
 
-            int max = Mathf.Max(__result.width, __result.height);
-            if (max <= 1024)
-                return;
+        //    int max = Mathf.Max(__result.width, __result.height);
+        //    if (max <= 1024)
+        //        return;
 
-            float scale = 1024f / max;
-            int newW = Mathf.RoundToInt(__result.width * scale);
-            int newH = Mathf.RoundToInt(__result.height * scale);
+        //    float scale = 1024f / max;
+        //    int newW = Mathf.RoundToInt(__result.width * scale);
+        //    int newH = Mathf.RoundToInt(__result.height * scale);
 
-            RenderTexture rt = RenderTexture.GetTemporary(newW, newH);
-            RenderTexture.active = rt;
-            Graphics.Blit(__result, rt);
+        //    RenderTexture rt = RenderTexture.GetTemporary(newW, newH);
+        //    RenderTexture.active = rt;
+        //    Graphics.Blit(__result, rt);
 
-            //Texture2D resized = new Texture2D(newW, newH, TextureFormat.RGBA32, false);
-            Texture2D resized = new Texture2D(newW, newH);
-            resized.ReadPixels(new Rect(0, 0, newW, newH), 0, 0);
-            resized.Apply();
+        //    //Texture2D resized = new Texture2D(newW, newH, TextureFormat.RGBA32, false);
+        //    Texture2D resized = new Texture2D(newW, newH);
+        //    resized.ReadPixels(new Rect(0, 0, newW, newH), 0, 0);
+        //    resized.Apply();
 
-            RenderTexture.active = null;
-            //RenderTexture.ReleaseTemporary(rt);
-            UnityEngine.Object.Destroy(__result); // 销毁旧图
+        //    RenderTexture.active = null;
+        //    //RenderTexture.ReleaseTemporary(rt);
+        //    UnityEngine.Object.Destroy(__result); // 销毁旧图
 
-            resized.name = name;
-            __result = resized;
+        //    resized.name = name;
+        //    __result = resized;
 
-            UnityEngine.Debug.Log($"[TextureFromBytes缩放] {name} => {newW}x{newH}");
-            //Chat.TiShi(NetGame.instance.local, $"[TextureFromBytes缩放] {name} 缩放为 {newW}x{newH}");
-        }
+        //    UnityEngine.Debug.Log($"[TextureFromBytes缩放] {name} => {newW}x{newH}");
+        //    //Chat.TiShi(NetGame.instance.local, $"[TextureFromBytes缩放] {name} 缩放为 {newW}x{newH}");
+        //}
 
 
         private static readonly ConcurrentDictionary<string, DateTime> lastSkinReceiveTime = new();
