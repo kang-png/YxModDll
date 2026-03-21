@@ -2549,27 +2549,27 @@ namespace YxModDll.Mod
         }
 
         // Token: 0x060051DC RID: 20956 RVA: 0x00145CCC File Offset: 0x00143ECC
-        private void Update()
-        {
-            if (ColorfulSpeek.Func_37() % 120 != 0)
-            {
-                return;
-            }
-            string text = ColorfulSpeek.Func_24(ColorfulSpeek.Func_25(), "\\Human_Data\\Managed\\渐变\\");
-            if (ColorfulSpeek.Func_26(text))
-            {
-                FileInfo[] array = ColorfulSpeek.Func_30(ColorfulSpeek.Func_29(text));
-                for (int i = 0; i < array.Length; i++)
-                {
-                    if (ColorfulSpeek.Func_32(ColorfulSpeek.Func_31(array[i]), ".txt") && (i >= this.txtlength.Count || this.txtlength[i] != ColorfulSpeek.Func_33(array[i])))
-                    {
-                        this.Awake2();
-                        return;
-                    }
-                }
-                return;
-            }
-        }
+        //private void Update()
+        //{
+        //    if (ColorfulSpeek.Func_37() % 120 != 0)
+        //    {
+        //        return;
+        //    }
+        //    string text = ColorfulSpeek.Func_24(ColorfulSpeek.Func_25(), "\\Human_Data\\Managed\\渐变\\");
+        //    if (ColorfulSpeek.Func_26(text))
+        //    {
+        //        FileInfo[] array = ColorfulSpeek.Func_30(ColorfulSpeek.Func_29(text));
+        //        for (int i = 0; i < array.Length; i++)
+        //        {
+        //            if (ColorfulSpeek.Func_32(ColorfulSpeek.Func_31(array[i]), ".txt") && (i >= this.txtlength.Count || this.txtlength[i] != ColorfulSpeek.Func_33(array[i])))
+        //            {
+        //                this.Awake2();
+        //                return;
+        //            }
+        //        }
+        //        return;
+        //    }
+        //}
 
         // Token: 0x060051DD RID: 20957 RVA: 0x00145D58 File Offset: 0x00143F58
         public void OutPut_to_txt(string txt, string path)

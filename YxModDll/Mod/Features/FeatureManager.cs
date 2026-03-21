@@ -454,8 +454,8 @@ namespace YxModDll.Mod.Features
             translucentMaterial = new Material(cubePrimitive.GetComponent<Renderer>().material);
             translucentMaterial.SetColor("_Color", new Color(0f, 0f, 1f, 0.33f));
             glMaterial = new Material(Shader.Find("Particles/Alpha Blended"));
-            stackTrace = new StackTrace();
-            pc = new PerformanceCounter("Process", "Working Set - Private", Process.GetCurrentProcess().ProcessName);
+            //stackTrace = new StackTrace();
+            //pc = new PerformanceCounter("Process", "Working Set - Private", Process.GetCurrentProcess().ProcessName);
             HarmonyFileLog.Enabled = false;
             harmony = Harmony.CreateAndPatchAll(typeof(FeatureManager), "com.plcc.hff.humanmod");
             // 确保外部补丁类也被注册（如黑名单入房拦截）
@@ -2608,41 +2608,41 @@ namespace YxModDll.Mod.Features
                 Chat.TiShi(NetGame.instance.local, "[YxMod] 已将 NativeTextureHeader.format 从 RGBA32 替换为 RGB24");
             }
         }
-        //[HarmonyPatch(typeof(FileTools), "TextureFromBytes")]
-        //[HarmonyPostfix]
-        //public static void Patch_TextureFromBytes(ref Texture2D __result, string name, byte[] bytes)
-        //{
-        //    //UnityEngine.Debug.Log("TextureFromBytes 补丁触发");
-        //    if (!UI_SheZhi.skinCheckEnabled || __result == null)
-        //        return;
+        [HarmonyPatch(typeof(FileTools), "TextureFromBytes")]
+        [HarmonyPostfix]
+        public static void Patch_TextureFromBytes(ref Texture2D __result, string name, byte[] bytes)
+        {
+            //UnityEngine.Debug.Log("TextureFromBytes 补丁触发");
+            if (!UI_SheZhi.skinCheckEnabled || __result == null)
+                return;
 
-        //    int max = Mathf.Max(__result.width, __result.height);
-        //    if (max <= 1024)
-        //        return;
+            int max = Mathf.Max(__result.width, __result.height);
+            if (max <= 1024)
+                return;
 
-        //    float scale = 1024f / max;
-        //    int newW = Mathf.RoundToInt(__result.width * scale);
-        //    int newH = Mathf.RoundToInt(__result.height * scale);
+            float scale = 1024f / max;
+            int newW = Mathf.RoundToInt(__result.width * scale);
+            int newH = Mathf.RoundToInt(__result.height * scale);
 
-        //    RenderTexture rt = RenderTexture.GetTemporary(newW, newH);
-        //    RenderTexture.active = rt;
-        //    Graphics.Blit(__result, rt);
+            RenderTexture rt = RenderTexture.GetTemporary(newW, newH);
+            RenderTexture.active = rt;
+            Graphics.Blit(__result, rt);
 
-        //    //Texture2D resized = new Texture2D(newW, newH, TextureFormat.RGBA32, false);
-        //    Texture2D resized = new Texture2D(newW, newH);
-        //    resized.ReadPixels(new Rect(0, 0, newW, newH), 0, 0);
-        //    resized.Apply();
+            //Texture2D resized = new Texture2D(newW, newH, TextureFormat.RGBA32, false);
+            Texture2D resized = new Texture2D(newW, newH);
+            resized.ReadPixels(new Rect(0, 0, newW, newH), 0, 0);
+            resized.Apply();
 
-        //    RenderTexture.active = null;
-        //    //RenderTexture.ReleaseTemporary(rt);
-        //    UnityEngine.Object.Destroy(__result); // 销毁旧图
+            RenderTexture.active = null;
+            //RenderTexture.ReleaseTemporary(rt);
+            UnityEngine.Object.Destroy(__result); // 销毁旧图
 
-        //    resized.name = name;
-        //    __result = resized;
+            resized.name = name;
+            __result = resized;
 
-        //    UnityEngine.Debug.Log($"[TextureFromBytes缩放] {name} => {newW}x{newH}");
-        //    //Chat.TiShi(NetGame.instance.local, $"[TextureFromBytes缩放] {name} 缩放为 {newW}x{newH}");
-        //}
+            UnityEngine.Debug.Log($"[TextureFromBytes缩放] {name} => {newW}x{newH}");
+            //Chat.TiShi(NetGame.instance.local, $"[TextureFromBytes缩放] {name} 缩放为 {newW}x{newH}");
+        }
 
 
         private static readonly ConcurrentDictionary<string, DateTime> lastSkinReceiveTime = new();
@@ -3321,6 +3321,20 @@ namespace YxModDll.Mod.Features
         {
             __result = true;
         }
+
+        //[HarmonyPatch(typeof(Multiplayer.NetTransportSteam), "ReadPackets")]
+        //[HarmonyFinalizer]
+        //static Exception ReadPackets_Finalizer(Exception __exception)
+        //{
+        //    if (__exception is ArgumentException)
+        //    {
+        //        UnityEngine.Debug.Log("ReadPackets_Finalizer 补丁触发");
+        //        UnityEngine.Debug.LogError("[HarmonyFix] ReadPackets Array.Copy overflow prevented: " + __exception);
+        //        return null;
+        //    }
+
+        //    return __exception;
+        //}
     }
 }
 

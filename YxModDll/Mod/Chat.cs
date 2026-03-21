@@ -427,7 +427,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"客机权限系统已关闭");
                     return;
                 }
-                if (!isDev && !UI_GongNeng.guajianxitong_KaiGuan)
+                if (!UI_GongNeng.guajianxitong_KaiGuan)
                 {
                     TiShi(netHost, $"挂件系统已关闭");
                     return;
@@ -551,7 +551,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"客机权限系统已关闭");
                     return;
                 }
-                if (!isDev && !UI_GongNeng.guajianxitong_KaiGuan)
+                if (!UI_GongNeng.guajianxitong_KaiGuan)
                 {
                     TiShi(netHost, $"挂件系统已关闭");
                     return;
