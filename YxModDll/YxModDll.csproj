@@ -173,13 +173,17 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="EntryPoint.cs" />
+    <Compile Include="Mod\InfectMod.cs" />
     <Compile Include="Mod\HumanAnimator\DONGZUO_State.cs" />
     <Compile Include="Mod\HumanAnimator\PlayAnimator.cs" />
     <Compile Include="Mod\HumanAnimator\SmoothAnimator.cs" />
     <Compile Include="Mod\c_BeiRen.cs" />
+    <Compile Include="Mod\InfectState.cs" />
     <Compile Include="Mod\INI.cs" />
     <Compile Include="Mod\HotKey.cs" />
     <Compile Include="Mod\IPUtils.cs" />
+    <Compile Include="Mod\Skill.cs" />
+    <Compile Include="Mod\SkillType.cs" />
     <Compile Include="Mod\UI_Bei.cs" />
     <Compile Include="Mod\YxModEffectRegistry.cs" />
     <Compile Include="Mod\DiTuSuoLueTu.cs" />

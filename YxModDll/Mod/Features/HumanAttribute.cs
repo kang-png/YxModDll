@@ -15,8 +15,9 @@ namespace YxModDll.Mod.Features
 
     	public bool infected;
 
+        public List<Skill> skills = new List<Skill>();
 
-    	public float cd;
+        public float cd;
 
     	public float scale = 1f;
 

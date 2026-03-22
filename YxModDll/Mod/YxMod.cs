@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using UnityEngine;
+using YxModDll.Mod.Features;
 using YxModDll.Mod.HumanAnimator;
 using YxModDll.Patches;
 using YxMod测试;
@@ -37,6 +38,9 @@ namespace YxModDll.Mod
 {
     public class YxMod : MonoBehaviour
     {
+        public static Dictionary<Human, HumanAttribute> humans = new Dictionary<Human, HumanAttribute>();
+        public static InfectMod infectMod;
+
         public static bool YxModServer = false;
         public static bool KeJiQuanXian = false;
         public static int fenshen_cam;//分身相机
@@ -222,15 +226,17 @@ namespace YxModDll.Mod
             gameObject.AddComponent<PlayAnimator>();
 
             gameObject.AddComponent<Patcher_LegMuscles>();
-            
+
+            infectMod = gameObject.AddComponent<InfectMod>();
+
             // 启动协程下载并解压
             //StartCoroutine(JianChaGengXin());
 
             NetChat.RegisterCommand(true, true, "say", new Action<string>(this.CmdSay), null);
             NetChat.RegisterCommand(true, true, "shuo", new Action<string>(this.CmdSay), null);
             NetChat.RegisterCommand(true, true, "说", new Action<string>(this.CmdSay), null);
-           
-           
+
+
 
         }
         //public void OnGUI()
@@ -310,6 +316,19 @@ namespace YxModDll.Mod
             //    //NetGame.instance.gameObject.AddComponent<DingDian>();//FPS
             //}
 
+            bool flag = Game.instance == null;
+            if (!flag)
+            {
+                foreach (Human key in Human.all)
+                {
+                    HumanAttribute humanAttribute;
+                    bool flag23 = !humans.TryGetValue(key, out humanAttribute);
+                    if (flag23)
+                    {
+                        humans[key] = new HumanAttribute();
+                    }
+                }
+            }
 
             if (UI_SheZhi.quchuqidonghuamian)
             {

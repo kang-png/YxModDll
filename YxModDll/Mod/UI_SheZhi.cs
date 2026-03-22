@@ -751,6 +751,28 @@ namespace YxModDll.Mod
                     // 帮助（缩小字号且自动换行）
                     GUILayout.Label(HeiMingDan.GetSteamIDHelpText(), UI.SetLabelStyle_JuZhong());
                     break;
+                case "感染者模式":
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("感染者模式")), UI.SetLabelStyle_JuZhong());
+
+                    GUILayout.BeginVertical();
+
+                    GUILayout.Label($"当前状态: {(YxMod.infectMod.state == InfectState.None ? "关闭" : "开启")}", GUILayout.Width(120));
+
+                    if (GUILayout.Button(YxMod.infectMod.state == InfectState.None ? "开启" : "关闭", GUILayout.Width(80)))
+                    {
+                        if (YxMod.infectMod.state == InfectState.None)
+                        {
+                            YxMod.infectMod.PreStartInfect();
+                        }
+                        else
+                        {
+                            YxMod.infectMod.StopInfect();
+                        }
+                    }
+
+                    GUILayout.Space(10);
+                    GUILayout.EndVertical();
+                    break;
             }
 
             GUILayout.EndScrollView();

@@ -3531,6 +3531,11 @@ namespace YxModDll.Mod
                     neirong = SetTxtSize(neirong, 16);
                     SendChatMessage(neirong, "");
                     break;
+                case TiShiMsgId.HongSeTiShi:
+                    neirong = SetTxtYanSe(neirong, "#FF0000");
+                    neirong = SetTxtSize(neirong, 16);
+                    SendChatMessage(neirong, "");
+                    break;
 
             }
         }
