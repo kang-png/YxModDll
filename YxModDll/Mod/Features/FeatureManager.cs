@@ -2709,34 +2709,6 @@ namespace YxModDll.Mod.Features
             catch { }
             return true;
         }
-        //[HarmonyPatch(typeof(App), "EnterLobbyAsync")]
-        //[HarmonyPostfix]
-        //static IEnumerator EnterLobbyAsyncPostfix(IEnumerator __result, App __instance)
-        //{
-        //    while (__result.MoveNext())
-        //    {
-        //        yield return __result.Current;
-        //    }
-
-        //    // 用反射访问私有字段 lobbyAssetbundle
-        //    FieldInfo field = typeof(App).GetField("lobbyAssetbundle", BindingFlags.NonPublic | BindingFlags.Instance);
-        //    AssetBundle bundle = (AssetBundle)field?.GetValue(__instance);
-
-        //    if (bundle != null)
-        //    {
-        //        UnityEngine.Debug.Log("[YxMod] 正在使用Unload(true)卸载资源包...");
-        //        Chat.TiShi(NetGame.instance.local, "[YxMod] 正在使用Unload(true)卸载资源包...");
-        //        bundle.Unload(true);
-
-        //        // 同时清空字段，防止后续误用
-        //        field.SetValue(__instance, null);
-        //    }
-
-        //    // 卸载无引用资源
-        //    yield return Resources.UnloadUnusedAssets();
-        //    UnityEngine.Debug.Log("[YxMod] 内存清理完成。");
-        //    Chat.TiShi(NetGame.instance.local, "[YxMod] 内存清理完成。");
-        //}
 
 
         [HarmonyPatch(typeof(SafeForces), "SafeAddForce")]
@@ -3322,6 +3294,20 @@ namespace YxModDll.Mod.Features
             __result = true;
         }
 
+        [HarmonyPatch(typeof(SignalDistance), "Update")]
+        [HarmonyPrefix]
+        static bool Prefix_Update(HumanAPI.SignalDistance __instance)
+        {
+            // 检查 transform1, transform2 和 distance 是否为空
+            if (__instance.transform1 == null || __instance.transform2 == null || __instance.distance == null)
+            {
+                //UnityEngine.Debug.LogWarning("One or more required references are null in SignalDistance.");
+                return false; // 返回 false 表示跳过原本的 Update 方法
+            }
+
+            // 如果没有空引用，继续执行原 Update 方法
+            return true;
+        }
         //[HarmonyPatch(typeof(Multiplayer.NetTransportSteam), "ReadPackets")]
         //[HarmonyFinalizer]
         //static Exception ReadPackets_Finalizer(Exception __exception)
