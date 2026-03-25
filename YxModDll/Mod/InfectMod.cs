@@ -162,7 +162,6 @@ namespace YxModDll
                     text = null;
                 }
             }
-            yield break;
         }
 
         public void FixedUpdate()
@@ -348,13 +347,15 @@ namespace YxModDll
             bool flag23 = true;
             foreach (Human human4 in Human.all)
             {
-                bool flag24 = this.state != InfectState.None && human4.transform.position.y < -50f;
-                if (flag24)
+                if (human4 == null)
+                    continue;
+
+                if (this.state != InfectState.None && human4.transform != null && human4.transform.position.y < -50f)
                 {
                     Game.instance.Fall(human4, false, true);
                 }
-                bool flag25 = !YxMod.humans[human4].infected;
-                if (flag25)
+
+                if (!YxMod.humans.TryGetValue(human4, out var attr) || attr == null || !attr.infected)
                 {
                     flag23 = false;
                 }
