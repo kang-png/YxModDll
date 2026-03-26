@@ -114,6 +114,13 @@ namespace YxModDll.Mod
         public static Vector2 heimingdanScrollPosition;
         public static Vector2 kickedScrollPosition;
 
+        ///////白名单设置
+        public static bool baimingdanEnabled = false;
+        public static List<string> baimingdanList = new List<string>();
+        public static string newBaimingdanSteamID = "";
+        public static Vector2 baimingdanScrollPosition;
+        public static List<WhitelistEntry> baimingdanEntries = new List<WhitelistEntry>();
+
         ///////开放设置
         private static string[] guajidongzuoNames = { "跌落", "睡觉", "气球", "坐下", "挂件" };
         public static string fangming;

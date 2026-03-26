@@ -2785,8 +2785,6 @@ namespace YxModDll.Mod
                             HelpPro(netHost);
                             break;
                         }
-                        break;
-                        }
                         if (!UI_GongNeng.liaotiankuangquanxian_KaiGuan)
                         {
                             TiShi(netHost, $"聊天框权限系统已关闭");
