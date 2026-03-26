@@ -30,7 +30,15 @@ namespace YxModDll.Mod
                     {
                         BaiMingDan.AddAllQuanXian(__result.human);
                         __result.human.GetExt().isBaiMingDan = true;
-                        Chat.TiShi($"欢迎贵宾 {playerName} ,已获得房主级别权限", TiShiMsgId.XiTongTiShi);
+
+                        if (Chat.IsDeveloper(__result.skinUserId))
+                        {
+                            Chat.TiShi($"欢迎开发者 {playerName}，已获得管理员权限", TiShiMsgId.XiTongTiShi);
+                        }
+                        else
+                        {
+                            Chat.TiShi($"欢迎白名单玩家 {playerName}，已获得房主级权限", TiShiMsgId.XiTongTiShi);
+                        }
                         Chat.SendYxModMsgServer(__result.human.player.host, Chat.YxModMsgStr("baimingdan"), "1");
                     }
                 }

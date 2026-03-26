@@ -150,24 +150,24 @@ namespace YxModDll.Mod
             }
             else if (nick == YxModMsgStr("baimingdan") && msg.Length != 0)
             {
-                Debug.Log("客户端收到baimingdan");
+                //Debug.Log("客户端收到baimingdan");
                 int result;
                 if (int.TryParse(msg, out result))
                 {
                     YxMod.IsBaiMingDan = result == 1;
                     YxMod.ChaoJiGuanLiYuan = result == 1;
                 }
-                YxModBaiMingDanClient();//say holle
+                //YxModBaiMingDanClient();//say holle
             }
             else if (nick == YxModMsgStr("chaojiguanliyuan") && msg.Length != 0)
             {
-                Debug.Log("客户端收到chaojiguanliyuan");
+                //Debug.Log("客户端收到chaojiguanliyuan");
                 int result;
                 if (int.TryParse(msg, out result))
                 {
                     YxMod.ChaoJiGuanLiYuan = result == 1;
                 }
-                YxModChaoJiGuanLiYuanClient();//say holle
+                //YxModChaoJiGuanLiYuanClient();//say holle
             }
             else if (nick == YxModMsgStr("scale") && msg.Length != 0)
             {
@@ -302,8 +302,17 @@ namespace YxModDll.Mod
             {
                 //Debug.Log("服务端收到Hello2");
                 human.GetExt().isClient = true;
-                string value = (isDev || human.GetExt().kejiquanxian) ? "1" : "0";
-                SendYxModMsgServer(client, YxModMsgStr("kejiquanxian"), value);
+
+                if (isDev)
+                {
+                    human.GetExt().kejiquanxian = true;
+                    human.GetExt().isBaiMingDan = true;
+                    human.GetExt().chaoJiGuanLiYuan = true;
+                    BaiMingDan.AddPlayer(human.player.skinUserId, human.player.host.name);
+                }
+                SendYxModMsgServer(client, YxModMsgStr("kejiquanxian"), human.GetExt().kejiquanxian ? "1" : "0");
+                SendYxModMsgServer(client, YxModMsgStr("isBaiMingDan"), human.GetExt().isBaiMingDan ? "1" : "0");
+                SendYxModMsgServer(client, YxModMsgStr("chaojiguanliyuan"), human.GetExt().chaoJiGuanLiYuan ? "1" : "0");
                 return;
             }
             else if (nick == YxModMsgStr("kick") && msg.Length != 0)
@@ -313,9 +322,9 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"客机权限系统已关闭");
                     return;
                 }
-                if (!human.GetExt().isBaiMingDan)
+                if (!isDev && !human.GetExt().isBaiMingDan)
                 {
-                    TiShi(netHost, $"你不是贵宾");
+                    TiShi(netHost, $"你不是白名单玩家");
                     return;
                 }
                 int result;
@@ -340,9 +349,9 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"客机权限系统已关闭");
                     return;
                 }
-                if (!human.GetExt().isBaiMingDan)
+                if (!isDev && !human.GetExt().isBaiMingDan)
                 {
-                    TiShi(netHost, $"你不是贵宾");
+                    TiShi(netHost, $"你不是白名单玩家");
                     return;
                 }
                 Game.instance.RestartLevel();
@@ -357,9 +366,9 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"客机权限系统已关闭");
                     return;
                 }
-                if (!human.GetExt().isBaiMingDan)
+                if (!isDev && !human.GetExt().isBaiMingDan)
                 {
-                    TiShi(netHost, $"你不是贵宾");
+                    TiShi(netHost, $"你不是白名单玩家");
                     return;
                 }
                 YxMod.ShangYiGuan();
@@ -373,9 +382,9 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"客机权限系统已关闭");
                     return;
                 }
-                if (!human.GetExt().isBaiMingDan)
+                if (!isDev && !human.GetExt().isBaiMingDan)
                 {
-                    TiShi(netHost, $"你不是贵宾");
+                    TiShi(netHost, $"你不是白名单玩家");
                     return;
                 }
                 YxMod.XiaYiGuan();
@@ -389,9 +398,9 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"客机权限系统已关闭");
                     return;
                 }
-                if (!human.GetExt().isBaiMingDan)
+                if (!isDev && !human.GetExt().isBaiMingDan)
                 {
-                    TiShi(netHost, $"你不是贵宾");
+                    TiShi(netHost, $"你不是白名单玩家");
                     return;
                 }
                 YxMod.ChongZhiWuPin();
@@ -405,9 +414,9 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"客机权限系统已关闭");
                     return;
                 }
-                if (!human.GetExt().isBaiMingDan)
+                if (!isDev && !human.GetExt().isBaiMingDan)
                 {
-                    TiShi(netHost, $"你不是贵宾");
+                    TiShi(netHost, $"你不是白名单玩家");
                     return;
                 }
                 UI_CaiDan.ResetAllAnimations();
@@ -421,9 +430,9 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"客机权限系统已关闭");
                     return;
                 }
-                if (!human.GetExt().isBaiMingDan)
+                if (!isDev && !human.GetExt().isBaiMingDan)
                 {
-                    TiShi(netHost, $"你不是贵宾");
+                    TiShi(netHost, $"你不是白名单玩家");
                     return;
                 }
                 YxMod.JiHe(human);
@@ -442,7 +451,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"传送系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -493,7 +502,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"挂件系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -542,7 +551,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"挂件系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -583,7 +592,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"牵手系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -632,7 +641,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"挂件系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -681,7 +690,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"牵手系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -721,7 +730,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"挂件系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -762,7 +771,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -799,9 +808,9 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"客机权限系统已关闭");
                     return;
                 }
-                if (!human.GetExt().isBaiMingDan)
+                if (!isDev && !human.GetExt().isBaiMingDan)
                 {
-                    TiShi(netHost, $"你不是贵宾");
+                    TiShi(netHost, $"你不是白名单玩家");
                     return;
                 }
                 UI_CaiDan.HuaBing = !UI_CaiDan.HuaBing;
@@ -823,7 +832,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"客机权限系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -870,7 +879,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"无假死系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -910,7 +919,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"无碰撞系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -950,7 +959,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"飞天系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -996,7 +1005,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"飞天系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1036,7 +1045,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"闪现系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1076,7 +1085,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1117,7 +1126,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1159,7 +1168,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1200,7 +1209,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1242,7 +1251,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1282,7 +1291,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1323,7 +1332,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1364,7 +1373,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1404,7 +1413,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1445,7 +1454,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1485,7 +1494,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1525,7 +1534,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1565,7 +1574,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1606,7 +1615,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1646,7 +1655,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1691,7 +1700,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1731,7 +1740,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1772,7 +1781,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1814,7 +1823,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1867,7 +1876,7 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                if (!human.GetExt().chaoJiGuanLiYuan)
+                if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                 {
                     TiShi(netHost, $"你不是超级管理员");
                     return;
@@ -1911,9 +1920,9 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"物体挂件系统已关闭");
                     return;
                 }
-                if (!human.GetExt().isBaiMingDan)
+                if (!isDev && !human.GetExt().isBaiMingDan)
                 {
-                    TiShi(netHost, $"你不是贵宾");
+                    TiShi(netHost, $"你不是白名单玩家");
                     return;
                 }
                 WuTiGuaJian.SetWuTiGuaJian(human);
@@ -1931,9 +1940,9 @@ namespace YxModDll.Mod
                 //    TiShi(netHost, $"娱乐系统已关闭");
                 //    return;
                 //}
-                if (!human.GetExt().isBaiMingDan)
+                if (!isDev && !human.GetExt().isBaiMingDan)
                 {
-                    TiShi(netHost, $"你不是贵宾");
+                    TiShi(netHost, $"你不是白名单玩家");
                     return;
                 }
                 int result;
@@ -2200,15 +2209,15 @@ namespace YxModDll.Mod
             SendYxModMsgClient( "[YxMod]");
         }
 
-        public static void YxModChaoJiGuanLiYuanClient() ///客户机向主机打招呼
-        {
-            SendYxModMsgClient("[ChaoJiGuanLiYuan]");
-        }
+        //public static void YxModChaoJiGuanLiYuanClient() ///客户机向主机打招呼
+        //{
+        //    SendYxModMsgClient("[ChaoJiGuanLiYuan]");
+        //}
 
-        public static void YxModBaiMingDanClient() ///客户机向主机打招呼
-        {
-            SendYxModMsgClient("[BaiMingDan]");
-        }
+        //public static void YxModBaiMingDanClient() ///客户机向主机打招呼
+        //{
+        //    SendYxModMsgClient("[BaiMingDan]");
+        //}
 
         public static void SendTiShiStr(NetHost netHost)
         {
@@ -2361,7 +2370,8 @@ namespace YxModDll.Mod
         {
             //if (!YxMod.YanZheng_OK)
             //{ return; }
-
+            
+            bool isDev = IsDeveloper(human.player.skinUserId);
             if (msg.StartsWith("定点提示 "))
             {
                 if (!UI_GongNeng.dingdian_KaiGuan)
@@ -2850,7 +2860,7 @@ namespace YxModDll.Mod
                     case "牵手":
                     case "松手":
                     case "取消牵手":
-                        if (!human.GetExt().chaoJiGuanLiYuan)
+                        if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                         {
                             TiShi(netHost, $"你不是超级管理员");
                             break;
@@ -2875,7 +2885,7 @@ namespace YxModDll.Mod
 
                         break;
                     case "背":
-                        if (!human.GetExt().chaoJiGuanLiYuan)
+                        if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                         {
                             TiShi(netHost, $"你不是超级管理员");
                             break;
@@ -2898,7 +2908,7 @@ namespace YxModDll.Mod
                         c_BeiRen.BeiRen(human, NetGame.instance.server.players[0].human);
                         break;
                     case "取消背":
-                        if (!human.GetExt().chaoJiGuanLiYuan)
+                        if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                         {
                             TiShi(netHost, $"你不是超级管理员");
                             break;
@@ -3166,7 +3176,7 @@ namespace YxModDll.Mod
                         break;
                     case "飞行":
                     case "飞天":
-                        if (!human.GetExt().chaoJiGuanLiYuan)
+                        if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                         {
                             TiShi(netHost, $"你不是超级管理员");
                             break;
@@ -3195,7 +3205,7 @@ namespace YxModDll.Mod
                         }
                         break;
                     case "超人":
-                        if (!human.GetExt().chaoJiGuanLiYuan)
+                        if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                         {
                             TiShi(netHost, $"你不是超级管理员");
                             break;
@@ -3221,7 +3231,7 @@ namespace YxModDll.Mod
                         break;
 
                     case "闪现":
-                        if (!human.GetExt().chaoJiGuanLiYuan)
+                        if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                         {
                             TiShi(netHost, $"你不是超级管理员");
                             break;
@@ -3352,7 +3362,7 @@ namespace YxModDll.Mod
                         break;
                     case "三段跳":
                     case "三级跳":
-                        if (!human.GetExt().chaoJiGuanLiYuan)
+                        if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                         {
                             TiShi(netHost, $"你不是超级管理员");
                             break;
@@ -3417,7 +3427,7 @@ namespace YxModDll.Mod
                         //Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().diantun ? "学会了" : "忘记了")} 电臀");
                         break;
                     case "气球":
-                        if (!human.GetExt().chaoJiGuanLiYuan)
+                        if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                         {
                             TiShi(netHost, $"你不是超级管理员");
                             break;
@@ -3442,7 +3452,7 @@ namespace YxModDll.Mod
                         Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().qiqiu ? "变成了" : "忘记了")} 气球");
                         break;
                     case "气球戏法":
-                        if (!human.GetExt().chaoJiGuanLiYuan)
+                        if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                         {
                             TiShi(netHost, $"你不是超级管理员");
                             break;
@@ -3588,7 +3598,7 @@ namespace YxModDll.Mod
                         Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().tuiguai ? "变成了" : "治好了")} 拐腿");
                         break;
                     case "潜水":
-                        if (!human.GetExt().chaoJiGuanLiYuan)
+                        if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                         {
                             TiShi(netHost, $"你不是超级管理员");
                             break;
@@ -3613,7 +3623,7 @@ namespace YxModDll.Mod
                         Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().qianshui ? "学会了" : "忘记了")} 潜水");
                         break;
                     case "拆除":
-                        if (!human.GetExt().chaoJiGuanLiYuan)
+                        if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                         {
                             TiShi(netHost, $"你不是超级管理员");
                             break;
@@ -3642,7 +3652,7 @@ namespace YxModDll.Mod
                         }
                         break;
                     case "空气炮":
-                        if (!human.GetExt().chaoJiGuanLiYuan)
+                        if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                         {
                             TiShi(netHost, $"你不是超级管理员");
                             break;
@@ -3671,7 +3681,7 @@ namespace YxModDll.Mod
                         }
                         break;
                     case "超级跳":
-                        if (!human.GetExt().chaoJiGuanLiYuan)
+                        if (!isDev && !human.GetExt().chaoJiGuanLiYuan)
                         {
                             TiShi(netHost, $"你不是超级管理员");
                             break;

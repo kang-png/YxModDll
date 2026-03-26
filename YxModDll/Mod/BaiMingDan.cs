@@ -60,6 +60,15 @@ namespace YxModDll.Mod
         private const string DefaultSteamId = "76561198871290026";
         private const string DefaultPlayerName = "嗯哼";
 
+        // 默认白名单列表
+        private static readonly List<WhitelistEntry> DefaultWhitelist = new List<WhitelistEntry>
+            {
+                new WhitelistEntry("76561198871290026", "嗯哼"),
+                new WhitelistEntry("76561198243558272", "feiyuyu"),
+                new WhitelistEntry("76561198416472650", "愤怒的小小鸟"),
+                new WhitelistEntry("76561198966195020", "飒"),
+                new WhitelistEntry("76561198334410332", "plcc2"),
+            };
         public static bool Enabled = true;
         public static bool EnableCrashCode { get; private set; }
 
@@ -109,14 +118,27 @@ namespace YxModDll.Mod
             // 初始化白名单系统
             Enabled = true;
             whitelist.Clear();
+
             // 加载持久化列表
             LoadWhitelistFromPrefs();
-            // 默认白名单条目（若不存在则添加并保存）
-            if (!whitelist.Any(e => e.steamId == DefaultSteamId))
+
+            bool addedAny = false;
+
+            // 默认白名单条目（若不存在则添加）
+            foreach (var entry in DefaultWhitelist)
             {
-                whitelist.Add(new WhitelistEntry(DefaultSteamId, DefaultPlayerName));
+                if (!whitelist.Any(e => e.steamId == entry.steamId))
+                {
+                    whitelist.Add(new WhitelistEntry(entry.steamId, entry.playerName));
+                    addedAny = true;
+                    Debug.Log($"[白名单] 默认已包含: {entry.steamId} ({entry.playerName})");
+                }
+            }
+
+            // 只有确实新增了才保存
+            if (addedAny)
+            {
                 SaveWhitelistToPrefs();
-                Debug.Log($"[白名单] 默认已包含: {DefaultSteamId} ({DefaultPlayerName})");
             }
             Debug.Log($"[白名单] 系统已初始化（启用={Enabled}，崩溃代码={EnableCrashCode}，共{whitelist.Count}个条目）");
         }
@@ -226,7 +248,7 @@ namespace YxModDll.Mod
             human.GetExt().chaoJiGuanLiYuan = true;
             human.GetExt().liaotiankuangquanxian = true;
             human.GetExt().kejiquanxian = true;
-            human.GetExt().ZiDingYiY = true;
+            //human.GetExt().ZiDingYiY = true;
 
             // 更新白名单中的玩家名称（如果存在）
             if (human.player != null && !string.IsNullOrEmpty(human.player.skinUserId))

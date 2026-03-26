@@ -883,7 +883,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().chaoJiGuanLiYuan ? "打开" : "关闭")}了 {human.player.host.name} 的超级管理员");
                     human.GetExt().liaotiankuangquanxian = human.GetExt().chaoJiGuanLiYuan;
                     human.GetExt().kejiquanxian = human.GetExt().chaoJiGuanLiYuan;
-                    human.GetExt().ZiDingYiY = human.GetExt().chaoJiGuanLiYuan;
+                    //human.GetExt().ZiDingYiY = human.GetExt().chaoJiGuanLiYuan;
                     Chat.SendYxModMsgServer(human.player.host, Chat.YxModMsgStr("chaojiguanliyuan"), human.GetExt().chaoJiGuanLiYuan ? "1" : "0");
                 }
             }
@@ -903,13 +903,13 @@ namespace YxModDll.Mod
                     if (human.GetExt().isBaiMingDan)
                     {
                         BaiMingDan.AddPlayer(human.player.skinUserId, human.player.host.name);
-                        Chat.TiShi($"玩家 {human.player.host.name} 成为了贵宾，已获得房主级别权限");
+                        Chat.TiShi($"玩家 {human.player.host.name} 成为了白名单玩家，已获得房主级别权限");
                         Chat.SendYxModMsgServer(human.player.host, Chat.YxModMsgStr("baimingdan"), "1");
                     }
                     else
                     {
                         BaiMingDan.RemovePlayer(human.player.skinUserId);
-                        Chat.TiShi($"玩家 {human.player.host.name} 的贵宾已到期");
+                        Chat.TiShi($"玩家 {human.player.host.name} 的白名单已到期");
                         Chat.SendYxModMsgServer(human.player.host, Chat.YxModMsgStr("baimingdan"), "0");
                         Chat.SendYxModMsgServer(human.player.host, Chat.YxModMsgStr("chaojiguanliyuan"), human.GetExt().chaoJiGuanLiYuan ? "1" : "0");
                     }

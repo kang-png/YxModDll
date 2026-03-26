@@ -20,13 +20,13 @@ namespace YxModDll.Patches
             if (UI_GongNeng.cundangdian_KaiGuan)
             {
                 bool active = Traverse.Create(__instance).Field("active").GetValue<bool>();
-                Debug.Log($"Checkpoint triggered by {other.name}, active: {active}");
+                //Debug.Log($"Checkpoint triggered by {other.name}, active: {active}");
                 if (!active && !(other.tag != "Player"))
                 {
                     Human componentInParent = other.GetComponentInParent<Human>();
                     if (UI_GongNeng.guoguantishi_KaiGuan && Game.instance.currentCheckpointNumber < __instance.number && componentInParent != null)
                     {
-                        Chat.TiShi($"玩家 {componentInParent.player.host.name} 已过关。");
+                        Chat.TiShi($"玩家 {componentInParent.player.host.name} 已过第 {__instance.number + 1} 关，奖励一分。");
                     }
                     Dependencies.Get<IGame>().EnterCheckpoint(__instance.number, __instance.subObjective);
                 }

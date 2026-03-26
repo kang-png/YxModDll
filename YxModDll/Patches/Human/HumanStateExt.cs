@@ -190,6 +190,7 @@ namespace YxModDll.Patches
                 ext.dingdian.tishiStr = UI_SheZhi.tishiStr;
             }
 
+            ZiDingYiY = true;
             lastCaoZuoTime = Time.time;
             qianshou_zuo_humanHand = new HumanSegment();
             qianshou_you_humanHand = new HumanSegment();
