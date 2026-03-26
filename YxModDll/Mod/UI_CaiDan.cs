@@ -60,7 +60,7 @@ namespace YxModDll.Mod
                 gaodu += UI.buttonHeight;
             }
 
-            if (NetGame.isServer || NetGame.isLocal || (NetGame.isClient && YxMod.YxModServer && YxMod.KeJiQuanXian))
+            if (NetGame.isServer || NetGame.isLocal || (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan))
             {
                 UI.CreatAnNiu("重新开始", false, ChongXinKaiShi_CaiDan);
                 gaodu += UI.buttonHeight;

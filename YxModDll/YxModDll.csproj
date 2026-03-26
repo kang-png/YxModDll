@@ -15,7 +15,8 @@
     <Deterministic>true</Deterministic>
     <NoWarn>0649,0169,0414,0168</NoWarn>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <NuGetPackageImportStamp></NuGetPackageImportStamp>
+    <NuGetPackageImportStamp>
+    </NuGetPackageImportStamp>
     <TargetFrameworkProfile />
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
@@ -171,6 +172,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="EntryPoint.cs" />
+    <Compile Include="Mod\BaiMingDan.cs" />
     <Compile Include="Mod\InfectMod.cs" />
     <Compile Include="Mod\HumanAnimator\DONGZUO_State.cs" />
     <Compile Include="Mod\HumanAnimator\PlayAnimator.cs" />
@@ -183,6 +185,7 @@
     <Compile Include="Mod\Skill.cs" />
     <Compile Include="Mod\SkillType.cs" />
     <Compile Include="Mod\UI_Bei.cs" />
+    <Compile Include="Mod\WhitelistJoinPatch.cs" />
     <Compile Include="Mod\YxModEffectRegistry.cs" />
     <Compile Include="Mod\DiTuSuoLueTu.cs" />
     <Compile Include="Mod\Features\AutomaticHand.cs" />

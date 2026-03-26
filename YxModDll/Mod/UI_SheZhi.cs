@@ -26,7 +26,7 @@ namespace YxModDll.Mod
         public static string shezhiIdName = "定点设置";
 
 
-        private static string[] shezhiNames = { "定点设置", "开房设置", "聊天设置", "快捷键设置", "UI显示设置", "游戏设置", "YxMod设置", "黑名单设置", "感染者模式" };
+        private static string[] shezhiNames = { "定点设置", "开房设置", "聊天设置", "快捷键设置", "UI显示设置", "游戏设置", "YxMod设置", "黑名单设置", "白名单设置", "感染者模式" };
         private static string[] daxiaoNames = { "固定", "渐变", "跳跃", "随机" };
         private static string[] yanseNames = { "固定", "渐变", "跳跃", "随机" };
 
@@ -750,6 +750,161 @@ namespace YxModDll.Mod
 
                     // 帮助（缩小字号且自动换行）
                     GUILayout.Label(HeiMingDan.GetSteamIDHelpText(), UI.SetLabelStyle_JuZhong());
+                    break;
+                case "白名单设置":
+                    // 标题
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("白名单设置")), UI.SetLabelStyle_JuZhong());
+
+                    // 防御性初始化
+                    if (baimingdanEntries == null) baimingdanEntries = new List<WhitelistEntry>();
+
+                    GUILayout.Space(5);
+                    UI.CreatFenGeXian();
+                    GUILayout.Space(5);
+
+                    // 添加条目
+                    GUILayout.Label(UI.TranslateButtonText("添加SteamID"), UI.SetLabelStyle_JuZhong());
+                    UI.CreatWenBenKuang(null, ref newBaimingdanSteamID, 100, 280, null);
+                    GUILayout.Space(3);
+
+                    // 添加按钮行
+                    GUILayout.BeginHorizontal();
+                    UI.CreatAnNiu("添加", false, () => {
+                        if (!string.IsNullOrEmpty(newBaimingdanSteamID))
+                        {
+                            // 尝试从在线玩家获取名称
+                            string playerName = "Unknown";
+                            foreach (Human human in Human.all)
+                            {
+                                if (human != null && human.player != null && human.player.skinUserId == newBaimingdanSteamID)
+                                {
+                                    playerName = human.player.host?.name ?? "Unknown";
+                                    break;
+                                }
+                            }
+
+                            if (BaiMingDan.AddPlayer(newBaimingdanSteamID, playerName))
+                            {
+                                baimingdanEntries = new List<WhitelistEntry>(BaiMingDan.Entries);
+                                newBaimingdanSteamID = string.Empty;
+                            }
+                        }
+                    });
+                    GUILayout.Space(6);
+                    UI.CreatAnNiu("查看个人资料", false, () => {
+                        BaiMingDan.OpenSteamProfile(newBaimingdanSteamID);
+                    });
+                    GUILayout.EndHorizontal();
+
+                    GUILayout.Space(5);
+                    UI.CreatFenGeXian();
+                    GUILayout.Space(5);
+
+                    // 列表统计信息
+                    GUILayout.Label($"共 {baimingdanEntries.Count} 个白名单条目", UI.SetLabelStyle_JuZhong());
+                    GUILayout.Space(5);
+
+                    // 列表（提高可视高度）
+                    using (UI.ScrollView(ref baimingdanScrollPosition, GUILayout.Height(500)))
+                    {
+                        foreach (var entry in baimingdanEntries)
+                        {
+                            // 创建一个卡片式条目
+                            GUILayout.BeginVertical("box");
+
+                            // 第一行：玩家名称 + SteamID（简写）
+                            GUILayout.BeginHorizontal();
+
+                            // 玩家名称（带颜色）
+                            string nameColor = "#00FF00"; // 绿色
+                            GUILayout.Label($"<color={nameColor}>{entry.playerName}</color>", UI.SetLabelStyle_JuZhong());
+
+                            GUILayout.FlexibleSpace();
+
+                            // SteamID简写（显示后8位）
+                            string shortId = entry.steamId.Length > 8 ? "..." + entry.steamId.Substring(entry.steamId.Length - 8) : entry.steamId;
+                            GUILayout.Label(shortId, UI.SetLabelStyle_JuZhong(), GUILayout.Width(100));
+
+                            GUILayout.EndHorizontal();
+
+                            // 第二行：完整SteamID + 添加时间
+                            GUILayout.BeginHorizontal();
+
+                            // 完整SteamID（灰色小字）
+                            GUI.color = Color.gray;
+                            GUILayout.Label(entry.steamId, UI.SetLabelStyle_JuZhong(), GUILayout.Width(200));
+                            GUI.color = Color.white;
+
+                            GUILayout.FlexibleSpace();
+
+                            // 添加时间
+                            string timeStr = entry.addedTime.ToString("MM-dd HH:mm");
+                            GUI.color = Color.yellow;
+                            GUILayout.Label(timeStr, UI.SetLabelStyle_JuZhong(), GUILayout.Width(80));
+                            GUI.color = Color.white;
+
+                            GUILayout.EndHorizontal();
+
+                            // 第三行：操作按钮
+                            GUILayout.BeginHorizontal();
+
+                            // 复制SteamID按钮
+                            if (GUILayout.Button("复制ID", GUILayout.Width(60)))
+                            {
+                                GUIUtility.systemCopyBuffer = entry.steamId;
+                            }
+
+                            GUILayout.Space(4);
+
+                            // 查看资料按钮
+                            if (GUILayout.Button("资料", GUILayout.Width(40)))
+                            {
+                                BaiMingDan.OpenSteamProfile(entry.steamId);
+                            }
+
+                            GUILayout.FlexibleSpace();
+
+                            // 移除按钮（红色）
+                            GUI.color = Color.red;
+                            if (GUILayout.Button("移除", GUILayout.Width(50)))
+                            {
+                                if (BaiMingDan.RemovePlayer(entry.steamId))
+                                {
+                                    baimingdanEntries = new List<WhitelistEntry>(BaiMingDan.Entries);
+                                    break; // 退出循环避免修改错误
+                                }
+                            }
+                            GUI.color = Color.white;
+
+                            GUILayout.EndHorizontal();
+
+                            GUILayout.EndVertical();
+                            GUILayout.Space(5);
+                        }
+
+                        // 如果白名单为空，显示提示
+                        if (baimingdanEntries.Count == 0)
+                        {
+                            GUILayout.Label("白名单为空", UI.SetLabelStyle_JuZhong());
+                            GUILayout.Label("请在上方添加SteamID", UI.SetLabelStyle_JuZhong());
+                        }
+                    }
+
+                    GUILayout.Space(5);
+                    UI.CreatFenGeXian();
+                    GUILayout.Space(5);
+
+                    // 帮助信息
+                    GUILayout.Label(BaiMingDan.GetSteamIDHelpText(), UI.SetLabelStyle_JuZhong());
+                    GUILayout.Space(3);
+
+                    // 添加一个刷新按钮
+                    UI.CreatAnNiu("刷新列表", false, () => {
+                        baimingdanEntries = new List<WhitelistEntry>(BaiMingDan.Entries);
+                    });
+
+                    GUILayout.Space(5);
+                    UI.CreatFenGeXian();
                     break;
                 case "感染者模式":
                     GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("感染者模式")), UI.SetLabelStyle_JuZhong());

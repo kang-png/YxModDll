@@ -43,6 +43,8 @@ namespace YxModDll.Mod
 
         public static bool YxModServer = false;
         public static bool KeJiQuanXian = false;
+        public static bool IsBaiMingDan = false;
+        public static bool ChaoJiGuanLiYuan = false;
         public static int fenshen_cam;//分身相机
         public static bool SuperJumpEnabled = false; // 超级跳是否启用
 
@@ -976,6 +978,11 @@ namespace YxModDll.Mod
         {
             if (human == null)
             {
+                return;
+            }
+            if (human.GetExt().heizhuan)
+            {
+                human.state = HumanState.Unconscious;
                 return;
             }
             if (!UI_GongNeng.wujiasi_KaiGuan)
@@ -1917,6 +1924,10 @@ namespace YxModDll.Mod
         {
             if (human == null)
             { return; }
+            if (human.GetExt().heizhuan)
+            {
+                return;
+            }
             if (!UI_GongNeng.shanxianxitong_KaiGuan)
             {
                 human.GetExt().shanxian = false;
@@ -1961,6 +1972,10 @@ namespace YxModDll.Mod
         {
             if (human == null)
             { return; }
+            if (human.GetExt().heizhuan)
+            {
+                return;
+            }
             if (!UI_GongNeng.feitianxitong_KaiGuan)
             {
                 if (human.GetExt().feitian)
@@ -2202,6 +2217,10 @@ namespace YxModDll.Mod
         {
             if (human == null)
             { return; }
+            if (human.GetExt().heizhuan)
+            {
+                return;
+            }
             if (!UI_GongNeng.feitianxitong_KaiGuan)
             {
                 human.GetExt().chaoren = false;

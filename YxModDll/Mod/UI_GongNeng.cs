@@ -167,7 +167,7 @@ namespace YxModDll.Mod
                 Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
             }
         }
-        private static void YXiTong()
+        public static void YXiTong()
         {
             string str = $"Y键自定义系统已{(Y_KaiGuan ? "打开" : "关闭")}";
             PlayerPrefs.SetInt("Y_KaiGuan", Y_KaiGuan ? 1 : 0);

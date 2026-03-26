@@ -16,6 +16,11 @@ namespace YxModDll.Patches
         /// <增加的>
         public bool isClient;
 
+        public bool isBaiMingDan;//白名单
+        public bool chaoJiGuanLiYuan;//超级管理员
+        public bool ZiDingYiY;//自定义Y
+        public bool heizhuan;//黑砖
+
         //屏蔽炸房相关
         public string lastFaYanStr;
         public int lastFaYanCount = 1;
