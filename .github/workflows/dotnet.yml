@@ -7,6 +7,7 @@ on:
   pull_request:
     paths-ignore:
       - 'docs/**'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -57,7 +58,7 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Mirror build to Gitee
-      if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+      if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
       env:
         GITEE_USERNAME: ${{ secrets.GITEE_USERNAME }}
         GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
@@ -82,7 +83,7 @@ jobs:
       shell: pwsh
 
     - name: Mirror build to GitHub Static Repo
-      if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+      if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
       env:
         GH_USERNAME: ${{ github.repository_owner }}
         GH_TOKEN: ${{ secrets.GH_STATIC_PUSH_TOKEN }}
