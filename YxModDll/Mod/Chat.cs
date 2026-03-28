@@ -907,6 +907,36 @@ namespace YxModDll.Mod
                 }
                 return;
             }
+            else if (nick == YxModMsgStr("heizhuan") && msg.Length != 0)
+            {
+                if (!human.GetExt().isBaiMingDan)
+                {
+                    TiShi(netHost, $"你不是白名单玩家");
+                    return;
+                }
+                int result;
+                if (int.TryParse(msg, out result))
+                {
+                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
+                    {
+                        Chat.TiShi(netHost, $"房主不让你控制他");
+                        return;
+                    }
+                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
+                    {
+                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
+                        return;
+                    }
+                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
+                    {
+                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
+                        return;
+                    }
+                    Human.all[result].GetExt().heizhuan = !Human.all[result].GetExt().heizhuan;
+                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().heizhuan ? "给了" : "好心将")} {Human.all[result].player.host.name} {(Human.all[result].GetExt().heizhuan ? "一块黑砖" : "送去医院，并无大碍")}");
+                }
+                return;
+            }
             else if (nick == YxModMsgStr("wupengzhuang") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)

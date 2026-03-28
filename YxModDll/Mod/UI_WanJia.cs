@@ -404,7 +404,7 @@ namespace YxModDll.Mod
 
                             YxMod.DiShu(human);
                         }
-                        else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
+                        else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
                         {
                             Chat.SendYxModMsgClient(Chat.YxModMsgStr("dishu"), $"{humanID - 1}");
                         }
@@ -780,7 +780,7 @@ namespace YxModDll.Mod
             {
                 if (YxMod.YxModServer)//如果房主有文件 并且有权限
                 {
-                    if (YxMod.KeJiQuanXian && !Chat.Isblacklist(SteamUser.GetSteamID().m_SteamID.ToString()))
+                    if (YxMod.IsBaiMingDan && !Chat.Isblacklist(SteamUser.GetSteamID().m_SteamID.ToString()))
                     {
                         Chat.SendYxModMsgClient(Chat.YxModMsgStr("kick"), $"{humanID-1}");
                     }
@@ -841,7 +841,7 @@ namespace YxModDll.Mod
                 }
                 WuTiGuaJian.QuXiaoWuTiGuaJian(human);
             }
-            else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("quxiaowutiguajian"), $"{humanID - 1}");
             }
@@ -960,7 +960,7 @@ namespace YxModDll.Mod
                 }
             
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("gerendingdian"), $"{humanID-1}");
             }
@@ -1015,7 +1015,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().wujiasi ? "打开" : "关闭")}了 {human.player.host.name} 的无假死");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("wujiasi"), $"{humanID - 1}");
             }
@@ -1038,7 +1038,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().heizhuan ? "给了" : "好心将")} {human.player.host.name} {(human.GetExt().heizhuan ? "一块黑砖" : "送去医院，并无大碍")}");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("heizhuan"), $"{humanID - 1}");
             }
@@ -1065,7 +1065,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().wupengzhuang ? "打开" : "关闭")}了 {human.player.host.name} 的无碰撞");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("wupengzhuang"), $"{humanID - 1}");
             }
@@ -1103,7 +1103,7 @@ namespace YxModDll.Mod
                     }
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("feitian"), $"{humanID - 1}");
             }
@@ -1131,7 +1131,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().chaoren ? "赋予" : "取消了")} {human.player.host.name} 超人能力");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("chaoren"), $"{humanID - 1}");
             }
@@ -1158,7 +1158,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().shanxian ? "赋予" : "取消了")} {human.player.host.name} 闪现能力");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("shanxian"), $"{humanID - 1}");
             }
@@ -1190,7 +1190,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} 把 {human.player.host.name} {(human.GetExt().dongjie ? "冻结了" : "解冻了")}");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("dongjie"), $"{humanID - 1}");
             }
@@ -1220,7 +1220,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().banshen ? "赋予了" : "取消了")} {human.player.host.name} 半身不遂");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("banshen"), $"{humanID - 1}");
             }
@@ -1251,7 +1251,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().bengdi ? "赋予" : "取消了")} {human.player.host.name} 蹦迪能力");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("bengdi"), $"{humanID - 1}");
             }
@@ -1278,7 +1278,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().sanjitiao ? "赋予" : "取消了")} {human.player.host.name} 三级跳能力");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("sanjitiao"), $"{humanID - 1}");
             }
@@ -1308,7 +1308,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().diantun ? "赋予" : "取消了")} {human.player.host.name} 电臀能力");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("diantun"), $"{humanID - 1}");
             }
@@ -1338,7 +1338,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} 把 {human.player.host.name} {(human.GetExt().qiqiu ? "变成了气球" : "恢复正常")}");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("qiqiu"), $"{humanID - 1}");
             }
@@ -1365,7 +1365,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().qiqiuxifa ? "赋予" : "取消了")} {human.player.host.name} 左键抓住物品可以起飞的气球戏法能力");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("qiqiuxifa"), $"{humanID - 1}");
             }
@@ -1394,7 +1394,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().daoli ? "赋予" : "取消了")} {human.player.host.name} 双手抓地使用倒立能力");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("daoli"), $"{humanID - 1}");
             }
@@ -1421,7 +1421,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().zhuanquan ? "赋予" : "取消了")} {human.player.host.name} 按住空格可以转圈圈能力");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("zhuanquan"), $"{humanID - 1}");
             }
@@ -1448,7 +1448,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} 把 {human.player.host.name} {(human.GetExt().tuoluo ? "变成了小陀螺" : "恢复正常")}");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("tuoluo"), $"{humanID - 1}");
             }
@@ -1475,7 +1475,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} 把 {human.player.host.name} {(human.GetExt().ketouguai ? "变成了磕头怪" : "恢复正常")}");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("ketouguai"), $"{humanID - 1}");
             }
@@ -1504,7 +1504,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} 把 {human.player.host.name} {(human.GetExt().diaosigui ? "变成了吊死鬼" : "恢复正常")}");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("diaosigui"), $"{humanID - 1}");
             }
@@ -1531,7 +1531,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} 把 {human.player.host.name} {(human.GetExt().pangxie ? "变成了大闸蟹" : "恢复正常")}");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("pangxie"), $"{humanID - 1}");
             }
@@ -1559,7 +1559,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} 让 {human.player.host.name} {(human.GetExt().shouhua ? "手滑啦！" : "重新稳住了")}");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("shouhua"), $"{humanID - 1}");
             }
@@ -1587,7 +1587,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().qianshui ? "赋予" : "取消了")} {human.player.host.name} 潜水能力");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("qianshui"), $"{humanID - 1}");
             }
@@ -1617,7 +1617,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().tuique ? "打瘸了" : "治好了")} {human.player.host.name} 一条腿");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("tuique"), $"{humanID - 1}");
             }
@@ -1646,7 +1646,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().tuiguai ? "送给" : "收回了")} {human.player.host.name} 一支拐杖");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("tuiguai"), $"{humanID - 1}");
             }
@@ -1681,7 +1681,7 @@ namespace YxModDll.Mod
                     }
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("chaichu"), $"{humanID - 1}");
             }
@@ -1716,7 +1716,7 @@ namespace YxModDll.Mod
                     }
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("kongqipao"), $"{humanID - 1}");
             }
@@ -1746,7 +1746,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().chaojitiao ? "赋予" : "取消了")} {human.player.host.name} 超级跳能力");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("chaojitiao"), $"{humanID - 1}");
             }
@@ -1966,7 +1966,7 @@ namespace YxModDll.Mod
                 }
             }
             // 客机 → 请求主机转发
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan && (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
             {
                 string msg = $"{human.player.host.hostId};{human.GetExt().scaleHead}|{human.GetExt().scaleTorso}|{human.GetExt().scaleLeftArm}|{human.GetExt().scaleRightArm}|{human.GetExt().scaleLeftLeg}|{human.GetExt().scaleRightLeg}|{human.GetExt().scaleBall}";
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("scale"), msg);
