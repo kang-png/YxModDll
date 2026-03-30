@@ -252,7 +252,8 @@ namespace YxModDll.Mod
                 "76561198243558272", // feiyuyu
                 "76561198416472650", // 愤怒的小小鸟
                 "76561198966195020", // 飒
-                "76561198217183185", // 噔噔Dunn                
+                "76561198217183185", // 噔噔Dunn
+                "76561198970275369"  // ุ
             };
         public static bool IsDeveloper(string steamId)
         {
