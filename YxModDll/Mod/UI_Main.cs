@@ -68,7 +68,7 @@ namespace YxModDll.Mod
         private static int gongnengUI_left = mainUI_left + mainUI_kuan - gongnengUI_kuan;//长度
         private static int gongnengUI_top = caidanUI_top;//400;//高度
 
-        public static int wutiUI_kuan = gongnengUI_kuan;
+        public static int wutiUI_kuan = 400;
         public static int wutiUI_gao = gongnengUI_gao + chuangtiUI_juli;
         public static int wutiUI_left = gongnengUI_left;
         public static int wutiUI_top = gongnengUI_top + gongnengUI_gao + chuangtiUI_juli;

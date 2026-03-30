@@ -464,6 +464,8 @@ namespace YxModDll.Mod.Features
             Harmony.CreateAndPatchAll(typeof(YxModDll.Mod.WhitelistJoinPatch), "com.plcc.hff.humanmod");
             //存档点开关注册
             Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_Checkpoint), "com.plcc.hff.humanmod");
+            //物体列表补丁注册
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_Level), "com.plcc.hff.humanmod");
         }
 
         public void Update()

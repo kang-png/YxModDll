@@ -207,6 +207,7 @@
     <Compile Include="Mod\WuTiGuaJian.cs" />
     <Compile Include="Patches\Patcher_Checkpoint.cs" />
     <Compile Include="Patches\Patcher_Human.cs" />
+    <Compile Include="Patches\Patcher_Level.cs" />
     <Compile Include="Patches\Patcher_NetGame.cs" />
     <Compile Include="Patches\Patcher_NetPlayer.cs" />
     <Compile Include="Patches\Patcher_PlayerManager.cs" />
