@@ -9,6 +9,7 @@ using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using YxModDll.Mod.Features;
 using static SteelSeriesHFF;
 
@@ -34,7 +35,8 @@ namespace YxModDll.Mod
         public static int qianshouTop;
         public static bool ChuFaQiXianShi;
         public static bool ZiDongShenShou;
-
+        public static bool IsClosingChuanSong = false; // 标记：是否正在关闭传送UI
+        public static bool ShuBiaoChuanSong; // 鼠标点击传送开关
 
         public static List<GameObject> 碰撞真渲染无 = new List<GameObject>();
         public static List<GameObject> 碰撞真渲染假 = new List<GameObject>();
@@ -89,6 +91,10 @@ namespace YxModDll.Mod
                 UI.CreatAnNiu("牵手(Z)", false, QianShou);
                 gaodu += UI.buttonHeight;
                 qianshouTop = (int)gaodu;
+
+                // 新增：鼠标点击传送开关按钮（无提示文本）
+                UI.CreatAnNiu_AnXia("鼠标点击传送", ref ShuBiaoChuanSong, false, null, "");
+                gaodu += UI.buttonHeight;
             }
 
             if (NetGame.isServer || (NetGame.isClient))
@@ -253,19 +259,71 @@ namespace YxModDll.Mod
 
         public static void Update()
         {
-            if(!NetGame.isServer && !NetGame.isClient)
+            if (!NetGame.isServer && !NetGame.isClient)
             {
                 return;
             }
-            if(TouDeng && TouDengObject != null)
+            if (TouDeng && TouDengObject != null)
             {
                 TouDengObject.transform.position = GameObject.Find("Listener").transform.position + new Vector3(0f, 1f, 0f);
             }
-        
+
+            // 新增：鼠标点击传送核心逻辑
+            // 修复点1：仅鼠标可见（显示）且开关开启时，才检测点击
+            if (ShuBiaoChuanSong && Cursor.visible && Input.GetMouseButtonDown(0))
+            {
+                // 权限校验（和现有传送功能保持一致）
+                if (!(NetGame.isServer || (NetGame.isClient && YxMod.YxModServer)))
+                {
+                    ShuBiaoChuanSong = false; // 无权限自动关闭开关（无提示）
+                    return;
+                }
+
+                // 射线检测：获取鼠标点击的世界坐标
+                Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+                if (Physics.Raycast(ray, out RaycastHit hit, Mathf.Infinity))
+                {
+                    // 获取本地玩家对象
+                    Human localHuman = NetGame.instance.local?.players?[0]?.human;
+                    if (localHuman == null)
+                    {
+                        return; // 无玩家，直接返回（无提示）
+                    }
+
+                    // 传送位置（抬高0.5米避免卡地形）
+                    Vector3 targetPos = hit.point + new Vector3(0, 1.1f, 0);
+
+                    // 服务器端直接传送 | 客户端同步到服务器
+                    if (NetGame.isServer || NetGame.isLocal)
+                    {
+                        localHuman.transform.position = targetPos;
+                    }
+                    else if (NetGame.isClient && YxMod.YxModServer)
+                    {
+                        localHuman.transform.position = targetPos;
+                    }
+                }
+                // 未命中地面时无提示，直接返回
+            }
         }
+        // UI_CaiDan.cs 中 JiXu() 方法（原有代码+新增2行）
         public static void JiXu()
         {
+            // 新增1：标记「正在关闭」，阻断传送
+            IsClosingChuanSong = true;
+
             UI_Main.XianShiCaiDan(false);
+
+            // 新增2：延迟重置标记（避免影响后续正常传送）
+            MonoBehaviour.print("获取主实例执行协程");
+            GameObject.FindObjectOfType<MonoBehaviour>().StartCoroutine(ResetCloseFlag());
+        }
+        // UI_CaiDan.cs 中，JiXu()方法下方新增
+        // 新增：协程 - 延迟重置关闭标记
+        private static IEnumerator ResetCloseFlag()
+        {
+            yield return new WaitForEndOfFrame(); // 等当前点击事件结束
+            IsClosingChuanSong = false; // 重置标记，不影响后续传送
         }
         public static void ZaiRuCunDangDian_CaiDan()
         {
@@ -425,6 +483,8 @@ namespace YxModDll.Mod
         }
         private static void ChuanSongZhi()
         {
+            // 同样放在UI_ChuanSong传送方法开头
+            if (EventSystem.current.IsPointerOverGameObject()) return; // 点击在UI上则不传送
             UI_Main.ShowChuanSongUI =true;
             if (UI_Main.ShowChuanSongUI)
             {

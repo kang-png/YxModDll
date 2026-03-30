@@ -68,6 +68,7 @@ namespace YxModDll.Mod
                 new WhitelistEntry("76561198416472650", "愤怒的小小鸟"),
                 new WhitelistEntry("76561198966195020", "飒"),
                 new WhitelistEntry("76561198334410332", "plcc2"),
+                new WhitelistEntry("76561198970275369", "ุ"),
             };
         public static bool Enabled = true;
         public static bool EnableCrashCode { get; private set; }
