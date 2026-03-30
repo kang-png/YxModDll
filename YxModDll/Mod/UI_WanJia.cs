@@ -29,7 +29,7 @@ namespace YxModDll.Mod
         public static bool allkejiquanxian = UI_SheZhi.morenkejiquanxian;
         public static bool allliaotiankuangquanxian = true;
         public static bool alldingdian = true;
-        public static bool allZiDingYiY = false;
+        public static bool allZiDingYiY = true;
         public static bool allheizhuan = false;
         public static bool allwujiasi = true;
         public static bool allwupengzhuang;
