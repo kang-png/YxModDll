@@ -2598,7 +2598,7 @@ namespace YxModDll.Mod
                 return;
 
             // 超级闪现参数
-            float shanxianDistance = 5f; // 每次闪现距离5米
+            float shanxianDistance = 3f; // 每次闪现距离3米
             float shanxianCooldown = 0.15f; // 闪现冷却时间（秒）
 
             // 获取玩家的朝向（前进方向）
