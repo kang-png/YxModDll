@@ -45,6 +45,8 @@ namespace YxModDll.Mod
         public static bool KeJiQuanXian = false;
         public static int fenshen_cam;//分身相机
         public static bool SuperJumpEnabled = false; // 超级跳是否启用
+        public static bool ChaoJiGuanLiYuan = false; // 超级管理员权限
+        public static bool IsBaiMingDan = false; // 白名单
 
         //public static bool YanZheng_OK;
         //public static string YanZheng_Str = "";
