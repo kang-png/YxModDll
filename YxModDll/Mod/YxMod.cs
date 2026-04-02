@@ -43,8 +43,6 @@ namespace YxModDll.Mod
 
         public static bool YxModServer = false;
         public static bool KeJiQuanXian = false;
-        public static bool IsBaiMingDan = false;
-        public static bool ChaoJiGuanLiYuan = false;
         public static int fenshen_cam;//分身相机
         public static bool SuperJumpEnabled = false; // 超级跳是否启用
 
@@ -196,7 +194,7 @@ namespace YxModDll.Mod
             gameObject.AddComponent<MiniMap>();//小地图
             gameObject.AddComponent<ColorfulSpeek>();//颜色发言
             HeiMingDan.Initialize();
-            BaiMingDan.Initialize();
+            KeJiQuanXianJiYi.Initialize();
             gameObject.AddComponent<FPSCounter>();//FPS
             gameObject.AddComponent<YxModDll.Mod.Features.FeatureManager>();
 

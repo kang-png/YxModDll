@@ -1,4 +1,4 @@
-using Multiplayer;
+﻿using Multiplayer;
 using Steamworks;
 using System;
 using System.Collections.Generic;
@@ -20,13 +20,30 @@ namespace YxModDll.Mod
         private static Vector2 xiang_scrollPosition;
         private static Vector2 neirong_scrollPosition;
 
+        
+        [Serializable]
+        private class PlayerNameCacheItem
+        {
+            public string steamId;
+            public string playerName;
+        }
+
+        [Serializable]
+        private class PlayerNameCacheData
+        {
+            public List<PlayerNameCacheItem> items = new List<PlayerNameCacheItem>();
+        }
+
+        private const string PlayerNameCachePrefsKey = "yxmodPlayerNameCache";
+        private static readonly Dictionary<string, string> playerNameCache = new Dictionary<string, string>();
+
 
         private static int xianglist_kuan = 128;
         public static int shezhiID = 0;
         public static string shezhiIdName = "定点设置";
 
 
-        private static string[] shezhiNames = { "定点设置", "开房设置", "聊天设置", "快捷键设置", "UI显示设置", "游戏设置", "YxMod设置", "黑名单设置", "白名单设置", "感染者模式" };
+        private static string[] shezhiNames = { "定点设置", "开房设置", "聊天设置", "快捷键设置", "UI显示设置", "游戏设置", "YxMod设置", "客机权限记忆", "黑名单设置", "踢出列表", "感染者模式" };
         private static string[] daxiaoNames = { "固定", "渐变", "跳跃", "随机" };
         private static string[] yanseNames = { "固定", "渐变", "跳跃", "随机" };
 
@@ -107,19 +124,19 @@ namespace YxModDll.Mod
 
         public static int CaiDanColorType;
 
+        ///////客机权限记忆
+        public static List<string> kejiquanxianJiyiList = new List<string>();
+        public static string newKeJiQuanXianJiYiSteamID = "";
+        public static Vector2 kejiquanxianJiyiScrollPosition;
+
         ///////黑名单设置
         public static bool heimingdanEnabled = false;
         public static List<string> heimingdanList = new List<string>();
         public static string newHeimingdanSteamID = "";
         public static Vector2 heimingdanScrollPosition;
-        public static Vector2 kickedScrollPosition;
 
-        ///////白名单设置
-        public static bool baimingdanEnabled = false;
-        public static List<string> baimingdanList = new List<string>();
-        public static string newBaimingdanSteamID = "";
-        public static Vector2 baimingdanScrollPosition;
-        public static List<WhitelistEntry> baimingdanEntries = new List<WhitelistEntry>();
+        ///////踢出列表
+        public static Vector2 kickedScrollPosition;
 
         ///////开放设置
         private static string[] guajidongzuoNames = { "跌落", "睡觉", "气球", "坐下", "挂件" };
@@ -639,15 +656,111 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu_AnXia("客机时禁止其他客机控制我", ref jinzhibeikong, false, JinZhiBeiKong, "开启后，其他客机无法控制你，连自己也不行。如需控制自己，请关闭此选项");
                 
                     break;
+                case "客机权限记忆":
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("客机权限记忆")), UI.SetLabelStyle_JuZhong());
+
+                    RefreshKeJiQuanXianJiYiList();
+
+                    GUILayout.Label($"当前已记忆 {kejiquanxianJiyiList.Count} 个 SteamID", UI.SetLabelStyle_JuZhong());
+                    GUILayout.Label("这里管理的是“按 SteamID 自动恢复客机权限”的名单。", UI.SetLabelStyle_JuZhong());
+
+                    GUILayout.Space(5);
+                    UI.CreatFenGeXian();
+                    GUILayout.Space(5);
+
+                    GUILayout.Label(UI.TranslateButtonText("添加SteamID"), UI.SetLabelStyle_JuZhong());
+                    UI.CreatWenBenKuang(null, ref newKeJiQuanXianJiYiSteamID, 100, 280, null);
+                    GUILayout.Space(3);
+                    UI.CreatAnNiu("添加并记忆", false, () =>
+                    {
+                        string steamId = NormalizeSteamId(newKeJiQuanXianJiYiSteamID);
+                        if (KeJiQuanXianJiYi.AddPlayer(steamId))
+                        {
+                            if (TryGetOnlinePlayerName(steamId, out var onlineName))
+                            {
+                                RememberPlayerName(steamId, onlineName);
+                            }
+
+                            RefreshKeJiQuanXianJiYiList();
+                            newKeJiQuanXianJiYiSteamID = string.Empty;
+
+                            bool applied = KeJiQuanXianJiYi.SetOnlinePlayerPermission(steamId, true);
+                            Chat.TiShi(applied ? $"已记忆 {GetPlayerDisplayLabel(steamId)}，并已对当前在线同 SteamID 玩家打开客机权限" : $"已记忆 {GetPlayerDisplayLabel(steamId)}");
+                        }
+                        else
+                        {
+                            Chat.TiShi(KeJiQuanXianJiYi.Contains(steamId) ? "该 SteamID 已在客机权限记忆列表中" : "添加失败：SteamID 无效或为空");
+                        }
+                    });
+                    GUILayout.Space(3);
+                    UI.CreatAnNiu("查看个人资料", false, () =>
+                    {
+                        KeJiQuanXianJiYi.OpenSteamProfile(newKeJiQuanXianJiYiSteamID);
+                    });
+
+                    GUILayout.Space(5);
+                    UI.CreatFenGeXian();
+                    GUILayout.Space(5);
+
+                    using (UI.ScrollView(ref kejiquanxianJiyiScrollPosition, GUILayout.Height(220)))
+                    {
+                        if (kejiquanxianJiyiList.Count == 0)
+                        {
+                            GUILayout.Label("当前没有已记忆的 SteamID", UI.SetLabelStyle_JuZhong());
+                        }
+                        else
+                        {
+                            foreach (var sid in kejiquanxianJiyiList.ToArray())
+                            {
+                                GUILayout.Label(GetPlayerDisplayLabel(sid), UI.SetLabelStyle_JuZhong());
+                                GUILayout.BeginHorizontal();
+                                UI.CreatAnNiu("查看", false, () => KeJiQuanXianJiYi.OpenSteamProfile(sid));
+                                GUILayout.Space(6);
+                                UI.CreatAnNiu("移除", false, () =>
+                                {
+                                    if (KeJiQuanXianJiYi.RemovePlayer(sid))
+                                    {
+                                        RefreshKeJiQuanXianJiYiList();
+                                        bool removedOnline = KeJiQuanXianJiYi.SetOnlinePlayerPermission(sid, false);
+                                        Chat.TiShi(removedOnline ? $"已移除 {GetPlayerDisplayLabel(sid)}，并已关闭当前在线同 SteamID 玩家客机权限" : $"已移除 {GetPlayerDisplayLabel(sid)}");
+                                    }
+                                });
+                                GUILayout.EndHorizontal();
+                                GUILayout.Space(4);
+                            }
+                        }
+                    }
+
+                    GUILayout.Space(8);
+                    UI.CreatFenGeXian();
+                    GUILayout.Space(8);
+
+                    UI.CreatAnNiu("清空全部记忆", false, () =>
+                    {
+                        string[] allIds = kejiquanxianJiyiList.ToArray();
+                        if (KeJiQuanXianJiYi.ClearAll())
+                        {
+                            for (int i = 0; i < allIds.Length; i++)
+                            {
+                                KeJiQuanXianJiYi.SetOnlinePlayerPermission(allIds[i], false);
+                            }
+
+                            RefreshKeJiQuanXianJiYiList();
+                            Chat.TiShi("已清空全部客机权限记忆");
+                        }
+                    });
+
+                    GUILayout.Label(KeJiQuanXianJiYi.GetSteamIDHelpText(), UI.SetLabelStyle_JuZhong());
+                    break;
                 case "黑名单设置":
-                    // 标题
                     GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("黑名单设置")), UI.SetLabelStyle_JuZhong());
 
-                    // 防御性初始化
-                    if (heimingdanList == null) heimingdanList = new List<string>();
+                    RefreshHeiMingDanList();
 
-                    // 启用/禁用
-                    UI.CreatAnNiu_AnXia("启用黑名单", ref heimingdanEnabled, false, () => {
+                    GUILayout.Label($"当前黑名单共有 {heimingdanList.Count} 个 SteamID", UI.SetLabelStyle_JuZhong());
+
+                    UI.CreatAnNiu_AnXia("启用黑名单", ref heimingdanEnabled, false, () =>
+                    {
                         HeiMingDan.SetEnabled(heimingdanEnabled);
                     });
 
@@ -655,19 +768,31 @@ namespace YxModDll.Mod
                     UI.CreatFenGeXian();
                     GUILayout.Space(5);
 
-                    // 添加条目（改为纵向排列，文字与按钮换行）
                     GUILayout.Label(UI.TranslateButtonText("添加SteamID"), UI.SetLabelStyle_JuZhong());
                     UI.CreatWenBenKuang(null, ref newHeimingdanSteamID, 100, 280, null);
                     GUILayout.Space(3);
-                    UI.CreatAnNiu("添加", false, () => {
-                        if (HeiMingDan.AddPlayer(newHeimingdanSteamID))
+                    UI.CreatAnNiu("添加", false, () =>
+                    {
+                        string steamId = NormalizeSteamId(newHeimingdanSteamID);
+                        if (HeiMingDan.AddPlayer(steamId))
                         {
-                            heimingdanList = new List<string>(HeiMingDan.SteamIDs);
+                            if (TryGetOnlinePlayerName(steamId, out var onlineName))
+                            {
+                                RememberPlayerName(steamId, onlineName);
+                            }
+
+                            RefreshHeiMingDanList();
                             newHeimingdanSteamID = string.Empty;
+                            Chat.TiShi($"已将 {GetPlayerDisplayLabel(steamId)} 加入黑名单");
+                        }
+                        else
+                        {
+                            Chat.TiShi("加入黑名单失败：SteamID 无效、为空或已存在");
                         }
                     });
                     GUILayout.Space(3);
-                    UI.CreatAnNiu("查看个人资料", false, () => {
+                    UI.CreatAnNiu("查看个人资料", false, () =>
+                    {
                         HeiMingDan.OpenSteamProfile(newHeimingdanSteamID);
                     });
 
@@ -675,73 +800,31 @@ namespace YxModDll.Mod
                     UI.CreatFenGeXian();
                     GUILayout.Space(5);
 
-                    // 列表（提高可视高度）
-                    using (UI.ScrollView(ref heimingdanScrollPosition, GUILayout.Height(160)))
+                    using (UI.ScrollView(ref heimingdanScrollPosition, GUILayout.Height(220)))
                     {
-                        foreach (var sid in heimingdanList.ToArray())
+                        if (heimingdanList.Count == 0)
                         {
-                            // 每条目分两行：先显示ID，再显示按钮（换行）
-                            GUILayout.Label(sid, UI.SetLabelStyle_JuZhong());
-                            GUILayout.BeginHorizontal();
-                            UI.CreatAnNiu("查看", false, () => HeiMingDan.OpenSteamProfile(sid));
-                            GUILayout.Space(6);
-                            UI.CreatAnNiu("移除", false, () => {
-                                if (HeiMingDan.RemovePlayer(sid))
-                                {
-                                    heimingdanList = new List<string>(HeiMingDan.SteamIDs);
-                                }
-                            });
-                            GUILayout.EndHorizontal();
-                            GUILayout.Space(4);
+                            GUILayout.Label("当前黑名单为空", UI.SetLabelStyle_JuZhong());
                         }
-                    }
-
-                    GUILayout.Space(5);
-                    UI.CreatFenGeXian();
-                    GUILayout.Space(5);
-
-                    GUILayout.Label(ColorfulSpeek.colorshows("踢出列表管理"), UI.SetLabelStyle_JuZhong());
-
-                    GUILayout.Space(5);
-                    UI.CreatFenGeXian();
-                    GUILayout.Space(5);
-
-                    // 列表
-                    using (UI.ScrollView(ref kickedScrollPosition, GUILayout.Height(160)))
-                    {
-                        foreach (var obj in NetGame.kickedUsers.ToArray())  // 直接遍历本体
+                        else
                         {
-                            string sid = obj.ToString();  // object → SteamID/ulong
-
-                            GUILayout.Label(sid, UI.SetLabelStyle_JuZhong());
-
-                            GUILayout.BeginHorizontal();
-
-                            // 查看资料
-                            UI.CreatAnNiu("查看", false, () =>
+                            foreach (var sid in heimingdanList.ToArray())
                             {
-                                HeiMingDan.OpenSteamProfile(sid);
-                            });
-
-                            GUILayout.Space(6);
-
-                            // 移除单个
-                            UI.CreatAnNiu("移除", false, () =>
-                            {
-                                // 按 ToString() 匹配删除
-                                for (int i = 0; i < NetGame.kickedUsers.Count; i++)
+                                GUILayout.Label(GetPlayerDisplayLabel(sid), UI.SetLabelStyle_JuZhong());
+                                GUILayout.BeginHorizontal();
+                                UI.CreatAnNiu("查看", false, () => HeiMingDan.OpenSteamProfile(sid));
+                                GUILayout.Space(6);
+                                UI.CreatAnNiu("移除", false, () =>
                                 {
-                                    if (NetGame.kickedUsers[i].ToString() == sid)
+                                    if (HeiMingDan.RemovePlayer(sid))
                                     {
-                                        NetGame.kickedUsers.RemoveAt(i);
-                                        break;
+                                        RefreshHeiMingDanList();
+                                        Chat.TiShi($"已将 {GetPlayerDisplayLabel(sid)} 移出黑名单");
                                     }
-                                }
-                            });
-
-                            GUILayout.EndHorizontal();
-
-                            GUILayout.Space(5);
+                                });
+                                GUILayout.EndHorizontal();
+                                GUILayout.Space(4);
+                            }
                         }
                     }
 
@@ -749,169 +832,58 @@ namespace YxModDll.Mod
                     UI.CreatFenGeXian();
                     GUILayout.Space(8);
 
-                    // 清空全部
+                    GUILayout.Label(HeiMingDan.GetSteamIDHelpText(), UI.SetLabelStyle_JuZhong());
+                    break;
+                case "踢出列表":
+                    GUILayout.Label(ColorfulSpeek.colorshows("踢出列表"), UI.SetLabelStyle_JuZhong());
+
+                    List<string> kickedSteamIds = GetKickedSteamIdList();
+
+                    GUILayout.Label($"当前踢出列表共有 {kickedSteamIds.Count} 个 SteamID", UI.SetLabelStyle_JuZhong());
+                    GUILayout.Label("这里管理的是房间的 kickedUsers 记录。", UI.SetLabelStyle_JuZhong());
+
+                    GUILayout.Space(5);
+                    UI.CreatFenGeXian();
+                    GUILayout.Space(5);
+
+                    using (UI.ScrollView(ref kickedScrollPosition, GUILayout.Height(260)))
+                    {
+                        if (kickedSteamIds.Count == 0)
+                        {
+                            GUILayout.Label("当前没有踢出记录", UI.SetLabelStyle_JuZhong());
+                        }
+                        else
+                        {
+                            foreach (var sid in kickedSteamIds)
+                            {
+                                GUILayout.Label(GetPlayerDisplayLabel(sid), UI.SetLabelStyle_JuZhong());
+                                GUILayout.BeginHorizontal();
+                                UI.CreatAnNiu("查看", false, () => HeiMingDan.OpenSteamProfile(sid));
+                                GUILayout.Space(6);
+                                UI.CreatAnNiu("移除", false, () =>
+                                {
+                                    if (RemoveKickedSteamId(sid))
+                                    {
+                                        Chat.TiShi($"已从踢出列表移除 {GetPlayerDisplayLabel(sid)}");
+                                    }
+                                });
+                                GUILayout.EndHorizontal();
+                                GUILayout.Space(4);
+                            }
+                        }
+                    }
+
+                    GUILayout.Space(8);
+                    UI.CreatFenGeXian();
+                    GUILayout.Space(8);
+
                     UI.CreatAnNiu("清空全部踢出记录", false, () =>
                     {
                         NetGame.kickedUsers.Clear();
+                        Chat.TiShi("已清空全部踢出记录");
                     });
 
-                    // 帮助（缩小字号且自动换行）
-                    GUILayout.Label(HeiMingDan.GetSteamIDHelpText(), UI.SetLabelStyle_JuZhong());
-                    break;
-                case "白名单设置":
-                    // 标题
-                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("白名单设置")), UI.SetLabelStyle_JuZhong());
-
-                    // 防御性初始化
-                    if (baimingdanEntries == null) baimingdanEntries = new List<WhitelistEntry>();
-
-                    GUILayout.Space(5);
-                    UI.CreatFenGeXian();
-                    GUILayout.Space(5);
-
-                    // 添加条目
-                    GUILayout.Label(UI.TranslateButtonText("添加SteamID"), UI.SetLabelStyle_JuZhong());
-                    UI.CreatWenBenKuang(null, ref newBaimingdanSteamID, 100, 280, null);
-                    GUILayout.Space(3);
-
-                    // 添加按钮行
-                    GUILayout.BeginHorizontal();
-                    UI.CreatAnNiu("添加", false, () => {
-                        if (!string.IsNullOrEmpty(newBaimingdanSteamID))
-                        {
-                            // 尝试从在线玩家获取名称
-                            string playerName = "Unknown";
-                            foreach (Human human in Human.all)
-                            {
-                                if (human != null && human.player != null && human.player.skinUserId == newBaimingdanSteamID)
-                                {
-                                    playerName = human.player.host?.name ?? "Unknown";
-                                    break;
-                                }
-                            }
-
-                            if (BaiMingDan.AddPlayer(newBaimingdanSteamID, playerName))
-                            {
-                                baimingdanEntries = new List<WhitelistEntry>(BaiMingDan.Entries);
-                                newBaimingdanSteamID = string.Empty;
-                            }
-                        }
-                    });
-                    GUILayout.Space(6);
-                    UI.CreatAnNiu("查看个人资料", false, () => {
-                        BaiMingDan.OpenSteamProfile(newBaimingdanSteamID);
-                    });
-                    GUILayout.EndHorizontal();
-
-                    GUILayout.Space(5);
-                    UI.CreatFenGeXian();
-                    GUILayout.Space(5);
-
-                    // 列表统计信息
-                    GUILayout.Label($"共 {baimingdanEntries.Count} 个白名单条目", UI.SetLabelStyle_JuZhong());
-                    GUILayout.Space(5);
-
-                    // 列表（提高可视高度）
-                    using (UI.ScrollView(ref baimingdanScrollPosition, GUILayout.Height(500)))
-                    {
-                        foreach (var entry in baimingdanEntries)
-                        {
-                            // 创建一个卡片式条目
-                            GUILayout.BeginVertical("box");
-
-                            // 第一行：玩家名称 + SteamID（简写）
-                            GUILayout.BeginHorizontal();
-
-                            // 玩家名称（带颜色）
-                            string nameColor = "#00FF00"; // 绿色
-                            GUILayout.Label($"<color={nameColor}>{entry.playerName}</color>", UI.SetLabelStyle_JuZhong());
-
-                            GUILayout.FlexibleSpace();
-
-                            // SteamID简写（显示后8位）
-                            string shortId = entry.steamId.Length > 8 ? "..." + entry.steamId.Substring(entry.steamId.Length - 8) : entry.steamId;
-                            GUILayout.Label(shortId, UI.SetLabelStyle_JuZhong(), GUILayout.Width(100));
-
-                            GUILayout.EndHorizontal();
-
-                            // 第二行：完整SteamID + 添加时间
-                            GUILayout.BeginHorizontal();
-
-                            // 完整SteamID（灰色小字）
-                            GUI.color = Color.gray;
-                            GUILayout.Label(entry.steamId, UI.SetLabelStyle_JuZhong(), GUILayout.Width(200));
-                            GUI.color = Color.white;
-
-                            GUILayout.FlexibleSpace();
-
-                            // 添加时间
-                            string timeStr = entry.addedTime.ToString("MM-dd HH:mm");
-                            GUI.color = Color.yellow;
-                            GUILayout.Label(timeStr, UI.SetLabelStyle_JuZhong(), GUILayout.Width(80));
-                            GUI.color = Color.white;
-
-                            GUILayout.EndHorizontal();
-
-                            // 第三行：操作按钮
-                            GUILayout.BeginHorizontal();
-
-                            // 复制SteamID按钮
-                            if (GUILayout.Button("复制ID", GUILayout.Width(60)))
-                            {
-                                GUIUtility.systemCopyBuffer = entry.steamId;
-                            }
-
-                            GUILayout.Space(4);
-
-                            // 查看资料按钮
-                            if (GUILayout.Button("资料", GUILayout.Width(40)))
-                            {
-                                BaiMingDan.OpenSteamProfile(entry.steamId);
-                            }
-
-                            GUILayout.FlexibleSpace();
-
-                            // 移除按钮（红色）
-                            GUI.color = Color.red;
-                            if (GUILayout.Button("移除", GUILayout.Width(50)))
-                            {
-                                if (BaiMingDan.RemovePlayer(entry.steamId))
-                                {
-                                    baimingdanEntries = new List<WhitelistEntry>(BaiMingDan.Entries);
-                                    break; // 退出循环避免修改错误
-                                }
-                            }
-                            GUI.color = Color.white;
-
-                            GUILayout.EndHorizontal();
-
-                            GUILayout.EndVertical();
-                            GUILayout.Space(5);
-                        }
-
-                        // 如果白名单为空，显示提示
-                        if (baimingdanEntries.Count == 0)
-                        {
-                            GUILayout.Label("白名单为空", UI.SetLabelStyle_JuZhong());
-                            GUILayout.Label("请在上方添加SteamID", UI.SetLabelStyle_JuZhong());
-                        }
-                    }
-
-                    GUILayout.Space(5);
-                    UI.CreatFenGeXian();
-                    GUILayout.Space(5);
-
-                    // 帮助信息
-                    GUILayout.Label(BaiMingDan.GetSteamIDHelpText(), UI.SetLabelStyle_JuZhong());
-                    GUILayout.Space(3);
-
-                    // 添加一个刷新按钮
-                    UI.CreatAnNiu("刷新列表", false, () => {
-                        baimingdanEntries = new List<WhitelistEntry>(BaiMingDan.Entries);
-                    });
-
-                    GUILayout.Space(5);
-                    UI.CreatFenGeXian();
+                    GUILayout.Label("提示：踢出列表是本局运行时记录，主要用于查看和手动移除 kickedUsers 中的 SteamID。", UI.SetLabelStyle_JuZhong());
                     break;
                 case "感染者模式":
                     GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("感染者模式")), UI.SetLabelStyle_JuZhong());
@@ -939,6 +911,260 @@ namespace YxModDll.Mod
 
             GUILayout.EndScrollView();
             GUILayout.EndArea();
+        }
+
+        public static void RefreshKeJiQuanXianJiYiList()
+        {
+            kejiquanxianJiyiList = KeJiQuanXianJiYi.SteamIDs
+                .Select(NormalizeSteamId)
+                .Where(x => !string.IsNullOrEmpty(x))
+                .OrderBy(x => x)
+                .ToList();
+        }
+
+        public static void RefreshHeiMingDanList()
+        {
+            heimingdanList = HeiMingDan.SteamIDs
+                .Select(NormalizeSteamId)
+                .Where(x => !string.IsNullOrEmpty(x))
+                .OrderBy(x => x)
+                .ToList();
+        }
+
+        private static List<string> GetKickedSteamIdList()
+        {
+            List<string> result = new List<string>();
+            if (NetGame.kickedUsers == null)
+            {
+                return result;
+            }
+
+            foreach (var obj in NetGame.kickedUsers)
+            {
+                string sid = NormalizeSteamId(obj == null ? string.Empty : obj.ToString());
+                if (!string.IsNullOrEmpty(sid))
+                {
+                    result.Add(sid);
+                }
+            }
+
+            return result;
+        }
+
+        private static bool RemoveKickedSteamId(string steamId)
+        {
+            steamId = NormalizeSteamId(steamId);
+            if (string.IsNullOrEmpty(steamId) || NetGame.kickedUsers == null)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < NetGame.kickedUsers.Count; i++)
+            {
+                if (NormalizeSteamId(NetGame.kickedUsers[i]?.ToString()) == steamId)
+                {
+                    NetGame.kickedUsers.RemoveAt(i);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void LoadPlayerNameCache()
+        {
+            playerNameCache.Clear();
+
+            try
+            {
+                string data = PlayerPrefs.GetString(PlayerNameCachePrefsKey, string.Empty);
+                if (string.IsNullOrEmpty(data))
+                {
+                    return;
+                }
+
+                PlayerNameCacheData cache = JsonUtility.FromJson<PlayerNameCacheData>(data);
+                if (cache == null || cache.items == null)
+                {
+                    return;
+                }
+
+                for (int i = 0; i < cache.items.Count; i++)
+                {
+                    PlayerNameCacheItem item = cache.items[i];
+                    if (item == null) continue;
+
+                    string steamId = NormalizeSteamId(item.steamId);
+                    string playerName = NormalizePlayerName(item.playerName);
+                    if (!string.IsNullOrEmpty(steamId) && !string.IsNullOrEmpty(playerName))
+                    {
+                        playerNameCache[steamId] = playerName;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[设置页] 读取玩家名缓存失败: {e.Message}");
+            }
+        }
+
+        private static void SavePlayerNameCache()
+        {
+            try
+            {
+                PlayerNameCacheData cache = new PlayerNameCacheData();
+                foreach (var pair in playerNameCache.OrderBy(x => x.Key))
+                {
+                    if (string.IsNullOrEmpty(pair.Key) || string.IsNullOrEmpty(pair.Value))
+                    {
+                        continue;
+                    }
+
+                    cache.items.Add(new PlayerNameCacheItem
+                    {
+                        steamId = pair.Key,
+                        playerName = pair.Value
+                    });
+                }
+
+                PlayerPrefs.SetString(PlayerNameCachePrefsKey, JsonUtility.ToJson(cache));
+                PlayerPrefs.Save();
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[设置页] 保存玩家名缓存失败: {e.Message}");
+            }
+        }
+
+        private static string NormalizeSteamId(string steamId)
+        {
+            return string.IsNullOrWhiteSpace(steamId) ? string.Empty : steamId.Trim();
+        }
+
+        private static string NormalizePlayerName(string playerName)
+        {
+            return string.IsNullOrWhiteSpace(playerName) ? string.Empty : playerName.Trim();
+        }
+
+        public static void RememberPlayerName(string steamId, string playerName)
+        {
+            steamId = NormalizeSteamId(steamId);
+            playerName = NormalizePlayerName(playerName);
+            if (string.IsNullOrEmpty(steamId) || string.IsNullOrEmpty(playerName))
+            {
+                return;
+            }
+
+            if (playerNameCache.TryGetValue(steamId, out string existingName) && existingName == playerName)
+            {
+                return;
+            }
+
+            playerNameCache[steamId] = playerName;
+            SavePlayerNameCache();
+        }
+
+        public static void RememberPlayerName(Human human)
+        {
+            if (human == null || human.player == null || human.player.host == null)
+            {
+                return;
+            }
+
+            RememberPlayerName(human.player.skinUserId, human.player.host.name);
+        }
+
+        private static bool TryGetOnlinePlayerName(string steamId, out string playerName)
+        {
+            playerName = string.Empty;
+            steamId = NormalizeSteamId(steamId);
+            if (string.IsNullOrEmpty(steamId))
+            {
+                return false;
+            }
+
+            for (int i = 0; i < Human.all.Count; i++)
+            {
+                Human onlineHuman = Human.all[i];
+                if (onlineHuman == null || onlineHuman.player == null || onlineHuman.player.host == null)
+                {
+                    continue;
+                }
+
+                if (NormalizeSteamId(onlineHuman.player.skinUserId) != steamId)
+                {
+                    continue;
+                }
+
+                playerName = NormalizePlayerName(onlineHuman.player.host.name);
+                if (string.IsNullOrEmpty(playerName))
+                {
+                    return false;
+                }
+
+                RememberPlayerName(steamId, playerName);
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool TryGetCachedPlayerName(string steamId, out string playerName)
+        {
+            steamId = NormalizeSteamId(steamId);
+            if (!string.IsNullOrEmpty(steamId) && playerNameCache.TryGetValue(steamId, out playerName))
+            {
+                playerName = NormalizePlayerName(playerName);
+                return !string.IsNullOrEmpty(playerName);
+            }
+
+            playerName = string.Empty;
+            return false;
+        }
+
+        private static bool TryGetSteamPersonaName(string steamId, out string playerName)
+        {
+            playerName = string.Empty;
+            steamId = NormalizeSteamId(steamId);
+            if (string.IsNullOrEmpty(steamId) || !ulong.TryParse(steamId, out ulong sid))
+            {
+                return false;
+            }
+
+            try
+            {
+                playerName = NormalizePlayerName(SteamFriends.GetFriendPersonaName(new CSteamID(sid)));
+                if (string.IsNullOrEmpty(playerName))
+                {
+                    return false;
+                }
+
+                RememberPlayerName(steamId, playerName);
+                return true;
+            }
+            catch
+            {
+                playerName = string.Empty;
+                return false;
+            }
+        }
+
+        public static string GetPlayerDisplayLabel(string steamId)
+        {
+            steamId = NormalizeSteamId(steamId);
+            if (string.IsNullOrEmpty(steamId))
+            {
+                return "未知玩家 + 未知SteamID";
+            }
+
+            if (TryGetOnlinePlayerName(steamId, out string playerName) ||
+                TryGetCachedPlayerName(steamId, out playerName) ||
+                TryGetSteamPersonaName(steamId, out playerName))
+            {
+                return $"{playerName} + {steamId}";
+            }
+
+            return $"未知玩家 + {steamId}";
         }
 
         public static void Shift_XianShiShuBiao()
@@ -1076,9 +1302,11 @@ namespace YxModDll.Mod
             guajishijian = PlayerPrefs.GetInt("guajishijian", 5);
             guajidongzuoID = PlayerPrefs.GetInt("guajidongzuoID", 1);
 
-            // 黑名单（从文件加载到UI状态）
+            // 客机权限记忆 / 黑名单 / 玩家名缓存（从文件加载到UI状态）
+            LoadPlayerNameCache();
+            RefreshKeJiQuanXianJiYiList();
             heimingdanEnabled = HeiMingDan.Enabled;
-            heimingdanList = new List<string>(HeiMingDan.SteamIDs);
+            RefreshHeiMingDanList();
 
             //游戏设置
             quchuqidonghuamian = PlayerPrefs.GetInt("quchuqidonghuamian", 1) > 0;

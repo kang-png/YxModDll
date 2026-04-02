@@ -172,7 +172,6 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="EntryPoint.cs" />
-    <Compile Include="Mod\BaiMingDan.cs" />
     <Compile Include="Mod\InfectMod.cs" />
     <Compile Include="Mod\HumanAnimator\DONGZUO_State.cs" />
     <Compile Include="Mod\HumanAnimator\PlayAnimator.cs" />
@@ -185,7 +184,7 @@
     <Compile Include="Mod\Skill.cs" />
     <Compile Include="Mod\SkillType.cs" />
     <Compile Include="Mod\UI_Bei.cs" />
-    <Compile Include="Mod\WhitelistJoinPatch.cs" />
+    <Compile Include="Mod\KeJiQuanXianJoinPatch.cs" />
     <Compile Include="Mod\YxModEffectRegistry.cs" />
     <Compile Include="Mod\DiTuSuoLueTu.cs" />
     <Compile Include="Mod\Features\AutomaticHand.cs" />
@@ -237,6 +236,7 @@
     <Compile Include="Mod\DingDian.cs" />
     <Compile Include="Mod\FPSCounter.cs" />
     <Compile Include="Mod\KeyDisplayUI.cs" />
+    <Compile Include="Mod\KeJiQuanXianJiYi.cs" />
     <Compile Include="Mod\MiniMap.cs" />
     <Compile Include="Mod\state.cs" />
     <Compile Include="Mod\UI.cs" />

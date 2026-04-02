@@ -460,8 +460,6 @@ namespace YxModDll.Mod.Features
             harmony = Harmony.CreateAndPatchAll(typeof(FeatureManager), "com.plcc.hff.humanmod");
             // 确保外部补丁类也被注册（如黑名单入房拦截）
             Harmony.CreateAndPatchAll(typeof(YxModDll.Mod.BlacklistJoinPatch), "com.plcc.hff.humanmod");
-            //白名单补丁
-            Harmony.CreateAndPatchAll(typeof(YxModDll.Mod.WhitelistJoinPatch), "com.plcc.hff.humanmod");
             //存档点开关注册
             Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_Checkpoint), "com.plcc.hff.humanmod");
             //物体列表补丁注册

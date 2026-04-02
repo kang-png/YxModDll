@@ -26,7 +26,7 @@ namespace YxModDll.Patches
                     Human componentInParent = other.GetComponentInParent<Human>();
                     if (UI_GongNeng.guoguantishi_KaiGuan && Game.instance.currentCheckpointNumber < __instance.number && componentInParent != null)
                     {
-                        Chat.TiShi($"玩家 {componentInParent.player.host.name} 已过第 {__instance.number + 1} 关，奖励一分。");
+                        Chat.TiShi($"玩家 {componentInParent.player.host.name} 已保存第 {__instance.number + 1} 关。");
                     }
                     Dependencies.Get<IGame>().EnterCheckpoint(__instance.number, __instance.subObjective);
                 }
