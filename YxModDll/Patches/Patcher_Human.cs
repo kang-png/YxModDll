@@ -177,12 +177,16 @@ namespace YxModDll.Patches
             instance.groundAngle = Mathf.Min(instance.groundAngle, instance.ragdoll.partLeftFoot.sensor.groundAngle);
             instance.groundAngle = Mathf.Min(instance.groundAngle, instance.ragdoll.partRightFoot.sensor.groundAngle);
             bool flag = instance.hasGrabbed;
-            //修改  三级跳
+            //修改  三级跳和滑翔
             //instance.onGround = groundDelay <= 0f && groundManager.onGround;
 
             if (instance.GetExt().sanjitiao && UI_GongNeng.yulexitong_KaiGuan)
             {
                 YxMod.SanJiTiao_Fun(instance);
+            }
+            else if (instance.GetExt().wuxiantiao && UI_GongNeng.yulexitong_KaiGuan)
+            {
+                YxMod.WuXianTiao_Fun(instance);
             }
             else
             {
@@ -346,6 +350,8 @@ namespace YxModDll.Patches
             YxMod.QiQiu_Fun(instance);
             YxMod.QiQiuXiFa_Fun(instance);
             YxMod.chaojitiao(instance);
+            YxMod.WuXianTiao_Fun(instance);
+            YxMod.ChaoJiShanXian_Fun(instance);
             YxMod.FeiTian_Fun(instance);
             YxMod.ShanXian_Fun(instance);
             YxMod.ChaoRen_Fun(instance);

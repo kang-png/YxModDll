@@ -2544,6 +2544,124 @@ namespace YxModDll.Mod
             float d = Math.Max(0f, rigidbody.velocity.magnitude - 2f);
             return 50f * (human.ragdoll.partBall.rigidbody.transform.position - rigidbody.transform.position).normalized * d;
         }
+
+        // ========== 无限跳功能 ==========
+        public static void WuXianTiao_Fun(Human human)//无限跳
+        {
+            if (human == null || !UI_GongNeng.yulexitong_KaiGuan)
+                return;
+
+            if (!human.GetExt().wuxiantiao)
+                return;
+
+            // 无限跳延迟（每次跳跃后需要等待的时间）
+            float wuxiantiaoJumpDelay = 0.5f; // 0.5秒后可以再次跳
+
+            // 允许跳跃的条件：跳跃键按下 且 跳跃冷却结束 且 正在无限跳状态
+            if (human.controls.jump && human.GetExt().accessor.jumpDelay <= 0f && human.GetExt().wuxiantiaoing)
+            {
+                // 欺骗游戏认为在地面上，允许跳跃
+                human.onGround = true;
+                if (human.GetExt().wuxiantiaoing)
+                {
+                    // 跳跃后设置延迟，让玩家需要等待一段时间才能再次跳
+                    human.GetExt().accessor.jumpDelay = wuxiantiaoJumpDelay;
+                }
+            }
+            else
+            {
+                // 恢复正常地面检测
+                human.onGround = (human.GetExt().accessor.groundDelay <= 0f && human.GetExt().accessor.groundManager.onGround);
+
+                // 如果不在地面上且 wuxiantiaoing 为 true，保持 wuxiantiaoing 状态（这样就可以连续跳）
+                if (!human.onGround)
+                {
+                    human.GetExt().wuxiantiaoing = true;
+                }
+            }
+
+            // 当检测到真正站在地面上时，重置无限跳状态
+            if (human.GetExt().accessor.groundManager.onGround)
+            {
+                human.GetExt().wuxiantiaoing = true;
+            }
+        }
+        // ========== 无限跳功能结束 ==========
+
+        // ========== 超级闪现功能 ==========
+        public static void ChaoJiShanXian_Fun(Human human)
+        {
+            if (human == null || !UI_GongNeng.yulexitong_KaiGuan)
+                return;
+
+            if (!human.GetExt().chaojishanxian)
+                return;
+
+            // 超级闪现参数
+            float shanxianDistance = 5f; // 每次闪现距离5米
+            float shanxianCooldown = 0.15f; // 闪现冷却时间（秒）
+
+            // 获取玩家的朝向（前进方向）
+            Vector3 forwardDir = human.transform.forward;
+            forwardDir.y = 0; // 保持水平方向
+
+            // 获取当前输入的前进方向
+            Vector3 inputDir = human.player.controls.walkDirection;
+            if (inputDir.sqrMagnitude > 0.01f)
+            {
+                // 如果有输入，使用输入方向
+                inputDir.y = 0;
+                inputDir = inputDir.normalized;
+            }
+            else
+            {
+                // 如果没有输入，使用角色朝向
+                inputDir = forwardDir.normalized;
+            }
+
+            // 更新冷却时间
+            if (human.GetExt().chaojishanxianDelay > 0f)
+            {
+                human.GetExt().chaojishanxianDelay -= Time.deltaTime;
+            }
+
+            // 检测是否应该闪现
+            bool shouldTeleport = human.controls.walkSpeed > 0f && human.GetExt().chaojishanxianDelay <= 0f;
+
+            // 按住鼠标（举手）时取消闪现
+            // 通过比较判断是否是本地玩家
+            bool isLocalPlayer = NetGame.instance.local != null && 
+                                 NetGame.instance.local.players != null && 
+                                 NetGame.instance.local.players.Count > 0 && 
+                                 human == NetGame.instance.local.players[0].human;
+
+            // 所有玩家都用 grab 状态检测，额外对本地玩家使用 Input.GetMouseButton
+            bool isHoldingMouse = human.controls.leftGrab || human.controls.rightGrab;
+            if (isLocalPlayer)
+            {
+                isHoldingMouse = isHoldingMouse || Input.GetMouseButton(0) || Input.GetMouseButton(1);
+            }
+
+            if (shouldTeleport && isHoldingMouse)
+            {
+                shouldTeleport = false; // 按住鼠标时取消闪现
+            }
+
+            if (shouldTeleport)
+            {
+                // 计算新位置
+                Vector3 newPosition = human.transform.position + inputDir * shanxianDistance;
+                newPosition.y = human.transform.position.y + 0.2f; // 落地高度增加0.2，避免卡脚
+
+                // 传送玩家
+                human.SetPosition(newPosition);
+
+                // 设置冷却时间
+                human.GetExt().chaojishanxianDelay = shanxianCooldown;
+            }
+        }
+        // ========== 超级闪现功能结束 ==========
+
         public static void ZhuanQuan_Fun(Human human)
         {
             if (human == null)

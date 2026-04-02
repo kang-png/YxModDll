@@ -58,6 +58,8 @@ namespace YxModDll.Mod
         public static bool allkongqipao;
         public static bool allbanshen;
         public static bool allchaojitiao;
+        public static bool allwuxiantiao;
+        public static bool allchaojishanxian;
 
         public static Human human;
         private static bool allshouhua;
@@ -121,6 +123,7 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu_AnXia("手滑", ref allshouhua, false, ShouHua);
                     UI.CreatAnNiu_AnXia("蹦迪", ref allbengdi, false, BengDi);
                     UI.CreatAnNiu_AnXia("三级跳", ref allsanjitiao, false, SanJiTiao);
+                    UI.CreatAnNiu_AnXia("无限跳", ref allwuxiantiao, false, WuXianTiao);
                     GUILayout.EndHorizontal();
 
                     GUILayout.BeginHorizontal();
@@ -354,6 +357,7 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu_AnXia("手滑", ref human.GetExt().shouhua, false, ShouHua);
                     UI.CreatAnNiu_AnXia("蹦迪", ref human.GetExt().bengdi, false, BengDi);
                     UI.CreatAnNiu_AnXia("三级跳", ref human.GetExt().sanjitiao, false, SanJiTiao);
+                    UI.CreatAnNiu_AnXia("无限跳", ref human.GetExt().wuxiantiao, false, WuXianTiao);
                     GUILayout.EndHorizontal();
 
                     GUILayout.BeginHorizontal();
@@ -405,6 +409,7 @@ namespace YxModDll.Mod
 
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu_AnXia("黑砖", ref human.GetExt().heizhuan, false, HeiZhuan);
+                    UI.CreatAnNiu_AnXia("超级闪现", ref human.GetExt().chaojishanxian, false, ChaoJiShanXian);
                     GUILayout.EndHorizontal();
                 }
 
@@ -1247,6 +1252,60 @@ namespace YxModDll.Mod
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("sanjitiao"), $"{humanID - 1}");
+            }
+        }
+        private static void WuXianTiao()//无限跳
+        {
+            if (NetGame.isServer || NetGame.isLocal)
+            {
+                if (!UI_GongNeng.yulexitong_KaiGuan)
+                {
+                    UI_GongNeng.yulexitong_KaiGuan = true;
+                    UI_GongNeng.YuLeXiTong();
+                }
+                if (humanID == 0)
+                {
+                    for (int i = 0; i < Human.all.Count; i++)
+                    {
+                        Human.all[i].GetExt().wuxiantiao = allwuxiantiao;
+                    }
+                    Chat.TiShi($"所有玩家 都 {(allwuxiantiao ? "学会了" : "忘记了")} 无限跳");
+                }
+                else
+                {
+                    Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().wuxiantiao ? "赋予" : "取消了")} {human.player.host.name} 无限跳能力");
+                }
+            }
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            {
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("wuxiantiao"), $"{humanID - 1}");
+            }
+        }
+        private static void ChaoJiShanXian()//超级闪现
+        {
+            if (NetGame.isServer || NetGame.isLocal)
+            {
+                if (!UI_GongNeng.yulexitong_KaiGuan)
+                {
+                    UI_GongNeng.yulexitong_KaiGuan = true;
+                    UI_GongNeng.YuLeXiTong();
+                }
+                if (humanID == 0)
+                {
+                    for (int i = 0; i < Human.all.Count; i++)
+                    {
+                        Human.all[i].GetExt().chaojishanxian = allchaojishanxian;
+                    }
+                    Chat.TiShi($"所有玩家 都 {(allchaojishanxian ? "学会了" : "忘记了")} 超级闪现");
+                }
+                else
+                {
+                    Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().chaojishanxian ? "赋予" : "取消了")} {human.player.host.name} 超级闪现能力");
+                }
+            }
+            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            {
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("chaojishanxian"), $"{humanID - 1}");
             }
         }
         private static void DianTun()//电臀

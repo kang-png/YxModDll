@@ -90,6 +90,19 @@ namespace YxModDll.Patches
         public int Jump_Times;
         public bool chaojitiao;//超级跳
 
+        // 滑翔相关（基于三级跳的无限跳）
+        public bool wuxiantiao;//无限跳开关
+        public bool wuxiantiaoing;//正在无限跳状态
+
+        // 超级闪现相关
+        public bool chaojishanxian;//超级闪现开关
+        public float chaojishanxianDelay;//超级闪现冷却时间
+
+
+
+
+
+
 
         public float groundDelay2;
         public float jumpDelay2;
