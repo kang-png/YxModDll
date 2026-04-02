@@ -1151,6 +1151,84 @@ namespace YxModDll.Mod
                 }
                 return;
             }
+            else if (nick == YxModMsgStr("wuxiantiao") && msg.Length != 0)
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+                if (!isDev && !UI_GongNeng.yulexitong_KaiGuan)
+                {
+                    TiShi(netHost, $"娱乐系统已关闭");
+                    return;
+                }
+                int result;
+                if (int.TryParse(msg, out result))
+                {
+                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
+                    {
+                        Chat.TiShi(netHost, $"房主不让你控制他");
+                        return;
+                    }
+                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
+                    {
+                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
+                        return;
+                    }
+                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
+                    {
+                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
+                        return;
+                    }
+                    Human.all[result].GetExt().wuxiantiao = !Human.all[result].GetExt().wuxiantiao;
+                    if (!Human.all[result].GetExt().wuxiantiao)
+                    {
+                        Human.all[result].GetExt().wuxiantiaoing = false;
+                    }
+                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().wuxiantiao ? "赋予" : "取消了")} {Human.all[result].player.host.name} 无限跳能力");
+                }
+                return;
+            }
+            else if (nick == YxModMsgStr("chaojishanxian") && msg.Length != 0)
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+                if (!isDev && !UI_GongNeng.yulexitong_KaiGuan)
+                {
+                    TiShi(netHost, $"娱乐系统已关闭");
+                    return;
+                }
+                int result;
+                if (int.TryParse(msg, out result))
+                {
+                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
+                    {
+                        Chat.TiShi(netHost, $"房主不让你控制他");
+                        return;
+                    }
+                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
+                    {
+                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
+                        return;
+                    }
+                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
+                    {
+                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
+                        return;
+                    }
+                    Human.all[result].GetExt().chaojishanxian = !Human.all[result].GetExt().chaojishanxian;
+                    if (!Human.all[result].GetExt().chaojishanxian)
+                    {
+                        Human.all[result].GetExt().chaojishanxianDelay = 0f;
+                    }
+                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().chaojishanxian ? "赋予" : "取消了")} {Human.all[result].player.host.name} 超级闪现能力");
+                }
+                return;
+            }
             else if (nick == YxModMsgStr("diantun") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -3111,6 +3189,52 @@ namespace YxModDll.Mod
                         //YxMod.SetHumanKaiGuan(human, NengLi.三级跳);
                         human.GetExt().sanjitiao = !human.GetExt().sanjitiao;
                         Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().sanjitiao ? "学会了" : "忘记了")} 三级跳");
+                        break;
+                    case "无限跳":
+                        if (!UI_GongNeng.liaotiankuangquanxian_KaiGuan)
+                        {
+                            TiShi(netHost, $"聊天框权限系统已关闭");
+                            break;
+                        }
+                        if (!human.GetExt().liaotiankuangquanxian)
+                        {
+                            TiShi(netHost, $"你没有聊天框权限");
+                            break;
+                        }
+                        if (!UI_GongNeng.yulexitong_KaiGuan)
+                        {
+                            TiShi(netHost, $"娱乐系统已关闭");
+                            break;
+                        }
+                        human.GetExt().wuxiantiao = !human.GetExt().wuxiantiao;
+                        if (!human.GetExt().wuxiantiao)
+                        {
+                            human.GetExt().wuxiantiaoing = false;
+                        }
+                        Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().wuxiantiao ? "学会了" : "忘记了")} 无限跳");
+                        break;
+                    case "超级闪现":
+                        if (!UI_GongNeng.liaotiankuangquanxian_KaiGuan)
+                        {
+                            TiShi(netHost, $"聊天框权限系统已关闭");
+                            break;
+                        }
+                        if (!human.GetExt().liaotiankuangquanxian)
+                        {
+                            TiShi(netHost, $"你没有聊天框权限");
+                            break;
+                        }
+                        if (!UI_GongNeng.yulexitong_KaiGuan)
+                        {
+                            TiShi(netHost, $"娱乐系统已关闭");
+                            break;
+                        }
+                        human.GetExt().chaojishanxian = !human.GetExt().chaojishanxian;
+                        if (!human.GetExt().chaojishanxian)
+                        {
+                            human.GetExt().chaojishanxianDelay = 0f;
+                        }
+                        Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().chaojishanxian ? "学会了" : "忘记了")} 超级闪现");
                         break;
                     case "电臀":
                         if (!UI_GongNeng.liaotiankuangquanxian_KaiGuan)
