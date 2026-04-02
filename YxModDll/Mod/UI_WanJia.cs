@@ -1276,7 +1276,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().wuxiantiao ? "赋予" : "取消了")} {human.player.host.name} 无限跳能力");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("wuxiantiao"), $"{humanID - 1}");
             }
@@ -1303,7 +1303,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().chaojishanxian ? "赋予" : "取消了")} {human.player.host.name} 超级闪现能力");
                 }
             }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.IsBaiMingDan || (YxMod.ChaoJiGuanLiYuan && KeJiZiJi()))
+            else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("chaojishanxian"), $"{humanID - 1}");
             }
