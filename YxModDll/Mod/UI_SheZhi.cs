@@ -186,6 +186,7 @@ namespace YxModDll.Mod
         public static bool skinUseRGB24Format;
         public static bool SkipTextureCompression;
         public static bool DelaySkinApply;
+        public static int skinMaxTextureSize;
         public static bool splitScreenEnabled;
 
         public static float playerCamDistance = 300f;
@@ -600,7 +601,14 @@ namespace YxModDll.Mod
                         //UI.CreatAnNiu_AnXia("按照“YxMod - 好友 - 公开 - 私密”排序", ref danyepaixu, false);
                     }
                     UI.CreatAnNiu_AnXia("降低贴图分辨率", ref skinCheckEnabled, false, SaveSkinCheckSetting,
-                        "将 2048×2048 的皮肤压缩为 1024×1024，减少约 75% 的内存占用，有助于降低内存溢出风险");
+                        $"将过大的贴图缩放到设置的尺寸上限（当前 {GetSkinMaxTextureSize()}），可明显降低内存占用并减少 32 位游戏的溢出风险");
+                    if (skinCheckEnabled)
+                    {
+                        UI.CreatAnNiu($"贴图尺寸上限: {GetSkinMaxTextureSize()}（点击切换 512 / 1024）", false, ToggleSkinMaxTextureSize,
+                            "切换贴图缩放的尺寸上限。512 更省内存，1024 画质更高。地图预览磁盘缓存也会按这个尺寸分别保存");
+                        UI.CreatAnNiu("清理地图预览缩略图缓存", false, ClearWorkshopThumbnailCache,
+                            "删除本地保存的地图预览缩略图缓存文件。切换尺寸后想立刻重建缓存时可手动清理");
+                    }
 
                     UI.CreatAnNiu_AnXia("修改贴图格式", ref skinUseRGB24Format, false, () =>
                     {
@@ -890,17 +898,25 @@ namespace YxModDll.Mod
 
                     GUILayout.BeginVertical();
 
-                    GUILayout.Label($"当前状态: {(YxMod.infectMod.state == InfectState.None ? "关闭" : "开启")}", GUILayout.Width(120));
+                    var infect = YxMod.EnsureInfectMod();
+                    GUILayout.Label($"当前状态: {(infect != null && infect.state != InfectState.None ? "开启" : "关闭")}", GUILayout.Width(120));
 
-                    if (GUILayout.Button(YxMod.infectMod.state == InfectState.None ? "开启" : "关闭", GUILayout.Width(80)))
+                    if (GUILayout.Button(infect != null && infect.state != InfectState.None ? "关闭" : "开启", GUILayout.Width(80)))
                     {
-                        if (YxMod.infectMod.state == InfectState.None)
+                        infect = YxMod.EnsureInfectMod();
+                        if (infect == null)
                         {
-                            YxMod.infectMod.PreStartInfect();
+                            GUILayout.EndVertical();
+                            break;
+                        }
+
+                        if (infect.state == InfectState.None)
+                        {
+                            infect.PreStartInfect();
                         }
                         else
                         {
-                            YxMod.infectMod.StopInfect();
+                            infect.StopInfect();
                         }
                     }
 
@@ -1320,6 +1336,7 @@ namespace YxModDll.Mod
             skinUseRGB24Format = PlayerPrefs.GetInt("skinUseRGB24Format", 1) > 0;
             SkipTextureCompression = PlayerPrefs.GetInt("SkipTextureCompression", 1) > 0;
             DelaySkinApply = PlayerPrefs.GetInt("DelaySkinApply", 1) > 0;
+            skinMaxTextureSize = NormalizeSkinMaxTextureSize(PlayerPrefs.GetInt("skinMaxTextureSize", 1024));
             splitScreenEnabled = PlayerPrefs.GetInt("splitScreenEnabled", 1) > 0;
             freeRoamCamDistance = PlayerPrefs.GetFloat("freeRoamCamDistance", 300f);
 
@@ -1432,6 +1449,30 @@ namespace YxModDll.Mod
         public static void SaveSkinCheckSetting()
         {
             PlayerPrefs.SetInt("skinCheckEnabled", skinCheckEnabled ? 1 : 0);
+        }
+
+        public static int NormalizeSkinMaxTextureSize(int value)
+        {
+            return value >= 1024 ? 1024 : 512;
+        }
+
+        public static int GetSkinMaxTextureSize()
+        {
+            skinMaxTextureSize = NormalizeSkinMaxTextureSize(PlayerPrefs.GetInt("skinMaxTextureSize", skinMaxTextureSize > 0 ? skinMaxTextureSize : 512));
+            return skinMaxTextureSize;
+        }
+
+        public static void ToggleSkinMaxTextureSize()
+        {
+            skinMaxTextureSize = GetSkinMaxTextureSize() >= 1024 ? 512 : 1024;
+            PlayerPrefs.SetInt("skinMaxTextureSize", skinMaxTextureSize);
+            PlayerPrefs.Save();
+        }
+
+        public static void ClearWorkshopThumbnailCache()
+        {
+            FeatureManager.ClearWorkshopThumbnailDiskCache();
+            Chat.TiShi(NetGame.instance.local, "地图预览缩略图缓存已清理");
         }
 
         public static void Skip_Start()

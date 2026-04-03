@@ -59,6 +59,7 @@ namespace YxModDll.Mod
         }
 
         private static List<MovableObjectInfo> movableObjects = new List<MovableObjectInfo>();
+        private static readonly List<MovableObjectInfo> staleObjects = new List<MovableObjectInfo>();
 
         private static Level currentLevel;
 
@@ -150,6 +151,41 @@ namespace YxModDll.Mod
             return false;
         }
 
+        private static void DestroyThumbnail(Texture2D thumbnail)
+        {
+            if (thumbnail != null)
+            {
+                UnityEngine.Object.Destroy(thumbnail);
+            }
+        }
+
+        private static void ClearMovableObjects(bool destroyThumbnails)
+        {
+            if (destroyThumbnails)
+            {
+                for (int i = 0; i < movableObjects.Count; i++)
+                {
+                    DestroyThumbnail(movableObjects[i].thumbnail);
+                    movableObjects[i].thumbnail = null;
+                }
+            }
+
+            movableObjects.Clear();
+        }
+
+        private static MovableObjectInfo FindMovableObject(Rigidbody rb)
+        {
+            for (int i = 0; i < movableObjects.Count; i++)
+            {
+                if (movableObjects[i].rb == rb)
+                {
+                    return movableObjects[i];
+                }
+            }
+
+            return null;
+        }
+
         public static void RefreshMovableObjects()
         {
             Level level = GetCurrentLevel();
@@ -161,7 +197,7 @@ namespace YxModDll.Mod
 
             if (!isInitialized)
             {
-                movableObjects.Clear();
+                ClearMovableObjects(true);
             }
 
             Vector3 playerPos = GetPlayerPosition();
@@ -183,7 +219,7 @@ namespace YxModDll.Mod
                 NetBody netBody = rb.gameObject.GetComponent<NetBody>();
                 NetIdentity netIdentity = rb.gameObject.GetComponent<NetIdentity>();
 
-                var existingObj = movableObjects.FirstOrDefault(o => o.rb == rb);
+                var existingObj = FindMovableObject(rb);
 
                 if (existingObj != null)
                 {
@@ -217,7 +253,22 @@ namespace YxModDll.Mod
                 }
             }
 
-            movableObjects.RemoveAll(obj => obj.rb == null || obj.rb.gameObject == null);
+            staleObjects.Clear();
+            for (int i = 0; i < movableObjects.Count; i++)
+            {
+                var obj = movableObjects[i];
+                if (obj.rb == null || obj.rb.gameObject == null)
+                {
+                    DestroyThumbnail(obj.thumbnail);
+                    obj.thumbnail = null;
+                    staleObjects.Add(obj);
+                }
+            }
+            for (int i = 0; i < staleObjects.Count; i++)
+            {
+                movableObjects.Remove(staleObjects[i]);
+            }
+            staleObjects.Clear();
 
             SortObjectsByDistance();
 
@@ -230,7 +281,7 @@ namespace YxModDll.Mod
 
         private static void SortObjectsByDistance()
         {
-            movableObjects = movableObjects.OrderBy(obj => obj.distanceToPlayer).ToList();
+            movableObjects.Sort((a, b) => a.distanceToPlayer.CompareTo(b.distanceToPlayer));
         }
 
         private static void InitializeThumbnailCamera()
@@ -264,6 +315,7 @@ namespace YxModDll.Mod
             {
                 if (obj.rb != null && obj.rb.gameObject != null)
                 {
+                    DestroyThumbnail(obj.thumbnail);
                     obj.thumbnail = GenerateThumbnail(obj.rb.gameObject);
                 }
             }
@@ -273,6 +325,9 @@ namespace YxModDll.Mod
 
         private static Texture2D GenerateThumbnail(GameObject obj)
         {
+            RenderTexture rt = null;
+            RenderTexture previousActive = RenderTexture.active;
+
             try
             {
                 if (obj == null) return null;
@@ -293,7 +348,7 @@ namespace YxModDll.Mod
                 thumbnailCamera.transform.position = cameraPos;
                 thumbnailCamera.transform.LookAt(bounds.center);
 
-                RenderTexture rt = new RenderTexture(THUMBNAIL_SIZE, THUMBNAIL_SIZE, 24);
+                rt = RenderTexture.GetTemporary(THUMBNAIL_SIZE, THUMBNAIL_SIZE, 24, RenderTextureFormat.ARGB32);
                 thumbnailCamera.targetTexture = rt;
 
                 thumbnailCamera.Render();
@@ -301,11 +356,7 @@ namespace YxModDll.Mod
                 Texture2D thumbnail = new Texture2D(THUMBNAIL_SIZE, THUMBNAIL_SIZE, TextureFormat.RGB24, false);
                 RenderTexture.active = rt;
                 thumbnail.ReadPixels(new Rect(0, 0, THUMBNAIL_SIZE, THUMBNAIL_SIZE), 0, 0);
-                thumbnail.Apply();
-
-                thumbnailCamera.targetTexture = null;
-                RenderTexture.active = null;
-                UnityEngine.Object.DestroyImmediate(rt);
+                thumbnail.Apply(false, true);
 
                 return thumbnail;
             }
@@ -313,6 +364,15 @@ namespace YxModDll.Mod
             {
                 Debug.LogError($"生成缩略图失败: {e.Message}");
                 return null;
+            }
+            finally
+            {
+                thumbnailCamera.targetTexture = null;
+                RenderTexture.active = previousActive;
+                if (rt != null)
+                {
+                    RenderTexture.ReleaseTemporary(rt);
+                }
             }
         }
 
@@ -326,6 +386,8 @@ namespace YxModDll.Mod
 
                 if (obj.rb == null || obj.rb.gameObject == null)
                 {
+                    DestroyThumbnail(obj.thumbnail);
+                    obj.thumbnail = null;
                     movableObjects.RemoveAt(i);
                     continue;
                 }
@@ -455,6 +517,8 @@ namespace YxModDll.Mod
                 Debug.Log($"已从Level.chains中移除物体，当前chains数量: {level.chains.Count}");
             }
 
+            DestroyThumbnail(obj.thumbnail);
+            obj.thumbnail = null;
             movableObjects.Remove(obj);
 
             UnityEngine.Object.Destroy(obj.rb.gameObject);
@@ -676,6 +740,7 @@ namespace YxModDll.Mod
 
                     if (GUILayout.Button("生成缩略图"))
                     {
+                        DestroyThumbnail(obj.thumbnail);
                         obj.thumbnail = GenerateThumbnail(obj.rb.gameObject);
                     }
 

@@ -40,6 +40,9 @@ namespace YxModDll.Mod
     {
         public static Dictionary<Human, HumanAttribute> humans = new Dictionary<Human, HumanAttribute>();
         public static InfectMod infectMod;
+        private const float HumanCleanupInterval = 10f;
+        private static float lastHumanCleanupTime;
+        private static readonly List<Human> staleHumans = new List<Human>();
 
         public static bool YxModServer = false;
         public static bool KeJiQuanXian = false;
@@ -229,7 +232,6 @@ namespace YxModDll.Mod
 
             gameObject.AddComponent<Patcher_LegMuscles>();
 
-            infectMod = gameObject.AddComponent<InfectMod>();
 
             // 启动协程下载并解压
             //StartCoroutine(JianChaGengXin());
@@ -257,6 +259,45 @@ namespace YxModDll.Mod
         //        }
         //    }
         //}
+        public static InfectMod EnsureInfectMod()
+        {
+            if (infectMod == null)
+            {
+                infectMod = UnityEngine.Object.FindObjectOfType<InfectMod>();
+                if (infectMod == null && NetGame.instance != null)
+                {
+                    infectMod = NetGame.instance.gameObject.AddComponent<InfectMod>();
+                }
+            }
+
+            return infectMod;
+        }
+
+        private static void CleanupHumanCache()
+        {
+            if (Time.unscaledTime - lastHumanCleanupTime < HumanCleanupInterval)
+            {
+                return;
+            }
+
+            lastHumanCleanupTime = Time.unscaledTime;
+            staleHumans.Clear();
+
+            foreach (KeyValuePair<Human, HumanAttribute> pair in humans)
+            {
+                if (pair.Key == null || !Human.all.Contains(pair.Key))
+                {
+                    staleHumans.Add(pair.Key);
+                }
+            }
+
+            for (int i = 0; i < staleHumans.Count; i++)
+            {
+                humans.Remove(staleHumans[i]);
+            }
+
+            staleHumans.Clear();
+        }
         public void Update()
         {
             //if (!YanZheng_OK)//验证失败
@@ -306,6 +347,7 @@ namespace YxModDll.Mod
             //    return;
             //}
 
+            CleanupHumanCache();
 
             //if (!One)
             //{

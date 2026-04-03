@@ -36,6 +36,7 @@ namespace YxModDll.Mod.HumanAnimator
             {
                 _state = value;
 
+                PlayAnimator.EnsureStateLoaded(state);
                 if (PlayAnimator.cache.TryGetValue(state, out var frames) && frames.Count > 0)
                 {
 

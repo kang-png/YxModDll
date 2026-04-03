@@ -13,6 +13,8 @@ namespace YxModDll.Mod.HumanAnimator
     {
         private static string path = Path.Combine(Path.GetDirectoryName(Application.dataPath), "Animator");
         public static Dictionary<DONGZUO_State, List<BoneFrameData[]>> cache = new();
+        private static readonly HashSet<DONGZUO_State> loadingStates = new HashSet<DONGZUO_State>();
+        public static PlayAnimator instance;
 
         // 骨骼名称映射
         private static readonly Dictionary<string, BoneId> BoneNameToId = new(StringComparer.OrdinalIgnoreCase)
@@ -39,6 +41,11 @@ namespace YxModDll.Mod.HumanAnimator
             { "RightFoot", BoneId.RightFoot },
         };
 
+        private void Awake()
+        {
+            instance = this;
+        }
+
         // 从二进制文件加载动作
         public bool LoadFromBinary(DONGZUO_State state)
         {
@@ -49,7 +56,7 @@ namespace YxModDll.Mod.HumanAnimator
             var frames = new List<BoneFrameData[]>();
             using (BinaryReader reader = new(File.Open(dhpath, FileMode.Open)))
             {
-                Dictionary<int, BoneFrameData[]> frameDict = new();
+                SortedDictionary<int, BoneFrameData[]> frameDict = new();
 
                 while (reader.BaseStream.Position < reader.BaseStream.Length)
                 {
@@ -85,11 +92,8 @@ namespace YxModDll.Mod.HumanAnimator
                     catch { break; }
                 }
 
-                // 按帧顺序存到 List
                 foreach (var kv in frameDict)
                     frames.Add(kv.Value);
-
-                frames.Sort((a, b) => Array.IndexOf(frames.ToArray(), a) - Array.IndexOf(frames.ToArray(), b));
             }
 
             cache[state] = frames;
@@ -98,55 +102,82 @@ namespace YxModDll.Mod.HumanAnimator
 
         private void Start()
         {
-            // 缓存所有动作
-            foreach (DONGZUO_State stateEnum in Enum.GetValues(typeof(DONGZUO_State)))
-            {
-                if (!cache.ContainsKey(stateEnum))
-                {
-                    StartCoroutine(PreloadState(stateEnum));
-                }
-            }
+            // 改为按需加载，避免启动时一次性把全部动作读入内存。
         }
-        // 预缓存每个动作
-        private IEnumerator PreloadState(DONGZUO_State stateEnum)
+        public static bool EnsureStateLoaded(DONGZUO_State stateEnum)
         {
+            if (cache.TryGetValue(stateEnum, out var frames) && frames != null && frames.Count > 0)
+            {
+                return true;
+            }
+
+            if (instance == null)
+            {
+                return false;
+            }
+
             string dzpath = GetPath(stateEnum);
             if (File.Exists(dzpath))
             {
-                LoadFromBinary(stateEnum);
+                return instance.LoadFromBinary(stateEnum);
             }
-            else
+
+            if (!loadingStates.Contains(stateEnum))
             {
-                string filename = stateEnum.ToString().ToLower();
-                if (_fileDownloadUrls.TryGetValue(filename, out string[] urls))
+                loadingStates.Add(stateEnum);
+                instance.StartCoroutine(instance.PreloadState(stateEnum));
+            }
+
+            return cache.TryGetValue(stateEnum, out frames) && frames != null && frames.Count > 0;
+        }
+
+        // 预缓存每个动作
+        private IEnumerator PreloadState(DONGZUO_State stateEnum)
+        {
+            try
+            {
+                string dzpath = GetPath(stateEnum);
+                if (File.Exists(dzpath))
                 {
-                    Debug.Log($"📥 动画 {filename} 不存在，开始下载...");
-
-                    bool success = false;
-                    foreach (var url in urls)
-                    {
-                        yield return DownloadFile(url, dzpath);
-                        if (File.Exists(dzpath))
-                        {
-                            success = true;
-                            break;
-                        }
-                    }
-
-                    if (success)
-                    {
-                        LoadFromBinary(stateEnum);
-                        Debug.Log($"✅ {filename} 下载并缓存完成");
-                    }
-                    else
-                    {
-                        Debug.LogWarning($"⚠ 下载 {filename} 失败，尝试了所有 URL");
-                    }
+                    LoadFromBinary(stateEnum);
                 }
                 else
                 {
-                    Debug.LogWarning($"⚠ 没有 {filename} 的下载地址");
+                    string filename = stateEnum.ToString().ToLower();
+                    if (_fileDownloadUrls.TryGetValue(filename, out string[] urls))
+                    {
+                        Debug.Log($"📥 动画 {filename} 不存在，开始下载...");
+
+                        bool success = false;
+                        foreach (var url in urls)
+                        {
+                            yield return DownloadFile(url, dzpath);
+                            if (File.Exists(dzpath))
+                            {
+                                success = true;
+                                break;
+                            }
+                        }
+
+                        if (success)
+                        {
+                            LoadFromBinary(stateEnum);
+                            Debug.Log($"✅ {filename} 下载并缓存完成");
+                        }
+                        else
+                        {
+                            Debug.LogWarning($"⚠ 下载 {filename} 失败，尝试了所有 URL");
+                        }
+                    }
+                    else
+                    {
+                        Debug.LogWarning($"⚠ 没有 {filename} 的下载地址");
+                    }
                 }
+            }
+            finally
+            {
+                loadingStates.Remove(stateEnum);
             }
         }
 

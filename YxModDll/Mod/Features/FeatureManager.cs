@@ -377,6 +377,9 @@ namespace YxModDll.Mod.Features
 
         public static FeatureManager instance;
 
+        private const float HumanCleanupInterval = 10f;
+        private static float lastHumanCleanupTime;
+        private static readonly List<Human> staleHumans = new List<Human>();
         public static Harmony harmony;
 
         public static int receiveCount;
@@ -428,6 +431,51 @@ namespace YxModDll.Mod.Features
             loadingZoneVisuals = new List<GameObject>();
             deathZoneVisuals = new List<GameObject>();
             airWallVisuals = new List<GameObject>();
+            //stackTrace = new StackTrace();
+            //pc = new PerformanceCounter("Process", "Working Set - Private", Process.GetCurrentProcess().ProcessName);
+            HarmonyFileLog.Enabled = false;
+            harmony = Harmony.CreateAndPatchAll(typeof(FeatureManager), "com.plcc.hff.humanmod");
+            // 确保外部补丁类也被注册（如黑名单入房拦截）
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Mod.BlacklistJoinPatch), "com.plcc.hff.humanmod");
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Mod.KeJiQuanXianJoinPatch), "com.plcc.hff.humanmod");
+            //存档点开关注册
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_Checkpoint), "com.plcc.hff.humanmod");
+            //物体列表补丁注册
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_Level), "com.plcc.hff.humanmod");
+        }
+
+        private static void CleanupHumanCache()
+        {
+            if (Time.unscaledTime - lastHumanCleanupTime < HumanCleanupInterval)
+            {
+                return;
+            }
+
+            lastHumanCleanupTime = Time.unscaledTime;
+            staleHumans.Clear();
+
+            foreach (KeyValuePair<Human, HumanAttribute> pair in humans)
+            {
+                if (pair.Key == null || !Human.all.Contains(pair.Key))
+                {
+                    staleHumans.Add(pair.Key);
+                }
+            }
+
+            for (int i = 0; i < staleHumans.Count; i++)
+            {
+                humans.Remove(staleHumans[i]);
+            }
+
+            staleHumans.Clear();
+        }
+
+        private static void EnsureVisualResources()
+        {
+            if (cubePrimitive != null && cylinderPrimitive != null && spherePrimitive != null && markPrefab != null && fakeMaterial != null && translucentMaterial != null && glMaterial != null)
+            {
+                return;
+            }
             cubePrimitive = GameObject.CreatePrimitive(PrimitiveType.Cube);
             cylinderPrimitive = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             spherePrimitive = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -454,16 +502,6 @@ namespace YxModDll.Mod.Features
             translucentMaterial = new Material(cubePrimitive.GetComponent<Renderer>().material);
             translucentMaterial.SetColor("_Color", new Color(0f, 0f, 1f, 0.33f));
             glMaterial = new Material(Shader.Find("Particles/Alpha Blended"));
-            //stackTrace = new StackTrace();
-            //pc = new PerformanceCounter("Process", "Working Set - Private", Process.GetCurrentProcess().ProcessName);
-            HarmonyFileLog.Enabled = false;
-            harmony = Harmony.CreateAndPatchAll(typeof(FeatureManager), "com.plcc.hff.humanmod");
-            // 确保外部补丁类也被注册（如黑名单入房拦截）
-            Harmony.CreateAndPatchAll(typeof(YxModDll.Mod.BlacklistJoinPatch), "com.plcc.hff.humanmod");
-            //存档点开关注册
-            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_Checkpoint), "com.plcc.hff.humanmod");
-            //物体列表补丁注册
-            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_Level), "com.plcc.hff.humanmod");
         }
 
         public void Update()
@@ -472,6 +510,8 @@ namespace YxModDll.Mod.Features
             {
                 return;
             }
+
+            CleanupHumanCache();
             if (MenuSystem.keyboardState == KeyboardState.None && enableHotkeys)
             {
                 if (Input.GetKeyDown(KeyCode.H) && Human.Localplayer.hasGrabbed)
@@ -1205,6 +1245,7 @@ namespace YxModDll.Mod.Features
 
         public IEnumerator RenderAirWallsCoroutine()
         {
+            EnsureVisualResources();
             int counter = 0;
             Type[] components = new Type[8]
             {
@@ -1299,6 +1340,7 @@ namespace YxModDll.Mod.Features
 
         public void RenderFakeObjects()
         {
+            EnsureVisualResources();
             foreach (Renderer item in fakeObjects.Keys.ToList())
             {
                 if (!item)
@@ -1345,6 +1387,7 @@ namespace YxModDll.Mod.Features
 
         public GameObject GenerateHitboxVisual(Collider collider, Color color)
         {
+            EnsureVisualResources();
             GameObject gameObject = null;
             if ((bool)collider)
             {
@@ -2490,13 +2533,98 @@ namespace YxModDll.Mod.Features
             Physics.gravity = Vector3.down * 9.81f * result;
             return false;
         }
+        private static readonly HashSet<int> temporaryBakeTextureIds = new HashSet<int>();
+        private static readonly object temporaryBakeTextureLock = new object();
+        private static readonly string workshopThumbnailCacheDirectory = Path.Combine(Application.persistentDataPath, "YxModCache", "WorkshopThumbnailCache");
         private static IEnumerator DelayedApplyPreset(NetPlayer player, RagdollPresetMetadata preset)
         {
             yield return new WaitForSeconds(1f); // 1 秒延迟避免峰值
             player.ApplyPreset(preset, bake: true);
         }
 
+        private static int GetConfiguredTextureMaxSize()
+        {
+            return UI_SheZhi.GetSkinMaxTextureSize();
+        }
 
+        private static bool TryGetWorkshopThumbnailCachePath(string name, out string cachePath)
+        {
+            cachePath = null;
+            if (string.IsNullOrEmpty(name))
+                return false;
+
+            string normalized = name.Replace('\\', '/');
+            if (!normalized.StartsWith("ws:", StringComparison.OrdinalIgnoreCase) ||
+                !normalized.EndsWith("/thumbnail.png", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            string relativeName = normalized.Substring(3);
+            string safeName = relativeName.Replace('/', '_').Replace(':', '_');
+            int targetSize = GetConfiguredTextureMaxSize();
+            cachePath = Path.Combine(workshopThumbnailCacheDirectory, $"{safeName}_{targetSize}.png");
+            return true;
+        }
+
+        private static bool TryLoadWorkshopThumbnailFromDiskCache(string name, out Texture2D texture)
+        {
+            texture = null;
+            if (!TryGetWorkshopThumbnailCachePath(name, out string cachePath) || !File.Exists(cachePath))
+                return false;
+
+            try
+            {
+                byte[] cachedBytes = File.ReadAllBytes(cachePath);
+                Texture2D cachedTexture = new Texture2D(2, 2, TextureFormat.RGB24, false);
+                if (!cachedTexture.LoadImage(cachedBytes))
+                {
+                    UnityEngine.Object.Destroy(cachedTexture);
+                    return false;
+                }
+
+                cachedTexture.name = name;
+                cachedTexture.Apply(false, true);
+                texture = cachedTexture;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning($"[TextureFromBytes缓存读取失败] {name} => {ex.Message}");
+                return false;
+            }
+        }
+
+        private static void TrySaveWorkshopThumbnailToDiskCache(string name, Texture2D texture)
+        {
+            if (texture == null || !TryGetWorkshopThumbnailCachePath(name, out string cachePath))
+                return;
+
+            try
+            {
+                Directory.CreateDirectory(workshopThumbnailCacheDirectory);
+                File.WriteAllBytes(cachePath, texture.EncodeToPNG());
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning($"[TextureFromBytes缓存写入失败] {name} => {ex.Message}");
+            }
+        }
+
+        public static void ClearWorkshopThumbnailDiskCache()
+        {
+            try
+            {
+                if (Directory.Exists(workshopThumbnailCacheDirectory))
+                {
+                    Directory.Delete(workshopThumbnailCacheDirectory, true);
+                }
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning($"[缩略图缓存清理失败] {ex.Message}");
+            }
+        }
         [HarmonyPatch(typeof(RagdollTexture), "BakeTexture")]
         [HarmonyPrefix]
         public static bool Prefix_BakeTexture(RagdollTexture __instance, ref RenderTexture rt, bool compress)
@@ -2505,14 +2633,25 @@ namespace YxModDll.Mod.Features
             if (!UI_SheZhi.skinCheckEnabled || rt == null)
                 return true;
 
-            if (rt.width <= 1024 && rt.height <= 1024)
+            int targetSize = GetConfiguredTextureMaxSize();
+            if (targetSize <= 0)
                 return true;
 
-            int newW = Mathf.Min(rt.width, 1024);
-            int newH = Mathf.Min(rt.height, 1024);
+            int max = Mathf.Max(rt.width, rt.height);
+            if (max <= targetSize)
+                return true;
 
-            RenderTexture downscaled = RenderTexture.GetTemporary(newW, newH);
+            float scale = (float)targetSize / max;
+            int newW = Mathf.Max(1, Mathf.RoundToInt(rt.width * scale));
+            int newH = Mathf.Max(1, Mathf.RoundToInt(rt.height * scale));
+
+            RenderTexture downscaled = RenderTexture.GetTemporary(newW, newH, 0, rt.format);
             Graphics.Blit(rt, downscaled);
+
+            lock (temporaryBakeTextureLock)
+            {
+                temporaryBakeTextureIds.Add(downscaled.GetInstanceID());
+            }
 
             UnityEngine.Debug.Log($"[BakeTexture缩放] 原尺寸: {rt.width}x{rt.height} => 缩放为: {newW}x{newH}");
             //Chat.TiShi(NetGame.instance.local, $"[BakeTexture缩放] 将贴图缩放为 {newW}x{newH}");
@@ -2524,21 +2663,24 @@ namespace YxModDll.Mod.Features
             return true;
         }
 
-        //[HarmonyPatch(typeof(RagdollTexture), "BakeTexture")]
-        //[HarmonyPostfix]
-        //public static void Postfix_BakeTexture(RenderTexture rt)
-        //{
-        //    //UnityEngine.Debug.Log("BakeTexture 后补丁触发");
-        //    if (!UI_SheZhi.skinCheckEnabled || rt == null)
-        //        return;
+        [HarmonyPatch(typeof(RagdollTexture), "BakeTexture")]
+        [HarmonyPostfix]
+        public static void Postfix_BakeTexture(RenderTexture rt)
+        {
+            if (!UI_SheZhi.skinCheckEnabled || rt == null)
+                return;
 
-        //    // 这里判断尺寸，如果是缩放后的RT就释放
-        //    if (rt.width <= 1024 && rt.height <= 1024)
-        //    {
-        //        RenderTexture.ReleaseTemporary(rt);
-        //        //UnityEngine.Debug.Log("BakeTexture 缩放后RenderTexture已释放");
-        //    }
-        //}
+            bool shouldRelease;
+            lock (temporaryBakeTextureLock)
+            {
+                shouldRelease = temporaryBakeTextureIds.Remove(rt.GetInstanceID());
+            }
+
+            if (shouldRelease)
+            {
+                RenderTexture.ReleaseTemporary(rt);
+            }
+        }
         [HarmonyPatch(typeof(Texture2D), nameof(Texture2D.Compress))]
         [HarmonyPrefix]
         static bool Prefix_Compress(Texture2D __instance, bool highQuality)
@@ -2613,6 +2755,22 @@ namespace YxModDll.Mod.Features
             }
         }
         [HarmonyPatch(typeof(FileTools), "TextureFromBytes")]
+        [HarmonyPrefix]
+        public static bool Prefix_TextureFromBytes(ref Texture2D __result, string name, byte[] bytes)
+        {
+            if (!UI_SheZhi.skinCheckEnabled)
+                return true;
+
+            if (TryLoadWorkshopThumbnailFromDiskCache(name, out Texture2D cachedTexture))
+            {
+                __result = cachedTexture;
+                return false;
+            }
+
+            return true;
+        }
+
+        [HarmonyPatch(typeof(FileTools), "TextureFromBytes")]
         [HarmonyPostfix]
         public static void Patch_TextureFromBytes(ref Texture2D __result, string name, byte[] bytes)
         {
@@ -2620,25 +2778,50 @@ namespace YxModDll.Mod.Features
             if (!UI_SheZhi.skinCheckEnabled || __result == null)
                 return;
 
-            int max = Mathf.Max(__result.width, __result.height);
-            if (max <= 1024)
+            int targetSize = GetConfiguredTextureMaxSize();
+            if (targetSize <= 0)
                 return;
 
-            float scale = 1024f / max;
-            int newW = Mathf.RoundToInt(__result.width * scale);
-            int newH = Mathf.RoundToInt(__result.height * scale);
+            int max = Mathf.Max(__result.width, __result.height);
+            if (max <= targetSize)
+            {
+                if (TryGetWorkshopThumbnailCachePath(name, out string existingCachePath) && !File.Exists(existingCachePath))
+                {
+                    TrySaveWorkshopThumbnailToDiskCache(name, __result);
+                    __result.Apply(false, true);
+                }
+                return;
+            }
+
+            float scale = (float)targetSize / max;
+            int newW = Mathf.Max(1, Mathf.RoundToInt(__result.width * scale));
+            int newH = Mathf.Max(1, Mathf.RoundToInt(__result.height * scale));
 
             RenderTexture rt = RenderTexture.GetTemporary(newW, newH);
-            RenderTexture.active = rt;
-            Graphics.Blit(__result, rt);
+            RenderTexture previousActive = RenderTexture.active;
+            Texture2D resized = null;
+            bool isWorkshopThumbnail = TryGetWorkshopThumbnailCachePath(name, out _);
+            try
+            {
+                RenderTexture.active = rt;
+                Graphics.Blit(__result, rt);
 
-            //Texture2D resized = new Texture2D(newW, newH, TextureFormat.RGBA32, false);
-            Texture2D resized = new Texture2D(newW, newH);
-            resized.ReadPixels(new Rect(0, 0, newW, newH), 0, 0);
-            resized.Apply();
+                resized = new Texture2D(newW, newH);
+                resized.ReadPixels(new Rect(0, 0, newW, newH), 0, 0);
+                resized.Apply(false);
 
-            RenderTexture.active = null;
-            //RenderTexture.ReleaseTemporary(rt);
+                if (isWorkshopThumbnail)
+                {
+                    TrySaveWorkshopThumbnailToDiskCache(name, resized);
+                    resized.Apply(false, true);
+                }
+            }
+            finally
+            {
+                RenderTexture.active = previousActive;
+                RenderTexture.ReleaseTemporary(rt);
+            }
+
             UnityEngine.Object.Destroy(__result); // 销毁旧图
 
             resized.name = name;
@@ -2690,16 +2873,22 @@ namespace YxModDll.Mod.Features
         {
             try
             {
-                if (!NetGame.isServer || !HeiMingDan.Enabled || client == null || stream == null)
+                if (!NetGame.isServer || client == null || stream == null)
                 {
                     return true;
                 }
+
                 // 只读取消息ID用于判定，不破坏原始流
                 NetStream clone = NetStream.AllocStream(stream);
                 NetMsgId netMsgId = clone.ReadMsgId();
                 clone.Release();
 
-                if (netMsgId == NetMsgId.AddPlayer)
+                if (netMsgId == NetMsgId.SendSkin)
+                {
+                    RelayClientSkinToOtherClients(client, stream);
+                }
+
+                if (HeiMingDan.Enabled && netMsgId == NetMsgId.AddPlayer)
                 {
                     string steamID = client.connection != null ? client.connection.ToString() : null;
                     string playerName = client.name ?? "玩家";
@@ -2710,8 +2899,51 @@ namespace YxModDll.Mod.Features
                     }
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning($"[YxMod] Prefix_OnServerReceive failed: {ex}");
+            }
             return true;
+        }
+
+        private static void RelayClientSkinToOtherClients(NetHost sourceClient, NetStream sourceStream)
+        {
+            if (!NetGame.isServer || NetGame.instance == null || sourceClient == null || sourceStream == null)
+            {
+                return;
+            }
+
+            List<NetHost> clients = NetGame.instance.readyclients;
+            if (clients == null || clients.Count == 0)
+            {
+                return;
+            }
+
+            NetStream relayStream = NetStream.AllocStream(sourceStream);
+            try
+            {
+                bool hasTarget = false;
+                for (int i = 0; i < clients.Count; i++)
+                {
+                    NetHost target = clients[i];
+                    if (target == null || target == sourceClient)
+                    {
+                        continue;
+                    }
+
+                    hasTarget = true;
+                    NetGame.instance.SendReliable(target, relayStream);
+                }
+
+                if (hasTarget)
+                {
+                    UnityEngine.Debug.Log($"[YxMod] Relay SendSkin from {sourceClient.name} to other clients");
+                }
+            }
+            finally
+            {
+                relayStream?.Release();
+            }
         }
 
 
