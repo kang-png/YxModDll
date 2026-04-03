@@ -121,6 +121,7 @@ namespace YxModDll.Patches
         public bool cannon_used;
         public float extend_time;
         public bool tuoluo;  //陀螺
+        public float rotationStartTime = -1f;
 
         public bool dongjie;//冻结
 
