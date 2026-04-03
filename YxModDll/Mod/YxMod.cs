@@ -2763,7 +2763,32 @@ namespace YxModDll.Mod
         {
             if (human.GetExt().tuoluo)
             {
-                human.transform.RotateAround(human.transform.position, Vector3.up, Time.time * 1f);
+                if (human.GetExt().rotationStartTime < 0)
+                {
+                    human.GetExt().rotationStartTime = Time.time;
+                }
+
+                float elapsedTime = Time.time - human.GetExt().rotationStartTime;
+
+                float minSpeed = 0.5f;
+                float maxSpeed = 3f;
+                float accelerationDuration = 5f;
+
+                float t = Mathf.Clamp01(elapsedTime / accelerationDuration);
+                float currentSpeed = Mathf.Lerp(minSpeed, maxSpeed, t);
+
+                human.transform.RotateAround(
+                    human.transform.position,
+                    Vector3.up,
+                    360f * currentSpeed * Time.deltaTime
+                );
+            }
+            else
+            {
+                if (human.GetExt().rotationStartTime != -1f)
+                {
+                    human.GetExt().rotationStartTime = -1f;
+                }
             }
         }
         public static void QianShui_Fun(Human human)//潜水
