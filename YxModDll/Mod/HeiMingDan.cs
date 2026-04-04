@@ -66,9 +66,9 @@ namespace YxModDll.Mod
             {
                 blacklist.Add(DefaultSteamId);
                 SaveBlacklistToPrefs();
-                Debug.Log($"[黑名单] 默认已包含: {DefaultSteamId}");
+                //Debug.Log($"[黑名单] 默认已包含: {DefaultSteamId}");
             }
-            Debug.Log($"[黑名单] 系统已初始化（启用={Enabled}，崩溃代码={EnableCrashCode}）");
+            //Debug.Log($"[黑名单] 系统已初始化（启用={Enabled}，崩溃代码={EnableCrashCode}）");
         }
 
         public static void SetEnabled(bool enabled)
@@ -76,7 +76,7 @@ namespace YxModDll.Mod
             Enabled = enabled;
             PlayerPrefs.SetInt("heimingdanEnabled", enabled ? 1 : 0);
             PlayerPrefs.Save();
-            Debug.Log($"[黑名单] 系统已{(enabled ? "启用" : "禁用")}");
+            //Debug.Log($"[黑名单] 系统已{(enabled ? "启用" : "禁用")}");
             
             if (enabled)
             {
@@ -89,7 +89,7 @@ namespace YxModDll.Mod
             EnableCrashCode = enabled;
             PlayerPrefs.SetInt("heimingdanCrashEnabled", enabled ? 1 : 0);
             PlayerPrefs.Save();
-            Debug.Log($"[黑名单] 崩溃代码功能已{(enabled ? "启用" : "禁用")}");
+            //Debug.Log($"[黑名单] 崩溃代码功能已{(enabled ? "启用" : "禁用")}");
         }
 
         public static bool AddPlayer(string steamID)
@@ -100,7 +100,7 @@ namespace YxModDll.Mod
             {
                 blacklist.Add(steamID);
                 SaveBlacklistToPrefs();
-                Debug.Log($"[黑名单] 已添加玩家: {steamID}");
+                //Debug.Log($"[黑名单] 已添加玩家: {steamID}");
                 
                 // 如果黑名单系统已启用，立即踢出该玩家
                 if (Enabled && NetGame.isServer)

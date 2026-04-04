@@ -972,11 +972,13 @@ namespace YxModDll.Mod
             YxMod.IsHideAndSeek = hideAndSeekMod;
             if (hideAndSeekMod)
             {
+                YxMod.EnsureHideAndSeek();
                 HideAndSeek.StartGamePre();
             }
             else
             {
                 HideAndSeek.CloseGame();
+                YxMod.DisableHideAndSeek();
             }
         }
 

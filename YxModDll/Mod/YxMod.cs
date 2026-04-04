@@ -40,6 +40,7 @@ namespace YxModDll.Mod
     {
         public static Dictionary<Human, HumanAttribute> humans = new Dictionary<Human, HumanAttribute>();
         public static InfectMod infectMod;
+        public static HideAndSeek hideAndSeek;
         private const float HumanCleanupInterval = 10f;
         private static float lastHumanCleanupTime;
         private static readonly List<Human> staleHumans = new List<Human>();
@@ -235,7 +236,6 @@ namespace YxModDll.Mod
             gameObject.AddComponent<Patcher_LegMuscles>();
 
 
-            gameObject.AddComponent<HideAndSeek>();
 
             // 启动协程下载并解压
             //StartCoroutine(JianChaGengXin());
@@ -275,6 +275,43 @@ namespace YxModDll.Mod
             }
 
             return infectMod;
+        }
+
+        public static HideAndSeek EnsureHideAndSeek()
+        {
+            if (hideAndSeek == null)
+            {
+                hideAndSeek = UnityEngine.Object.FindObjectOfType<HideAndSeek>();
+                if (hideAndSeek == null)
+                {
+                    YxMod yxMod = UnityEngine.Object.FindObjectOfType<YxMod>();
+                    GameObject hostObject = yxMod != null ? yxMod.gameObject : (NetGame.instance != null ? NetGame.instance.gameObject : null);
+                    if (hostObject != null)
+                    {
+                        hideAndSeek = hostObject.AddComponent<HideAndSeek>();
+                    }
+                }
+            }
+
+            if (hideAndSeek != null)
+            {
+                hideAndSeek.enabled = true;
+            }
+
+            return hideAndSeek;
+        }
+
+        public static void DisableHideAndSeek()
+        {
+            if (hideAndSeek == null)
+            {
+                hideAndSeek = UnityEngine.Object.FindObjectOfType<HideAndSeek>();
+            }
+
+            if (hideAndSeek != null)
+            {
+                hideAndSeek.enabled = false;
+            }
         }
 
         private static void CleanupHumanCache()
@@ -518,14 +555,6 @@ namespace YxModDll.Mod
                 }
                 //Debug.Log("按了F4");
             }
-            if (Game.GetKeyDown(KeyCode.F5))///开房
-            {
-                Debug.Log("按了F5");
-            }
-            if (Game.GetKeyDown(KeyCode.F6))///软趴趴 全员飞天
-            {
-                Debug.Log("按了F6");
-            }
 
             // F8自由视角   F9游戏截图
             //if (Game.GetKeyDown(KeyCode.F10))///软趴趴  全员闪现   ///我的 全员超人
@@ -705,7 +734,7 @@ namespace YxModDll.Mod
                     RatingMenu.instance.LoadInit();
                     Dialogs.HideProgress();
                     App.instance.HostGame();
-                    Debug.Log("创建房间");
+                    //Debug.Log("创建房间");
                     //Chat.TiShi(NetGame.instance.local , "快速创建房间");
                     //Custom_Messages(0u, ColorfulSpeek.colorshow("创建房间"), "");
                 }

@@ -22,7 +22,7 @@ namespace YxModDll.Mod
             try
             {
                 // 仅主机侧且非本地玩家时拦截
-                UnityEngine.Debug.Log($"[黑名单] SpawnPlayer: isServer={NetGame.isServer}, isLocal={isLocal}, Enabled={HeiMingDan.Enabled}, host={(host!=null?host.name:"null")}, skinUserId={skinUserId}");
+                //UnityEngine.Debug.Log($"[黑名单] SpawnPlayer: isServer={NetGame.isServer}, isLocal={isLocal}, Enabled={HeiMingDan.Enabled}, host={(host!=null?host.name:"null")}, skinUserId={skinUserId}");
                 if (!NetGame.isServer || isLocal) return true;
                 if (!HeiMingDan.Enabled) return true;
 
@@ -53,7 +53,7 @@ namespace YxModDll.Mod
                 // 检查是否是频繁尝试加入的可疑玩家（可能在尝试绕过黑名单）
                 if (IsFrequentJoinAttempt(skinUserId, connectionId))
                 {
-                    UnityEngine.Debug.Log($"[黑名单] 检测到可疑的频繁加入尝试: {playerName} (SteamID: {skinUserId})");
+                    //UnityEngine.Debug.Log($"[黑名单] 检测到可疑的频繁加入尝试: {playerName} (SteamID: {skinUserId})");
                     
                     // 临时加入黑名单并踢出
                     HeiMingDan.AddPlayer(skinUserId);
@@ -162,7 +162,7 @@ namespace YxModDll.Mod
                 recentJoinAttempts.Remove(key);
             }
             
-            UnityEngine.Debug.Log($"[黑名单] 清理了 {keysToRemove.Count} 条过期的加入尝试记录");
+            //UnityEngine.Debug.Log($"[黑名单] 清理了 {keysToRemove.Count} 条过期的加入尝试记录");
         }
     }
 }

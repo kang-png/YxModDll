@@ -17,8 +17,7 @@ namespace YxModDll.Patches
         [HarmonyPriority(Priority.High)]
         public static void Postfix()
         {
-            UI_WuTi.isInitialized = false; // 标记UI未初始化，等待第一次刷新时获取物体列表
-            UI_WuTi.RefreshMovableObjects();
+            UI_WuTi.OnLevelChanged();
         }
     }
 }

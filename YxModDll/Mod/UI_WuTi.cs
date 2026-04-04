@@ -37,6 +37,7 @@ namespace YxModDll.Mod
         private static uint nextIdentityId = 10000;
 
         public static bool isInitialized = false;
+        public static bool needsManualRefresh = true;
 
         private class MovableObjectInfo
         {
@@ -122,12 +123,17 @@ namespace YxModDll.Mod
             {
                 UpdateObjectsPositionAndDistance();
                 SortObjectsByDistance();
-                Debug.Log("已更新物体位置和排序");
+                //Debug.Log("已更新物体位置和排序");
             }
             GUI.color = Color.white;
 
             rigidbodyShow = GUILayout.Toggle(rigidbodyShow, "显示物体列表", GUILayout.Height(30));
             GUILayout.EndHorizontal();
+
+            if (needsManualRefresh || !isInitialized)
+            {
+                GUILayout.Label("当前关卡物体列表未加载，点击上方“刷新物体列表”后才会扫描全部物体。", UI.SetLabelStyle_JuZhong());
+            }
 
             if (rigidbodyShow)
             {
@@ -173,6 +179,14 @@ namespace YxModDll.Mod
             movableObjects.Clear();
         }
 
+        public static void OnLevelChanged()
+        {
+            currentLevel = null;
+            isInitialized = false;
+            needsManualRefresh = true;
+            ClearMovableObjects(true);
+        }
+
         private static MovableObjectInfo FindMovableObject(Rigidbody rb)
         {
             for (int i = 0; i < movableObjects.Count; i++)
@@ -201,6 +215,7 @@ namespace YxModDll.Mod
             }
 
             Vector3 playerPos = GetPlayerPosition();
+            needsManualRefresh = false;
 
             for (int i = 0; i < level.chains.Count; i++)
             {
@@ -249,7 +264,7 @@ namespace YxModDll.Mod
                     };
 
                     movableObjects.Add(objInfo);
-                    Debug.Log($"新物体 {rb.gameObject.name} 已添加到列表，初始位置: {rb.transform.position}");
+                    //Debug.Log($"新物体 {rb.gameObject.name} 已添加到列表，初始位置: {rb.transform.position}");
                 }
             }
 
@@ -305,7 +320,7 @@ namespace YxModDll.Mod
         {
             if (movableObjects.Count == 0)
             {
-                Debug.Log("没有物体可以生成缩略图");
+                //Debug.Log("没有物体可以生成缩略图");
                 return;
             }
 
@@ -546,7 +561,7 @@ namespace YxModDll.Mod
 
             obj.position = obj.initialPosition;
 
-            Debug.Log($"物体 {obj.name} 已恢复到初始位置: {obj.initialPosition}");
+            //Debug.Log($"物体 {obj.name} 已恢复到初始位置: {obj.initialPosition}");
         }
 
         private static void DisplayObjectsList()
@@ -763,7 +778,7 @@ namespace YxModDll.Mod
             float force = rb.mass * 20f;
             rb.AddForce(Vector3.up * force, ForceMode.Impulse);
 
-            Debug.Log($"物体 {rb.gameObject.name} 起飞！施加力: {force}");
+            //Debug.Log($"物体 {rb.gameObject.name} 起飞！施加力: {force}");
         }
 
         private static void PullObjectToPlayer(Rigidbody rb)
@@ -779,7 +794,7 @@ namespace YxModDll.Mod
             rb.velocity = Vector3.zero;
             rb.angularVelocity = Vector3.zero;
 
-            Debug.Log($"物体 {rb.gameObject.name} 已拉近到玩家位置上方5米处");
+            //Debug.Log($"物体 {rb.gameObject.name} 已拉近到玩家位置上方5米处");
         }
 
         private static void StopObject(Rigidbody rb)
@@ -790,7 +805,7 @@ namespace YxModDll.Mod
             rb.angularVelocity = Vector3.zero;
             rb.Sleep();
 
-            Debug.Log($"物体 {rb.gameObject.name} 已停止");
+            //Debug.Log($"物体 {rb.gameObject.name} 已停止");
         }
     }
 }

@@ -317,7 +317,7 @@ namespace YxModDll.Mod
                         if (HideAndSeek.hideAndSeekMod)
                         {
                             HideAndSeek.currentPlayerNum += 1;
-                            Debug.Log($"HideAndSeek.currentPlayerNum：{HideAndSeek.currentPlayerNum},HideAndSeek.allPlayerNum{HideAndSeek.allPlayerNum}");
+                            //Debug.Log($"HideAndSeek.currentPlayerNum：{HideAndSeek.currentPlayerNum},HideAndSeek.allPlayerNum{HideAndSeek.allPlayerNum}");
                             if (HideAndSeek.hideAndSeekMod && (HideAndSeek.currentPlayerNum >= HideAndSeek.allPlayerNum))
                             {
                                 HideAndSeek.StartGame();

@@ -69,7 +69,7 @@ namespace YxModDll.Mod
         {
             humans = Human.all.Where(h => h.GetExt().isHideAndSeek).ToList();
             int zhuaHumanNum = Chat._random.Next(0, humans.Count);
-            Debug.Log($"随机数： {zhuaHumanNum}，总人数： {humans.Count}");
+            //Debug.Log($"随机数： {zhuaHumanNum}，总人数： {humans.Count}");
             zhuaHuman = humans[zhuaHumanNum];
             trueHideAndSeekFlag = true;
             timer = 0f;
@@ -247,7 +247,7 @@ namespace YxModDll.Mod
                     Chat.TiShi($"玩家：{zhuaHuman.player.host.name}，连续两回合没抓到人，太惨了！！！");
                     Chat.TiShi($"开始随机抽取新的寻找者！");
                     int zhuaHumanNum = Chat._random.Next(0, humans.Count);
-                    Debug.Log($"随机数： {zhuaHumanNum}，总人数： {humans.Count}");
+                    //Debug.Log($"随机数： {zhuaHumanNum}，总人数： {humans.Count}");
                     zhuaHuman = humans[zhuaHumanNum];
                     Chat.TiShi($"随机抽中 寻找者： {zhuaHuman.player.host.name}", TiShiMsgId.HongSeTiShi);
                     zhuaHuman.GetExt().isSeek = true;

@@ -25,7 +25,7 @@ namespace YxModDll.Patches
                 netMsgId != NetMsgId.Event &&
                 netMsgId != NetMsgId.Move)
             {
-                Debug.LogFormat("msg {0}", netMsgId);
+                //Debug.LogFormat("msg {0}", netMsgId);
             }
 
             switch (netMsgId)
@@ -142,7 +142,7 @@ namespace YxModDll.Patches
                 netMsgId != NetMsgId.Move &&
                 netMsgId != NetMsgId.Achievement)
             {
-                Debug.LogFormat("msg {0}", netMsgId);
+                //Debug.LogFormat("msg {0}", netMsgId);
             }
 
             if (!NetGame.isClient)
