@@ -646,7 +646,7 @@ namespace YxModDll.Mod
                     GUILayout.Space(5);
                     UI.CreatFenGeXian();
                     GUILayout.Space(5);
-                    GUILayout.Label("提示：人类为32位程序，最多只能使用2GB内存，内存满后必然崩溃。建议地图大小不要超过300MB。每位玩家的皮肤大约包含2-4张2048分辨率的图片，加载后会占用约44-88MB内存。", UI.SetLabelStyle_JuZhong());
+                    GUILayout.Label($"提示：人类为32位程序，最多只能使用2GB内存，内存满后必然崩溃。建议地图大小不要超过{UI_HuanTu.MapSizeLimitMb}MB。每位玩家的皮肤大约包含2-4张2048分辨率的图片，加载后会占用约44-88MB内存。", UI.SetLabelStyle_JuZhong());
                     break;
                 case "YxMod设置":
                     //呼出YxMod界面时人物不动

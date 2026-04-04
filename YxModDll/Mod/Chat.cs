@@ -305,6 +305,65 @@ namespace YxModDll.Mod
                 SendYxModMsgServer(client, YxModMsgStr("kejiquanxian"), value);
                 return;
             }
+            else if (nick == YxModMsgStr("huantu") && msg.Length != 0)
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+                if (!isDev && !human.GetExt().kejiquanxian)
+                {
+                    TiShi(netHost, $"你没有客机权限，不能请求换图");
+                    return;
+                }
+                if (!ulong.TryParse(msg, out ulong workshopId))
+                {
+                    TiShi(netHost, $"换图请求格式无效");
+                    return;
+                }
+                if (!UI_HuanTu.TryRequestOrStartMapById(workshopId, netHost))
+                {
+                    TiShi(netHost, $"换图失败，房主没有找到这张已订阅地图");
+                }
+                return;
+            }
+            else if (nick == YxModMsgStr("huantushunxu") && msg.Length != 0)
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+                if (!isDev && !human.GetExt().kejiquanxian)
+                {
+                    TiShi(netHost, $"你没有客机权限，不能请求顺序换图");
+                    return;
+                }
+                if (!UI_HuanTu.TryRequestOrStartSequentialMap(netHost))
+                {
+                    TiShi(netHost, $"顺序换图失败，房主的换图列表里没有可用地图");
+                }
+                return;
+            }
+            else if (nick == YxModMsgStr("huantusuiji") && msg.Length != 0)
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+                if (!isDev && !human.GetExt().kejiquanxian)
+                {
+                    TiShi(netHost, $"你没有客机权限，不能请求随机换图");
+                    return;
+                }
+                if (!UI_HuanTu.TryRequestOrStartRandomSubscribedMap(netHost))
+                {
+                    TiShi(netHost, $"随机换图失败，房主没有找到符合大小限制的已订阅地图");
+                }
+                return;
+            }
             else if (nick == YxModMsgStr("hideandseekClient") && msg.Length != 0)
             {
                 int result;
