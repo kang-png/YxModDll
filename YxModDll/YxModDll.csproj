@@ -172,6 +172,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="EntryPoint.cs" />
+    <Compile Include="Mod\HideAndSeek.cs" />
     <Compile Include="Mod\InfectMod.cs" />
     <Compile Include="Mod\HumanAnimator\DONGZUO_State.cs" />
     <Compile Include="Mod\HumanAnimator\PlayAnimator.cs" />
@@ -205,6 +206,7 @@
     <Compile Include="Mod\UI_HuanTu.cs" />
     <Compile Include="Mod\WuTiGuaJian.cs" />
     <Compile Include="Patches\Patcher_Checkpoint.cs" />
+    <Compile Include="Patches\Patcher_FreeRoamCam.cs" />
     <Compile Include="Patches\Patcher_Human.cs" />
     <Compile Include="Patches\Patcher_Level.cs" />
     <Compile Include="Patches\Patcher_NetGame.cs" />

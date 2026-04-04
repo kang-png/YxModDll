@@ -44,6 +44,8 @@ namespace YxModDll.Mod
         private static float lastHumanCleanupTime;
         private static readonly List<Human> staleHumans = new List<Human>();
 
+        public static bool IsHideAndSeek = false;
+
         public static bool YxModServer = false;
         public static bool KeJiQuanXian = false;
         public static int fenshen_cam;//分身相机
@@ -232,6 +234,8 @@ namespace YxModDll.Mod
 
             gameObject.AddComponent<Patcher_LegMuscles>();
 
+
+            gameObject.AddComponent<HideAndSeek>();
 
             // 启动协程下载并解压
             //StartCoroutine(JianChaGengXin());
@@ -2563,6 +2567,49 @@ namespace YxModDll.Mod
                 human.GetExt().accessor.jumpDelay = 0.1f;
                 human.GetExt().accessor.groundDelay = 0.1f;
                 human.state = HumanState.Jump;
+            }
+        }
+
+        public static void HideAndSeekFun(Human human)
+        {
+            if (human == null)
+            { return; }
+            if (!HideAndSeek.hideAndSeekMod)
+            {
+                return;
+            }
+            if (human.GetExt().isHideAndSeek && human.GetExt().isSeek)
+            {
+                GameObject grabObject = human.ragdoll.partLeftHand.sensor.grabObject;
+                if (grabObject != null)
+                {
+                    // 检查抓取物体的父级是否有 Human 组件
+                    Human componentInParent = grabObject.GetComponentInParent<Human>();
+                    if (componentInParent != null && componentInParent.GetExt().isHideAndSeek && !componentInParent.GetExt().isSeek && HideAndSeek.trueHideAndSeekFlag && !HideAndSeek.hideOrSeek)
+                    {
+                        Chat.TiShi($"寻找者 {human.player.host.name} 抓到了 {componentInParent.player.host.name}，获得1分", TiShiMsgId.HongSeTiShi);
+                        human.GetExt().hideAndSeekScore += 1;
+                        componentInParent.GetExt().isSeek = true;
+                        componentInParent.GetExt().hideAndSeekScore = 0;
+                        Chat.TiShi($"玩家 {componentInParent.player.host.name} 成为了新的寻找者", TiShiMsgId.HongSeTiShi);
+                        if (HideAndSeek.firstBeiZhuaHuman == null)
+                        {
+                            HideAndSeek.firstBeiZhuaHuman = componentInParent;
+                            Chat.TiShi($"玩家 {componentInParent.player.host.name} 第一个被找到，成为下回合的寻找者", TiShiMsgId.HongSeTiShi);
+                        }
+                        if (!HideAndSeek.IsHasHide())
+                        {
+                            Chat.TiShi($"寻找者胜利，游戏结算！！！", TiShiMsgId.HongSeTiShi);
+                            HideAndSeek.Settlement();
+                        }
+                        else
+                        {
+                            List<Human> hideHumans = Human.all.Where(h => h.GetExt().isHideAndSeek && !h.GetExt().isSeek).ToList();
+                            string playerNames = string.Join("，", hideHumans.Select(h => h.player.host.name));
+                            Chat.TiShi($"剩余幸存者名单：{playerNames}");
+                        }
+                    }
+                }
             }
         }
 

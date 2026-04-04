@@ -43,7 +43,7 @@ namespace YxModDll.Mod
         public static string shezhiIdName = "定点设置";
 
 
-        private static string[] shezhiNames = { "定点设置", "开房设置", "聊天设置", "快捷键设置", "UI显示设置", "游戏设置", "YxMod设置", "客机权限记忆", "黑名单设置", "踢出列表", "感染者模式" };
+        private static string[] shezhiNames = { "定点设置", "开房设置", "聊天设置", "快捷键设置", "UI显示设置", "游戏设置", "YxMod设置", "客机权限记忆", "黑名单设置", "踢出列表", "躲猫猫模式", "感染者模式" };
         private static string[] daxiaoNames = { "固定", "渐变", "跳跃", "随机" };
         private static string[] yanseNames = { "固定", "渐变", "跳跃", "随机" };
 
@@ -195,6 +195,9 @@ namespace YxModDll.Mod
         public static string mingZiPreviewStr = "";
         public static string faYanPreviewStr = "";
         public static float lastRandomUpdateTime = -10f;
+
+        // 躲猫猫模式
+        private static bool hideAndSeekStateChanged = false;
 
         void Update()
         {
@@ -893,6 +896,40 @@ namespace YxModDll.Mod
 
                     GUILayout.Label("提示：踢出列表是本局运行时记录，主要用于查看和手动移除 kickedUsers 中的 SteamID。", UI.SetLabelStyle_JuZhong());
                     break;
+                case "躲猫猫模式":
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("躲猫猫模式")), UI.SetLabelStyle_JuZhong());
+
+                    GUILayout.BeginVertical();
+                    GUILayout.Label($"当前猎人出生点: {HideAndSeek.seekPosition}", GUILayout.Width(200));
+                    if (GUILayout.Button("设置猎人出生点", GUILayout.Width(200)))
+                    {
+                        HideAndSeek.SetSeekPosition();
+                        Chat.TiShi($"成功设置猎人出生点为 {HideAndSeek.seekPosition}");
+                    }
+                    GUILayout.Space(10);
+                    GUILayout.EndVertical();
+
+                    GUILayout.BeginVertical();
+
+                    GUILayout.Label($"当前状态: {(HideAndSeek.hideAndSeekMod ? "开启" : "关闭")}", GUILayout.Width(120));
+
+                    if (GUILayout.Button(HideAndSeek.hideAndSeekMod ? "关闭" : "开启", GUILayout.Width(80)))
+                    {
+                        // 点击按钮切换状态
+                        HideAndSeek.hideAndSeekMod = !HideAndSeek.hideAndSeekMod;
+                        hideAndSeekStateChanged = true;
+                    }
+
+                    // 如果开关状态被改变，触发方法
+                    if (hideAndSeekStateChanged)
+                    {
+                        OnHideAndSeekModStateChanged(HideAndSeek.hideAndSeekMod);
+                        hideAndSeekStateChanged = false;
+                    }
+
+                    GUILayout.Space(10);
+                    GUILayout.EndVertical();
+                    break;
                 case "感染者模式":
                     GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("感染者模式")), UI.SetLabelStyle_JuZhong());
 
@@ -927,6 +964,20 @@ namespace YxModDll.Mod
 
             GUILayout.EndScrollView();
             GUILayout.EndArea();
+        }
+
+        private static void OnHideAndSeekModStateChanged(bool hideAndSeekMod)
+        {
+            Chat.TiShi($"躲猫猫模式已{(hideAndSeekMod ? "开启" : "关闭")}！");
+            YxMod.IsHideAndSeek = hideAndSeekMod;
+            if (hideAndSeekMod)
+            {
+                HideAndSeek.StartGamePre();
+            }
+            else
+            {
+                HideAndSeek.CloseGame();
+            }
         }
 
         public static void RefreshKeJiQuanXianJiYiList()

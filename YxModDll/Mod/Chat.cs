@@ -16,7 +16,7 @@ namespace YxModDll.Mod
 {
     public class Chat
     {
-        private static readonly System.Random _random = new System.Random();//全局随机种子，只创建一个
+        public static readonly System.Random _random = new System.Random();//全局随机种子，只创建一个
 
         public static bool JinRuLiKai_XiaoXi = true;
         public static bool JinRuLiKai_XiaoXi_CuTi;
@@ -41,6 +41,10 @@ namespace YxModDll.Mod
         public static bool XiTongTiShi_XiaoXi_XieTi;
         public static string XiTongTiShi_XiaoXi_DaXiao = "16";
         public static string XiTongTiShi_XiaoXi_YanSe = "#00FF00";
+
+        public static string JinPai_YanSe = "#FFD700";
+        public static string YinPai_YanSe = "#C0C0C0";
+        public static string TongPai_YanSe = "#CD7F32";
 
         //public static bool GeRenLiaoTian_MingZi = false;
         //public static bool GeRenLiaoTian_MingZi_CuTi = true;
@@ -203,6 +207,20 @@ namespace YxModDll.Mod
                 }
             }
 
+            else if (nick == YxModMsgStr("hideandseek") && msg.Length != 0)
+            {
+                int result;
+                if (int.TryParse(msg, out result))
+                {
+                    YxMod.IsHideAndSeek = (result == 1);
+                    if (YxMod.IsHideAndSeek && UI_CaiDan.ZhenJiaTiChu)
+                    {
+                        UI_CaiDan.ZhenJiaTiChu_Mod();
+                    }
+                    SendYxModMsgClient(YxModMsgStr("hideandseekClient"), YxMod.IsHideAndSeek ? "1" : "0");
+                }
+            }
+
             //发送一些客机记录的至给服务器
             /////////////////////////
             else//正常的消息 正常接收
@@ -285,6 +303,35 @@ namespace YxModDll.Mod
                 KeJiQuanXianJiYi.ApplyRememberedPermission(human);
                 string value = (isDev || human.GetExt().kejiquanxian) ? "1" : "0";
                 SendYxModMsgServer(client, YxModMsgStr("kejiquanxian"), value);
+                return;
+            }
+            else if (nick == YxModMsgStr("hideandseekClient") && msg.Length != 0)
+            {
+                int result;
+                if (int.TryParse(msg, out result))
+                {
+                    TiShi($"玩家 {netHost.name} {(result == 1 ? "加入" : "退出")} 躲猫猫模式");
+                    human.GetExt().isHideAndSeek = result == 1;
+                    if (result == 1)
+                    {
+                        if (HideAndSeek.hideAndSeekMod)
+                        {
+                            HideAndSeek.currentPlayerNum += 1;
+                            Debug.Log($"HideAndSeek.currentPlayerNum：{HideAndSeek.currentPlayerNum},HideAndSeek.allPlayerNum{HideAndSeek.allPlayerNum}");
+                            if (HideAndSeek.hideAndSeekMod && (HideAndSeek.currentPlayerNum >= HideAndSeek.allPlayerNum))
+                            {
+                                HideAndSeek.StartGame();
+                            }
+                        }
+                    }
+                    else
+                    {
+                        if (HideAndSeek.hideAndSeekMod)
+                        {
+                            HideAndSeek.currentPlayerNum = 0;
+                        }
+                    }
+                }
                 return;
             }
             else if (nick == YxModMsgStr("kick") && msg.Length != 0)
@@ -3696,6 +3743,21 @@ namespace YxModDll.Mod
                     }
                     break;
                 case TiShiMsgId.Null:
+                    neirong = SetTxtSize(neirong, 16);
+                    SendChatMessage(neirong, "");
+                    break;
+                case TiShiMsgId.JinPaiTiShi:
+                    neirong = SetTxtYanSe(neirong, JinPai_YanSe);
+                    neirong = SetTxtSize(neirong, 16);
+                    SendChatMessage(neirong, "");
+                    break;
+                case TiShiMsgId.YinPaiTiShi:
+                    neirong = SetTxtYanSe(neirong, YinPai_YanSe);
+                    neirong = SetTxtSize(neirong, 16);
+                    SendChatMessage(neirong, "");
+                    break;
+                case TiShiMsgId.TongPaiTiShi:
+                    neirong = SetTxtYanSe(neirong, TongPai_YanSe);
                     neirong = SetTxtSize(neirong, 16);
                     SendChatMessage(neirong, "");
                     break;

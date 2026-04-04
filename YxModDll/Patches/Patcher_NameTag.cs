@@ -47,6 +47,11 @@ namespace YxModDll.Patches
             var forceShow = (bool)_forceShow.GetValue(instance);
             var currentWaitTime = (float)_currentWaitTime.GetValue(instance);
             var player = (NetPlayer)_player.GetValue(instance);
+            if (YxMod.IsHideAndSeek)
+            {
+                EnableRenderers(instance, enable: false);
+                return;
+            }
             if (UI_SheZhi.xianshimingzi)/////修改
             {
                 try

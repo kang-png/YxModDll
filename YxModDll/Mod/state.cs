@@ -24,6 +24,9 @@
         GongNengBianGeng,
         XiTongTiShi,
         GeRenTiShi,
+        JinPaiTiShi,
+        YinPaiTiShi,
+        TongPaiTiShi,
         HongSeTiShi,
     }
     public enum YxModMsgID

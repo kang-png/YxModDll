@@ -179,6 +179,11 @@ namespace YxModDll.Patches
         //public bool BoFangDongHua;
         public float bufasudu = 1.5f;
 
+        public bool isHideAndSeek;
+        public bool isSeek;
+        public int hideAndSeekScore = 0;
+        public bool isDoubleSeek = false;
+
 
         public HumanStateExt(Human human)
         {

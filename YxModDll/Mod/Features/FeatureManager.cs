@@ -442,6 +442,8 @@ namespace YxModDll.Mod.Features
             Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_Checkpoint), "com.plcc.hff.humanmod");
             //物体列表补丁注册
             Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_Level), "com.plcc.hff.humanmod");
+            //躲猫猫补丁
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_FreeRoamCam), "com.plcc.hff.humanmod");
         }
 
         private static void CleanupHumanCache()
@@ -662,6 +664,10 @@ namespace YxModDll.Mod.Features
 
         public void OnGUI()
         {
+            if (YxMod.IsHideAndSeek)
+            {
+                return;
+            }
             if (xrayPlayers)
             {
                 XrayPlayers();

@@ -695,6 +695,10 @@ namespace YxModDll.Mod
         }
         public static void ZhenJiaTiChu_Mod()///真假剔除
         {
+            if (YxMod.IsHideAndSeek)
+            {
+                return;
+            }
             if (ZhenJiaTiChu)
             {
                 if (碰撞真渲染假.Count <= 0 && 碰撞真渲染无.Count <= 0 && 渲染真碰撞假.Count <= 0 && 渲染真碰撞无.Count <= 0 && 渲染真碰撞真触发真.Count <= 0 && 渲染真碰撞真图层非碰撞图层.Count <= 0)
