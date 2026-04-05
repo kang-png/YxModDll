@@ -1199,7 +1199,7 @@ namespace YxModDll.Mod
 
             foreach (Human human2 in Human.all)
             {
-                if (human2 != human)
+                if (human2.player.skinUserId != human.player.skinUserId)
                 {
                     if (human.GetExt().wupengzhuang || human2.GetExt().wupengzhuang)
                     {
