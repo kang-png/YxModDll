@@ -126,7 +126,7 @@ namespace YxModDll.Mod
         public static bool ShowHuanTuUI;
         public static bool ShowHuanTuUI2;
         public static int huantuUI_kuan = 680;
-        public static int huantuUI_gao = 460;
+        public static int huantuUI_gao = 520;
         public static int huantuUI_left = 0;
         public static int huantuUI_top = Screen.height - huantuUI_gao;
 

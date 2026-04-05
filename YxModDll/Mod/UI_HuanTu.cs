@@ -16,12 +16,15 @@ namespace YxModDll.Mod
         private const int DefaultMapSizeLimitMb = 500;
         private const string MapSizeLimitPrefsKey = "YxMod_HuanTu_MapSizeLimitMb";
         private const string SelectedLevelsPrefsKey = "YxMod_HuanTu_SelectedLevels";
+        private const string AllowClientMapChangePrefsKey = "YxMod_HuanTu_AllowClientMapChange";
+        private const string AutoChangeAtMapEndPrefsKey = "YxMod_HuanTu_AutoChangeAtMapEnd";
         private const string LargeSizeColor = "#FF6B6B";
         private const string NormalSizeColor = "#98FF98";
         private const string MissingMapColor = "#B0B0B0";
+        private const float MapChangeCooldownSeconds = 10f;
 
         private static float kuan = 260f;
-        private static float gao = 400f;
+        private static float gao = 520f;
         public static Rect windowRect = new Rect(0, Screen.height - gao, kuan, gao);
         private static Vector2 subscribedScrollPosition;
         private static Vector2 selectedScrollPosition;
@@ -38,6 +41,15 @@ namespace YxModDll.Mod
         private static float nextAutoRefreshTime;
         private static GUIStyle mapRowLabelStyle;
         private static System.Random mapRandom;
+        private static bool allowClientMapChange = true;
+        private static bool autoChangeAtMapEnd;
+        private static bool allowClientMapChangeLoaded;
+        private static bool autoChangeAtMapEndLoaded;
+        private static float queuedMapStartTime = -1f;
+        private static bool queuedLobbyWaitNoticeShown;
+        private static string lastAutoChangeLevelKey;
+        private static int lastAutoChangeCheckpoint = -1;
+        private static float lastAutoChangeTriggerTime = -999f;
 
         private static GUIStyle MapRowLabelStyle
         {
@@ -77,6 +89,39 @@ namespace YxModDll.Mod
             }
         }
 
+
+        public static bool AllowClientMapChange
+        {
+            get
+            {
+                EnsureToggleSettingsLoaded();
+                return allowClientMapChange;
+            }
+            set
+            {
+                allowClientMapChange = value;
+                allowClientMapChangeLoaded = true;
+                PlayerPrefs.SetInt(AllowClientMapChangePrefsKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+            }
+        }
+
+        public static bool AutoChangeAtMapEnd
+        {
+            get
+            {
+                EnsureToggleSettingsLoaded();
+                return autoChangeAtMapEnd;
+            }
+            set
+            {
+                autoChangeAtMapEnd = value;
+                autoChangeAtMapEndLoaded = true;
+                PlayerPrefs.SetInt(AutoChangeAtMapEndPrefsKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+            }
+        }
+
         private static void EnsureMapSizeLimitLoaded()
         {
             if (mapSizeLimitLoaded)
@@ -88,11 +133,45 @@ namespace YxModDll.Mod
             mapSizeLimitMb = Mathf.Clamp(PlayerPrefs.GetInt(MapSizeLimitPrefsKey, DefaultMapSizeLimitMb), 128, 4096);
         }
 
+        private static void EnsureToggleSettingsLoaded()
+        {
+            if (!allowClientMapChangeLoaded)
+            {
+                allowClientMapChangeLoaded = true;
+                allowClientMapChange = PlayerPrefs.GetInt(AllowClientMapChangePrefsKey, 1) > 0;
+            }
+
+            if (!autoChangeAtMapEndLoaded)
+            {
+                autoChangeAtMapEndLoaded = true;
+                autoChangeAtMapEnd = PlayerPrefs.GetInt(AutoChangeAtMapEndPrefsKey, 0) > 0;
+            }
+        }
+
+        private static void OnAllowClientMapChangeChanged()
+        {
+            AllowClientMapChange = allowClientMapChange;
+            if (NetGame.instance != null && NetGame.instance.local != null)
+            {
+                Chat.TiShi(NetGame.instance.local, $"允许客机换图已{(allowClientMapChange ? "开启" : "关闭")}");
+            }
+        }
+
+        private static void OnAutoChangeAtMapEndChanged()
+        {
+            AutoChangeAtMapEnd = autoChangeAtMapEnd;
+            if (NetGame.instance != null && NetGame.instance.local != null)
+            {
+                Chat.TiShi(NetGame.instance.local, $"地图结束自动换图已{(autoChangeAtMapEnd ? "开启" : "关闭")}");
+            }
+        }
+
 
         public static void Update()
         {
             EnsureSelectedLevelsLoaded();
             EnsureMapSizeLimitLoaded();
+            EnsureToggleSettingsLoaded();
 
             if (subscribedLevels.Count == 0 && Time.unscaledTime >= nextAutoRefreshTime)
             {
@@ -105,9 +184,28 @@ namespace YxModDll.Mod
 
             if (huantu && App.state == AppSate.ServerLobby && nextlevel != null)
             {
-                StartGameServer(nextlevel.workshopId, nextlevel.levelType);
+                if (queuedMapStartTime < 0f)
+                {
+                    queuedMapStartTime = Time.unscaledTime + MapChangeCooldownSeconds;
+                    if (!queuedLobbyWaitNoticeShown && NetGame.instance != null && NetGame.instance.local != null)
+                    {
+                        queuedLobbyWaitNoticeShown = true;
+                        Chat.TiShi(NetGame.instance.local, $"已回到大厅，等待 {MapChangeCooldownSeconds:0} 秒释放上一张地图资源后，再加载：{nextlevel.title}");
+                    }
+                    return;
+                }
+
+                if (Time.unscaledTime < queuedMapStartTime)
+                {
+                    return;
+                }
+
+                WorkshopLevelMetadata levelToStart = nextlevel;
                 huantu = false;
                 nextlevel = null;
+                queuedMapStartTime = -1f;
+                queuedLobbyWaitNoticeShown = false;
+                StartGameServer(levelToStart.workshopId, levelToStart.levelType);
             }
         }
 
@@ -240,6 +338,20 @@ namespace YxModDll.Mod
 
             GUILayout.BeginVertical();
             GUILayout.Label($"<b>提示：</b>32位游戏建议地图尽量不要超过 <color={LargeSizeColor}>{MapSizeLimitMb}MB</color>。地图过大、玩家过多或高分辨率皮肤过多时都更容易爆内存。", UI.SetLabelStyle_JuZhong());
+            //GUILayout.Label($"<b>提示：</b>换图会先回大厅，再等待 {MapChangeCooldownSeconds:0} 秒释放旧地图资源，然后才加载下一张图。", UI.SetLabelStyle_JuZhong());
+            GUILayout.Space(4f);
+
+            GUILayout.BeginHorizontal(GUI.skin.box);
+            bool canEditHostOptions = !NetGame.isClient || NetGame.isLocal || NetGame.isServer;
+            GUI.enabled = canEditHostOptions;
+            UI.CreatAnNiu_AnXia("允许客机换图", ref allowClientMapChange, false, OnAllowClientMapChangeChanged, "房主选项。关闭后，客机无法请求单张 / 顺序 / 随机换图");
+            UI.CreatAnNiu_AnXia("地图结束自动换图", ref autoChangeAtMapEnd, false, OnAutoChangeAtMapEndChanged, "房主选项。到达最后一关时，自动按右侧换图列表顺序切到下一张地图。只有一关的地图不会触发");
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+            if (NetGame.isClient && !NetGame.isLocal && !NetGame.isServer)
+            {
+                GUILayout.Label("以上两个开关以房主设置为准，客机本地切换不会生效。", UI.SetLabelStyle_JuZhong());
+            }
             GUILayout.Space(6f);
 
             GUILayout.BeginHorizontal();
@@ -266,7 +378,7 @@ namespace YxModDll.Mod
             }, "重新读取当前已订阅的 Workshop 地图列表");
             GUILayout.EndHorizontal();
 
-            subscribedScrollPosition = GUILayout.BeginScrollView(subscribedScrollPosition, GUILayout.Height(UI_Main.huantuUI_gao - 130));
+            subscribedScrollPosition = GUILayout.BeginScrollView(subscribedScrollPosition, GUILayout.Height(UI_Main.huantuUI_gao - 180));
             if (subscribedLevels.Count == 0)
             {
                 GUILayout.Label("当前没有读到订阅地图，点上面的刷新试试。", UI.SetLabelStyle_JuZhong());
@@ -299,7 +411,7 @@ namespace YxModDll.Mod
             UI.CreatAnNiu("清空列表", false, ClearSelectedList, "清空右侧自定义换图列表");
             GUILayout.EndHorizontal();
 
-            selectedScrollPosition = GUILayout.BeginScrollView(selectedScrollPosition, GUILayout.Height(UI_Main.huantuUI_gao - 130));
+            selectedScrollPosition = GUILayout.BeginScrollView(selectedScrollPosition, GUILayout.Height(UI_Main.huantuUI_gao - 180));
             if (selectedLevelIds.Count == 0)
             {
                 GUILayout.Label("左边点“添加”后，这里会变成你的常用换图列表。", UI.SetLabelStyle_JuZhong());
@@ -334,8 +446,13 @@ namespace YxModDll.Mod
             }
 
             GUILayout.BeginHorizontal();
+            string actionName = NetGame.isClient ? "请求" : "换图";
+            if (GUILayout.Button(actionName, UI.styleButton(), GUILayout.Width(70)))
+            {
+                TriggerLevelAction(level);
+            }
             GUI.enabled = !alreadyAdded;
-            if (GUILayout.Button(alreadyAdded ? "已添加" : "添加", UI.styleButton(), GUILayout.Width(80)))
+            if (GUILayout.Button(alreadyAdded ? "已添加" : "添加", UI.styleButton(), GUILayout.Width(70)))
             {
                 AddToSelectedList(level);
             }
@@ -449,8 +566,7 @@ namespace YxModDll.Mod
                 return false;
             }
 
-            ChangeToLevel(level, requester, requester != null);
-            return true;
+            return ChangeToLevel(level, requester, requester != null);
         }
 
         public static bool TryRequestOrStartSequentialMap(NetHost requester)
@@ -460,10 +576,9 @@ namespace YxModDll.Mod
             for (int i = 0; i < selectedLevelIds.Count; i++)
             {
                 WorkshopLevelMetadata level = FindSubscribedLevelById(selectedLevelIds[i]);
-                if (level != null)
+                if (level != null && !IsCurrentLevel(level))
                 {
-                    ChangeToLevel(level, requester, requester != null);
-                    return true;
+                    return ChangeToLevel(level, requester, requester != null);
                 }
             }
 
@@ -471,10 +586,9 @@ namespace YxModDll.Mod
             for (int i = 0; i < selectedLevelIds.Count; i++)
             {
                 WorkshopLevelMetadata level = FindSubscribedLevelById(selectedLevelIds[i]);
-                if (level != null)
+                if (level != null && !IsCurrentLevel(level))
                 {
-                    ChangeToLevel(level, requester, requester != null);
-                    return true;
+                    return ChangeToLevel(level, requester, requester != null);
                 }
             }
 
@@ -507,7 +621,7 @@ namespace YxModDll.Mod
                     continue;
                 }
 
-                if (sizeBytes <= GetMapSizeLimitBytes())
+                if (sizeBytes <= GetMapSizeLimitBytes() && !IsCurrentLevel(level))
                 {
                     candidates.Add(level);
                 }
@@ -523,70 +637,187 @@ namespace YxModDll.Mod
             }
 
             WorkshopLevelMetadata randomLevel = candidates[MapRandom.Next(candidates.Count)];
-            ChangeToLevel(randomLevel, requester, requester != null);
-            return true;
+            return ChangeToLevel(randomLevel, requester, requester != null);
         }
 
-        private static void ChangeToLevel(WorkshopLevelMetadata level, NetHost requester, bool requestedByClient)
+        private static bool ChangeToLevel(WorkshopLevelMetadata level, NetHost requester, bool requestedByClient)
         {
             if (level == null)
             {
-                return;
+                return false;
             }
 
-            if (requestedByClient)
+            if (IsCurrentLevel(level))
             {
-                Chat.TiShi($"玩家 {requester.name} 请求切换地图：{level.title} ({FormatMapSize(CacheLevelSize(level))})");
-            }
-            else if (NetGame.isServer || NetGame.isLocal)
-            {
-                Chat.TiShi($"准备切换地图：{level.title} ({FormatMapSize(CacheLevelSize(level))})");
-            }
-
-            WarnIfMapLarge(level, requester);
-            if (requester != null && (!NetGame.isLocal && requester != NetGame.instance.local))
-            {
-                WarnIfMapLarge(level, NetGame.instance.local);
+                if (requester != null)
+                {
+                    Chat.TiShi(requester, "当前地图已经是这张了");
+                }
+                else
+                {
+                    Chat.TiShi(NetGame.instance.local, "当前地图已加载");
+                }
+                return false;
             }
 
             if (NetGame.isLocal)
             {
+                if (!TryEnterMapChangeCooldown(requester))
+                {
+                    return false;
+                }
+                if (requestedByClient)
+                {
+                    Chat.TiShi($"玩家 {requester.name} 请求切换地图：{level.title} ({FormatMapSize(CacheLevelSize(level))})");
+                }
+                else
+                {
+                    Chat.TiShi($"准备切换地图：{level.title} ({FormatMapSize(CacheLevelSize(level))})");
+                }
+                WarnIfMapLarge(level, requester);
                 RemoveFromSelectedList(level.workshopId);
                 nextlevel = level;
-                YxMod.ChuangJianFangJian();
+                queuedMapStartTime = -1f;
+                queuedLobbyWaitNoticeShown = false;
                 huantu = true;
-                return;
+                Chat.TiShi($"换图将先回大厅，再等待 {MapChangeCooldownSeconds:0} 秒释放旧地图资源，然后加载：{level.title}");
+                YxMod.ChuangJianFangJian();
+                return true;
             }
 
             if (!NetGame.isServer)
             {
-                return;
+                Chat.TiShi(NetGame.instance.local, "当前状态不能换图");
+                return false;
             }
 
             if (App.state == AppSate.ServerLobby)
             {
-                RemoveFromSelectedList(level.workshopId);
-                StartGameServer(level.workshopId, level.levelType);
-            }
-            else if (App.state == AppSate.ServerPlayLevel)
-            {
-                if (level.workshopId == NetGame.instance.currentLevel)
+                if (!TryEnterMapChangeCooldown(requester))
                 {
-                    if (requester != null)
-                    {
-                        Chat.TiShi(requester, "当前地图已经是这张了");
-                    }
-                    else
-                    {
-                        Chat.TiShi(NetGame.instance.local, "当前地图已加载");
-                    }
-                    return;
+                    return false;
                 }
-
+                if (requestedByClient)
+                {
+                    Chat.TiShi($"玩家 {requester.name} 请求切换地图：{level.title} ({FormatMapSize(CacheLevelSize(level))})");
+                }
+                else
+                {
+                    Chat.TiShi($"准备切换地图：{level.title} ({FormatMapSize(CacheLevelSize(level))})");
+                }
+                WarnIfMapLarge(level, requester);
+                if (requester != null && requester != NetGame.instance.local)
+                {
+                    WarnIfMapLarge(level, NetGame.instance.local);
+                }
                 RemoveFromSelectedList(level.workshopId);
                 nextlevel = level;
+                queuedMapStartTime = -1f;
+                queuedLobbyWaitNoticeShown = false;
                 huantu = true;
+                Chat.TiShi($"已在大厅，等待 {MapChangeCooldownSeconds:0} 秒释放旧地图资源后，再加载：{level.title}");
+                return true;
+            }
+            if (App.state == AppSate.ServerPlayLevel)
+            {
+                if (!TryEnterMapChangeCooldown(requester))
+                {
+                    return false;
+                }
+                if (requestedByClient)
+                {
+                    Chat.TiShi($"玩家 {requester.name} 请求切换地图：{level.title} ({FormatMapSize(CacheLevelSize(level))})");
+                }
+                else
+                {
+                    Chat.TiShi($"准备切换地图：{level.title} ({FormatMapSize(CacheLevelSize(level))})");
+                }
+                WarnIfMapLarge(level, requester);
+                if (requester != null && requester != NetGame.instance.local)
+                {
+                    WarnIfMapLarge(level, NetGame.instance.local);
+                }
+                RemoveFromSelectedList(level.workshopId);
+                nextlevel = level;
+                queuedMapStartTime = -1f;
+                queuedLobbyWaitNoticeShown = false;
+                huantu = true;
+                Chat.TiShi($"换图将先回大厅，再等待 {MapChangeCooldownSeconds:0} 秒释放旧地图资源，然后加载：{level.title}");
                 TuiDaoDaTing();
+                return true;
+            }
+
+            Chat.TiShi(NetGame.instance.local, "当前状态不能换图");
+            return false;
+        }
+
+        private static bool IsCurrentLevel(WorkshopLevelMetadata level)
+        {
+            if (level == null || NetGame.instance == null)
+            {
+                return false;
+            }
+
+            return App.state == AppSate.ServerPlayLevel && level.workshopId == NetGame.instance.currentLevel;
+        }
+
+        private static bool TryEnterMapChangeCooldown(NetHost requester)
+        {
+            if (huantu && nextlevel != null)
+            {
+                string tip = $"已有排队中的换图：{nextlevel.title}。当前会先回大厅并等待 {MapChangeCooldownSeconds:0} 秒，再加载下一张图。";
+                if (requester != null)
+                {
+                    Chat.TiShi(requester, tip);
+                }
+                else if (NetGame.instance != null && NetGame.instance.local != null)
+                {
+                    Chat.TiShi(NetGame.instance.local, tip);
+                }
+                return false;
+            }
+
+            return true;
+        }
+
+        public static void OnCheckpointTriggeredForAutoMapChange(Checkpoint checkpoint, Human activator)
+        {
+            EnsureToggleSettingsLoaded();
+            if (!AutoChangeAtMapEnd)
+            {
+                return;
+            }
+            if (!(NetGame.isServer || NetGame.isLocal))
+            {
+                return;
+            }
+            if (checkpoint == null || Game.currentLevel == null || Game.currentLevel.checkpoints == null)
+            {
+                return;
+            }
+
+            int checkpointCount = Game.currentLevel.checkpoints.Length;
+            if (checkpointCount <= 1)
+            {
+                return;
+            }
+            if (checkpoint.number < checkpointCount - 1)
+            {
+                return;
+            }
+
+            string currentLevelKey = $"{NetGame.instance?.currentLevel}:{Game.currentLevel.name}";
+            if (lastAutoChangeLevelKey == currentLevelKey && lastAutoChangeCheckpoint == checkpoint.number && Time.unscaledTime - lastAutoChangeTriggerTime < 5f)
+            {
+                return;
+            }
+            lastAutoChangeLevelKey = currentLevelKey;
+            lastAutoChangeCheckpoint = checkpoint.number;
+            lastAutoChangeTriggerTime = Time.unscaledTime;
+
+            if (!TryRequestOrStartSequentialMap(null) && NetGame.instance != null && NetGame.instance.local != null)
+            {
+                Chat.TiShi(NetGame.instance.local, "已到最后一关，但自动换图失败：右侧换图列表里没有可用地图");
             }
         }
 

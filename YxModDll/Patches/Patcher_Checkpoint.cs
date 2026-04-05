@@ -29,6 +29,7 @@ namespace YxModDll.Patches
                         Chat.TiShi($"玩家 {componentInParent.player.host.name} 已保存第 {__instance.number + 1} 关。");
                     }
                     Dependencies.Get<IGame>().EnterCheckpoint(__instance.number, __instance.subObjective);
+                    UI_HuanTu.OnCheckpointTriggeredForAutoMapChange(__instance, componentInParent);
                 }
                 return false;
             }
