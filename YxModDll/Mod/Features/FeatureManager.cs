@@ -13,15 +13,11 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
-using System.Text.RegularExpressions;
-using System.Windows.Interop;
+using System.Security.Cryptography;
+using System.Text;
 using UnityEngine;
-using UnityEngine.Analytics;
 using UnityEngine.Events;
-using UnityEngine.EventSystems;
-using UnityEngine.Networking;
 using UnityEngine.Rendering;
-using UnityEngine.UI;
 using static FileTools;
 
 namespace YxModDll.Mod.Features
@@ -738,98 +734,6 @@ namespace YxModDll.Mod.Features
                 }
             }
             Vector3 a = (FreeRoamCam.allowFreeRoam ? freeRoamCam.transform.position : Human.Localplayer.transform.position);
-            if (newbieMode)
-            {
-                Dictionary<Vector3, List<string>> dictionary = new Dictionary<Vector3, List<string>>();
-                TriggerVolume[] array = triggerVolumes;
-                foreach (TriggerVolume triggerVolume in array)
-                {
-                    if (triggerVolume == null)
-                    {
-                        continue;
-                    }
-                    Vector3 position3 = triggerVolume.transform.position;
-                    if (!(Vector3.Distance(a, position3) > 100f))
-                    {
-                        IEnumerable<GameObject> source = triggerVolume.additionalColliders;
-                        if (triggerVolume.colliderToCheckFor != null)
-                        {
-                            source = source.Prepend(triggerVolume.colliderToCheckFor.gameObject);
-                            //source = new[] { triggerVolume.colliderToCheckFor.gameObject }.Concat(source);
-                        }
-                        string item = ((source.Count() > 0) ? string.Join("/", source.Select((GameObject gameObject2) => gameObject2?.name ?? "null")) : "玩家");
-                        if (!dictionary.ContainsKey(position3))
-                        {
-                            dictionary[position3] = new List<string>();
-                        }
-                        dictionary[position3].Add(item);
-                    }
-                }
-                ColliderLabelTriggerVolume[] array2 = labelVolumes;
-                foreach (ColliderLabelTriggerVolume colliderLabelTriggerVolume in array2)
-                {
-                    if (colliderLabelTriggerVolume == null)
-                    {
-                        continue;
-                    }
-                    Vector3 position4 = colliderLabelTriggerVolume.transform.position;
-                    if (!(Vector3.Distance(a, position4) > 100f))
-                    {
-                        string item2 = string.Join("/", colliderLabelTriggerVolume.labelsToCheckFor.Select((string text) => "#" + text));
-                        if (!dictionary.ContainsKey(position4))
-                        {
-                            dictionary[position4] = new List<string>();
-                        }
-                        dictionary[position4].Add(item2);
-                    }
-                }
-                foreach (KeyValuePair<Vector3, List<string>> item8 in dictionary)
-                {
-                    if (IsTheFieldOfView(item8.Key))
-                    {
-                        Vector3 vector4 = MainCamera.WorldToScreenPoint(item8.Key);
-                        GUI.Label(new Rect(vector4.x - 50f, (float)Screen.height - vector4.y, 200f, 35f), "<color=#FF00FF>" + string.Join(", ", item8.Value) + "</color>", style);
-                    }
-                }
-                (UnityEngine.Object[], string, Func<UnityEngine.Object, string>)[] array3 = new (UnityEngine.Object[], string, Func<UnityEngine.Object, string>)[4];
-                UnityEngine.Object[] item3 = triggerObjects;
-                array3[0] = (item3, "00FFFF", (UnityEngine.Object x) => x.name);
-                item3 = labelObjects;
-                array3[1] = (item3, "00FFFF", (UnityEngine.Object x) => "#" + ((ColliderLabel)x).Label);
-                item3 = grabSensors;
-                array3[2] = (item3, "FFFF00", (UnityEngine.Object x) => (x is HumanAPI.Button button) ? (x.name + ((button.input.value >= 0.5f) ? "√" : "")) : x.name);
-                item3 = otherSensors;
-                array3[3] = (item3, "8000FF", (UnityEngine.Object x) => x.name);
-                (UnityEngine.Object[], string, Func<UnityEngine.Object, string>)[] array4 = array3;
-                for (int num8 = 0; num8 < array4.Length; num8++)
-                {
-                    (UnityEngine.Object[], string, Func<UnityEngine.Object, string>) tuple = array4[num8];
-                    UnityEngine.Object[] item4 = tuple.Item1;
-                    string item5 = tuple.Item2;
-                    Func<UnityEngine.Object, string> item6 = tuple.Item3;
-                    UnityEngine.Object[] array5 = item4;
-                    foreach (UnityEngine.Object obj in array5)
-                    {
-                        if (!(obj == null))
-                        {
-                            if (1 == 0)
-                            {
-                            }
-                            Transform transform = ((obj is GameObject gameObject) ? gameObject.transform : ((!(obj is Component component2)) ? null : component2.transform));
-                            if (1 == 0)
-                            {
-                            }
-                            Transform transform2 = transform;
-                            float num10 = Vector3.Distance(a, transform2.position);
-                            if (!(num10 > 100f) && IsTheFieldOfView(transform2.position))
-                            {
-                                Vector3 vector5 = MainCamera.WorldToScreenPoint(transform2.position);
-                                GUI.Label(new Rect(vector5.x - 50f, (float)Screen.height - vector5.y, 200f, 35f), $"<size={CalcSize(num10)}><color=#{item5}>{item6(obj)}</color></size>", style);
-                            }
-                        }
-                    }
-                }
-            }
             for (int num11 = 0; num11 < marks.Count; num11++)
             {
                 if (IsTheFieldOfView(marks[num11].transform.position))
@@ -864,10 +768,6 @@ namespace YxModDll.Mod.Features
 
         public static bool IsInvisible(Collider collider, bool advanced)
         {
-            if (advAirWall)
-            {
-                return true;
-            }
             if (collider.gameObject.layer == 31)
             {
                 return true;
@@ -2202,13 +2102,6 @@ namespace YxModDll.Mod.Features
 
 
 
-        public static void OnReceiveSkin2(NetPlayer player)
-        {
-            if (fixSkin)
-            {
-                ((MonoBehaviour)(object)instance).StartCoroutine(instance.OnReceiveSkinCoroutine(player));
-            }
-        }
 
         public static string GetFriendPersonaName(string __result, CSteamID steamIDFriend)
         {
@@ -2449,108 +2342,113 @@ namespace YxModDll.Mod.Features
                 }
             }
             catch { }
+            return true;
+        }
+        static HashSet<NetPlayer> delayedPlayers = new HashSet<NetPlayer>();
+        static HashSet<NetPlayer> bypassPlayers = new HashSet<NetPlayer>();
 
-            if (!modifyScale)
-            {
-                return true;
-            }
-            if (!float.TryParse(curScale, out var result))
-            {
-                return true;
-            }
-            NetPlayer component = UnityEngine.Object.Instantiate(Game.instance.playerPrefab).GetComponent<NetPlayer>();
-            component.human.player = component;
-            component.human.transform.localScale = Vector3.one * result;
-            component.human.ragdoll = UnityEngine.Object.Instantiate(Game.instance.ragdollPrefab.gameObject, component.human.transform, worldPositionStays: false).GetComponent<Ragdoll>();
-            component.human.ragdoll.BindBall(component.human.transform);
-            Rigidbody[] componentsInChildren = component.GetComponentsInChildren<Rigidbody>();
-            for (int i = 0; i < componentsInChildren.Length; i++)
-            {
-                componentsInChildren[i].mass *= Mathf.Pow(result, 3f);
-            }
-            component.human.Initialize();
-            component.human.weight *= result;
-            RagdollPresetMetadata ragdollPresetMetadata;
-            if (isLocal)
-            {
-                ragdollPresetMetadata = NetPlayer.GetLocalSkin(localCoopIndex);
-            }
-            else
-            {
-                ragdollPresetMetadata = RagdollPresetMetadata.LoadNetSkin(localCoopIndex, skinUserId);
-                if (ragdollPresetMetadata != null && !ragdollPresetMetadata.CheckCRC(skinCRC))
-                {
-                    ragdollPresetMetadata = null;
-                }
-                if (Options.parental == 1)
-                {
-                    ragdollPresetMetadata?.ClearCustomisation();
-                }
-            }
-            component.netId = id;
-            component.host = host;
-            component.localCoopIndex = localCoopIndex;
-            component.isLocalPlayer = isLocal;
-            component.skin = ragdollPresetMetadata;
-            component.skinUserId = skinUserId;
-            component.skinCRC = skinCRC;
-            if (isLocal && ragdollPresetMetadata != null && (App.state == AppSate.PlayLevel || App.state == AppSate.ClientPlayLevel || App.state == AppSate.ServerPlayLevel))
-            {
-                App.StartPlaytimeForItem(ragdollPresetMetadata.workshopId);
-            }
-            host.AddPlayer(component); 
-            if (ragdollPresetMetadata != null)
-            {
-                if (UI_SheZhi.DelaySkinApply)
-                {
-                    // 延迟加载自定义皮肤（避开大内存峰值）
-                    component.StartCoroutine(DelayedApplyPreset(component, ragdollPresetMetadata));
-                }
-                else
-                {
-                    component.ApplyPreset(ragdollPresetMetadata, bake: true);
-                }
-            }
-            else
-            {
-                component.ApplyPreset(PresetRepository.CreateDefaultSkin(), bake: false);
-            }
-            Utils.SetupBodies.Invoke(component, null);
-            if (isLocal)
-            {
-                MenuCameraEffects.instance.AddHuman(component);
-                Listener.instance.AddHuman(component.human);
-                PlayerManager.instance.OnLocalPlayerAdded(component);
-            }
-            else
-            {
-                component.cameraController.gameObject.SetActive(value: false);
-            }
-            if (NetGame.netlog)
-            {
-                UnityEngine.Debug.LogFormat("Spawning {0}", component.netId);
-            }
-            __result = component;
-            if (!humans.ContainsKey(component.human))
-            {
-                humans[component.human] = new HumanAttribute();
-            }
-            humans[component.human].scale = result;
-            Physics.gravity = Vector3.down * 9.81f * result;
+        [HarmonyPatch(typeof(NetPlayer), "ApplyPreset")]
+        [HarmonyPrefix]
+        public static bool ApplyPresetPrefix(NetPlayer __instance, RagdollPresetMetadata preset, bool bake, bool useBaseTexture)
+        {
+            if (__instance == null) return true;
+            if (bypassPlayers.Contains(__instance)) return true;
+            if (!UI_SheZhi.DelaySkinApply) return true;
+            if (__instance.isLocalPlayer) return true;
+            if (preset == null) return true;
+            if (delayedPlayers.Contains(__instance)) return true;
+
+            delayedPlayers.Add(__instance);
+            __instance.StartCoroutine(DelayApply(__instance, preset, bake, useBaseTexture));
             return false;
+        }
+
+        private static IEnumerator DelayApply(NetPlayer player, RagdollPresetMetadata preset, bool bake, bool useBaseTexture)
+        {
+            yield return new WaitForSeconds(1f);
+
+            if (player == null)
+            {
+                delayedPlayers.Remove(player);
+                yield break;
+            }
+
+            bypassPlayers.Add(player);
+            try
+            {
+                player.ApplyPreset(preset, bake, useBaseTexture);
+            }
+            finally
+            {
+                bypassPlayers.Remove(player);
+                delayedPlayers.Remove(player);
+            }
         }
         private static readonly HashSet<int> temporaryBakeTextureIds = new HashSet<int>();
         private static readonly object temporaryBakeTextureLock = new object();
-        private static readonly string workshopThumbnailCacheDirectory = Path.Combine(Application.persistentDataPath, "YxModCache", "WorkshopThumbnailCache");
-        private static IEnumerator DelayedApplyPreset(NetPlayer player, RagdollPresetMetadata preset)
+
+        private static readonly string workshopThumbnailCacheDirectory =
+            Path.Combine(Application.persistentDataPath, "YxModCache", "WorkshopThumbnailCache");
+
+        private static readonly string skinTextureCacheDirectory =
+            Path.Combine(Application.persistentDataPath, "YxModCache", "SkinTextureCache");
+
+        private enum TextureDiskCacheKind
         {
-            yield return new WaitForSeconds(1f); // 1 秒延迟避免峰值
-            player.ApplyPreset(preset, bake: true);
+            None,
+            WorkshopThumbnail,
+            SkinTexture
         }
 
         private static int GetConfiguredTextureMaxSize()
         {
             return UI_SheZhi.GetSkinMaxTextureSize();
+        }
+
+        private static string NormalizeTextureName(string name)
+        {
+            return string.IsNullOrEmpty(name) ? string.Empty : name.Replace('\\', '/');
+        }
+
+        private static string ComputeMd5Hex(byte[] bytes)
+        {
+            if (bytes == null || bytes.Length == 0)
+                return "empty";
+
+            using (MD5 md5 = MD5.Create())
+            {
+                byte[] hash = md5.ComputeHash(bytes);
+                StringBuilder sb = new StringBuilder(hash.Length * 2);
+                for (int i = 0; i < hash.Length; i++)
+                {
+                    sb.Append(hash[i].ToString("x2"));
+                }
+                return sb.ToString();
+            }
+        }
+
+        private static string ComputeMd5Hex(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+                return "empty";
+
+            return ComputeMd5Hex(Encoding.UTF8.GetBytes(text));
+        }
+
+        private static byte[] EncryptCacheBytes(byte[] plainBytes)
+        {
+            if (plainBytes == null || plainBytes.Length == 0)
+                return plainBytes;
+
+            return ProtectedData.Protect(plainBytes, null, DataProtectionScope.CurrentUser);
+        }
+
+        private static byte[] DecryptCacheBytes(byte[] encryptedBytes)
+        {
+            if (encryptedBytes == null || encryptedBytes.Length == 0)
+                return encryptedBytes;
+
+            return ProtectedData.Unprotect(encryptedBytes, null, DataProtectionScope.CurrentUser);
         }
 
         private static bool TryGetWorkshopThumbnailCachePath(string name, out string cachePath)
@@ -2559,7 +2457,7 @@ namespace YxModDll.Mod.Features
             if (string.IsNullOrEmpty(name))
                 return false;
 
-            string normalized = name.Replace('\\', '/');
+            string normalized = NormalizeTextureName(name);
             if (!normalized.StartsWith("ws:", StringComparison.OrdinalIgnoreCase) ||
                 !normalized.EndsWith("/thumbnail.png", StringComparison.OrdinalIgnoreCase))
             {
@@ -2569,14 +2467,91 @@ namespace YxModDll.Mod.Features
             string relativeName = normalized.Substring(3);
             string safeName = relativeName.Replace('/', '_').Replace(':', '_');
             int targetSize = GetConfiguredTextureMaxSize();
-            cachePath = Path.Combine(workshopThumbnailCacheDirectory, $"{safeName}_{targetSize}.png");
+            cachePath = Path.Combine(workshopThumbnailCacheDirectory, safeName + "_" + targetSize + ".png");
             return true;
         }
 
-        private static bool TryLoadWorkshopThumbnailFromDiskCache(string name, out Texture2D texture)
+        private static bool LooksLikeSkinTexture(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+                return false;
+
+            string normalized = NormalizeTextureName(name);
+
+            if (normalized.StartsWith("pr:", StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            if (normalized.IndexOf("SkinTextures/", StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+
+            if (normalized.IndexOf("ModelFull", StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+
+            if (normalized.IndexOf("ModelHead", StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+
+            if (normalized.IndexOf("ModelUpper", StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+
+            if (normalized.IndexOf("ModelLower", StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+
+            return false;
+        }
+
+        private static bool TryGetSkinTextureCachePath(string name, byte[] bytes, out string cachePath)
+        {
+            cachePath = null;
+
+            if (!LooksLikeSkinTexture(name))
+                return false;
+
+            if (bytes == null || bytes.Length == 0)
+                return false;
+
+            int targetSize = GetConfiguredTextureMaxSize();
+
+            // 用 name + bytes 双 hash，避免同名不同内容复用错缓存
+            string normalized = NormalizeTextureName(name);
+            string nameHash = ComputeMd5Hex(normalized);
+            string bytesHash = ComputeMd5Hex(bytes);
+
+            cachePath = Path.Combine(
+                skinTextureCacheDirectory,
+                nameHash + "_" + bytesHash + "_" + targetSize + ".yxskin"
+            );
+            return true;
+        }
+
+        private static bool TryGetTextureDiskCacheInfo(
+            string name,
+            byte[] bytes,
+            out TextureDiskCacheKind kind,
+            out string cachePath)
+        {
+            kind = TextureDiskCacheKind.None;
+            cachePath = null;
+
+            if (TryGetWorkshopThumbnailCachePath(name, out cachePath))
+            {
+                kind = TextureDiskCacheKind.WorkshopThumbnail;
+                return true;
+            }
+
+            if (TryGetSkinTextureCachePath(name, bytes, out cachePath))
+            {
+                kind = TextureDiskCacheKind.SkinTexture;
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool TryLoadWorkshopThumbnailFromDiskCache(string cachePath, string name, out Texture2D texture)
         {
             texture = null;
-            if (!TryGetWorkshopThumbnailCachePath(name, out string cachePath) || !File.Exists(cachePath))
+
+            if (string.IsNullOrEmpty(cachePath) || !File.Exists(cachePath))
                 return false;
 
             try
@@ -2590,30 +2565,125 @@ namespace YxModDll.Mod.Features
                 }
 
                 cachedTexture.name = name;
-                cachedTexture.Apply(false, true);
+                cachedTexture.Apply(false, true); // 地图缩略图可以转不可读
                 texture = cachedTexture;
                 return true;
             }
             catch (Exception ex)
             {
-                UnityEngine.Debug.LogWarning($"[TextureFromBytes缓存读取失败] {name} => {ex.Message}");
+                UnityEngine.Debug.LogWarning("[地图缩略图缓存读取失败] " + name + " => " + ex.Message);
                 return false;
             }
         }
 
-        private static void TrySaveWorkshopThumbnailToDiskCache(string name, Texture2D texture)
+        private static bool TryLoadSkinTextureFromDiskCache(string cachePath, string name, out Texture2D texture)
         {
-            if (texture == null || !TryGetWorkshopThumbnailCachePath(name, out string cachePath))
+            texture = null;
+
+            if (string.IsNullOrEmpty(cachePath) || !File.Exists(cachePath))
+                return false;
+
+            try
+            {
+                byte[] encryptedBytes = File.ReadAllBytes(cachePath);
+                byte[] pngBytes = DecryptCacheBytes(encryptedBytes);
+
+                Texture2D cachedTexture = new Texture2D(2, 2, TextureFormat.RGB24, false);
+                if (!cachedTexture.LoadImage(pngBytes))
+                {
+                    UnityEngine.Object.Destroy(cachedTexture);
+                    return false;
+                }
+
+                cachedTexture.name = name;
+                // 皮肤缓存必须保持可读，不能 Apply(false, true)
+                texture = cachedTexture;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning("[皮肤缓存读取失败] " + name + " => " + ex.Message);
+                return false;
+            }
+        }
+
+        private static bool TryLoadTextureFromDiskCache(
+            string name,
+            byte[] bytes,
+            out Texture2D texture,
+            out TextureDiskCacheKind kind)
+        {
+            texture = null;
+            kind = TextureDiskCacheKind.None;
+
+            string cachePath;
+            if (!TryGetTextureDiskCacheInfo(name, bytes, out kind, out cachePath))
+                return false;
+
+            switch (kind)
+            {
+                case TextureDiskCacheKind.WorkshopThumbnail:
+                    return TryLoadWorkshopThumbnailFromDiskCache(cachePath, name, out texture);
+
+                case TextureDiskCacheKind.SkinTexture:
+                    return TryLoadSkinTextureFromDiskCache(cachePath, name, out texture);
+
+                default:
+                    return false;
+            }
+        }
+
+        private static void TrySaveWorkshopThumbnailToDiskCache(string cachePath, Texture2D texture)
+        {
+            if (texture == null || string.IsNullOrEmpty(cachePath))
                 return;
 
             try
             {
-                Directory.CreateDirectory(workshopThumbnailCacheDirectory);
+                string dir = Path.GetDirectoryName(cachePath);
+                if (!string.IsNullOrEmpty(dir))
+                    Directory.CreateDirectory(dir);
+
                 File.WriteAllBytes(cachePath, texture.EncodeToPNG());
             }
             catch (Exception ex)
             {
-                UnityEngine.Debug.LogWarning($"[TextureFromBytes缓存写入失败] {name} => {ex.Message}");
+                UnityEngine.Debug.LogWarning("[地图缩略图缓存写入失败] " + cachePath + " => " + ex.Message);
+            }
+        }
+
+        private static void TrySaveSkinTextureToDiskCache(string cachePath, Texture2D texture)
+        {
+            if (texture == null || string.IsNullOrEmpty(cachePath))
+                return;
+
+            try
+            {
+                string dir = Path.GetDirectoryName(cachePath);
+                if (!string.IsNullOrEmpty(dir))
+                    Directory.CreateDirectory(dir);
+
+                byte[] pngBytes = texture.EncodeToPNG();
+                byte[] encryptedBytes = EncryptCacheBytes(pngBytes);
+                File.WriteAllBytes(cachePath, encryptedBytes);
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning("[皮肤缓存写入失败] " + cachePath + " => " + ex.Message);
+            }
+        }
+
+        private static void TrySaveTextureToDiskCache(TextureDiskCacheKind kind, string cachePath, Texture2D texture)
+        {
+            switch (kind)
+            {
+                case TextureDiskCacheKind.WorkshopThumbnail:
+                    TrySaveWorkshopThumbnailToDiskCache(cachePath, texture);
+                    break;
+
+                case TextureDiskCacheKind.SkinTexture:
+                    TrySaveSkinTextureToDiskCache(cachePath, texture);
+                    break;
             }
         }
 
@@ -2628,14 +2698,35 @@ namespace YxModDll.Mod.Features
             }
             catch (Exception ex)
             {
-                UnityEngine.Debug.LogWarning($"[缩略图缓存清理失败] {ex.Message}");
+                UnityEngine.Debug.LogWarning("[缩略图缓存清理失败] " + ex.Message);
             }
         }
+
+        public static void ClearSkinTextureDiskCache()
+        {
+            try
+            {
+                if (Directory.Exists(skinTextureCacheDirectory))
+                {
+                    Directory.Delete(skinTextureCacheDirectory, true);
+                }
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning("[皮肤缓存清理失败] " + ex.Message);
+            }
+        }
+
+        public static void ClearAllTextureDiskCache()
+        {
+            ClearWorkshopThumbnailDiskCache();
+            ClearSkinTextureDiskCache();
+        }
+
         [HarmonyPatch(typeof(RagdollTexture), "BakeTexture")]
         [HarmonyPrefix]
         public static bool Prefix_BakeTexture(RagdollTexture __instance, ref RenderTexture rt, bool compress)
         {
-            //UnityEngine.Debug.Log("BakeTexture 补丁触发");
             if (!UI_SheZhi.skinCheckEnabled || rt == null)
                 return true;
 
@@ -2658,9 +2749,6 @@ namespace YxModDll.Mod.Features
             {
                 temporaryBakeTextureIds.Add(downscaled.GetInstanceID());
             }
-
-            UnityEngine.Debug.Log($"[BakeTexture缩放] 原尺寸: {rt.width}x{rt.height} => 缩放为: {newW}x{newH}");
-            //Chat.TiShi(NetGame.instance.local, $"[BakeTexture缩放] 将贴图缩放为 {newW}x{newH}");
 
             rt = downscaled;
             __instance.width = newW;
@@ -2687,6 +2775,7 @@ namespace YxModDll.Mod.Features
                 RenderTexture.ReleaseTemporary(rt);
             }
         }
+
         [HarmonyPatch(typeof(Texture2D), nameof(Texture2D.Compress))]
         [HarmonyPrefix]
         static bool Prefix_Compress(Texture2D __instance, bool highQuality)
@@ -2694,72 +2783,55 @@ namespace YxModDll.Mod.Features
             if (!UI_SheZhi.SkipTextureCompression)
                 return true;
 
-            UnityEngine.Debug.Log($"[Patch] Skip Texture2D.Compress on {__instance.name}");
             return false;
         }
+
         [HarmonyPatch(typeof(Texture2D), MethodType.Constructor, new Type[] { typeof(int), typeof(int) })]
         [HarmonyTranspiler]
         public static IEnumerable<CodeInstruction> Texture2D_ctor_Transpiler(IEnumerable<CodeInstruction> instructions)
         {
-            //UnityEngine.Debug.Log("Texture2D.ctor 补丁触发");
-            //UnityEngine.Debug.Log($"skinUseRGB24Format = {UI_SheZhi.skinUseRGB24Format}");
-            if (PlayerPrefs.GetInt("skinUseRGB24Format", 1) <= 0) { return instructions; }
+            if (PlayerPrefs.GetInt("skinUseRGB24Format", 1) <= 0)
+                return instructions;
 
             var codes = new List<CodeInstruction>(instructions);
-            bool replacedFormat = false;
-            bool replacedMipmap = false;
 
             for (int i = 0; i < codes.Count; i++)
             {
                 var code = codes[i];
 
-                // RGBA32 = 4
+                // RGBA32 = 4 -> RGB24 = 3
                 if (
                     (code.opcode == OpCodes.Ldc_I4 && (int)code.operand == 4) ||
                     code.opcode == OpCodes.Ldc_I4_4 ||
                     (code.opcode == OpCodes.Ldc_I4_S && (sbyte)code.operand == 4)
                 )
                 {
-                    // 替换为 RGB24 = 3
                     codes[i] = new CodeInstruction(OpCodes.Ldc_I4_3);
-                    UnityEngine.Debug.Log("[YxMod] Texture2D 构造函数中已将 RGBA32 替换为 RGB24");
-                    replacedFormat = true;
                 }
-                // 替换 mipmap true (1) → false (0)
-                // 通常紧跟在格式替换之后，确保对应正确的参数位置
+
+                // mipmap true -> false
                 if (code.opcode == OpCodes.Ldc_I4_1)
                 {
                     codes[i] = new CodeInstruction(OpCodes.Ldc_I4_0);
-                    UnityEngine.Debug.Log("[YxMod] Texture2D 构造函数中已将 mipmap 设为 false");
-                    replacedMipmap = true;
                 }
-            }
-
-            if (!replacedFormat)
-            {
-                UnityEngine.Debug.LogWarning("[YxMod] ⚠ 未找到 RGBA32 指令，补丁可能失效");
-            }
-            if (!replacedMipmap)
-            {
-                UnityEngine.Debug.LogWarning("[YxMod] ⚠ 未找到 mipmap = true 指令，补丁可能失效");
             }
 
             return codes;
         }
+
         [HarmonyPatch(typeof(FileTools), nameof(FileTools.NativeTextureDecodeHeader))]
         [HarmonyPostfix]
         public static void Postfix_NativeTextureDecodeHeader(ref NativeTextureHeader header)
         {
-            // 条件开关（可选）
-            if (!UI_SheZhi.skinUseRGB24Format) return;
+            if (!UI_SheZhi.skinUseRGB24Format)
+                return;
 
             if (header.format == TextureFormat.RGBA32)
             {
                 header.format = TextureFormat.RGB24;
-                UnityEngine.Debug.Log("[YxMod] 已将 NativeTextureHeader.format 从 RGBA32 替换为 RGB24");
-                Chat.TiShi(NetGame.instance.local, "[YxMod] 已将 NativeTextureHeader.format 从 RGBA32 替换为 RGB24");
             }
         }
+
         [HarmonyPatch(typeof(FileTools), "TextureFromBytes")]
         [HarmonyPrefix]
         public static bool Prefix_TextureFromBytes(ref Texture2D __result, string name, byte[] bytes)
@@ -2767,7 +2839,9 @@ namespace YxModDll.Mod.Features
             if (!UI_SheZhi.skinCheckEnabled)
                 return true;
 
-            if (TryLoadWorkshopThumbnailFromDiskCache(name, out Texture2D cachedTexture))
+            TextureDiskCacheKind cacheKind;
+            Texture2D cachedTexture;
+            if (TryLoadTextureFromDiskCache(name, bytes, out cachedTexture, out cacheKind))
             {
                 __result = cachedTexture;
                 return false;
@@ -2780,7 +2854,6 @@ namespace YxModDll.Mod.Features
         [HarmonyPostfix]
         public static void Patch_TextureFromBytes(ref Texture2D __result, string name, byte[] bytes)
         {
-            //UnityEngine.Debug.Log("TextureFromBytes 补丁触发");
             if (!UI_SheZhi.skinCheckEnabled || __result == null)
                 return;
 
@@ -2788,13 +2861,24 @@ namespace YxModDll.Mod.Features
             if (targetSize <= 0)
                 return;
 
+            TextureDiskCacheKind cacheKind;
+            string cachePath;
+            bool canUseDiskCache = TryGetTextureDiskCacheInfo(name, bytes, out cacheKind, out cachePath);
+
             int max = Mathf.Max(__result.width, __result.height);
+
+            // 不需要缩放的情况
             if (max <= targetSize)
             {
-                if (TryGetWorkshopThumbnailCachePath(name, out string existingCachePath) && !File.Exists(existingCachePath))
+                if (canUseDiskCache && !File.Exists(cachePath))
                 {
-                    TrySaveWorkshopThumbnailToDiskCache(name, __result);
-                    __result.Apply(false, true);
+                    TrySaveTextureToDiskCache(cacheKind, cachePath, __result);
+
+                    // 只有地图缩略图可以设为不可读
+                    if (cacheKind == TextureDiskCacheKind.WorkshopThumbnail)
+                    {
+                        __result.Apply(false, true);
+                    }
                 }
                 return;
             }
@@ -2803,22 +2887,27 @@ namespace YxModDll.Mod.Features
             int newW = Mathf.Max(1, Mathf.RoundToInt(__result.width * scale));
             int newH = Mathf.Max(1, Mathf.RoundToInt(__result.height * scale));
 
-            RenderTexture rt = RenderTexture.GetTemporary(newW, newH);
+            RenderTexture rt = RenderTexture.GetTemporary(newW, newH, 0);
             RenderTexture previousActive = RenderTexture.active;
             Texture2D resized = null;
-            bool isWorkshopThumbnail = TryGetWorkshopThumbnailCachePath(name, out _);
+
             try
             {
-                RenderTexture.active = rt;
                 Graphics.Blit(__result, rt);
+                RenderTexture.active = rt;
 
                 resized = new Texture2D(newW, newH);
                 resized.ReadPixels(new Rect(0, 0, newW, newH), 0, 0);
                 resized.Apply(false);
 
-                if (isWorkshopThumbnail)
+                if (canUseDiskCache)
                 {
-                    TrySaveWorkshopThumbnailToDiskCache(name, resized);
+                    TrySaveTextureToDiskCache(cacheKind, cachePath, resized);
+                }
+
+                // 只有地图缩略图才转不可读
+                if (cacheKind == TextureDiskCacheKind.WorkshopThumbnail)
+                {
                     resized.Apply(false, true);
                 }
             }
@@ -2828,13 +2917,13 @@ namespace YxModDll.Mod.Features
                 RenderTexture.ReleaseTemporary(rt);
             }
 
-            UnityEngine.Object.Destroy(__result); // 销毁旧图
+            UnityEngine.Object.Destroy(__result);
 
             resized.name = name;
             __result = resized;
 
-            UnityEngine.Debug.Log($"[TextureFromBytes缩放] {name} => {newW}x{newH}");
-            //Chat.TiShi(NetGame.instance.local, $"[TextureFromBytes缩放] {name} 缩放为 {newW}x{newH}");
+            // 平时建议关掉，调试时再开
+            // UnityEngine.Debug.Log("[TextureFromBytes缩放] " + name + " => " + newW + "x" + newH);
         }
 
 
@@ -2964,341 +3053,7 @@ namespace YxModDll.Mod.Features
             }
         }
 
-        [HarmonyPatch(typeof(CameraController3), "LateUpdate")]
-        [HarmonyPrefix]
-        public static bool LateUpdateReplace(CameraController3 __instance, ref Vector3 ___fixedupdateSmooth, ref float ___offsetSpeed)
-        {
-            if (!modifyScale)
-            {
-                return true;
-            }
-            if (!float.TryParse(curScale, out var result))
-            {
-                return true;
-            }
-            bool flag = !NetGame.isClient && !ReplayRecorder.isPlaying;
-            object[] array = new object[7]
-            {
-                default(Vector3),
-                0f,
-                0f,
-                0f,
-                0f,
-                0f,
-                0f
-            };
-            switch (__instance.mode)
-            {
-                case CameraMode.Far:
-                    Utils.CalculateFarCam.Invoke(__instance, array);
-                    break;
-                case CameraMode.Close:
-                    Utils.CalculateCloseCam.Invoke(__instance, array);
-                    break;
-                case CameraMode.FirstPerson:
-                    Utils.CalculateFirstPersonCam.Invoke(__instance, array);
-                    break;
-                default:
-                    Utils.CalculateCloseCam.Invoke(__instance, array);
-                    break;
-            }
-            Vector3 vector = (Vector3)array[0];
-            float y = (float)array[1];
-            float num = (float)array[2];
-            float num2 = (float)array[3];
-            float num3 = (float)array[4];
-            float num4 = (float)array[5];
-            float num5 = (float)array[6];
-            if (CameraController3.fovAdjust != 0f)
-            {
-                num2 *= Mathf.Tan((float)Math.PI / 180f * num4 / 2f) / Mathf.Tan((float)Math.PI / 180f * (num4 + CameraController3.fovAdjust) / 2f);
-                num4 += CameraController3.fovAdjust;
-            }
-            num2 /= MenuCameraEffects.instance.cameraZoom;
-            num2 = Mathf.Max(num2, num3);
-            if (MenuCameraEffects.instance.creditsAdjust > 0f)
-            {
-                num = Mathf.Lerp(num, 90f, MenuCameraEffects.instance.creditsAdjust * 0.7f);
-                num2 += MenuCameraEffects.instance.creditsAdjust * 20f;
-                num4 = Mathf.Lerp(num4, 40f, MenuCameraEffects.instance.creditsAdjust);
-            }
-            Quaternion quaternion = Quaternion.Euler(num, y, 0f);
-            Vector3 vector2 = quaternion * Vector3.forward;
-            Vector3 vector3 = ((!flag) ? ((Vector3)Utils.SmoothCamera.Invoke(__instance, new object[2]
-            {
-                __instance.human.ragdoll.partHead.transform.position,
-                Time.unscaledDeltaTime
-            })) : ___fixedupdateSmooth) + vector;
-            num5 *= Mathf.Clamp(__instance.gameCam.transform.position.magnitude / 500f, 1f, 2f);
-            __instance.gameCam.nearClipPlane = num5;
-            __instance.gameCam.fieldOfView = num4;
-            float num6 = ((!__instance.ignoreWalls) ? ((float)Utils.CompensateForWallsNearPlane.Invoke(__instance, new object[4]
-            {
-                vector3,
-                quaternion,
-                __instance.farRange * 1.2f,
-                num3
-            })) : 10000f);
-            __instance.offset = (float)Utils.SpringArm.Invoke(__instance, new object[4]
-            {
-                __instance.offset,
-                num2,
-                num6,
-                Time.unscaledDeltaTime
-            });
-            if (num6 < __instance.offset && !Physics.SphereCast(vector3 - vector2 * __instance.offset, num5 * 2f, vector2, out var _, __instance.offset - num6, __instance.wallLayers, QueryTriggerInteraction.Ignore))
-            {
-                __instance.offset = num6;
-                ___offsetSpeed = 0f;
-            }
-            __instance.ApplyCamera(vector3, vector3 - vector2 * __instance.offset * result, quaternion, num4);
-            return false;
-        }
 
-        [HarmonyPatch(typeof(LevelSelectMenu2), "Rebind")]
-        [HarmonyPrefix]
-        public static bool Rebind()
-        {
-            if (!noWorkshopReload || LevelSelectMenu2.displayMode != LevelSelectMenuMode.SubscribedWorkshop)
-            {
-                return true;
-            }
-            LevelSelectMenu2.instance.StartCoroutine(RebindCoroutine());
-            return false;
-        }
-
-        public static IEnumerator RebindCoroutine()
-        {
-            bool flag = LevelSelectMenu2.displayMode == LevelSelectMenuMode.SubscribedWorkshop;
-            Utils.UpdateTitle.Invoke(LevelSelectMenu2.instance, new object[1] { false });
-            Utils.DisableLevelContinue.Invoke(LevelSelectMenu2.instance, Array.Empty<object>());
-            bool flag2 = SteamUser.BLoggedOn();
-            Utils.InLevelSelectMenu.Invoke(null, new object[1] { LevelSelectMenu2.displayMode != LevelSelectMenuMode.Campaign && LevelSelectMenu2.displayMode != LevelSelectMenuMode.LocalWorkshop });
-            LevelSelectMenu2.instance.showCustomButton.SetActive(value: false);
-            LevelSelectMenu2.instance.showSubscribedButton.SetActive(value: false);
-            LevelSelectMenu2.instance.subscribedSubtitle.SetActive(value: false);
-            LevelSelectMenu2.instance.customSubtitle.SetActive(value: false);
-            LevelSelectMenu2.instance.ShowLocalLevelButton.SetActive(value: false);
-            LevelSelectMenu2.instance.InvalidLevelInfoPanel.SetActive(value: false);
-            LevelSelectMenu2.instance.noSubscribedPrompt.SetActive(value: false);
-            LevelSelectMenu2.instance.offlinePanel.SetActive(value: false);
-            LevelSelectMenu2.instance.noLocalPrompt.SetActive(value: false);
-            List<WorkshopLevelMetadata> list = null;
-            bool isMultiplayer = Utils.isMultiplayer.Invoke(LevelSelectMenu2.instance);
-            bool isLobbyMode = LevelSelectMenu2.displayMode == LevelSelectMenuMode.BuiltInLobbies || LevelSelectMenu2.displayMode == LevelSelectMenuMode.WorkshopLobbies;
-            switch (LevelSelectMenu2.displayMode)
-            {
-                case LevelSelectMenuMode.Campaign:
-                    WorkshopRepository.instance.LoadBuiltinLevels(isMultiplayer && isLobbyMode);
-                    list = WorkshopRepository.instance.levelRepo.BySource(isLobbyMode ? WorkshopItemSource.BuiltInLobbies : WorkshopItemSource.BuiltIn);
-                    break;
-                case LevelSelectMenuMode.EditorPicks:
-                    WorkshopRepository.instance.LoadEditorPickLevels();
-                    list = WorkshopRepository.instance.levelRepo.BySource(WorkshopItemSource.EditorPick);
-                    break;
-                case LevelSelectMenuMode.SubscribedWorkshop:
-                    if (flag2)
-                    {
-                        ReloadSubscriptions(isLobby: false, onlyLevels: false);
-                        list = WorkshopRepository.instance.levelRepo.BySource(WorkshopItemSource.Subscription);
-                    }
-                    break;
-                case LevelSelectMenuMode.LocalWorkshop:
-                    WorkshopRepository.instance.ReloadLocalLevels();
-                    list = WorkshopRepository.instance.levelRepo.BySource(WorkshopItemSource.LocalWorkshop);
-                    break;
-                case LevelSelectMenuMode.BuiltInLobbies:
-                    WorkshopRepository.instance.LoadBuiltinLevels(requestLobbies: true);
-                    list = WorkshopRepository.instance.levelRepo.BySource(WorkshopItemSource.BuiltInLobbies);
-                    break;
-                case LevelSelectMenuMode.WorkshopLobbies:
-                    if (flag2)
-                    {
-                        ReloadSubscriptions(isLobby: true, onlyLevels: false);
-                        list = WorkshopRepository.instance.levelRepo.BySource(WorkshopItemSource.SubscriptionLobbies);
-                    }
-                    break;
-            }
-            if (list == null)
-            {
-                list = new List<WorkshopLevelMetadata>();
-            }
-            if (LevelSelectMenu2.displayMode != LevelSelectMenuMode.Campaign && (!isMultiplayer || isLobbyMode))
-            {
-                LevelSelectMenu2.instance.FindMoreButton.SetActive(value: false);
-            }
-            LevelSelectMenu2.instance.customFolder.text = PlayerPrefs.GetString("WorkshopRoot", Path.Combine(Application.dataPath, "Workshop"));
-            if (list.Count == 0)
-            {
-                LevelSelectMenu2.instance.list.Bind(list);
-                LevelSelectMenu2.instance.itemListImage.color = LevelSelectMenu2.instance.itemListError;
-                if (!flag2)
-                {
-                    LevelSelectMenu2.instance.offlinePanel.SetActive(value: true);
-                }
-                else if (isLobbyMode)
-                {
-                    LevelSelectMenu2.instance.noSubscribedPrompt.SetActive(value: true);
-                }
-                else if (LevelSelectMenu2.displayMode == LevelSelectMenuMode.SubscribedWorkshop)
-                {
-                    LevelSelectMenu2.instance.noSubscribedPrompt.SetActive(value: true);
-                }
-                else
-                {
-                    LevelSelectMenu2.instance.noLocalPrompt.SetActive(value: true);
-                }
-                EventSystem.current.SetSelectedGameObject(LevelSelectMenu2.instance.BackButton.gameObject);
-                LevelSelectMenu2.instance.levelImage.SetActive(value: false);
-                LevelSelectMenu2.instance.LevelDescriptionPanel.SetActive(value: false);
-            }
-            else
-            {
-                LevelSelectMenu2.instance.itemListImage.color = LevelSelectMenu2.instance.itemListNormal;
-                LevelSelectMenu2.instance.levelInfoPanel.SetActive(value: true);
-                LevelSelectMenu2.instance.levelImage.SetActive(!flag);
-                LevelSelectMenu2.instance.LevelDescriptionPanel.SetActive(flag);
-                LevelSelectMenu2.instance.StartCoroutine(BindCoroutine(LevelSelectMenu2.instance.list, list));
-                int i = 0;
-                int checkpoint;
-                while (i <= list.Count / 50)
-                {
-                    yield return null;
-                    checkpoint = i++;
-                }
-                if (!string.IsNullOrEmpty(LevelSelectMenu2.selectedPath))
-                {
-                    int i2 = 0;
-                    while (i2 < list.Count && !((list[i2].folder[0] == 'l') ? list[i2].folder.Equals(LevelSelectMenu2.selectedPath) : list[i2].folder.StartsWith(LevelSelectMenu2.selectedPath)))
-                    {
-                        checkpoint = i2++;
-                    }
-                }
-                GameSave.GetLastSave(out var num, out checkpoint, out var _, out var _);
-                WorkshopItemSource lastCheckpointLevelType = GameSave.GetLastCheckpointLevelType();
-                if ((lastCheckpointLevelType == WorkshopItemSource.BuiltIn) ? (LevelSelectMenu2.displayMode == LevelSelectMenuMode.Campaign) : (lastCheckpointLevelType == WorkshopItemSource.EditorPick && LevelSelectMenu2.displayMode == LevelSelectMenuMode.EditorPicks))
-                {
-                    if (num < LevelSelectMenu2.instance.list.GetNumberItems - 1 && num != -1)
-                    {
-                        LevelSelectMenu2.instance.list.FocusItem(num);
-                        if (list.Count > num && list[num] != null)
-                        {
-                            LevelSelectMenu2.instance.BindLevel(list[num]);
-                        }
-                    }
-                    else
-                    {
-                        LevelSelectMenu2.instance.list.FocusItem(0);
-                        if (list.Count > 0 && list[0] != null)
-                        {
-                            LevelSelectMenu2.instance.BindLevel(list[0]);
-                        }
-                    }
-                }
-                else
-                {
-                    LevelSelectMenu2.instance.list.FocusItem(0);
-                    if (list.Count > 0 && list[0] != null)
-                    {
-                        LevelSelectMenu2.instance.BindLevel(list[0]);
-                    }
-                }
-            }
-            LevelSelectMenu2.instance.topPanel.Invalidate();
-            Utils.EnableShowLevelButtons.Invoke(LevelSelectMenu2.instance, Array.Empty<object>());
-            Utils.BindLevelIfNeeded.Invoke(LevelSelectMenu2.instance, new object[1] { Utils.selectedMenuItem.Invoke(LevelSelectMenu2.instance) });
-            if (Utils.previousSelectedItem.Invoke(LevelSelectMenu2.instance) != null)
-            {
-                LevelSelectMenu2.instance.StartCoroutine((IEnumerator)Utils.WaitAndSelect.Invoke(LevelSelectMenu2.instance, Array.Empty<object>()));
-            }
-        }
-
-        public static IEnumerator BindCoroutine(ListView listView, IList list)
-        {
-            listView.Clear();
-            Utils.orginalItemsInList.Invoke(listView) = list.Count;
-            if (list.Count == 0)
-            {
-                yield break;
-            }
-            int num = 0;
-            int maxItemsOnScreen = Utils.maxItemsOnScreen.Invoke(listView);
-            int num2;
-            if (list.Count > maxItemsOnScreen)
-            {
-                num2 = maxItemsOnScreen + list.Count;
-                num = (Utils.isHorizontal.Invoke(listView) ? Math.Max(list.Count - maxItemsOnScreen, 0) : 0);
-                listView.isCarousel = true;
-            }
-            else
-            {
-                num2 = list.Count;
-                listView.isCarousel = false;
-            }
-            int[] array = new int[num2];
-            for (int i = 0; i < num2; i++)
-            {
-                array[i] = num;
-                num++;
-                if (num >= list.Count)
-                {
-                    num = 0;
-                }
-            }
-            for (int j = 0; j < num2; j++)
-            {
-                GameObject gameObject = UnityEngine.Object.Instantiate(listView.itemTemplate.gameObject, listView.itemContainer.transform, worldPositionStays: false);
-                Utils.buttons.Invoke(listView).Add(gameObject.GetComponent<UnityEngine.UI.Button>());
-                ListViewItem component = gameObject.GetComponent<ListViewItem>();
-                int num3 = array[j];
-                component.Bind(j, list[num3]);
-                gameObject.SetActive(value: true);
-                if (j % 50 == 0)
-                {
-                    yield return null;
-                }
-            }
-        }
-
-        public static bool ReloadSubscriptions(bool isLobby, bool onlyLevels)
-        {
-            if (WorkshopRepository.instance.levelRepo.BySource(WorkshopItemSource.Subscription).Count > 0)
-            {
-                return false;
-            }
-            try
-            {
-                int numSubscribedItems = (int)SteamUGC.GetNumSubscribedItems();
-                PublishedFileId_t[] array = new PublishedFileId_t[numSubscribedItems];
-                PublishedFileId_t[] array2 = new PublishedFileId_t[numSubscribedItems];
-                SteamUGC.GetSubscribedItems(array, (uint)numSubscribedItems);
-                int num = 0;
-                PublishedFileId_t[] array3 = array;
-                foreach (PublishedFileId_t publishedFileId_t in array3)
-                {
-                    uint itemState = SteamUGC.GetItemState(publishedFileId_t);
-                    if ((itemState & 4) != 0)
-                    {
-                        array2[num] = publishedFileId_t;
-                        num++;
-                    }
-                }
-                Utils.CheckStoredLevelAndLobbySubscriptions.Invoke(WorkshopRepository.instance, new object[1] { array });
-                for (int j = 0; j < num; j++)
-                {
-                    Utils.ReadFolder.Invoke(WorkshopRepository.instance, new object[2]
-                    {
-                        (!isLobby) ? WorkshopItemSource.Subscription : WorkshopItemSource.SubscriptionLobbies,
-                        "ws:" + array2[j].ToString() + "/"
-                    });
-                }
-            }
-            catch (Exception exception)
-            {
-                UnityEngine.Debug.LogException(exception);
-            }
-            return false;
-        }
 
         [HarmonyPatch(typeof(MultiplayerSelectLobbyMenu), "RebindList")]
         [HarmonyPrefix]
@@ -3364,23 +3119,6 @@ namespace YxModDll.Mod.Features
             skinFixed = false;
         }
 
-        [HarmonyPatch(typeof(App), "LevelLoadedClient")]
-        [HarmonyPostfix]
-        public static void LevelLoadedClient()
-        {
-            if (!fixSkin || skinFixed)
-            {
-                return;
-            }
-            foreach (NetPlayer player in NetGame.instance.players)
-            {
-                if (!player.isLocalPlayer)
-                {
-                    ((MonoBehaviour)(object)instance).StartCoroutine(instance.OnReceiveSkinCoroutine(player));
-                }
-            }
-            skinFixed = true;
-        }
 
         public IEnumerator OnReceiveSkinCoroutine(NetPlayer player)
         {
@@ -3409,66 +3147,6 @@ namespace YxModDll.Mod.Features
             return false;
         }
 
-        [HarmonyPatch(typeof(NetGame), "OnHelo")]
-        [HarmonyPrefix]
-        public static bool OnHelo2(object serverConnection, NetStream stream, NetGame __instance)
-        {
-            if (!strongConnect)
-            {
-                return true;
-            }
-            uint num = stream.ReadNetId();
-            string text = stream.ReadString();
-            bool flag = stream.ReadBool();
-            object obj = Utils.stateLock.Invoke();
-            lock (obj)
-            {
-                NetGame.isClient = true;
-                NetGame.isNetStarted = true;
-                NetGame.isNetStarting = false;
-            }
-            __instance.local = new NetHost(null, __instance.transport.GetMyName())
-            {
-                isLocal = true,
-                isReady = false
-            };
-            __instance.allclients.Add(__instance.local);
-            __instance.server = new NetHost(serverConnection, NetMsgId.Helo.ToString())
-            {
-                isLocal = false,
-                hostId = 0u,
-                isReady = false
-            };
-            __instance.local.hostId = stream.ReadNetId();
-            __instance.server.name = stream.ReadString();
-            NetGame.lobbyLevel = stream.ReadString();
-            string text2 = stream.ReadString();
-            Utils.SetMultiplayerLobbyID.Invoke(__instance, new object[1] { text2 });
-            __instance.transport.LobbyConnectedFixup();
-            NetStream netStream = NetGame.BeginMessage(NetMsgId.Helo);
-            try
-            {
-                netStream.WriteNetId(VersionDisplay.netCode);
-                netStream.Write(VersionDisplay.fullVersion);
-                netStream.Write(__instance.local.name);
-                __instance.SendReliableToServer(netStream);
-            }
-            finally
-            {
-                if (netStream != null)
-                {
-                    netStream = netStream.Release();
-                }
-            }
-            HumanAnalytics.instance.BeginMultiplayer(host: false);
-            __instance.StopLocalGame();
-            __instance.AddLocalPlayer();
-            if (__instance.transport.IsRelayed(__instance.server))
-            {
-                App.instance.OnRelayConnection(__instance.server);
-            }
-            return false;
-        }
 
         //[HarmonyPatch(typeof(NetSignal), "Process")]
         //[HarmonyTranspiler]
