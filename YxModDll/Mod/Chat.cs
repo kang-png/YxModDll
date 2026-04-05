@@ -250,7 +250,8 @@ namespace YxModDll.Mod
                 "76561198416472650", // 愤怒的小小鸟
                 "76561198966195020", // 飒
                 "76561198217183185", // 噔噔Dunn                
-                "76561198970275369"  // ุ
+                "76561198970275369",  // ุ
+                "76561198871290026", // 嗯哼
             };
         public static bool IsDeveloper(string steamId)
         {
@@ -927,6 +928,46 @@ namespace YxModDll.Mod
                     }
                     Human.all[result].GetExt().heizhuan = !Human.all[result].GetExt().heizhuan;
                     Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().heizhuan ? "给了" : "好心将")} {Human.all[result].player.host.name} {(Human.all[result].GetExt().heizhuan ? "一块黑砖" : "送去医院，并无大碍")}");
+                }
+                return;
+            }
+            else if (nick == YxModMsgStr("wallrun") && msg.Length != 0)
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+                if (!isDev && !human.GetExt().kejiquanxian)
+                {
+                    TiShi(netHost, $"你没有客机权限");
+                    return;
+                }
+                if (!isDev && !UI_GongNeng.yulexitong_KaiGuan)
+                {
+                    TiShi(netHost, $"娱乐系统已关闭");
+                    return;
+                }
+                int result;
+                if (int.TryParse(msg, out result))
+                {
+                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
+                    {
+                        Chat.TiShi(netHost, $"房主不让你控制他");
+                        return;
+                    }
+                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
+                    {
+                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
+                        return;
+                    }
+                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
+                    {
+                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
+                        return;
+                    }
+                    Human.all[result].GetExt().wallrun = !Human.all[result].GetExt().wallrun;
+                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().wallrun ? "教会了" : "废除了")} {Human.all[result].player.host.name} 轻功");
                 }
                 return;
             }

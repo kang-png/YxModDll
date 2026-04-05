@@ -355,6 +355,7 @@ namespace YxModDll.Patches
             YxMod.FeiTian_Fun(instance);
             YxMod.ShanXian_Fun(instance);
             YxMod.ChaoRen_Fun(instance);
+            YxMod.WallRun(instance);
             YxMod.HideAndSeekFun(instance);
 
             //YxMod.BanShen_Fun(instance);

@@ -60,6 +60,7 @@ namespace YxModDll.Mod
         public static bool allchaojitiao;
         public static bool allwuxiantiao;
         public static bool allchaojishanxian;
+        public static bool allwallrun;
 
         public static Human human;
         private static bool allshouhua;
@@ -410,6 +411,7 @@ namespace YxModDll.Mod
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu_AnXia("黑砖", ref human.GetExt().heizhuan, false, HeiZhuan);
                     UI.CreatAnNiu_AnXia("超级闪现", ref human.GetExt().chaojishanxian, false, ChaoJiShanXian);
+                    UI.CreatAnNiu_AnXia("轻功", ref human.GetExt().wallrun, false, WallRun);
                     GUILayout.EndHorizontal();
                 }
 
@@ -1306,6 +1308,34 @@ namespace YxModDll.Mod
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("chaojishanxian"), $"{humanID - 1}");
+            }
+        }
+
+        private static void WallRun()
+        {
+            if (NetGame.isServer || NetGame.isLocal)
+            {
+                if (!UI_GongNeng.yulexitong_KaiGuan)
+                {
+                    UI_GongNeng.yulexitong_KaiGuan = true;
+                    UI_GongNeng.YuLeXiTong();
+                }
+                if (humanID == 0)
+                {
+                    for (int i = 0; i < Human.all.Count; i++)
+                    {
+                        Human.all[i].GetExt().wallrun = allwallrun;
+                    }
+                    Chat.TiShi($"所有玩家 都 {(allwallrun ? "学会了" : "忘记了")} 轻功");
+                }
+                else
+                {
+                    Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().wallrun ? "教会了" : "废除了")} {human.player.host.name} 轻功");
+                }
+            }
+            else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
+            {
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("wallrun"), $"{humanID - 1}");
             }
         }
         private static void DianTun()//电臀

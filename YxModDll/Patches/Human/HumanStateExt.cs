@@ -178,6 +178,7 @@ namespace YxModDll.Patches
 
         //public bool BoFangDongHua;
         public float bufasudu = 1.5f;
+        public bool wallrun;
 
         public bool isHideAndSeek;
         public bool isSeek;

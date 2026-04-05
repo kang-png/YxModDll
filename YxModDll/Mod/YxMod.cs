@@ -2599,6 +2599,80 @@ namespace YxModDll.Mod
             }
         }
 
+        public static void WallRun(Human human)
+        {
+            if (human.GetExt().wallrun)
+            {
+                if (human.controls.jump)
+                {
+                    RaycastHit raycastHit2;
+                    if (Physics.Raycast(human.ragdoll.partWaist.transform.position, human.controls.walkDirection, out raycastHit2, 1f, -1, QueryTriggerInteraction.Ignore) && Vector3.Angle(raycastHit2.normal, Vector3.up) >= 45f)
+                    {
+                        if (raycastHit2.rigidbody != null)
+                        {
+                            if (raycastHit2.rigidbody.GetComponentInParent<Human>() == null)
+                            {
+                                SetHumanGravity(human, false);
+                                human.ragdoll.partBall.rigidbody.AddForce(-raycastHit2.normal * 1500f, ForceMode.Force);
+                                if (human.controls.unsmoothedWalkSpeed < 0.5f)
+                                {
+                                    human.state = HumanState.Idle;
+                                    human.ragdoll.partLeftFoot.rigidbody.AddForce(-raycastHit2.normal * 1000f, ForceMode.Force);
+                                    human.ragdoll.partRightFoot.rigidbody.AddForce(-raycastHit2.normal * 1000f, ForceMode.Force);
+                                    human.ragdoll.partBall.rigidbody.velocity = Vector3.zero;
+                                }
+                                else
+                                {
+                                    human.state = HumanState.Walk;
+                                    human.ragdoll.partChest.rigidbody.AddForce(raycastHit2.normal * 1500f, ForceMode.Force);
+                                    human.ragdoll.partLeftFoot.rigidbody.AddForce(-raycastHit2.normal * 500f, ForceMode.Force);
+                                    human.ragdoll.partRightFoot.rigidbody.AddForce(-raycastHit2.normal * 500f, ForceMode.Force);
+                                    human.ragdoll.partBall.rigidbody.AddForce(Vector3.up * 1f, ForceMode.Force);
+                                }
+                            }
+                        }
+                        else
+                        {
+                            SetHumanGravity(human, false);
+                            human.ragdoll.partBall.rigidbody.AddForce(-raycastHit2.normal * 1500f, ForceMode.Force);
+                            if (human.controls.unsmoothedWalkSpeed < 0.5f)
+                            {
+                                human.state = HumanState.Idle;
+                                human.ragdoll.partLeftFoot.rigidbody.AddForce(-raycastHit2.normal * 1000f, ForceMode.Force);
+                                human.ragdoll.partRightFoot.rigidbody.AddForce(-raycastHit2.normal * 1000f, ForceMode.Force);
+                                human.ragdoll.partBall.rigidbody.velocity = Vector3.zero;
+                            }
+                            else
+                            {
+                                human.state = HumanState.Walk;
+                                human.ragdoll.partChest.rigidbody.AddForce(raycastHit2.normal * 1500f, ForceMode.Force);
+                                human.ragdoll.partLeftFoot.rigidbody.AddForce(-raycastHit2.normal * 500f, ForceMode.Force);
+                                human.ragdoll.partRightFoot.rigidbody.AddForce(-raycastHit2.normal * 500f, ForceMode.Force);
+                                human.ragdoll.partBall.rigidbody.AddForce(Vector3.up * 1f, ForceMode.Force);
+                            }
+                        }
+                    }
+                    else if (!human.ragdoll.partHead.rigidbody.useGravity)
+                    {
+                        SetHumanGravity(human, true);
+                    }
+                }
+                else if (!human.ragdoll.partHead.rigidbody.useGravity && (!human.controls.unconscious))
+                {
+                    SetHumanGravity(human, true);
+                }
+            }
+        }
+
+        public static void SetHumanGravity(Human human, bool value)
+        {
+            Rigidbody[] componentsInChildren = human.GetComponentsInChildren<Rigidbody>();
+            for (int i = 0; i < componentsInChildren.Length; i++)
+            {
+                componentsInChildren[i].useGravity = value;
+            }
+        }
+
         public static void HideAndSeekFun(Human human)
         {
             if (human == null)
