@@ -28,6 +28,7 @@
         YinPaiTiShi,
         TongPaiTiShi,
         HongSeTiShi,
+        AiTiShi,
     }
     public enum YxModMsgID
     {

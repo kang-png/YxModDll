@@ -2760,6 +2760,22 @@ namespace YxModDll.Mod
                     Chat.TiShi(human.player.host, "Y键动作已更改为 慢跑");
                 }
             }
+            else if (msg.StartsWith("图灵") && msg.Length > 2)
+            {
+                if (UI_GongNeng.aiBot_KaiGuan)
+                {
+                    string msg1 = msg.Substring(2);
+                    YxMod.aiBot.SendRequest(msg1);
+                }
+            }
+            else if (msg.StartsWith("青云客") && msg.Length > 3)
+            {
+                if (UI_GongNeng.aiBot_KaiGuan)
+                {
+                    string msg1 = msg.Substring(3);
+                    YxMod.aiBot.SendRequest(msg1);
+                }
+            }
 
             else
             {
@@ -3679,11 +3695,68 @@ namespace YxModDll.Mod
                         human.GetExt().chaojitiao = !human.GetExt().chaojitiao;
                         Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().chaojitiao ? "学会了" : "忘记了")} 超级跳");
                         break;
+                    case "爱情公寓语录":
+                    case "爱情公寓":
+                        if (!UI_GongNeng.aiBot_KaiGuan)
+                        {
+                            TiShi(netHost, $"AI聊天系统已关闭");
+                            break;
+                        }
+                        if (YxMod.aiBot.GetCurrentBotName() == "爱情公寓语录")
+                        {
+                            YxMod.aiBot.SendRequest();
+                        }
+                        break;
 
+                    case "毒鸡汤":
+                    case "鸡汤":
+                        if (!UI_GongNeng.aiBot_KaiGuan)
+                        {
+                            TiShi(netHost, $"AI聊天系统已关闭");
+                            break;
+                        }
+                        if (YxMod.aiBot.GetCurrentBotName() == "毒鸡汤")
+                        {
+                            YxMod.aiBot.SendRequest();
+                        }
+                        break;
+
+                    case "舔狗日记":
+                    case "舔狗":
+                        if (!UI_GongNeng.aiBot_KaiGuan)
+                        {
+                            TiShi(netHost, $"AI聊天系统已关闭");
+                            break;
+                        }
+                        if (YxMod.aiBot.GetCurrentBotName() == "舔狗日记")
+                        {
+                            YxMod.aiBot.SendRequest();
+                        }
+                        break;
+
+                    case "随机一言古诗词":
+                    case "古诗词":
+                        if (!UI_GongNeng.aiBot_KaiGuan)
+                        {
+                            TiShi(netHost, $"AI聊天系统已关闭");
+                            break;
+                        }
+                        if (YxMod.aiBot.GetCurrentBotName() == "随机一言古诗词")
+                        {
+                            YxMod.aiBot.SendRequest();
+                        }
+                        break;
 
                 }
             }
         }
+
+        public static void OnAiBotResponse(string data)
+        {
+            string res = $"{YxMod.aiBot.GetCurrentBotName()}: {data}";
+            Chat.TiShi(res, TiShiMsgId.AiTiShi);
+        }
+
         public static void Send(string msg, bool formatMsg = true)
         {
             if (NetGame.isNetStarted)
@@ -3871,6 +3944,11 @@ namespace YxModDll.Mod
                 case TiShiMsgId.HongSeTiShi:
                     neirong = SetTxtYanSe(neirong, "#FF0000");
                     neirong = SetTxtSize(neirong, 16);
+                    SendChatMessage(neirong, "");
+                    break;
+                case TiShiMsgId.AiTiShi:
+                    neirong = SetTxtYanSe(neirong, "#4757E8");
+                    neirong = SetTxtSize(neirong, 14);
                     SendChatMessage(neirong, "");
                     break;
 

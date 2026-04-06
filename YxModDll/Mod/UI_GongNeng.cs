@@ -31,6 +31,7 @@ namespace YxModDll.Mod
         public static bool Y_KaiGuan;
         public static bool cundangdian_KaiGuan;
         public static bool guoguantishi_KaiGuan;
+        public static bool aiBot_KaiGuan;
 
         public static void CreatUI()//创建菜单功能区
         {
@@ -77,6 +78,9 @@ namespace YxModDll.Mod
             GUILayout.BeginHorizontal();
             UI.CreatAnNiu_AnXia("过关提示", ref guoguantishi_KaiGuan, false, GuoGuanTiShi);
             GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            UI.CreatAnNiu_AnXia("AI机器人", ref aiBot_KaiGuan, false, AiBot);
+            GUILayout.EndHorizontal();
             GUILayout.FlexibleSpace();
         }
 
@@ -103,6 +107,7 @@ namespace YxModDll.Mod
             Y_KaiGuan = PlayerPrefs.GetInt("Y_KaiGuan", 1) > 0;
             cundangdian_KaiGuan = PlayerPrefs.GetInt("cundangdian_KaiGuan", 1) > 0;
             guoguantishi_KaiGuan = PlayerPrefs.GetInt("guoguantishi_KaiGuan", 0) > 0;
+            aiBot_KaiGuan = PlayerPrefs.GetInt("aiBot_KaiGuan", 0) > 0;
         }
 
 
@@ -205,6 +210,20 @@ namespace YxModDll.Mod
         {
             string str = $"过关提示已{(guoguantishi_KaiGuan ? "打开" : "关闭")}";
             PlayerPrefs.SetInt("guoguantishi_KaiGuan", guoguantishi_KaiGuan ? 1 : 0);
+            if (NetGame.isServer)
+            {
+                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
+            }
+            else if (NetGame.isClient)
+            {
+                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
+            }
+        }
+
+        public static void AiBot()
+        {
+            string str = $"聊天机器人已 {(aiBot_KaiGuan ? "打开" : "关闭")} ";
+            PlayerPrefs.SetInt("aiBot_KaiGuan", aiBot_KaiGuan ? 1 : 0);
             if (NetGame.isServer)
             {
                 Chat.TiShi(str, TiShiMsgId.XiTongTiShi);

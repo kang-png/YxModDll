@@ -40,6 +40,7 @@ namespace YxModDll.Mod
     {
         public static Dictionary<Human, HumanAttribute> humans = new Dictionary<Human, HumanAttribute>();
         public static InfectMod infectMod;
+        public static AiBot aiBot;
         public static HideAndSeek hideAndSeek;
         private const float HumanCleanupInterval = 10f;
         private static float lastHumanCleanupTime;
@@ -235,7 +236,9 @@ namespace YxModDll.Mod
 
             gameObject.AddComponent<Patcher_LegMuscles>();
 
+            aiBot = gameObject.AddComponent<AiBot>();
 
+            aiBot.onResponseReceived += Chat.OnAiBotResponse;
 
             // 启动协程下载并解压
             //StartCoroutine(JianChaGengXin());

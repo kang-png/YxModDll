@@ -43,7 +43,7 @@ namespace YxModDll.Mod
         public static string shezhiIdName = "定点设置";
 
 
-        private static string[] shezhiNames = { "定点设置", "开房设置", "聊天设置", "快捷键设置", "UI显示设置", "游戏设置", "YxMod设置", "客机权限记忆", "黑名单设置", "踢出列表", "躲猫猫模式", "感染者模式" };
+        private static string[] shezhiNames = { "定点设置", "开房设置", "聊天设置", "快捷键设置", "UI显示设置", "游戏设置", "YxMod设置", "客机权限记忆", "黑名单设置", "踢出列表", "躲猫猫模式", "感染者模式", "AiBot设置" };
         private static string[] daxiaoNames = { "固定", "渐变", "跳跃", "随机" };
         private static string[] yanseNames = { "固定", "渐变", "跳跃", "随机" };
 
@@ -959,6 +959,50 @@ namespace YxModDll.Mod
 
                     GUILayout.Space(10);
                     GUILayout.EndVertical();
+                    break;
+                case "AiBot设置":
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("AiBot设置")), UI.SetLabelStyle_JuZhong());
+
+                    GUILayout.BeginVertical();
+
+                    GUILayout.Label($"当前AiBot: {YxMod.aiBot.GetCurrentBotName()}", GUILayout.Width(120));
+
+                    GUILayout.Space(10);
+                    GUILayout.EndVertical();
+                    var allBots = YxMod.aiBot.GetAllBotNames();
+
+                    GUILayout.Label("切换AiBot:", UI.SetLabelStyle_JuZhong());
+
+                    int buttonsPerRow = 3;
+                    for (int i1 = 0; i1 < allBots.Count; i1 += buttonsPerRow)
+                    {
+                        GUILayout.BeginHorizontal();
+
+                        for (int j = i1; j < Mathf.Min(i1 + buttonsPerRow, allBots.Count); j++)
+                        {
+                            string botName = allBots[j];
+
+                            bool isCurrent = (botName == YxMod.aiBot.GetCurrentBotName());
+                            if (isCurrent)
+                            {
+                                GUI.backgroundColor = Color.green;
+                            }
+
+                            if (GUILayout.Button(botName, GUILayout.Width(100), GUILayout.Height(30)))
+                            {
+                                if (YxMod.aiBot.SwitchAiBot(botName))
+                                {
+                                    Chat.TiShi($"AiBot 已切换到 {YxMod.aiBot.GetCurrentBotName()}");
+                                }
+                            }
+
+                            GUI.backgroundColor = Color.white;
+                        }
+
+                        GUILayout.EndHorizontal();
+                    }
+
+                    GUILayout.Space(10);
                     break;
             }
 
