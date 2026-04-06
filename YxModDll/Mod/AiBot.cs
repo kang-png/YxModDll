@@ -26,6 +26,22 @@ namespace YxModDll.Mod
         }
     }
 
+    [System.Serializable]
+    public class CommonApiResponse
+    {
+        public int code;
+        public string msg;
+        public string data;
+        public string request_id;
+    }
+
+    [System.Serializable]
+    public class QingyunkeResponse
+    {
+        public int result;
+        public string content;
+    }
+
     public class AiBot : MonoBehaviour
     {
         [Header("AI Bot配置")]
@@ -265,22 +281,6 @@ namespace YxModDll.Mod
                 Debug.LogError(errorMsg);
                 onError?.Invoke(errorMsg);
             }
-        }
-
-        [System.Serializable]
-        private class CommonApiResponse
-        {
-            public int code;
-            public string msg;
-            public string data;
-            public string request_id;
-        }
-
-        [System.Serializable]
-        private class QingyunkeResponse
-        {
-            public int result;
-            public string content;
         }
 
     }
