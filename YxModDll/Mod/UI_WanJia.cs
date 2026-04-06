@@ -154,6 +154,12 @@ namespace YxModDll.Mod
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu_AnXia("拆除", ref allchaichu, false, ChaiChu);
                     UI.CreatAnNiu_AnXia("空气炮", ref allkongqipao, false, KongQiPao);
+                    UI.CreatAnNiu_AnXia("黑砖", ref allheizhuan, false, HeiZhuan);
+                    GUILayout.EndHorizontal();
+
+                    GUILayout.BeginHorizontal();
+                    UI.CreatAnNiu_AnXia("超级闪现", ref allchaojishanxian, false, ChaoJiShanXian);
+                    UI.CreatAnNiu_AnXia("轻功", ref allwallrun, false, WallRun);
                     GUILayout.EndHorizontal();
 
                     GUILayout.Space(5);

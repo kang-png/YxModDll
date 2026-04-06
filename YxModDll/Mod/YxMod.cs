@@ -2617,6 +2617,7 @@ namespace YxModDll.Mod
                                 if (human.controls.unsmoothedWalkSpeed < 0.5f)
                                 {
                                     human.state = HumanState.Idle;
+                                    human.ragdoll.partHead.rigidbody.AddForce(raycastHit2.normal * 500f, ForceMode.Force);
                                     human.ragdoll.partLeftFoot.rigidbody.AddForce(-raycastHit2.normal * 1000f, ForceMode.Force);
                                     human.ragdoll.partRightFoot.rigidbody.AddForce(-raycastHit2.normal * 1000f, ForceMode.Force);
                                     human.ragdoll.partBall.rigidbody.velocity = Vector3.zero;
@@ -2624,7 +2625,8 @@ namespace YxModDll.Mod
                                 else
                                 {
                                     human.state = HumanState.Walk;
-                                    human.ragdoll.partChest.rigidbody.AddForce(raycastHit2.normal * 1500f, ForceMode.Force);
+                                    human.ragdoll.partHead.rigidbody.AddForce(raycastHit2.normal * 500f, ForceMode.Force);
+                                    human.ragdoll.partChest.rigidbody.AddForce(raycastHit2.normal * 500f, ForceMode.Force);
                                     human.ragdoll.partLeftFoot.rigidbody.AddForce(-raycastHit2.normal * 500f, ForceMode.Force);
                                     human.ragdoll.partRightFoot.rigidbody.AddForce(-raycastHit2.normal * 500f, ForceMode.Force);
                                     human.ragdoll.partBall.rigidbody.AddForce(Vector3.up * 1f, ForceMode.Force);
@@ -2638,6 +2640,7 @@ namespace YxModDll.Mod
                             if (human.controls.unsmoothedWalkSpeed < 0.5f)
                             {
                                 human.state = HumanState.Idle;
+                                human.ragdoll.partHead.rigidbody.AddForce(raycastHit2.normal * 500f, ForceMode.Force);
                                 human.ragdoll.partLeftFoot.rigidbody.AddForce(-raycastHit2.normal * 1000f, ForceMode.Force);
                                 human.ragdoll.partRightFoot.rigidbody.AddForce(-raycastHit2.normal * 1000f, ForceMode.Force);
                                 human.ragdoll.partBall.rigidbody.velocity = Vector3.zero;
@@ -2645,7 +2648,8 @@ namespace YxModDll.Mod
                             else
                             {
                                 human.state = HumanState.Walk;
-                                human.ragdoll.partChest.rigidbody.AddForce(raycastHit2.normal * 1500f, ForceMode.Force);
+                                human.ragdoll.partHead.rigidbody.AddForce(raycastHit2.normal * 500f, ForceMode.Force);
+                                human.ragdoll.partChest.rigidbody.AddForce(raycastHit2.normal * 500f, ForceMode.Force);
                                 human.ragdoll.partLeftFoot.rigidbody.AddForce(-raycastHit2.normal * 500f, ForceMode.Force);
                                 human.ragdoll.partRightFoot.rigidbody.AddForce(-raycastHit2.normal * 500f, ForceMode.Force);
                                 human.ragdoll.partBall.rigidbody.AddForce(Vector3.up * 1f, ForceMode.Force);
