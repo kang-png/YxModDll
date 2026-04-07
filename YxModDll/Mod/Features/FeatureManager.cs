@@ -2344,46 +2344,46 @@ namespace YxModDll.Mod.Features
             catch { }
             return true;
         }
-        static HashSet<NetPlayer> delayedPlayers = new HashSet<NetPlayer>();
-        static HashSet<NetPlayer> bypassPlayers = new HashSet<NetPlayer>();
+        //static HashSet<NetPlayer> delayedPlayers = new HashSet<NetPlayer>();
+        //static HashSet<NetPlayer> bypassPlayers = new HashSet<NetPlayer>();
 
-        [HarmonyPatch(typeof(NetPlayer), "ApplyPreset")]
-        [HarmonyPrefix]
-        public static bool ApplyPresetPrefix(NetPlayer __instance, RagdollPresetMetadata preset, bool bake, bool useBaseTexture)
-        {
-            if (__instance == null) return true;
-            if (bypassPlayers.Contains(__instance)) return true;
-            if (!UI_SheZhi.DelaySkinApply) return true;
-            if (__instance.isLocalPlayer) return true;
-            if (preset == null) return true;
-            if (delayedPlayers.Contains(__instance)) return true;
+        //[HarmonyPatch(typeof(NetPlayer), "ApplyPreset")]
+        //[HarmonyPrefix]
+        //public static bool ApplyPresetPrefix(NetPlayer __instance, RagdollPresetMetadata preset, bool bake, bool useBaseTexture)
+        //{
+        //    if (__instance == null) return true;
+        //    if (bypassPlayers.Contains(__instance)) return true;
+        //    if (!UI_SheZhi.DelaySkinApply) return true;
+        //    if (__instance.isLocalPlayer) return true;
+        //    if (preset == null) return true;
+        //    if (delayedPlayers.Contains(__instance)) return true;
 
-            delayedPlayers.Add(__instance);
-            __instance.StartCoroutine(DelayApply(__instance, preset, bake, useBaseTexture));
-            return false;
-        }
+        //    delayedPlayers.Add(__instance);
+        //    __instance.StartCoroutine(DelayApply(__instance, preset, bake, useBaseTexture));
+        //    return false;
+        //}
 
-        private static IEnumerator DelayApply(NetPlayer player, RagdollPresetMetadata preset, bool bake, bool useBaseTexture)
-        {
-            yield return new WaitForSeconds(1f);
+        //private static IEnumerator DelayApply(NetPlayer player, RagdollPresetMetadata preset, bool bake, bool useBaseTexture)
+        //{
+        //    yield return new WaitForSeconds(1f);
 
-            if (player == null)
-            {
-                delayedPlayers.Remove(player);
-                yield break;
-            }
+        //    if (player == null)
+        //    {
+        //        delayedPlayers.Remove(player);
+        //        yield break;
+        //    }
 
-            bypassPlayers.Add(player);
-            try
-            {
-                player.ApplyPreset(preset, bake, useBaseTexture);
-            }
-            finally
-            {
-                bypassPlayers.Remove(player);
-                delayedPlayers.Remove(player);
-            }
-        }
+        //    bypassPlayers.Add(player);
+        //    try
+        //    {
+        //        player.ApplyPreset(preset, bake, useBaseTexture);
+        //    }
+        //    finally
+        //    {
+        //        bypassPlayers.Remove(player);
+        //        delayedPlayers.Remove(player);
+        //    }
+        //}
         private static readonly HashSet<int> temporaryBakeTextureIds = new HashSet<int>();
         private static readonly object temporaryBakeTextureLock = new object();
 
