@@ -141,8 +141,93 @@ namespace YxModDll.Mod
             return style;
         }
 
+        
         // 缓存上一次生成的玩家名字，用于比较是否变化
         private static List<string> lastHumanNames = new List<string>();
+
+        private static void AppendHostHumans(List<string> tempNames, NetHost host, ref int displayNo)
+        {
+            if (host == null || host.players == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < host.players.Count; i++)
+            {
+                NetPlayer player = host.players[i];
+                if (player == null || player.human == null)
+                {
+                    continue;
+                }
+
+                uint coopIndex = player.localCoopIndex;
+                string suffix = coopIndex == 0 ? "" : $"分身{coopIndex}";
+                string name = $"{displayNo}.{host.name}{suffix}";
+                tempNames.Add(ColorfulSpeek.colorshows(name));
+                displayNo++;
+            }
+        }
+
+        private static bool TryResolveHumanFromHost(NetHost host, int targetIndex, ref int currentIndex, out Human human)
+        {
+            human = null;
+            if (host == null || host.players == null)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < host.players.Count; i++)
+            {
+                NetPlayer player = host.players[i];
+                if (player == null || player.human == null)
+                {
+                    continue;
+                }
+
+                if (currentIndex == targetIndex)
+                {
+                    human = player.human;
+                    return true;
+                }
+
+                currentIndex++;
+            }
+
+            return false;
+        }
+
+        public static Human GetHumanByListIndex(int index, bool quanyuankongzhi = true)
+        {
+            if (index < 0)
+            {
+                return null;
+            }
+
+            if (quanyuankongzhi && index == 0)
+            {
+                return null;
+            }
+
+            int currentIndex = quanyuankongzhi ? 1 : 0;
+            Human resolvedHuman;
+
+            if (TryResolveHumanFromHost(NetGame.instance.server, index, ref currentIndex, out resolvedHuman))
+            {
+                return resolvedHuman;
+            }
+
+            List<NetHost> hosts = NetGame.instance.readyclients;
+            for (int i = 0; i < hosts.Count; i++)
+            {
+                if (TryResolveHumanFromHost(hosts[i], index, ref currentIndex, out resolvedHuman))
+                {
+                    return resolvedHuman;
+                }
+            }
+
+            return null;
+        }
+
         public static int CreatHumanList(int index, bool quanyuankongzhi = true)
         {
             try
@@ -156,23 +241,16 @@ namespace YxModDll.Mod
                     tempNames.Add(ColorfulSpeek.colorshows(quanyuan));
                 }
 
-                // 房主按钮
-                string fzname = $"1.{NetGame.instance.server.name}";
-                tempNames.Add(ColorfulSpeek.colorshows(fzname));
+                int displayNo = 1;
 
-                // 客户机玩家按钮
+                // 房主及其分身
+                AppendHostHumans(tempNames, NetGame.instance.server, ref displayNo);
+
+                // 客户机及其分身（包含本地客机和其他客机）
                 List<NetHost> hosts = NetGame.instance.readyclients;
                 for (int j = 0; j < hosts.Count; j++)
                 {
-                    string name = $"{j + 2}.{hosts[j].name}";
-                    tempNames.Add(ColorfulSpeek.colorshows(name));
-                }
-
-                // 本地玩家分身按钮
-                for (int k = 1; k < NetGame.instance.local.players.Count; k++)
-                {
-                    string cloneName = $"{hosts.Count + k + 1}.{NetGame.instance.local.players[k].human.name}分身";
-                    tempNames.Add(ColorfulSpeek.colorshows(cloneName));
+                    AppendHostHumans(tempNames, hosts[j], ref displayNo);
                 }
 
                 // 检查是否与上一次相同
@@ -214,6 +292,7 @@ namespace YxModDll.Mod
         }
 
         public static GUIStyle styleSelectionGrid() => _styleSelectionGrid;
+
         public static GUIStyle styleButton_Tab(bool tab) => tab ? _styleButtonTabTrue : _styleButtonTabFalse;
         public static GUIStyle styleButton() => _styleButton;
 

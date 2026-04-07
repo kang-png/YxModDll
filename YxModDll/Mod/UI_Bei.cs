@@ -29,7 +29,7 @@ namespace YxModDll.Mod
             if (humanID != i)
             {
                 humanID = i;
-                Bei(yuan_humanID-1,humanID);
+                Bei(yuan_humanID,humanID);
                 humanID = -1;
 
             }
@@ -40,6 +40,12 @@ namespace YxModDll.Mod
 
         public static void Bei(int yuanhuman,int inthuman)// human编号
         {
+            Human sourceHuman = UI.GetHumanByListIndex(yuanhuman, true);
+            Human targetHuman = UI.GetHumanByListIndex(inthuman, false);
+            if (sourceHuman == null || targetHuman == null)
+            {
+                return;
+            }
             if (NetGame.isServer)
             {
                 if (!UI_GongNeng.guajianxitong_KaiGuan)
@@ -47,24 +53,29 @@ namespace YxModDll.Mod
                     UI_GongNeng.guajianxitong_KaiGuan = true;
                     UI_GongNeng.GuaJianXiTong();
                 }
-                c_BeiRen.BeiRen(Human.all[yuanhuman], Human.all[inthuman]);
+                c_BeiRen.BeiRen(sourceHuman, targetHuman);
             }
             else if (NetGame.isClient && YxMod.YxModServer)
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("beiren"),$"{yuanhuman}|{inthuman}");//
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("beiren"), $"{Chat.GetHumanTargetToken(sourceHuman)}|{Chat.GetHumanTargetToken(targetHuman)}");//
             }
             UI_Main.ShowBeiUI = false;
             UI_CaiDan.JiXu();
         }
         public static void QuXiaoBeiBei()//取消
         {
+            Human sourceHuman = UI.GetHumanByListIndex(yuan_humanID, true);
+            if (sourceHuman == null)
+            {
+                return;
+            }
             if (NetGame.isServer)
             {
-                c_BeiRen.QuXiaoBeiRen(Human.all[yuan_humanID - 1]);
+                c_BeiRen.QuXiaoBeiRen(sourceHuman);
             }
             else if (NetGame.isClient && YxMod.YxModServer)
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("qxbeiren"), $"{yuan_humanID-1}");//取消挂件
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("qxbeiren"), Chat.GetHumanTargetToken(sourceHuman));//取消挂件
             }
             UI_Main.ShowBeiUI = false;
             UI_CaiDan.JiXu();

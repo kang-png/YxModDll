@@ -336,7 +336,7 @@ namespace YxModDll.Mod
                             {
                                 MingZiDaXiaoID = daxiaoid;
                                 MingZiDaXiaoStr = daxiaoNames[MingZiDaXiaoID];
-                                PlayerPrefs.SetInt("MingZiDaXiaoID", MingZiDaXiaoID);
+                                SteamScopedPrefs.SetInt("MingZiDaXiaoID", MingZiDaXiaoID);
                                 //Debug.Log(MingZiDaXiaoID + " " + MingZiDaXiaoStr);
                             }
                             GUILayout.EndHorizontal();
@@ -373,7 +373,7 @@ namespace YxModDll.Mod
                             {
                                 MingZiYanSeID = yanseid;
                                 MingZiYanSeStr = yanseNames[MingZiYanSeID];
-                                PlayerPrefs.SetInt("MingZiYanSeID", MingZiYanSeID);
+                                SteamScopedPrefs.SetInt("MingZiYanSeID", MingZiYanSeID);
                                 //Debug.Log(MingZiYanSeID + " " + MingZiYanSeStr);
                             }
                             GUILayout.EndHorizontal();
@@ -423,7 +423,7 @@ namespace YxModDll.Mod
                         {
                             FaYanDaXiaoID = daxiaoid;
                             FaYanDaXiaoStr = daxiaoNames[FaYanDaXiaoID];
-                            PlayerPrefs.SetInt("FaYanDaXiaoID", FaYanDaXiaoID);
+                            SteamScopedPrefs.SetInt("FaYanDaXiaoID", FaYanDaXiaoID);
                             //Debug.Log(FaYanDaXiaoID + " " + FaYanDaXiaoStr);
                         }
                         GUILayout.EndHorizontal();
@@ -460,7 +460,7 @@ namespace YxModDll.Mod
                         {
                             FaYanYanSeID = yanseid;
                             FaYanYanSeStr = yanseNames[FaYanYanSeID];
-                            PlayerPrefs.SetInt("FaYanYanSeID", FaYanYanSeID);
+                            SteamScopedPrefs.SetInt("FaYanYanSeID", FaYanYanSeID);
                             //Debug.Log(FaYanYanSeID + " " + FaYanYanSeStr);
                         }
                         GUILayout.EndHorizontal();
@@ -1333,72 +1333,72 @@ namespace YxModDll.Mod
             huicheliaotian = PlayerPrefs.GetInt("huicheliaotian", 1) > 0;
             pingbiyansedaima = PlayerPrefs.GetInt("pingbiyansedaima", 0) > 0;
 
-            MingZiSheZhi = PlayerPrefs.GetInt("MingZiSheZhi", 1) > 0;
-            MingZiStr = PlayerPrefs.GetString("MingZiStr", SteamFriends.GetPersonaName());     /////读取  名字
-            MingZiZiDingYi = PlayerPrefs.GetInt("MingZiZiDingYi", 0) > 0;
-            MingZiCuTi = PlayerPrefs.GetInt("MingZiCuTi", 1) > 0;
-            MingZiXieTi = PlayerPrefs.GetInt("MingZiXieTi", 0) > 0;
-            MingZiDaiMa = PlayerPrefs.GetString("MingZiDaiMa", "<size=16><color=#FF0000>Y</color></size>" +
+            MingZiSheZhi = SteamScopedPrefs.GetInt("MingZiSheZhi", 1) > 0;
+            MingZiStr = SteamScopedPrefs.GetString("MingZiStr", SteamFriends.GetPersonaName());     /////读取  名字
+            MingZiZiDingYi = SteamScopedPrefs.GetInt("MingZiZiDingYi", 0) > 0;
+            MingZiCuTi = SteamScopedPrefs.GetInt("MingZiCuTi", 1) > 0;
+            MingZiXieTi = SteamScopedPrefs.GetInt("MingZiXieTi", 0) > 0;
+            MingZiDaiMa = SteamScopedPrefs.GetString("MingZiDaiMa", "<size=16><color=#FF0000>Y</color></size>" +
                                                                "<size=18><color=#00FF00>X</color></size>" +
                                                                "<size=20><color=#0000FF>M</color></size>" +
                                                                "<size=22><color=#FF0000>O</color></size>" +
                                                                "<size=24><color=#00FF00>D</color></size>" +
                                                                "<size=26><color=#0000FF>°</color></size>");
        
-            MingZiDaXiao = PlayerPrefs.GetInt("MingZiDaXiao", 14);
-            MingZiDaXiaoID = PlayerPrefs.GetInt("MingZiDaXiaoID", 2);
+            MingZiDaXiao = SteamScopedPrefs.GetInt("MingZiDaXiao", 14);
+            MingZiDaXiaoID = SteamScopedPrefs.GetInt("MingZiDaXiaoID", 2);
             MingZiDaXiaoStr= daxiaoNames[MingZiDaXiaoID];
-            MingZiJianBianDaXiao1 = PlayerPrefs.GetInt("MingZiJianBianDaXiao1", 13);
-            MingZiJianBianDaXiao2 = PlayerPrefs.GetInt("MingZiJianBianDaXiao2", 20);
-            MingZiSuiJiDaXiao1 = PlayerPrefs.GetInt("MingZiSuiJiDaXiao1", 10);
-            MingZiSuiJiDaXiao2 = PlayerPrefs.GetInt("MingZiSuiJiDaXiao2", 25);
-            MingZiTiaoYueDaXiao1 = PlayerPrefs.GetInt("MingZiTiaoYueDaXiao1", 15);
-            MingZiTiaoYueDaXiao2 = PlayerPrefs.GetInt("MingZiTiaoYueDaXiao2", 19);
+            MingZiJianBianDaXiao1 = SteamScopedPrefs.GetInt("MingZiJianBianDaXiao1", 13);
+            MingZiJianBianDaXiao2 = SteamScopedPrefs.GetInt("MingZiJianBianDaXiao2", 20);
+            MingZiSuiJiDaXiao1 = SteamScopedPrefs.GetInt("MingZiSuiJiDaXiao1", 10);
+            MingZiSuiJiDaXiao2 = SteamScopedPrefs.GetInt("MingZiSuiJiDaXiao2", 25);
+            MingZiTiaoYueDaXiao1 = SteamScopedPrefs.GetInt("MingZiTiaoYueDaXiao1", 15);
+            MingZiTiaoYueDaXiao2 = SteamScopedPrefs.GetInt("MingZiTiaoYueDaXiao2", 19);
 
-            MingZiYanSe = PlayerPrefs.GetString("MingZiYanSe", "#FF00FF");
-            MingZiYanSeID = PlayerPrefs.GetInt("MingZiYanSeID", 1);
+            MingZiYanSe = SteamScopedPrefs.GetString("MingZiYanSe", "#FF00FF");
+            MingZiYanSeID = SteamScopedPrefs.GetInt("MingZiYanSeID", 1);
             MingZiYanSeStr = yanseNames[MingZiYanSeID];
-            MingZiJianBianYanSe1 = PlayerPrefs.GetString("MingZiJianBianYanSe1","#FF00FF");
-            MingZiJianBianYanSe2 = PlayerPrefs.GetString("MingZiJianBianYanSe2", "#9F2EFF");
-            MingZiSuiJiYanSeLiangDu = PlayerPrefs.GetInt("MingZiSuiJiYanSeLiangDu", 70);
-            MingZiTiaoYueYanSe1 = PlayerPrefs.GetString("MingZiTiaoYueYanSe1", "#FF0000");
-            MingZiTiaoYueYanSe2 = PlayerPrefs.GetString("MingZiTiaoYueYanSe2", "#0000FF");
+            MingZiJianBianYanSe1 = SteamScopedPrefs.GetString("MingZiJianBianYanSe1","#FF00FF");
+            MingZiJianBianYanSe2 = SteamScopedPrefs.GetString("MingZiJianBianYanSe2", "#9F2EFF");
+            MingZiSuiJiYanSeLiangDu = SteamScopedPrefs.GetInt("MingZiSuiJiYanSeLiangDu", 70);
+            MingZiTiaoYueYanSe1 = SteamScopedPrefs.GetString("MingZiTiaoYueYanSe1", "#FF0000");
+            MingZiTiaoYueYanSe2 = SteamScopedPrefs.GetString("MingZiTiaoYueYanSe2", "#0000FF");
 
 
-            MingZiColorType = PlayerPrefs.GetInt("MingZiColorType", 43);
-            FaYanColorType = PlayerPrefs.GetInt("FaYanColorType", 43);
+            MingZiColorType = SteamScopedPrefs.GetInt("MingZiColorType", 43);
+            FaYanColorType = SteamScopedPrefs.GetInt("FaYanColorType", 43);
             CaiDanColorType = PlayerPrefs.GetInt("Gradual_Num", 43);
             FaYanSeed = ColorfulSpeek.ins.GetSeedByIndex(FaYanColorType, 0f, 1f);
             MingZiSeed = ColorfulSpeek.ins.GetSeedByIndex(MingZiColorType, 0f, 1f);
             ColorfulSpeek.WordSeed = ColorfulSpeek.ins.GetSeedByIndex(CaiDanColorType, 0f, 1f);
 
 
-            FaYanSheZhi = PlayerPrefs.GetInt("FaYanSheZhi", 1) > 0;
-            FaYanCuTi = PlayerPrefs.GetInt("FaYanCuTi", 0) > 0;
-            FaYanXieTi = PlayerPrefs.GetInt("FaYanXieTi", 1) > 0;
+            FaYanSheZhi = SteamScopedPrefs.GetInt("FaYanSheZhi", 1) > 0;
+            FaYanCuTi = SteamScopedPrefs.GetInt("FaYanCuTi", 0) > 0;
+            FaYanXieTi = SteamScopedPrefs.GetInt("FaYanXieTi", 1) > 0;
 
-            FaYanDaXiao = PlayerPrefs.GetInt("FaYanDaXiao", 14);
-            FaYanDaXiaoID = PlayerPrefs.GetInt("FaYanDaXiaoID", 3);
+            FaYanDaXiao = SteamScopedPrefs.GetInt("FaYanDaXiao", 14);
+            FaYanDaXiaoID = SteamScopedPrefs.GetInt("FaYanDaXiaoID", 3);
             FaYanDaXiaoStr = daxiaoNames[FaYanDaXiaoID];
-            FaYanJianBianDaXiao1 = PlayerPrefs.GetInt("FaYanJianBianDaXiao1", 13);
-            FaYanJianBianDaXiao2 = PlayerPrefs.GetInt("FaYanJianBianDaXiao2", 20);
-            FaYanSuiJiDaXiao1 = PlayerPrefs.GetInt("FaYanSuiJiDaXiao1", 10);
-            FaYanSuiJiDaXiao2 = PlayerPrefs.GetInt("FaYanSuiJiDaXiao2", 25);
-            FaYanTiaoYueDaXiao1 = PlayerPrefs.GetInt("FaYanTiaoYueDaXiao1", 15);
-            FaYanTiaoYueDaXiao2 = PlayerPrefs.GetInt("FaYanTiaoYueDaXiao2", 19);
+            FaYanJianBianDaXiao1 = SteamScopedPrefs.GetInt("FaYanJianBianDaXiao1", 13);
+            FaYanJianBianDaXiao2 = SteamScopedPrefs.GetInt("FaYanJianBianDaXiao2", 20);
+            FaYanSuiJiDaXiao1 = SteamScopedPrefs.GetInt("FaYanSuiJiDaXiao1", 10);
+            FaYanSuiJiDaXiao2 = SteamScopedPrefs.GetInt("FaYanSuiJiDaXiao2", 25);
+            FaYanTiaoYueDaXiao1 = SteamScopedPrefs.GetInt("FaYanTiaoYueDaXiao1", 15);
+            FaYanTiaoYueDaXiao2 = SteamScopedPrefs.GetInt("FaYanTiaoYueDaXiao2", 19);
 
-            FaYanYanSe = PlayerPrefs.GetString("FaYanYanSe", "#FF00FF");
-            FaYanYanSeID = PlayerPrefs.GetInt("FaYanYanSeID", 3);
+            FaYanYanSe = SteamScopedPrefs.GetString("FaYanYanSe", "#FF00FF");
+            FaYanYanSeID = SteamScopedPrefs.GetInt("FaYanYanSeID", 3);
             FaYanYanSeStr = yanseNames[FaYanYanSeID];
-            FaYanJianBianYanSe1 = PlayerPrefs.GetString("FaYanJianBianYanSe1", "#FF00FF");
-            FaYanJianBianYanSe2 = PlayerPrefs.GetString("FaYanJianBianYanSe2", "#9F2EFF");
-            FaYanSuiJiYanSeLiangDu = PlayerPrefs.GetInt("FaYanSuiJiYanSeLiangDu", 70);
-            FaYanTiaoYueYanSe1 = PlayerPrefs.GetString("FaYanTiaoYueYanSe1", "#FF0000");
-            FaYanTiaoYueYanSe2 = PlayerPrefs.GetString("FaYanTiaoYueYanSe2", "#0000FF");
+            FaYanJianBianYanSe1 = SteamScopedPrefs.GetString("FaYanJianBianYanSe1", "#FF00FF");
+            FaYanJianBianYanSe2 = SteamScopedPrefs.GetString("FaYanJianBianYanSe2", "#9F2EFF");
+            FaYanSuiJiYanSeLiangDu = SteamScopedPrefs.GetInt("FaYanSuiJiYanSeLiangDu", 70);
+            FaYanTiaoYueYanSe1 = SteamScopedPrefs.GetString("FaYanTiaoYueYanSe1", "#FF0000");
+            FaYanTiaoYueYanSe2 = SteamScopedPrefs.GetString("FaYanTiaoYueYanSe2", "#0000FF");
 
             //开放设置
-            fangming = PlayerPrefs.GetString("fangming", SteamFriends.GetPersonaName());
-            datingming = PlayerPrefs.GetString("datingming", SteamFriends.GetPersonaName());
+            fangming = SteamScopedPrefs.GetString("fangming", SteamFriends.GetPersonaName());
+            datingming = SteamScopedPrefs.GetString("datingming", SteamFriends.GetPersonaName());
             zuidarenshu = PlayerPrefs.GetInt("zuidarenshu", 10);
             SetMaxPlayers(zuidarenshu);
             xujiarishu = PlayerPrefs.GetInt("xujiarishu", 20);
@@ -1637,7 +1637,7 @@ namespace YxModDll.Mod
         {
             NetTransportSteam component = NetGame.instance.GetComponent<NetTransportSteam>();
             SteamMatchmaking.SetLobbyData(component.lobbyID, "name", $"★{UI_SheZhi.fangming}");///修改房名
-            PlayerPrefs.SetString("fangming", fangming);
+            SteamScopedPrefs.SetString("fangming", fangming);
         }
 
         public static void XiuGaiDaTingMing()
@@ -1648,7 +1648,7 @@ namespace YxModDll.Mod
             {
                 // 修改 Lobby 数据中的 "ll" 字段（你自定义的大厅名键）
                 SteamMatchmaking.SetLobbyData(component.lobbyID, "ll", $"{UI_SheZhi.datingming}");
-                PlayerPrefs.SetString("datingming", datingming);
+                SteamScopedPrefs.SetString("datingming", datingming);
 
                 // 提示玩家
                 NetChat.Print("大厅名称已修改为：" + $"{UI_SheZhi.datingming}");
@@ -2071,11 +2071,11 @@ namespace YxModDll.Mod
 
         public static void SetMingZiSheZhi()
         {
-            PlayerPrefs.SetInt("MingZiSheZhi", MingZiSheZhi ? 1 : 0);
+            SteamScopedPrefs.SetInt("MingZiSheZhi", MingZiSheZhi ? 1 : 0);
         }
         public static void SetMingZiStr()
         {
-            PlayerPrefs.SetString("MingZiStr", MingZiStr);
+            SteamScopedPrefs.SetString("MingZiStr", MingZiStr);
         }
         public static void HuanYuanMingZi()
         {
@@ -2084,95 +2084,95 @@ namespace YxModDll.Mod
         }
         public static void SetMingZiZiDingYi()
         {
-            PlayerPrefs.SetInt("MingZiZiDingYi", MingZiZiDingYi ? 1 : 0);
+            SteamScopedPrefs.SetInt("MingZiZiDingYi", MingZiZiDingYi ? 1 : 0);
         }
         public static void SetMingZiCuTi()
         {
-            PlayerPrefs.SetInt("MingZiCuTi", MingZiCuTi ? 1 : 0);
+            SteamScopedPrefs.SetInt("MingZiCuTi", MingZiCuTi ? 1 : 0);
         }
         public static void SetMingZiXieTi()
         {
-            PlayerPrefs.SetInt("MingZiXieTi", MingZiXieTi ? 1 : 0);
+            SteamScopedPrefs.SetInt("MingZiXieTi", MingZiXieTi ? 1 : 0);
         }
 
         public static void SetMingZiDaiMa()
         {
-            PlayerPrefs.SetString("MingZiDaiMa", MingZiDaiMa);
+            SteamScopedPrefs.SetString("MingZiDaiMa", MingZiDaiMa);
         }
 
         public static void SetMingZiDaXiao()
         {
-            PlayerPrefs.SetInt("MingZiDaXiao", MingZiDaXiao);
+            SteamScopedPrefs.SetInt("MingZiDaXiao", MingZiDaXiao);
         }
         public static void SetMingZiJianBianDaXiao1()
         {
-            PlayerPrefs.SetInt("MingZiJianBianDaXiao1", MingZiJianBianDaXiao1);
+            SteamScopedPrefs.SetInt("MingZiJianBianDaXiao1", MingZiJianBianDaXiao1);
         }
         public static void SetMingZiJianBianDaXiao2()
         {
-            PlayerPrefs.SetInt("MingZiJianBianDaXiao2", MingZiJianBianDaXiao2);
+            SteamScopedPrefs.SetInt("MingZiJianBianDaXiao2", MingZiJianBianDaXiao2);
         }
         public static void SetMingZiSuiJiDaXiao1()
         {
-            PlayerPrefs.SetInt("MingZiSuiJiDaXiao1", MingZiSuiJiDaXiao1);
+            SteamScopedPrefs.SetInt("MingZiSuiJiDaXiao1", MingZiSuiJiDaXiao1);
         }
         public static void SetMingZiSuiJiDaXiao2()
         {
-            PlayerPrefs.SetInt("MingZiSuiJiDaXiao2", MingZiSuiJiDaXiao2);
+            SteamScopedPrefs.SetInt("MingZiSuiJiDaXiao2", MingZiSuiJiDaXiao2);
         }
         public static void SetMingZiTiaoYueDaXiao1()
         {
-            PlayerPrefs.SetInt("MingZiTiaoYueDaXiao1", MingZiTiaoYueDaXiao1);
+            SteamScopedPrefs.SetInt("MingZiTiaoYueDaXiao1", MingZiTiaoYueDaXiao1);
         }
         public static void SetMingZiTiaoYueDaXiao2()
         {
-            PlayerPrefs.SetInt("MingZiTiaoYueDaXiao2", MingZiTiaoYueDaXiao2);
+            SteamScopedPrefs.SetInt("MingZiTiaoYueDaXiao2", MingZiTiaoYueDaXiao2);
         }
 
 
         public static void SetFaYanSheZhi()
         {
-            PlayerPrefs.SetInt("FaYanSheZhi", FaYanSheZhi ? 1 : 0);
+            SteamScopedPrefs.SetInt("FaYanSheZhi", FaYanSheZhi ? 1 : 0);
         }
 
         public static void SetFaYanCuTi()
         {
-            PlayerPrefs.SetInt("FaYanCuTi", FaYanCuTi ? 1 : 0);
+            SteamScopedPrefs.SetInt("FaYanCuTi", FaYanCuTi ? 1 : 0);
         }
         public static void SetFaYanXieTi()
         {
-            PlayerPrefs.SetInt("FaYanXieTi", FaYanXieTi ? 1 : 0);
+            SteamScopedPrefs.SetInt("FaYanXieTi", FaYanXieTi ? 1 : 0);
         }
 
 
         public static void SetFaYanDaXiao()
         {
-            PlayerPrefs.SetInt("FaYanDaXiao", FaYanDaXiao);
+            SteamScopedPrefs.SetInt("FaYanDaXiao", FaYanDaXiao);
         }
         public static void SetFaYanJianBianDaXiao1()
         {
-            PlayerPrefs.SetInt("FaYanJianBianDaXiao1", FaYanJianBianDaXiao1);
+            SteamScopedPrefs.SetInt("FaYanJianBianDaXiao1", FaYanJianBianDaXiao1);
         }
         public static void SetFaYanJianBianDaXiao2()
         {
-            PlayerPrefs.SetInt("FaYanJianBianDaXiao2", FaYanJianBianDaXiao2);
+            SteamScopedPrefs.SetInt("FaYanJianBianDaXiao2", FaYanJianBianDaXiao2);
         }
         public static void SetFaYanSuiJiDaXiao1()
         {
-            PlayerPrefs.SetInt("FaYanSuiJiDaXiao1", FaYanSuiJiDaXiao1);
+            SteamScopedPrefs.SetInt("FaYanSuiJiDaXiao1", FaYanSuiJiDaXiao1);
         }
         public static void SetFaYanSuiJiDaXiao2()
         {
-            PlayerPrefs.SetInt("FaYanSuiJiDaXiao2", FaYanSuiJiDaXiao2);
+            SteamScopedPrefs.SetInt("FaYanSuiJiDaXiao2", FaYanSuiJiDaXiao2);
         }
 
         public static void SetFaYanTiaoYueDaXiao1()
         {
-            PlayerPrefs.SetInt("FaYanTiaoYueDaXiao1", FaYanTiaoYueDaXiao1);
+            SteamScopedPrefs.SetInt("FaYanTiaoYueDaXiao1", FaYanTiaoYueDaXiao1);
         }
         public static void SetFaYanTiaoYueDaXiao2()
         {
-            PlayerPrefs.SetInt("FaYanTiaoYueDaXiao2", FaYanTiaoYueDaXiao2);
+            SteamScopedPrefs.SetInt("FaYanTiaoYueDaXiao2", FaYanTiaoYueDaXiao2);
         }
 
 
@@ -2180,57 +2180,57 @@ namespace YxModDll.Mod
         {
 
             YanSe.GetYanSeWindow(ref MingZiYanSe);
-            PlayerPrefs.SetString("MingZiYanSe", MingZiYanSe);
+            SteamScopedPrefs.SetString("MingZiYanSe", MingZiYanSe);
         }
         public static void SetMingZiJianBianYanSe1() 
         { 
             YanSe.GetYanSeWindow(ref MingZiJianBianYanSe1);
-            PlayerPrefs.SetString("MingZiJianBianYanSe1", MingZiJianBianYanSe1);
+            SteamScopedPrefs.SetString("MingZiJianBianYanSe1", MingZiJianBianYanSe1);
         }
         public static void SetMingZiJianBianYanSe2() 
         { 
             YanSe.GetYanSeWindow(ref MingZiJianBianYanSe2);
-            PlayerPrefs.SetString("MingZiJianBianYanSe2", MingZiJianBianYanSe2);
+            SteamScopedPrefs.SetString("MingZiJianBianYanSe2", MingZiJianBianYanSe2);
         }
         public static void SetMingZiSuiJiYanSeLiangDu()
         {
-            PlayerPrefs.SetInt("MingZiSuiJiYanSeLiangDu", MingZiSuiJiYanSeLiangDu);
+            SteamScopedPrefs.SetInt("MingZiSuiJiYanSeLiangDu", MingZiSuiJiYanSeLiangDu);
         }
         public static void SetMingZiTiaoYueYanSe1() 
         { 
             YanSe.GetYanSeWindow(ref MingZiTiaoYueYanSe1);
-            PlayerPrefs.SetString("MingZiTiaoYueYanSe1", MingZiTiaoYueYanSe1);
+            SteamScopedPrefs.SetString("MingZiTiaoYueYanSe1", MingZiTiaoYueYanSe1);
         }
         public static void SetMingZiTiaoYueYanSe2() 
         { 
             YanSe.GetYanSeWindow(ref MingZiTiaoYueYanSe2);
-            PlayerPrefs.SetString("MingZiTiaoYueYanSe2", MingZiTiaoYueYanSe2);
+            SteamScopedPrefs.SetString("MingZiTiaoYueYanSe2", MingZiTiaoYueYanSe2);
         }
 
         public static void SetFaYanYanSe() 
         { 
             YanSe.GetYanSeWindow(ref FaYanYanSe);
-            PlayerPrefs.SetString("FaYanYanSe", FaYanYanSe);
+            SteamScopedPrefs.SetString("FaYanYanSe", FaYanYanSe);
         }
         public static void SetFaYanJianBianYanSe1() 
         { 
             YanSe.GetYanSeWindow(ref FaYanJianBianYanSe1);
-            PlayerPrefs.SetString("FaYanJianBianYanSe1", FaYanJianBianYanSe1);
+            SteamScopedPrefs.SetString("FaYanJianBianYanSe1", FaYanJianBianYanSe1);
         }
         public static void SetFaYanJianBianYanSe2() 
         { 
             YanSe.GetYanSeWindow(ref FaYanJianBianYanSe2);
-            PlayerPrefs.SetString("FaYanJianBianYanSe2", FaYanJianBianYanSe2);
+            SteamScopedPrefs.SetString("FaYanJianBianYanSe2", FaYanJianBianYanSe2);
         }
         public static void SetFaYanColorType()
         {
             FaYanSeed = ColorfulSpeek.ins.GetSeedByIndex(FaYanColorType, 0f, 1f);
-            PlayerPrefs.SetInt("FaYanColorType", FaYanColorType);
+            SteamScopedPrefs.SetInt("FaYanColorType", FaYanColorType);
         }
         public static void SetMingZiColorType()
         {
             MingZiSeed = ColorfulSpeek.ins.GetSeedByIndex(MingZiColorType, 0f, 1f);
-            PlayerPrefs.SetInt("MingZiColorType", MingZiColorType);
+            SteamScopedPrefs.SetInt("MingZiColorType", MingZiColorType);
         }
         public static void SetCaiDanYanShe()
         {
@@ -2249,17 +2249,17 @@ namespace YxModDll.Mod
         }
         public static void SetFaYanSuiJiYanSeLiangDu()
         {
-            PlayerPrefs.SetInt("FaYanSuiJiYanSeLiangDu", FaYanSuiJiYanSeLiangDu);
+            SteamScopedPrefs.SetInt("FaYanSuiJiYanSeLiangDu", FaYanSuiJiYanSeLiangDu);
         }
         public static void SetFaYanTiaoYueYanSe1() 
         { 
             YanSe.GetYanSeWindow(ref FaYanTiaoYueYanSe1);
-            PlayerPrefs.SetString("FaYanTiaoYueYanSe1", FaYanTiaoYueYanSe1);
+            SteamScopedPrefs.SetString("FaYanTiaoYueYanSe1", FaYanTiaoYueYanSe1);
         }
         public static void SetFaYanTiaoYueYanSe2() 
         { 
             YanSe.GetYanSeWindow(ref FaYanTiaoYueYanSe2);
-            PlayerPrefs.SetString("FaYanTiaoYueYanSe2", FaYanTiaoYueYanSe2);
+            SteamScopedPrefs.SetString("FaYanTiaoYueYanSe2", FaYanTiaoYueYanSe2);
         }
 
     }

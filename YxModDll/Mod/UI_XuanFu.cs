@@ -28,7 +28,7 @@ namespace YxModDll.Mod
             if (humanID != i)
             {
                 humanID = i;
-                XuanFuYu(yuan_humanID-1,humanID);
+                XuanFuYu(yuan_humanID,humanID);
                 humanID = -1;
 
             }
@@ -39,7 +39,13 @@ namespace YxModDll.Mod
 
         public static void XuanFuYu(int yuanhuman,int inthuman)//悬浮于 human编号
         {
-            if (inthuman == yuanhuman)
+            Human sourceHuman = UI.GetHumanByListIndex(yuanhuman, true);
+            Human targetHuman = UI.GetHumanByListIndex(inthuman, false);
+            if (sourceHuman == null || targetHuman == null)
+            {
+                return;
+            }
+            if (sourceHuman == targetHuman)
             {
                 Chat.TiShi(NetGame.instance.local, "不能当自己的头部挂件");
                 return;
@@ -51,25 +57,29 @@ namespace YxModDll.Mod
                     UI_GongNeng.guajianxitong_KaiGuan = true;
                     UI_GongNeng.GuaJianXiTong();
                 }
-                YxMod.SetGuaJian( Human.all[inthuman], Human.all[yuanhuman]);
+                YxMod.SetGuaJian(targetHuman, sourceHuman);
             }
             else if (NetGame.isClient && YxMod.YxModServer)
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("xfy"),$"{yuanhuman}|{inthuman}");//传送至
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("xfy"), $"{Chat.GetHumanTargetToken(sourceHuman)}|{Chat.GetHumanTargetToken(targetHuman)}");//传送至
             }
             UI_Main.ShowXuanFuUI = false;
             UI_CaiDan.JiXu();
         }
         public static void QuXiaoXuanFu()//取消悬浮
         {
+            Human sourceHuman = UI.GetHumanByListIndex(yuan_humanID, true);
+            if (sourceHuman == null)
+            {
+                return;
+            }
             if (NetGame.isServer || NetGame.isLocal)
             {
-                //YxMod.QuXiaoGuaJian(NetGame.instance.server.players[0].human);
-                YxMod.QuXiaoGuaJian(Human.all[yuan_humanID-1]);
+                YxMod.QuXiaoGuaJian(sourceHuman);
             }
             else if (NetGame.isClient && YxMod.YxModServer)
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("qxxf"), $"{yuan_humanID - 1}");//取消挂件
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("qxxf"), Chat.GetHumanTargetToken(sourceHuman));//取消挂件
             }
             UI_Main.ShowXuanFuUI = false;
             UI_CaiDan.JiXu();

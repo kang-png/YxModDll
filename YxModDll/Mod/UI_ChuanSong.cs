@@ -26,7 +26,7 @@ namespace YxModDll.Mod
                 if (humanID != i)
                 {
                     humanID = i;
-                    ChuanSongZhi(yuan_humanID-1, humanID);
+                    ChuanSongZhi(yuan_humanID, humanID);
                     humanID = -1;
 
                 }
@@ -36,6 +36,12 @@ namespace YxModDll.Mod
         }
         public static void ChuanSongZhi(int yuanhuman, int inthuman)//传送至 human编号
         {
+            Human sourceHuman = UI.GetHumanByListIndex(yuanhuman, true);
+            Human targetHuman = UI.GetHumanByListIndex(inthuman, false);
+            if (sourceHuman == null || targetHuman == null)
+            {
+                return;
+            }
             if (NetGame.isServer)
             {
                 if (!UI_GongNeng.chuansongxitong_KaiGuan)
@@ -43,12 +49,11 @@ namespace YxModDll.Mod
                     UI_GongNeng.chuansongxitong_KaiGuan = true;
                     UI_GongNeng.ChuanSongXiTong();
                 }
-                //Human human1 = NetGame.instance.local.players[0].human;
-                YxMod.ChuanSong(Human.all[yuanhuman], Human.all[inthuman]);
+                YxMod.ChuanSong(sourceHuman, targetHuman);
             }
             else if (NetGame.isClient && YxMod.YxModServer)
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("csz"),$"{yuanhuman}|{inthuman}");//传送至
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("csz"), $"{Chat.GetHumanTargetToken(sourceHuman)}|{Chat.GetHumanTargetToken(targetHuman)}");//传送至
             }
             UI_Main.ShowChuanSongUI = false;
             UI_CaiDan.JiXu();

@@ -67,6 +67,20 @@ namespace YxModDll.Mod
 
         public static float bufasudu = 1.5f;
 
+        private static string GetSelectedTargetToken()
+        {
+            if (humanID == 0)
+            {
+                return Chat.AllTargetsToken;
+            }
+            return Chat.GetHumanTargetToken(human);
+        }
+
+        private static string GetTargetToken(Human targetHuman)
+        {
+            return Chat.GetHumanTargetToken(targetHuman);
+        }
+
         public static void CreatUI()//创建菜单功能区
         {
             float kehuquHeight = UI_Main.wanjiaUI_gao - UI_Windows.biaotiUiheight;
@@ -264,7 +278,7 @@ namespace YxModDll.Mod
             }
             else
             {
-                human = YxMod.ChaHumanId($"{humanID}");
+                human = UI.GetHumanByListIndex(humanID, true);
                 if (human == null)
                 {
                     humanID = 0;
@@ -409,7 +423,7 @@ namespace YxModDll.Mod
                         }
                         else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
                         {
-                            Chat.SendYxModMsgClient(Chat.YxModMsgStr("dishu"), $"{humanID - 1}");
+                            Chat.SendYxModMsgClient(Chat.YxModMsgStr("dishu"), GetSelectedTargetToken());
                         }
                     });
                     GUILayout.EndHorizontal();
@@ -659,7 +673,12 @@ namespace YxModDll.Mod
         }
         private static bool KeJiZiJi()
         {
-            return humanID == GetClientHumanID();//(int)NetGame.instance.local.hostId;
+            return human != null
+                && human.player != null
+                && human.player.host != null
+                && NetGame.instance != null
+                && NetGame.instance.local != null
+                && human.player.host.hostId == NetGame.instance.local.hostId;
         }
         public static int GetClientHumanID()
         {
@@ -792,7 +811,7 @@ namespace YxModDll.Mod
                 {
                     if (YxMod.KeJiQuanXian && !Chat.Isblacklist(SteamUser.GetSteamID().m_SteamID.ToString()))
                     {
-                        Chat.SendYxModMsgClient(Chat.YxModMsgStr("kick"), $"{humanID-1}");
+                        Chat.SendYxModMsgClient(Chat.YxModMsgStr("kick"), GetTargetToken(human0));
                     }
                 }
                 else
@@ -853,7 +872,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("quxiaowutiguajian"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("quxiaowutiguajian"), GetSelectedTargetToken());
             }
         }
         private static void KeJiQuanXian()//客机权限
@@ -941,7 +960,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("gerendingdian"), $"{humanID-1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("gerendingdian"), GetSelectedTargetToken());
             }
         }
 
@@ -996,7 +1015,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("wujiasi"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("wujiasi"), GetSelectedTargetToken());
             }
         }
 
@@ -1019,7 +1038,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("heizhuan"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("heizhuan"), GetSelectedTargetToken());
             }
         }
         private static void WuPengZhuang()
@@ -1046,7 +1065,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("wupengzhuang"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("wupengzhuang"), GetSelectedTargetToken());
             }
         }
         public static void FeiTian()//飞天
@@ -1084,7 +1103,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("feitian"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("feitian"), GetSelectedTargetToken());
             }
         }
         private static void ChaoRen()//超人
@@ -1112,7 +1131,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("chaoren"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("chaoren"), GetSelectedTargetToken());
             }
         }
         private static void ShanXian()//闪现
@@ -1139,7 +1158,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("shanxian"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("shanxian"), GetSelectedTargetToken());
             }
         }
 
@@ -1171,7 +1190,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("dongjie"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("dongjie"), GetSelectedTargetToken());
             }
         }
         private static void BanShen()//半身不遂
@@ -1201,7 +1220,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("banshen"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("banshen"), GetSelectedTargetToken());
             }
         }
 
@@ -1232,7 +1251,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("bengdi"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("bengdi"), GetSelectedTargetToken());
             }
         }
         private static void SanJiTiao()//三级跳
@@ -1259,7 +1278,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("sanjitiao"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("sanjitiao"), GetSelectedTargetToken());
             }
         }
         private static void WuXianTiao()//无限跳
@@ -1286,7 +1305,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("wuxiantiao"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("wuxiantiao"), GetSelectedTargetToken());
             }
         }
         private static void ChaoJiShanXian()//超级闪现
@@ -1313,7 +1332,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("chaojishanxian"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("chaojishanxian"), GetSelectedTargetToken());
             }
         }
 
@@ -1341,7 +1360,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("wallrun"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("wallrun"), GetSelectedTargetToken());
             }
         }
         private static void DianTun()//电臀
@@ -1371,7 +1390,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("diantun"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("diantun"), GetSelectedTargetToken());
             }
         }
         private static void QiQiu()//气球
@@ -1401,7 +1420,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("qiqiu"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("qiqiu"), GetSelectedTargetToken());
             }
         }
         private static void QiQiuXiFa()//气球戏法
@@ -1428,7 +1447,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("qiqiuxifa"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("qiqiuxifa"), GetSelectedTargetToken());
             }
         }
         private static void DaoLi()//倒立
@@ -1457,7 +1476,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("daoli"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("daoli"), GetSelectedTargetToken());
             }
         }
         private static void ZhuanQuan()
@@ -1484,7 +1503,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("zhuanquan"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("zhuanquan"), GetSelectedTargetToken());
             }
         }
         private static void TuoLuo()
@@ -1511,7 +1530,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("tuoluo"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("tuoluo"), GetSelectedTargetToken());
             }
         }
         private static void KeTouGuai()
@@ -1538,7 +1557,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("ketouguai"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("ketouguai"), GetSelectedTargetToken());
             }
         }
         private static void DiaoSiGui()
@@ -1567,7 +1586,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("diaosigui"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("diaosigui"), GetSelectedTargetToken());
             }
         }
         private static void PangXie()
@@ -1594,7 +1613,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("pangxie"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("pangxie"), GetSelectedTargetToken());
             }
         }
         private static void ShouHua()
@@ -1622,7 +1641,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("shouhua"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("shouhua"), GetSelectedTargetToken());
             }
         }
 
@@ -1650,7 +1669,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("qianshui"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("qianshui"), GetSelectedTargetToken());
             }
         }
         private static void TuiQue()
@@ -1680,7 +1699,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("tuique"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("tuique"), GetSelectedTargetToken());
             }
         }
         private static void TuiGuai()
@@ -1709,7 +1728,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("tuiguai"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("tuiguai"), GetSelectedTargetToken());
             }
         }
         private static void ChaiChu()
@@ -1744,7 +1763,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("chaichu"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("chaichu"), GetSelectedTargetToken());
             }
         }
         private static void KongQiPao()//空气炮
@@ -1779,7 +1798,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("kongqipao"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("kongqipao"), GetSelectedTargetToken());
             }
         }
 
@@ -1809,7 +1828,7 @@ namespace YxModDll.Mod
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("chaojitiao"), $"{humanID - 1}");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("chaojitiao"), GetSelectedTargetToken());
             }
         }
         public static void HuanFu(NetPlayer netPlayer, RagdollPresetMetadata skin)

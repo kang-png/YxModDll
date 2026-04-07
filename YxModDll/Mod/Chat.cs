@@ -269,6 +269,249 @@ namespace YxModDll.Mod
             return blacklistSteamIds.Contains(steamId);
         }
 
+        public const string AllTargetsToken = "*";
+        private const char ExactTargetSeparator = '#';
+
+        public static string NormalizeSteamId(string steamId)
+        {
+            return string.IsNullOrWhiteSpace(steamId) ? string.Empty : steamId.Trim();
+        }
+
+        public static string GetHumanTargetToken(Human target)
+        {
+            if (target == null || target.player == null)
+            {
+                return string.Empty;
+            }
+
+            string steamId = NormalizeSteamId(target.player.skinUserId);
+            if (string.IsNullOrEmpty(steamId))
+            {
+                return string.Empty;
+            }
+
+            return $"{steamId}{ExactTargetSeparator}{target.player.localCoopIndex}";
+        }
+
+        private static bool TryParseTargetToken(string token, out string steamId, out uint? localCoopIndex)
+        {
+            steamId = string.Empty;
+            localCoopIndex = null;
+
+            token = (token ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(token))
+            {
+                return false;
+            }
+
+            if (token == AllTargetsToken)
+            {
+                steamId = AllTargetsToken;
+                return true;
+            }
+
+            int sepIndex = token.IndexOf(ExactTargetSeparator);
+            if (sepIndex < 0)
+            {
+                steamId = NormalizeSteamId(token);
+                return !string.IsNullOrEmpty(steamId);
+            }
+
+            steamId = NormalizeSteamId(token.Substring(0, sepIndex));
+            if (string.IsNullOrEmpty(steamId))
+            {
+                return false;
+            }
+
+            string coopText = token.Substring(sepIndex + 1).Trim();
+            if (string.IsNullOrEmpty(coopText))
+            {
+                return false;
+            }
+
+            if (coopText == "*")
+            {
+                return true;
+            }
+
+            uint parsedIndex;
+            if (!uint.TryParse(coopText, out parsedIndex))
+            {
+                return false;
+            }
+
+            localCoopIndex = parsedIndex;
+            return true;
+        }
+
+        private static List<Human> ResolveHumansByTargetToken(string token)
+        {
+            List<Human> targets = new List<Human>();
+            if (!TryParseTargetToken(token, out string steamId, out uint? localCoopIndex))
+            {
+                return targets;
+            }
+
+            if (steamId == AllTargetsToken)
+            {
+                foreach (Human onlineHuman in Human.all)
+                {
+                    if (onlineHuman != null && onlineHuman.player != null)
+                    {
+                        targets.Add(onlineHuman);
+                    }
+                }
+                return targets;
+            }
+
+            foreach (Human onlineHuman in Human.all)
+            {
+                if (onlineHuman == null || onlineHuman.player == null)
+                {
+                    continue;
+                }
+
+                if (NormalizeSteamId(onlineHuman.player.skinUserId) != steamId)
+                {
+                    continue;
+                }
+
+                if (localCoopIndex.HasValue && onlineHuman.player.localCoopIndex != localCoopIndex.Value)
+                {
+                    continue;
+                }
+
+                targets.Add(onlineHuman);
+            }
+            return targets;
+        }
+
+        private static Human ResolveRepresentativeHumanByTargetToken(string token)
+        {
+            List<Human> targets = ResolveHumansByTargetToken(token);
+            return targets.Count > 0 ? targets[0] : null;
+        }
+
+        private static List<NetHost> ResolveHostsByTargetToken(string token)
+        {
+            List<NetHost> hosts = new List<NetHost>();
+            HashSet<uint> seen = new HashSet<uint>();
+            foreach (Human target in ResolveHumansByTargetToken(token))
+            {
+                NetHost host = target.player != null ? target.player.host : null;
+                if (host != null && seen.Add(host.hostId))
+                {
+                    hosts.Add(host);
+                }
+            }
+            return hosts;
+        }
+
+        private static bool IsHostHuman(Human target)
+        {
+            return target != null
+                && target.player != null
+                && target.player.host != null
+                && NetGame.instance != null
+                && NetGame.instance.local != null
+                && target.player.host.hostId == NetGame.instance.local.hostId;
+        }
+
+        private static bool CanControlTarget(NetHost netHost, Human actor, Human target, bool isDev)
+        {
+            if (target == null)
+            {
+                return false;
+            }
+            if (!isDev && UI_SheZhi.fangzhububeikong && IsHostHuman(target))
+            {
+                Chat.TiShi(netHost, $"房主不让你控制他");
+                return false;
+            }
+            if (actor != null && actor.GetExt().jinzhibeikong && actor != target)
+            {
+                Chat.TiShi(netHost, $"你禁止其他客机控制你,所以你也无法控制他人");
+                return false;
+            }
+            if (!isDev && target.GetExt().jinzhibeikong && !IsHostHuman(actor))
+            {
+                Chat.TiShi(netHost, $"玩家 {target.name} 禁止其他客机控制他");
+                return false;
+            }
+            return true;
+        }
+
+        private static List<Human> ResolveCommandTargets(string token, NetHost netHost, Human actor, bool isDev)
+        {
+            List<Human> allowedTargets = new List<Human>();
+            foreach (Human target in ResolveHumansByTargetToken(token))
+            {
+                if (CanControlTarget(netHost, actor, target, isDev))
+                {
+                    allowedTargets.Add(target);
+                }
+            }
+            return allowedTargets;
+        }
+
+        private static bool TryResolveTargetPair(string msg, out Human sourceHuman, out Human targetHuman)
+        {
+            sourceHuman = null;
+            targetHuman = null;
+            if (string.IsNullOrEmpty(msg))
+            {
+                return false;
+            }
+
+            string[] parts = msg.Split('|');
+            if (parts.Length != 2)
+            {
+                return false;
+            }
+
+            sourceHuman = ResolveRepresentativeHumanByTargetToken(parts[0]);
+            targetHuman = ResolveRepresentativeHumanByTargetToken(parts[1]);
+            return sourceHuman != null && targetHuman != null;
+        }
+
+        private static string GetTargetDisplayName(IList<Human> targets)
+        {
+            if (targets == null || targets.Count == 0)
+            {
+                return "目标玩家";
+            }
+
+            Human target = targets[0];
+            string baseName = target.name;
+            if (target.player != null && target.player.host != null && !string.IsNullOrEmpty(target.player.host.name))
+            {
+                baseName = target.player.host.name;
+            }
+
+            if (targets.Count == 1 && target.player != null && target.player.localCoopIndex != 0)
+            {
+                return $"{baseName}分身{target.player.localCoopIndex}";
+            }
+
+            return targets.Count > 1 ? $"{baseName}及其分身" : baseName;
+        }
+
+        private static void SendTipToUniqueHosts(IEnumerable<Human> targets, string message)
+        {
+            HashSet<uint> seen = new HashSet<uint>();
+            foreach (Human target in targets)
+            {
+                if (target == null || target.player == null || target.player.host == null)
+                {
+                    continue;
+                }
+                if (seen.Add(target.player.host.hostId))
+                {
+                    Chat.TiShi(target.player.host, message);
+                }
+            }
+        }
+
 
         public static void OnReceiveChatServer(NetHost client, NetStream stream)//服务端处理消息
         {
@@ -408,21 +651,27 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"客机权限系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<NetHost> targetHosts = ResolveHostsByTargetToken(msg);
+                foreach (NetHost targetHost in targetHosts)
                 {
-                    if (!Human.all[result].GetExt().isClient)
+                    bool hostHasMod = targetHost.players.Any(p => p != null && p.human != null && p.human.GetExt().isClient);
+                    if (!hostHasMod)
                     {
-                        TiShi($"玩家 {Human.all[result].player.host.name} 被 {netHost.name} 踢出去了");
-                        UI_WanJia.TiChuFangJian(Human.all[result]);
+                        TiShi($"玩家 {targetHost.name} 被 {netHost.name} 踢出去了");
+                        Human targetHuman = targetHost.players.FirstOrDefault(p => p != null && p.human != null)?.human;
+                        if (targetHuman != null)
+                        {
+                            UI_WanJia.TiChuFangJian(targetHuman);
+                        }
                     }
                     else
                     {
-                        TiShi(netHost, $"踢出失败,玩家 {Human.all[result].player.host.name} 有YxMod文件");
+                        TiShi(netHost, $"踢出失败,玩家 {targetHost.name} 有YxMod文件");
                     }
                 }
                 return;
             }
+
             else if (nick == YxModMsgStr("cxks") && msg.Length == 0)//重新开始
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -502,40 +751,17 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"传送系统已关闭");
                     return;
                 }
-                //Debug.Log(msg);
-                string[] canshu = msg.Split('|');
-
-                int result1; int result2;
-                if (int.TryParse(canshu[0], out result1) && int.TryParse(canshu[1], out result2))
+                if (TryResolveTargetPair(msg, out Human sourceHuman, out Human targetHuman))
                 {
-
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result1 == 0)
+                    if (!CanControlTarget(netHost, human, sourceHuman, isDev))
                     {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
                         return;
                     }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result1])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所以你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result1].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result1].name} 禁止其他客机控制他");
-                        return;
-                    }
-
-                    YxMod.ChuanSong(Human.all[result1], Human.all[result2]);
+                    YxMod.ChuanSong(sourceHuman, targetHuman);
                 }
-
-
-                //int result;
-                //if (int.TryParse(msg, out result))
-                //{
-                //    YxMod.ChuanSong(human, Human.all[result]);
-                //}
                 return;
             }
+
             else if (nick == YxModMsgStr("xfy") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -548,38 +774,22 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"挂件系统已关闭");
                     return;
                 }
-                string[] canshu = msg.Split('|');
-
-                int result1; int result2;
-                if (int.TryParse(canshu[0], out result1) && int.TryParse(canshu[1], out result2))
+                if (TryResolveTargetPair(msg, out Human sourceHuman, out Human targetHuman))
                 {
-
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result1 == 0)
+                    if (!CanControlTarget(netHost, human, sourceHuman, isDev))
                     {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
                         return;
                     }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result1])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result1].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result1].name} 禁止其他客机控制他");
-                        return;
-                    }
-
-                    if (result1 == result2)
+                    if (sourceHuman == targetHuman)
                     {
                         Chat.TiShi(netHost, "不能当自己的头部挂件");
                         return;
                     }
-
-                    YxMod.SetGuaJian(Human.all[result2], Human.all[result1]);
+                    YxMod.SetGuaJian(targetHuman, sourceHuman);
                 }
                 return;
             }
+
             else if (nick == YxModMsgStr("qxxf") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -592,30 +802,13 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"挂件系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                foreach (Human target in ResolveCommandTargets(msg, netHost, human, isDev))
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-
-
-                    YxMod.QuXiaoGuaJian(Human.all[result]);
+                    YxMod.QuXiaoGuaJian(target);
                 }
                 return;
             }
+
             else if (nick == YxModMsgStr("qs") && msg.Length != 0)//牵手
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -628,38 +821,17 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"牵手系统已关闭");
                     return;
                 }
-                string[] canshu = msg.Split('|');
-
-                int result1; int result2;
-                if (int.TryParse(canshu[0], out result1) && int.TryParse(canshu[1], out result2))
+                if (TryResolveTargetPair(msg, out Human sourceHuman, out Human targetHuman))
                 {
-
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result1 == 0)
+                    if (!CanControlTarget(netHost, human, sourceHuman, isDev))
                     {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
                         return;
                     }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result1])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result1].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result1].name} 禁止其他客机控制他");
-                        return;
-                    }
-
-                    //if (result1 == result2)
-                    //{
-                    //    Chat.TiShi(netHost, "不能当自己的头部挂件");
-                    //    return;
-                    //}
-
-                    YxMod.SetQianShou(Human.all[result1], Human.all[result2]);
+                    YxMod.SetQianShou(sourceHuman, targetHuman);
                 }
                 return;
             }
+
             else if (nick == YxModMsgStr("beiren") && msg.Length != 0)//牵手
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -672,38 +844,17 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"挂件系统已关闭");
                     return;
                 }
-                string[] canshu = msg.Split('|');
-
-                int result1; int result2;
-                if (int.TryParse(canshu[0], out result1) && int.TryParse(canshu[1], out result2))
+                if (TryResolveTargetPair(msg, out Human sourceHuman, out Human targetHuman))
                 {
-
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result1 == 0)
+                    if (!CanControlTarget(netHost, human, sourceHuman, isDev))
                     {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
                         return;
                     }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result1])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result1].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result1].name} 禁止其他客机控制他");
-                        return;
-                    }
-
-                    //if (result1 == result2)
-                    //{
-                    //    Chat.TiShi(netHost, "不能当自己的头部挂件");
-                    //    return;
-                    //}
-
-                    c_BeiRen.BeiRen(Human.all[result1], Human.all[result2]);
+                    c_BeiRen.BeiRen(sourceHuman, targetHuman);
                 }
                 return;
             }
+
             else if (nick == YxModMsgStr("qxqs") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -716,29 +867,13 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"牵手系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                foreach (Human target in ResolveCommandTargets(msg, netHost, human, isDev))
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-
-                    YxMod.QuXiaoQianShou(Human.all[result]);
+                    YxMod.QuXiaoQianShou(target);
                 }
                 return;
             }
+
             else if (nick == YxModMsgStr("qxbeiren") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -751,26 +886,9 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"挂件系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                foreach (Human target in ResolveCommandTargets(msg, netHost, human, isDev))
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-
-                    c_BeiRen.QuXiaoBeiRen(Human.all[result]);
+                    c_BeiRen.QuXiaoBeiRen(target);
                 }
                 return;
             }
@@ -787,30 +905,20 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    human.GetExt().dishu = !human.GetExt().dishu;
-                    YxMod.DiShu(Human.all[result]);
+                    return;
+                }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().dishu);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().dishu = enabled;
+                    YxMod.DiShu(target);
                 }
                 return;
             }
-
 
             else if (nick == YxModMsgStr("huabing") && msg.Length == 0)
             {
@@ -838,36 +946,26 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"客机权限系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                if (!isDev && !UI_GongNeng.dingdian_KaiGuan)
                 {
-                    if (!isDev && !UI_GongNeng.dingdian_KaiGuan)
-                    {
-                        Chat.TiShi(netHost, $"定点系统已关闭");
-                        return;
-                    }
-
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-
-                    Human.all[result].GetExt().dingdian.kaiguan = !Human.all[result].GetExt().dingdian.kaiguan;
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().dingdian.kaiguan ? "打开" : "关闭")}了 {Human.all[result].player.host.name} 的个人定点");
+                    TiShi(netHost, $"定点系统已关闭");
+                    return;
                 }
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
+                {
+                    return;
+                }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().dingdian.kaiguan);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().dingdian.kaiguan = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "打开" : "关闭")}了 {GetTargetDisplayName(targets)} 的个人定点");
                 return;
             }
+
             else if (nick == YxModMsgStr("wujiasi") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -880,29 +978,21 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"无假死系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().wujiasi = !Human.all[result].GetExt().wujiasi;
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().wujiasi ? "打开" : "关闭")}了 {Human.all[result].player.host.name} 的无假死");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().wujiasi);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().wujiasi = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "打开" : "关闭")}了 {GetTargetDisplayName(targets)} 的无假死");
                 return;
             }
+
             else if (nick == YxModMsgStr("heizhuan") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -915,29 +1005,21 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"你没有客机权限");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().heizhuan = !Human.all[result].GetExt().heizhuan;
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().heizhuan ? "给了" : "好心将")} {Human.all[result].player.host.name} {(Human.all[result].GetExt().heizhuan ? "一块黑砖" : "送去医院，并无大碍")}");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().heizhuan);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().heizhuan = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "给了" : "好心将")} {GetTargetDisplayName(targets)} {(enabled ? "一块黑砖" : "送去医院，并无大碍")}");
                 return;
             }
+
             else if (nick == YxModMsgStr("wallrun") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -955,29 +1037,21 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().wallrun = !Human.all[result].GetExt().wallrun;
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().wallrun ? "教会了" : "废除了")} {Human.all[result].player.host.name} 轻功");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().wallrun);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().wallrun = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "教会了" : "废除了")} {GetTargetDisplayName(targets)} 轻功");
                 return;
             }
+
             else if (nick == YxModMsgStr("wupengzhuang") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -990,29 +1064,21 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"无碰撞系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().wupengzhuang = !Human.all[result].GetExt().wupengzhuang;
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().wupengzhuang ? "打开" : "关闭")}了 {Human.all[result].player.host.name} 的无碰撞");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().wupengzhuang);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().wupengzhuang = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "打开" : "关闭")}了 {GetTargetDisplayName(targets)} 的无碰撞");
                 return;
             }
+
             else if (nick == YxModMsgStr("feitian") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1025,31 +1091,22 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"飞天系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().feitian = !Human.all[result].GetExt().feitian;
-                    YxMod.SetFeiTian(Human.all[result]);
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().feitian ? "赋予" : "取消了")} {Human.all[result].player.host.name} 飞天能力");
-                    if (!isDev && Human.all[result].GetExt().feitian)
-                    {
-                        Chat.TiShi(Human.all[result].player.host, "普通情况下是正常飞天。按住左键，W，空格，保持两秒，可进入超人状态。");
-                    }
+                    return;
+                }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().feitian);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().feitian = enabled;
+                    YxMod.SetFeiTian(target);
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 飞天能力");
+                if (!isDev && enabled)
+                {
+                    SendTipToUniqueHosts(targets, "普通情况下是正常飞天。按住左键，W，空格，保持两秒，可进入超人状态。");
                 }
                 return;
             }
@@ -1066,29 +1123,21 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"飞天系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().chaoren = !Human.all[result].GetExt().chaoren;
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().chaoren ? "赋予" : "取消了")} {Human.all[result].player.host.name} 超人能力");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().chaoren);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().chaoren = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 超人能力");
                 return;
             }
+
             else if (nick == YxModMsgStr("shanxian") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1101,29 +1150,21 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"闪现系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().shanxian = !Human.all[result].GetExt().shanxian;
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().shanxian ? "赋予" : "取消了")} {Human.all[result].player.host.name} 闪现能力");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().shanxian);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().shanxian = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 闪现能力");
                 return;
             }
+
             else if (nick == YxModMsgStr("dongjie") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1136,30 +1177,22 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().dongjie = !Human.all[result].GetExt().dongjie;
-                    YxMod.DongJie(Human.all[result]);
-                    Chat.TiShi($"玩家 {netHost.name} 把 {Human.all[result].player.host.name} {(Human.all[result].GetExt().dongjie ? "冻结了" : "解冻了")}");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().dongjie);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().dongjie = enabled;
+                    YxMod.DongJie(target);
+                }
+                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(targets)} {(enabled ? "冻结了" : "解冻了")}");
                 return;
             }
+
             else if (nick == YxModMsgStr("banshen") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1172,31 +1205,22 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().banshen = !Human.all[result].GetExt().banshen;
-                    YxMod.BanShen(Human.all[result]);
-                    //Chat.TiShi($"玩家 {netHost.name} 把 {Human.all[result].player.host.name} {(Human.all[result].GetExt().banshen ? "冻结了" : "解冻了")}");
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().banshen ? "赋予了" : "取消了")} {Human.all[result].player.host.name} 半身不遂");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().banshen);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().banshen = enabled;
+                    YxMod.BanShen(target);
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予了" : "取消了")} {GetTargetDisplayName(targets)} 半身不遂");
                 return;
             }
+
             else if (nick == YxModMsgStr("bengdi") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1209,30 +1233,22 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().bengdi = !Human.all[result].GetExt().bengdi;
-                    YxMod.BengDi(Human.all[result]);
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().bengdi ? "赋予" : "取消了")} {Human.all[result].player.host.name} 蹦迪能力");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().bengdi);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().bengdi = enabled;
+                    YxMod.BengDi(target);
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 蹦迪能力");
                 return;
             }
+
             else if (nick == YxModMsgStr("chaojitiao") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1245,28 +1261,19 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().chaojitiao = !Human.all[result].GetExt().chaojitiao;
-                    YxMod.chaojitiao(Human.all[result]);
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().chaojitiao ? "赋予" : "取消了")} {Human.all[result].player.host.name} 超级跳能力");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().chaojitiao);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().chaojitiao = enabled;
+                    YxMod.chaojitiao(target);
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 超级跳能力");
                 return;
             }
 
@@ -1282,29 +1289,21 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().sanjitiao = !Human.all[result].GetExt().sanjitiao;
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().sanjitiao ? "赋予" : "取消了")} {Human.all[result].player.host.name} 三级跳能力");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().sanjitiao);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().sanjitiao = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 三级跳能力");
                 return;
             }
+
             else if (nick == YxModMsgStr("wuxiantiao") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1317,33 +1316,25 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().wuxiantiao = !Human.all[result].GetExt().wuxiantiao;
-                    if (!Human.all[result].GetExt().wuxiantiao)
-                    {
-                        Human.all[result].GetExt().wuxiantiaoing = false;
-                    }
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().wuxiantiao ? "赋予" : "取消了")} {Human.all[result].player.host.name} 无限跳能力");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().wuxiantiao);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().wuxiantiao = enabled;
+                    if (!enabled)
+                    {
+                        target.GetExt().wuxiantiaoing = false;
+                    }
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 无限跳能力");
                 return;
             }
+
             else if (nick == YxModMsgStr("chaojishanxian") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1356,33 +1347,25 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().chaojishanxian = !Human.all[result].GetExt().chaojishanxian;
-                    if (!Human.all[result].GetExt().chaojishanxian)
-                    {
-                        Human.all[result].GetExt().chaojishanxianDelay = 0f;
-                    }
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().chaojishanxian ? "赋予" : "取消了")} {Human.all[result].player.host.name} 超级闪现能力");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().chaojishanxian);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().chaojishanxian = enabled;
+                    if (!enabled)
+                    {
+                        target.GetExt().chaojishanxianDelay = 0f;
+                    }
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 超级闪现能力");
                 return;
             }
+
             else if (nick == YxModMsgStr("diantun") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1395,30 +1378,22 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().diantun = !Human.all[result].GetExt().diantun;
-                    YxMod.DianTun(Human.all[result]);
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().diantun ? "赋予" : "取消了")} {Human.all[result].player.host.name} 电臀能力");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().diantun);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().diantun = enabled;
+                    YxMod.DianTun(target);
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 电臀能力");
                 return;
             }
+
             else if (nick == YxModMsgStr("qiqiu") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1431,30 +1406,22 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().qiqiu = !Human.all[result].GetExt().qiqiu;
-                    YxMod.QiQiu(Human.all[result]);
-                    Chat.TiShi($"玩家 {netHost.name} 把 {Human.all[result].player.host.name} {(Human.all[result].GetExt().qiqiu ? "变成了气球" : "恢复正常")}");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().qiqiu);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().qiqiu = enabled;
+                    YxMod.QiQiu(target);
+                }
+                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(targets)} {(enabled ? "变成了气球" : "恢复正常")}");
                 return;
             }
+
             else if (nick == YxModMsgStr("qiqiuxifa") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1467,29 +1434,21 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().qiqiuxifa = !Human.all[result].GetExt().qiqiuxifa;
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().qiqiuxifa ? "赋予" : "取消了")} {Human.all[result].player.host.name} 左键抓住物品可以起飞的气球戏法能力");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().qiqiuxifa);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().qiqiuxifa = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 左键抓住物品可以起飞的气球戏法能力");
                 return;
             }
+
             else if (nick == YxModMsgStr("daoli") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1502,30 +1461,22 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().daoli = !Human.all[result].GetExt().daoli;
-                    YxMod.DaoLi(Human.all[result]);
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().daoli ? "赋予" : "取消了")} {Human.all[result].player.host.name} 双手抓地使用倒立能力");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().daoli);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().daoli = enabled;
+                    YxMod.DaoLi(target);
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 双手抓地使用倒立能力");
                 return;
             }
+
             else if (nick == YxModMsgStr("zhuanquan") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1538,29 +1489,21 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().zhuanquan = !Human.all[result].GetExt().zhuanquan;
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().zhuanquan ? "赋予" : "取消了")} {Human.all[result].player.host.name} 按住空格可以转圈圈能力");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().zhuanquan);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().zhuanquan = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 按住空格可以转圈圈能力");
                 return;
             }
+
             else if (nick == YxModMsgStr("tuoluo") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1573,29 +1516,21 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().tuoluo = !Human.all[result].GetExt().tuoluo;
-                    Chat.TiShi($"玩家 {netHost.name} 把 {Human.all[result].player.host.name} {(Human.all[result].GetExt().tuoluo ? "变成了小陀螺" : "恢复正常")}");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().tuoluo);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().tuoluo = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(targets)} {(enabled ? "变成了小陀螺" : "恢复正常")}");
                 return;
             }
+
             else if (nick == YxModMsgStr("ketouguai") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1608,29 +1543,21 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().ketouguai = !Human.all[result].GetExt().ketouguai;
-                    Chat.TiShi($"玩家 {netHost.name} 把 {Human.all[result].player.host.name} {(Human.all[result].GetExt().ketouguai ? "变成了磕头怪" : "恢复正常")}");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().ketouguai);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().ketouguai = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(targets)} {(enabled ? "变成了磕头怪" : "恢复正常")}");
                 return;
             }
+
             else if (nick == YxModMsgStr("diaosigui") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1643,30 +1570,22 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().diaosigui = !Human.all[result].GetExt().diaosigui;
-                    YxMod.DiaoSiGui(Human.all[result]);
-                    Chat.TiShi($"玩家 {netHost.name} 把 {Human.all[result].player.host.name} {(Human.all[result].GetExt().diaosigui ? "变成了吊死鬼" : "恢复正常")}");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().diaosigui);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().diaosigui = enabled;
+                    YxMod.DiaoSiGui(target);
+                }
+                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(targets)} {(enabled ? "变成了吊死鬼" : "恢复正常")}");
                 return;
             }
+
             else if (nick == YxModMsgStr("pangxie") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1679,29 +1598,21 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().pangxie = !Human.all[result].GetExt().pangxie;
-                    Chat.TiShi($"玩家 {netHost.name} 把 {Human.all[result].player.host.name} {(Human.all[result].GetExt().pangxie ? "变成了大闸蟹" : "恢复正常")}");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().pangxie);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().pangxie = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(targets)} {(enabled ? "变成了大闸蟹" : "恢复正常")}");
                 return;
             }
+
             else if (nick == YxModMsgStr("shouhua") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1714,34 +1625,21 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所以你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-
-                    // 切换目标玩家的“手滑”状态
-                    Human.all[result].GetExt().shouhua = !Human.all[result].GetExt().shouhua;
-
-                    // 聊天提示
-                    Chat.TiShi($"玩家 {netHost.name} 让 {Human.all[result].player.host.name} {(Human.all[result].GetExt().shouhua ? "手滑啦！" : "重新稳住了")}");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().shouhua);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().shouhua = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} 让 {GetTargetDisplayName(targets)} {(enabled ? "手滑啦！" : "重新稳住了")}");
                 return;
             }
+
             else if (nick == YxModMsgStr("qianshui") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1754,29 +1652,21 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().qianshui = !Human.all[result].GetExt().qianshui;
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().qianshui ? "赋予" : "取消了")} {Human.all[result].player.host.name} 潜水能力");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().qianshui);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().qianshui = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 潜水能力");
                 return;
             }
+
             else if (nick == YxModMsgStr("tuique") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1789,30 +1679,22 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().tuique = !Human.all[result].GetExt().tuique;
-                    YxMod.TuiQue(Human.all[result]);
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().tuique ? "打瘸了" : "治好了")} {Human.all[result].player.host.name} 一条腿");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().tuique);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().tuique = enabled;
+                    YxMod.TuiQue(target);
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "打瘸了" : "治好了")} {GetTargetDisplayName(targets)} 一条腿");
                 return;
             }
+
             else if (nick == YxModMsgStr("tuiguai") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1825,28 +1707,19 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().tuiguai = !Human.all[result].GetExt().tuiguai;
-                    YxMod.TuiGuai(Human.all[result]);
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().tuiguai ? "送给" : "收回了")} {Human.all[result].player.host.name} 一支拐杖");
+                    return;
                 }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().tuiguai);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().tuiguai = enabled;
+                    YxMod.TuiGuai(target);
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "送给" : "收回了")} {GetTargetDisplayName(targets)} 一支拐杖");
                 return;
             }
 
@@ -1862,33 +1735,25 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().chaichu = !Human.all[result].GetExt().chaichu;
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().chaichu ? "赋予" : "取消了")} {Human.all[result].player.host.name} 拆除能力");
-                    if (!isDev && Human.all[result].GetExt().chaichu)
-                    {
-                        Chat.TiShi(Human.all[result].player.host, "开启拆除,左手抓住目标，即可拆卸。");
-                    }
+                    return;
+                }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().chaichu);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().chaichu = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 拆除能力");
+                if (!isDev && enabled)
+                {
+                    SendTipToUniqueHosts(targets, "开启拆除,左手抓住目标，即可拆卸。");
                 }
                 return;
             }
+
             else if (nick == YxModMsgStr("bufasudu") && msg.Length != 0)
             {
                 float result;
@@ -1910,33 +1775,25 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"娱乐系统已关闭");
                     return;
                 }
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    Human.all[result].GetExt().kongqipao = !Human.all[result].GetExt().kongqipao;
-                    Chat.TiShi($"玩家 {netHost.name} {(Human.all[result].GetExt().kongqipao ? "赋予" : "取消了")} {Human.all[result].player.host.name} 空气炮能力");
-                    if (!isDev && Human.all[result].GetExt().kongqipao)
-                    {
-                        Chat.TiShi(Human.all[result].player.host, "长按 鼠标左键 向前方打出空气炮，被击中的物体会被击飞。");
-                    }
+                    return;
+                }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().kongqipao);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().kongqipao = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 空气炮能力");
+                if (!isDev && enabled)
+                {
+                    SendTipToUniqueHosts(targets, "长按 鼠标左键 向前方打出空气炮，被击中的物体会被击飞。");
                 }
                 return;
             }
+
             else if (nick == YxModMsgStr("wutiguajian") && msg.Length == 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -1959,33 +1816,18 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"客机权限系统已关闭");
                     return;
                 }
-                //if (!isDev && !UI_GongNeng.yulexitong_KaiGuan)
-                //{
-                //    TiShi(netHost, $"娱乐系统已关闭");
-                //    return;
-                //}
-                int result;
-                if (int.TryParse(msg, out result))
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
                 {
-                    if (!isDev && UI_SheZhi.fangzhububeikong && result == 0)
-                    {
-                        Chat.TiShi(netHost, $"房主不让你控制他");
-                        return;
-                    }
-                    if (human.GetExt().jinzhibeikong && human != Human.all[result])
-                    {
-                        Chat.TiShi(netHost, $"你禁止其他客机控制你,所有你也无法控制他人");
-                        return;
-                    }
-                    if (!isDev && Human.all[result].GetExt().jinzhibeikong && human != Human.all[0])
-                    {
-                        Chat.TiShi(netHost, $"玩家 {Human.all[result].name} 禁止其他客机控制他");
-                        return;
-                    }
-                    WuTiGuaJian.QuXiaoWuTiGuaJian(Human.all[result]);
+                    return;
+                }
+                foreach (Human target in targets)
+                {
+                    WuTiGuaJian.QuXiaoWuTiGuaJian(target);
                 }
                 return;
             }
+
             else if (nick == YxModMsgStr("huisudingdian") && msg.Length != 0)
             {
                 int result;
