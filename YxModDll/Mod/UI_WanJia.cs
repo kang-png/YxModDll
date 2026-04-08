@@ -1833,46 +1833,41 @@ namespace YxModDll.Mod
         }
         public static void HuanFu(NetPlayer netPlayer, RagdollPresetMetadata skin)
         {
-            byte[] array;
-            if (skin != null)
+            if (netPlayer == null)
             {
-                array = skin.GetSerialized();
+                Chat.TiShi(NetGame.instance.local, "本地玩家未加载");
+                return;
             }
-            else
+            if (skin == null)
             {
                 Chat.TiShi(NetGame.instance.local, "原皮肤未加载");
                 return;
-                //if (((NetPlayer)netPlayer_1).host.inform.list_0.Count == 0)
-                //{
-                //    //smethod_47(("玩家[{0}]原皮肤未加载", (object)((NetPlayer)netPlayer_1).host.name));
-                //    return;
-                //}
-                //array = ((NetPlayer)netPlayer_1).host.inform.list_0[0];
             }
-            netPlayer.ApplyPreset(RagdollPresetMetadata.Deserialize(array), bake: false);
+
+            byte[] array = skin.GetSerialized();
+            netPlayer.skin = skin;
+            netPlayer.ApplyPreset(skin, bake: false);
+
             NetStream netStream = NetGame.BeginMessage(NetMsgId.SendSkin);
             try
             {
                 netStream.WriteNetId(netPlayer.localCoopIndex);
                 netStream.Write(netPlayer.skinUserId);
                 netStream.WriteArray(array, 32);
+
                 if (NetGame.isClient)
                 {
                     NetGame.instance.SendReliableToServer(netStream);
                 }
-                for (int i = 0; i < NetGame.instance.readyclients.Count; i++)
+                else
                 {
-                    NetHost netHost = NetGame.instance.readyclients[i];
-                    if (netHost != null && netHost != NetGame.instance.local)
+                    for (int i = 0; i < NetGame.instance.readyclients.Count; i++)
                     {
-                        //ssr4 = true;
-                        NetGame.instance.SendReliable(netHost, netStream);
-                        //if (!ssr4)
-                        //{
-                        //    //("玩家[{0}]可见失败", (object)netHost.name));
-                        //}
-                        //else
-                        //{
+                        NetHost netHost = NetGame.instance.readyclients[i];
+                        if (netHost != null && netHost != NetGame.instance.local)
+                        {
+                            NetGame.instance.SendReliable(netHost, netStream);
+                        }
                         //    smethod_47("皮肤改变成功");
                         //}
                     }

@@ -2978,11 +2978,6 @@ namespace YxModDll.Mod.Features
                 NetMsgId netMsgId = clone.ReadMsgId();
                 clone.Release();
 
-                if (netMsgId == NetMsgId.SendSkin)
-                {
-                    RelayClientSkinToOtherClients(client, stream);
-                }
-
                 if (HeiMingDan.Enabled && netMsgId == NetMsgId.AddPlayer)
                 {
                     string steamID = client.connection != null ? client.connection.ToString() : null;
@@ -3000,47 +2995,6 @@ namespace YxModDll.Mod.Features
             }
             return true;
         }
-
-        private static void RelayClientSkinToOtherClients(NetHost sourceClient, NetStream sourceStream)
-        {
-            if (!NetGame.isServer || NetGame.instance == null || sourceClient == null || sourceStream == null)
-            {
-                return;
-            }
-
-            List<NetHost> clients = NetGame.instance.readyclients;
-            if (clients == null || clients.Count == 0)
-            {
-                return;
-            }
-
-            NetStream relayStream = NetStream.AllocStream(sourceStream);
-            try
-            {
-                bool hasTarget = false;
-                for (int i = 0; i < clients.Count; i++)
-                {
-                    NetHost target = clients[i];
-                    if (target == null || target == sourceClient)
-                    {
-                        continue;
-                    }
-
-                    hasTarget = true;
-                    NetGame.instance.SendReliable(target, relayStream);
-                }
-
-                if (hasTarget)
-                {
-                    UnityEngine.Debug.Log($"[YxMod] Relay SendSkin from {sourceClient.name} to other clients");
-                }
-            }
-            finally
-            {
-                relayStream?.Release();
-            }
-        }
-
 
         [HarmonyPatch(typeof(SafeForces), "SafeAddForce")]
         [HarmonyPrefix]
