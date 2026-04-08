@@ -191,6 +191,17 @@ namespace YxModDll.Mod
 
                 UI.CreatAnNiu_AnXia("触发器显示", ref FeatureManager.showAirWall, false, FeatureManager.instance.RenderAirWalls, "会显示检测区域、按钮、拉杆等交互物体。不建议一直开着，会占用较多内存，只有换图时才能释放。");
                 gaodu += UI.buttonHeight;
+                UI.CreatAnNiu($"触发器渲染模式: {FeatureManager.airWallRenderMode}", false, () =>
+                {
+                    FeatureManager.airWallRenderMode = (FeatureManager.airWallRenderMode == FeatureManager.AirWallRenderMode.MeshVisual)
+                        ? FeatureManager.AirWallRenderMode.OutlineGL
+                        : FeatureManager.AirWallRenderMode.MeshVisual;
+                    if (FeatureManager.showAirWall)
+                    {
+                        FeatureManager.instance.RenderAirWalls();
+                    }
+                }, "MeshVisual 保持旧版实体可视化；OutlineGL 使用统一 GL 线框绘制，便于对比 FPS/GC/主线程耗时。");
+                gaodu += UI.buttonHeight;
 
                 UI.CreatAnNiu_AnXia("存档点显示", ref FeatureManager.showZoneVisuals, false, FeatureManager.instance.RenderZoneVisuals, "包括检查点、过关点、死亡点");
                 gaodu += UI.buttonHeight;

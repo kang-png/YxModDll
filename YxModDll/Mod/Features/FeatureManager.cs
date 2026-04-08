@@ -24,6 +24,23 @@ namespace YxModDll.Mod.Features
 {
     public class FeatureManager : MonoBehaviour
     {
+        public enum AirWallRenderMode
+        {
+            MeshVisual = 0,
+            OutlineGL = 1
+        }
+
+        private sealed class OutlineRenderTarget
+        {
+            public Collider Collider;
+            public Renderer Renderer;
+            public Color Color;
+            public float DistanceSqr;
+        }
+
+        private const float AirWallMaxDistance = 100f;
+        private const int MaxOutlineTargetsPerFrame = 256;
+
         public static bool flyCheat;
 
         public static bool kickCheat;
@@ -269,6 +286,12 @@ namespace YxModDll.Mod.Features
 
         public static List<GameObject> airWallVisuals;
 
+        public static AirWallRenderMode airWallRenderMode;
+
+        public static bool airWallOutlineEnabled;
+
+        private static List<OutlineRenderTarget> airWallOutlineTargets;
+
         public static Material fakeMaterial;
 
         public static GameObject mapObject;
@@ -427,6 +450,9 @@ namespace YxModDll.Mod.Features
             loadingZoneVisuals = new List<GameObject>();
             deathZoneVisuals = new List<GameObject>();
             airWallVisuals = new List<GameObject>();
+            airWallOutlineTargets = new List<OutlineRenderTarget>();
+            airWallRenderMode = AirWallRenderMode.MeshVisual;
+            airWallOutlineEnabled = false;
             //stackTrace = new StackTrace();
             //pc = new PerformanceCounter("Process", "Working Set - Private", Process.GetCurrentProcess().ProcessName);
             HarmonyFileLog.Enabled = false;
@@ -1071,6 +1097,8 @@ namespace YxModDll.Mod.Features
             // 清除旧的可视化物体
             CollectionExtensions.Do<GameObject>((IEnumerable<GameObject>)airWallVisuals, (Action<GameObject>)UnityEngine.Object.Destroy);
             airWallVisuals.Clear();
+            airWallOutlineTargets.Clear();
+            airWallOutlineEnabled = false;
 
             // 如果开启了空气墙显示
             if (showAirWall)
@@ -1101,6 +1129,8 @@ namespace YxModDll.Mod.Features
                 // 清除旧的可视化物体
                 CollectionExtensions.Do<GameObject>((IEnumerable<GameObject>)airWallVisuals, (Action<GameObject>)UnityEngine.Object.Destroy);
                 airWallVisuals.Clear();
+                airWallOutlineTargets.Clear();
+                airWallOutlineEnabled = false;
                 yield return RenderAirWallsCoroutine();
                 yield return new WaitForSeconds(refreshInterval);
             }
@@ -1173,18 +1203,33 @@ namespace YxModDll.Mod.Features
             Vector3 center = Human.all.Count > 0 ? Human.all[0].transform.position : Vector3.zero;
             foreach (Collider collider in FindObjects<Collider>())
             {
-                if ((collider.transform.position - center).sqrMagnitude > 100f * 100f)
+                float distanceSqr = (collider.transform.position - center).sqrMagnitude;
+                if (distanceSqr > AirWallMaxDistance * AirWallMaxDistance)
                     continue;
                 //MonoBehaviour.print(collider.name);
-                collider.GetComponent<Renderer>();
+                Renderer colliderRenderer = collider.GetComponent<Renderer>();
                 _ = collider.GetComponent<MeshCollider>()?.sharedMesh;
                 _ = collider.GetComponents<Collider>().Length;
                 if (IsInvisible(collider, advanced: false) && !exceptScenes.Contains(collider.gameObject.scene.name) && components.All((Type c) => collider.GetComponent(c) == null))
                 {
-                    GameObject obj = GenerateHitboxVisual(color: winds.Any((Type x) => collider.GetComponent(x) != null) ? new Color(0f, 1f, 1f, 0.33f) : (collider.isTrigger ? new Color(1f, 0f, 1f, 0.33f) : ((collider.gameObject.activeInHierarchy && collider.enabled) ? new Color(0f, 0f, 1f, 0.33f) : new Color(1f, 1f, 1f, 0.33f))), collider: collider);
-                    if (obj != null)
+                    Color color = winds.Any((Type x) => collider.GetComponent(x) != null) ? new Color(0f, 1f, 1f, 0.33f) : (collider.isTrigger ? new Color(1f, 0f, 1f, 0.33f) : ((collider.gameObject.activeInHierarchy && collider.enabled) ? new Color(0f, 0f, 1f, 0.33f) : new Color(1f, 1f, 1f, 0.33f)));
+                    if (airWallRenderMode == AirWallRenderMode.OutlineGL)
                     {
-                        airWallVisuals.Add(obj);
+                        airWallOutlineTargets.Add(new OutlineRenderTarget
+                        {
+                            Collider = collider,
+                            Renderer = colliderRenderer,
+                            Color = color,
+                            DistanceSqr = distanceSqr
+                        });
+                    }
+                    else
+                    {
+                        GameObject obj = GenerateHitboxVisual(color: color, collider: collider);
+                        if (obj != null)
+                        {
+                            airWallVisuals.Add(obj);
+                        }
                     }
                 }
                 counter++;
@@ -1195,16 +1240,33 @@ namespace YxModDll.Mod.Features
             }
             foreach (EasterGrab easterGrab in FindObjects<EasterGrab>())
             {
-                GameObject obj2 = UnityEngine.Object.Instantiate(spherePrimitive, easterGrab.transform);
-                obj2.transform.localScale = Vector3.one * easterGrab.dist * 2f;
-                Material[] materials = obj2.GetComponent<Renderer>().materials;
-                foreach (Material material in materials)
+                if (airWallRenderMode == AirWallRenderMode.OutlineGL)
                 {
-                    material.SetColor("_Color", new Color(0.5f, 0f, 1f, 0.33f));
+                    Renderer renderer = easterGrab.GetComponent<Renderer>();
+                    if (renderer != null)
+                    {
+                        airWallOutlineTargets.Add(new OutlineRenderTarget
+                        {
+                            Collider = null,
+                            Renderer = renderer,
+                            Color = new Color(0.5f, 0f, 1f, 0.33f),
+                            DistanceSqr = (renderer.bounds.center - center).sqrMagnitude
+                        });
+                    }
                 }
-                obj2.name = "Visual";
-                obj2.SetActive(value: true);
-                airWallVisuals.Add(obj2);
+                else
+                {
+                    GameObject obj2 = UnityEngine.Object.Instantiate(spherePrimitive, easterGrab.transform);
+                    obj2.transform.localScale = Vector3.one * easterGrab.dist * 2f;
+                    Material[] materials = obj2.GetComponent<Renderer>().materials;
+                    foreach (Material material in materials)
+                    {
+                        material.SetColor("_Color", new Color(0.5f, 0f, 1f, 0.33f));
+                    }
+                    obj2.name = "Visual";
+                    obj2.SetActive(value: true);
+                    airWallVisuals.Add(obj2);
+                }
                 counter++;
                 if (counter % 1000 == 0)
                 {
@@ -1226,22 +1288,119 @@ namespace YxModDll.Mod.Features
             using List<Transform>.Enumerator enumerator4 = waypoints.GetEnumerator();
             while (enumerator4.MoveNext())
             {
-                GameObject obj3 = UnityEngine.Object.Instantiate(parent: enumerator4.Current.transform, original: spherePrimitive);
-                obj3.transform.localScale = Vector3.one * 0.5f;
-                Material[] materials2 = obj3.GetComponent<Renderer>().materials;
-                foreach (Material material2 in materials2)
+                Transform waypoint = enumerator4.Current.transform;
+                if (airWallRenderMode == AirWallRenderMode.OutlineGL)
                 {
-                    material2.SetColor("_Color", new Color(0.5f, 0f, 1f, 0.33f));
+                    Renderer renderer2 = waypoint.GetComponent<Renderer>();
+                    if (renderer2 != null)
+                    {
+                        airWallOutlineTargets.Add(new OutlineRenderTarget
+                        {
+                            Collider = null,
+                            Renderer = renderer2,
+                            Color = new Color(0.5f, 0f, 1f, 0.33f),
+                            DistanceSqr = (renderer2.bounds.center - center).sqrMagnitude
+                        });
+                    }
                 }
-                obj3.name = "Visual";
-                obj3.SetActive(value: true);
-                airWallVisuals.Add(obj3);
+                else
+                {
+                    GameObject obj3 = UnityEngine.Object.Instantiate(parent: waypoint, original: spherePrimitive);
+                    obj3.transform.localScale = Vector3.one * 0.5f;
+                    Material[] materials2 = obj3.GetComponent<Renderer>().materials;
+                    foreach (Material material2 in materials2)
+                    {
+                        material2.SetColor("_Color", new Color(0.5f, 0f, 1f, 0.33f));
+                    }
+                    obj3.name = "Visual";
+                    obj3.SetActive(value: true);
+                    airWallVisuals.Add(obj3);
+                }
                 counter++;
                 if (counter % 1000 == 0)
                 {
                     yield return null;
                 }
             }
+
+            if (airWallRenderMode == AirWallRenderMode.OutlineGL)
+            {
+                airWallOutlineTargets = airWallOutlineTargets
+                    .Where((OutlineRenderTarget target) => target != null && (target.Collider != null || target.Renderer != null))
+                    .OrderBy((OutlineRenderTarget target) => target.DistanceSqr)
+                    .Take(MaxOutlineTargetsPerFrame)
+                    .ToList();
+                airWallOutlineEnabled = true;
+            }
+        }
+
+        public void OnRenderObject()
+        {
+            if (!showAirWall || airWallRenderMode != AirWallRenderMode.OutlineGL || !airWallOutlineEnabled || airWallOutlineTargets == null || airWallOutlineTargets.Count == 0)
+            {
+                return;
+            }
+            Camera camera = Camera.current;
+            if (camera == null || camera != MainCamera || Human.Localplayer == null)
+            {
+                return;
+            }
+            EnsureVisualResources();
+            glMaterial.SetPass(0);
+            GL.PushMatrix();
+            GL.MultMatrix(Matrix4x4.identity);
+            GL.Begin(1);
+            Vector3 origin = camera.transform.position;
+            foreach (OutlineRenderTarget airWallOutlineTarget in airWallOutlineTargets)
+            {
+                if (airWallOutlineTarget == null)
+                {
+                    continue;
+                }
+                Collider collider = airWallOutlineTarget.Collider;
+                Renderer renderer = airWallOutlineTarget.Renderer;
+                if (collider == null && renderer == null)
+                {
+                    continue;
+                }
+                Bounds bounds = (collider != null) ? collider.bounds : renderer.bounds;
+                if ((bounds.center - origin).sqrMagnitude > AirWallMaxDistance * AirWallMaxDistance || !IsTheFieldOfView(bounds.center))
+                {
+                    continue;
+                }
+                Color color = airWallOutlineTarget.Color;
+                color.a = 1f;
+                GL.Color(color);
+                DrawBoundsWire(bounds);
+            }
+            GL.End();
+            GL.PopMatrix();
+        }
+
+        private static void DrawBoundsWire(Bounds bounds)
+        {
+            Vector3 min = bounds.min;
+            Vector3 max = bounds.max;
+            Vector3 p0 = new Vector3(min.x, min.y, min.z);
+            Vector3 p1 = new Vector3(max.x, min.y, min.z);
+            Vector3 p2 = new Vector3(max.x, min.y, max.z);
+            Vector3 p3 = new Vector3(min.x, min.y, max.z);
+            Vector3 p4 = new Vector3(min.x, max.y, min.z);
+            Vector3 p5 = new Vector3(max.x, max.y, min.z);
+            Vector3 p6 = new Vector3(max.x, max.y, max.z);
+            Vector3 p7 = new Vector3(min.x, max.y, max.z);
+            GL.Vertex(p0); GL.Vertex(p1);
+            GL.Vertex(p1); GL.Vertex(p2);
+            GL.Vertex(p2); GL.Vertex(p3);
+            GL.Vertex(p3); GL.Vertex(p0);
+            GL.Vertex(p4); GL.Vertex(p5);
+            GL.Vertex(p5); GL.Vertex(p6);
+            GL.Vertex(p6); GL.Vertex(p7);
+            GL.Vertex(p7); GL.Vertex(p4);
+            GL.Vertex(p0); GL.Vertex(p4);
+            GL.Vertex(p1); GL.Vertex(p5);
+            GL.Vertex(p2); GL.Vertex(p6);
+            GL.Vertex(p3); GL.Vertex(p7);
         }
 
         public void RenderFakeObjects()
@@ -1939,6 +2098,8 @@ namespace YxModDll.Mod.Features
             CollectionExtensions.Do<GameObject>(checkpointVisuals.Concat(loadingZoneVisuals).Concat(deathZoneVisuals).Concat(airWallVisuals)
                 .Concat(instances)
                 .Concat(marks), (Action<GameObject>)UnityEngine.Object.Destroy);
+            airWallOutlineTargets?.Clear();
+            airWallOutlineEnabled = false;
             UnityEngine.Object.Destroy(mapCamera?.gameObject);
         }
 
@@ -3197,4 +3358,3 @@ namespace YxModDll.Mod.Features
         //}
     }
 }
-
