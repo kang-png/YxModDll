@@ -246,10 +246,13 @@ namespace YxModDll.Mod.Features
         public static GameObject markPrefab;
 
         public static List<GameObject> checkpointVisuals;
+        public static Queue<GameObject> checkpointVisualPool;
 
         public static List<GameObject> loadingZoneVisuals;
+        public static Queue<GameObject> loadingZoneVisualPool;
 
         public static List<GameObject> deathZoneVisuals;
+        public static Queue<GameObject> deathZoneVisualPool;
 
         public static bool showCheckpoint;
 
@@ -268,6 +271,7 @@ namespace YxModDll.Mod.Features
         public static List<GameObject> marks = new List<GameObject>();
 
         public static List<GameObject> airWallVisuals;
+        public static Queue<GameObject> airWallVisualPool;
 
         public static Material fakeMaterial;
 
@@ -424,9 +428,13 @@ namespace YxModDll.Mod.Features
             playersRect = new Rect(Screen.width - 300, 200f, 300f, 290f);
             extraRect = new Rect(Screen.width - 300, 500f, 300f, 310f);
             checkpointVisuals = new List<GameObject>();
+            checkpointVisualPool = new Queue<GameObject>();
             loadingZoneVisuals = new List<GameObject>();
+            loadingZoneVisualPool = new Queue<GameObject>();
             deathZoneVisuals = new List<GameObject>();
+            deathZoneVisualPool = new Queue<GameObject>();
             airWallVisuals = new List<GameObject>();
+            airWallVisualPool = new Queue<GameObject>();
             //stackTrace = new StackTrace();
             //pc = new PerformanceCounter("Process", "Working Set - Private", Process.GetCurrentProcess().ProcessName);
             HarmonyFileLog.Enabled = false;
@@ -1008,8 +1016,7 @@ namespace YxModDll.Mod.Features
 
         public void RenderCheckpoints()
         {
-            CollectionExtensions.Do<GameObject>((IEnumerable<GameObject>)checkpointVisuals, (Action<GameObject>)UnityEngine.Object.Destroy);
-            checkpointVisuals.Clear();
+            RecycleVisualList(checkpointVisuals, checkpointVisualPool);
             if (!showCheckpoint)
             {
                 return;
@@ -1019,15 +1026,14 @@ namespace YxModDll.Mod.Features
                 if (!(item is Checkpoint { number: 0 }))
                 {
                     checkpointVisuals.AddRange(from collider in item.GetComponents<Collider>()
-                                               select GenerateHitboxVisual(collider, new Color(1f, 0.66f, 0f, 0.33f)));
+                                               select GenerateHitboxVisual(collider, new Color(1f, 0.66f, 0f, 0.33f), checkpointVisualPool));
                 }
             }
         }
 
         public void RenderLoadingZones()
         {
-            CollectionExtensions.Do<GameObject>((IEnumerable<GameObject>)loadingZoneVisuals, (Action<GameObject>)UnityEngine.Object.Destroy);
-            loadingZoneVisuals.Clear();
+            RecycleVisualList(loadingZoneVisuals, loadingZoneVisualPool);
             if (!showLoadingZone)
             {
                 return;
@@ -1035,14 +1041,13 @@ namespace YxModDll.Mod.Features
             foreach (LevelPassTrigger item in FindObjects<LevelPassTrigger>())
             {
                 loadingZoneVisuals.AddRange(from collider in item.GetComponents<Collider>()
-                                            select GenerateHitboxVisual(collider, new Color(0f, 1f, 0f, 0.33f)));
+                                            select GenerateHitboxVisual(collider, new Color(0f, 1f, 0f, 0.33f), loadingZoneVisualPool));
             }
         }
 
         public void RenderDeathZones()
         {
-            CollectionExtensions.Do<GameObject>((IEnumerable<GameObject>)deathZoneVisuals, (Action<GameObject>)UnityEngine.Object.Destroy);
-            deathZoneVisuals.Clear();
+            RecycleVisualList(deathZoneVisuals, deathZoneVisualPool);
             if (!showDeathZone)
             {
                 return;
@@ -1050,8 +1055,8 @@ namespace YxModDll.Mod.Features
             foreach (FallTrigger item in FindObjects<FallTrigger>())
             {
                 deathZoneVisuals.AddRange(from collider in item.GetComponents<Collider>()
-                                          select GenerateHitboxVisual(collider, new Color(1f, 0f, 0f, 0.33f)));
-            }
+                                          select GenerateHitboxVisual(collider, new Color(1f, 0f, 0f, 0.33f), deathZoneVisualPool));
+                }
         }
 
         //public void RenderAirWalls()
@@ -1068,9 +1073,7 @@ namespace YxModDll.Mod.Features
 
         public void RenderAirWalls()
         {
-            // 清除旧的可视化物体
-            CollectionExtensions.Do<GameObject>((IEnumerable<GameObject>)airWallVisuals, (Action<GameObject>)UnityEngine.Object.Destroy);
-            airWallVisuals.Clear();
+            RecycleVisualList(airWallVisuals, airWallVisualPool);
 
             // 如果开启了空气墙显示
             if (showAirWall)
@@ -1098,9 +1101,7 @@ namespace YxModDll.Mod.Features
         {
             while (true)
             {
-                // 清除旧的可视化物体
-                CollectionExtensions.Do<GameObject>((IEnumerable<GameObject>)airWallVisuals, (Action<GameObject>)UnityEngine.Object.Destroy);
-                airWallVisuals.Clear();
+                RecycleVisualList(airWallVisuals, airWallVisualPool);
                 yield return RenderAirWallsCoroutine();
                 yield return new WaitForSeconds(refreshInterval);
             }
@@ -1110,8 +1111,7 @@ namespace YxModDll.Mod.Features
         public void RenderZoneVisuals()
         {
             // Checkpoints
-            CollectionExtensions.Do<GameObject>(checkpointVisuals, UnityEngine.Object.Destroy);
-            checkpointVisuals.Clear();
+            RecycleVisualList(checkpointVisuals, checkpointVisualPool);
             if (showZoneVisuals)
             {
                 foreach (Component item in ((IEnumerable<Component>)FindObjects<Checkpoint>()).Concat((IEnumerable<Component>)FindObjects<SignalTriggerCheckpoint>()))
@@ -1119,32 +1119,30 @@ namespace YxModDll.Mod.Features
                     if (!(item is Checkpoint { number: 0 }))
                     {
                         checkpointVisuals.AddRange(from collider in item.GetComponents<Collider>()
-                                                   select GenerateHitboxVisual(collider, new Color(1f, 0.66f, 0f, 0.33f)));
+                                                   select GenerateHitboxVisual(collider, new Color(1f, 0.66f, 0f, 0.33f), checkpointVisualPool));
                     }
                 }
             }
 
             // LoadingZones
-            CollectionExtensions.Do<GameObject>(loadingZoneVisuals, UnityEngine.Object.Destroy);
-            loadingZoneVisuals.Clear();
+            RecycleVisualList(loadingZoneVisuals, loadingZoneVisualPool);
             if (showZoneVisuals)
             {
                 foreach (LevelPassTrigger item in FindObjects<LevelPassTrigger>())
                 {
                     loadingZoneVisuals.AddRange(from collider in item.GetComponents<Collider>()
-                                                select GenerateHitboxVisual(collider, new Color(0f, 1f, 0f, 0.33f)));
+                                                select GenerateHitboxVisual(collider, new Color(0f, 1f, 0f, 0.33f), loadingZoneVisualPool));
                 }
             }
 
             // DeathZones
-            CollectionExtensions.Do<GameObject>(deathZoneVisuals, UnityEngine.Object.Destroy);
-            deathZoneVisuals.Clear();
+            RecycleVisualList(deathZoneVisuals, deathZoneVisualPool);
             if (showZoneVisuals)
             {
                 foreach (FallTrigger item in FindObjects<FallTrigger>())
                 {
                     deathZoneVisuals.AddRange(from collider in item.GetComponents<Collider>()
-                                              select GenerateHitboxVisual(collider, new Color(1f, 0f, 0f, 0.33f)));
+                                              select GenerateHitboxVisual(collider, new Color(1f, 0f, 0f, 0.33f), deathZoneVisualPool));
                 }
             }
         }
@@ -1181,7 +1179,7 @@ namespace YxModDll.Mod.Features
                 _ = collider.GetComponents<Collider>().Length;
                 if (IsInvisible(collider, advanced: false) && !exceptScenes.Contains(collider.gameObject.scene.name) && components.All((Type c) => collider.GetComponent(c) == null))
                 {
-                    GameObject obj = GenerateHitboxVisual(color: winds.Any((Type x) => collider.GetComponent(x) != null) ? new Color(0f, 1f, 1f, 0.33f) : (collider.isTrigger ? new Color(1f, 0f, 1f, 0.33f) : ((collider.gameObject.activeInHierarchy && collider.enabled) ? new Color(0f, 0f, 1f, 0.33f) : new Color(1f, 1f, 1f, 0.33f))), collider: collider);
+                    GameObject obj = GenerateHitboxVisual(color: winds.Any((Type x) => collider.GetComponent(x) != null) ? new Color(0f, 1f, 1f, 0.33f) : (collider.isTrigger ? new Color(1f, 0f, 1f, 0.33f) : ((collider.gameObject.activeInHierarchy && collider.enabled) ? new Color(0f, 0f, 1f, 0.33f) : new Color(1f, 1f, 1f, 0.33f))), collider: collider, pool: airWallVisualPool);
                     if (obj != null)
                     {
                         airWallVisuals.Add(obj);
@@ -1195,13 +1193,10 @@ namespace YxModDll.Mod.Features
             }
             foreach (EasterGrab easterGrab in FindObjects<EasterGrab>())
             {
-                GameObject obj2 = UnityEngine.Object.Instantiate(spherePrimitive, easterGrab.transform);
+                GameObject obj2 = GetVisualFromPool(airWallVisualPool, spherePrimitive, easterGrab.transform);
                 obj2.transform.localScale = Vector3.one * easterGrab.dist * 2f;
-                Material[] materials = obj2.GetComponent<Renderer>().materials;
-                foreach (Material material in materials)
-                {
-                    material.SetColor("_Color", new Color(0.5f, 0f, 1f, 0.33f));
-                }
+                obj2.transform.localPosition = Vector3.zero;
+                ApplyVisualColor(obj2.GetComponent<Renderer>(), new Color(0.5f, 0f, 1f, 0.33f));
                 obj2.name = "Visual";
                 obj2.SetActive(value: true);
                 airWallVisuals.Add(obj2);
@@ -1226,13 +1221,10 @@ namespace YxModDll.Mod.Features
             using List<Transform>.Enumerator enumerator4 = waypoints.GetEnumerator();
             while (enumerator4.MoveNext())
             {
-                GameObject obj3 = UnityEngine.Object.Instantiate(parent: enumerator4.Current.transform, original: spherePrimitive);
+                GameObject obj3 = GetVisualFromPool(airWallVisualPool, spherePrimitive, enumerator4.Current.transform);
                 obj3.transform.localScale = Vector3.one * 0.5f;
-                Material[] materials2 = obj3.GetComponent<Renderer>().materials;
-                foreach (Material material2 in materials2)
-                {
-                    material2.SetColor("_Color", new Color(0.5f, 0f, 1f, 0.33f));
-                }
+                obj3.transform.localPosition = Vector3.zero;
+                ApplyVisualColor(obj3.GetComponent<Renderer>(), new Color(0.5f, 0f, 1f, 0.33f));
                 obj3.name = "Visual";
                 obj3.SetActive(value: true);
                 airWallVisuals.Add(obj3);
@@ -1291,98 +1283,223 @@ namespace YxModDll.Mod.Features
             }
         }
 
-        public GameObject GenerateHitboxVisual(Collider collider, Color color)
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
+
+        private void RecycleVisualList(List<GameObject> activeVisuals, Queue<GameObject> pool)
+        {
+            foreach (GameObject activeVisual in activeVisuals)
+            {
+                if (activeVisual == null)
+                {
+                    continue;
+                }
+                activeVisual.SetActive(false);
+                pool.Enqueue(activeVisual);
+            }
+            activeVisuals.Clear();
+        }
+
+        private void ClearVisualPool(Queue<GameObject> pool)
+        {
+            while (pool.Count > 0)
+            {
+                GameObject pooled = pool.Dequeue();
+                if (pooled != null)
+                {
+                    UnityEngine.Object.Destroy(pooled);
+                }
+            }
+        }
+
+        private void ClearAllVisualPools()
+        {
+            checkpointVisuals ??= new List<GameObject>();
+            loadingZoneVisuals ??= new List<GameObject>();
+            deathZoneVisuals ??= new List<GameObject>();
+            airWallVisuals ??= new List<GameObject>();
+            checkpointVisualPool ??= new Queue<GameObject>();
+            loadingZoneVisualPool ??= new Queue<GameObject>();
+            deathZoneVisualPool ??= new Queue<GameObject>();
+            airWallVisualPool ??= new Queue<GameObject>();
+            RecycleVisualList(checkpointVisuals, checkpointVisualPool);
+            RecycleVisualList(loadingZoneVisuals, loadingZoneVisualPool);
+            RecycleVisualList(deathZoneVisuals, deathZoneVisualPool);
+            RecycleVisualList(airWallVisuals, airWallVisualPool);
+            ClearVisualPool(checkpointVisualPool);
+            ClearVisualPool(loadingZoneVisualPool);
+            ClearVisualPool(deathZoneVisualPool);
+            ClearVisualPool(airWallVisualPool);
+        }
+
+        private GameObject GetVisualFromPool(Queue<GameObject> pool, GameObject template, Transform parent)
+        {
+            GameObject visual = null;
+            while (pool.Count > 0 && visual == null)
+            {
+                visual = pool.Dequeue();
+            }
+            if (visual == null)
+            {
+                visual = UnityEngine.Object.Instantiate(template, parent);
+            }
+            else
+            {
+                visual.transform.SetParent(parent, worldPositionStays: false);
+            }
+            return visual;
+        }
+
+        private void ApplyVisualColor(Renderer renderer, Color color)
+        {
+            if (renderer == null)
+            {
+                return;
+            }
+            MaterialPropertyBlock mpb = new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(mpb);
+            mpb.SetColor(ColorId, color);
+            renderer.SetPropertyBlock(mpb);
+        }
+
+        private GameObject AcquireHitboxVisual(Collider collider, Queue<GameObject> pool)
+        {
+            if (collider is BoxCollider)
+            {
+                return GetVisualFromPool(pool, cubePrimitive, collider.transform);
+            }
+            if (collider is CapsuleCollider)
+            {
+                return GetVisualFromPool(pool, cylinderPrimitive, collider.transform);
+            }
+            if (collider is SphereCollider)
+            {
+                return GetVisualFromPool(pool, spherePrimitive, collider.transform);
+            }
+            if (collider is MeshCollider)
+            {
+                return GetVisualFromPool(pool, cubePrimitive, collider.transform);
+            }
+            return GetVisualFromPool(pool, cubePrimitive, collider.transform);
+        }
+
+        private void ConfigureHitboxVisual(GameObject visualRoot, Collider collider, Color color, Queue<GameObject> pool)
+        {
+            if (visualRoot == null || collider == null)
+            {
+                return;
+            }
+            Transform oldTop = visualRoot.transform.Find("VisualCapTop");
+            if (oldTop != null) oldTop.gameObject.SetActive(false);
+            Transform oldBottom = visualRoot.transform.Find("VisualCapBottom");
+            if (oldBottom != null) oldBottom.gameObject.SetActive(false);
+            Transform oldBackface = visualRoot.transform.Find("VisualMeshBackface");
+            if (oldBackface != null) oldBackface.gameObject.SetActive(false);
+            visualRoot.transform.localEulerAngles = Vector3.zero;
+            visualRoot.transform.localPosition = Vector3.zero;
+
+            if (collider is BoxCollider boxCollider)
+            {
+                visualRoot.transform.localScale = boxCollider.size;
+                visualRoot.transform.position = boxCollider.bounds.center;
+            }
+            else if (collider is CapsuleCollider capsuleCollider)
+            {
+                float halfBody = capsuleCollider.height / 2f - capsuleCollider.radius;
+                float bodyHalf = Mathf.Max(halfBody, 0.001f);
+                visualRoot.transform.localScale = new Vector3(capsuleCollider.radius * 2f, bodyHalf, capsuleCollider.radius * 2f);
+                visualRoot.transform.position = capsuleCollider.bounds.center;
+
+                Transform capTop = visualRoot.transform.Find("VisualCapTop");
+                if (capTop == null)
+                {
+                    GameObject topObject = GetVisualFromPool(pool, spherePrimitive, visualRoot.transform);
+                    topObject.name = "VisualCapTop";
+                    capTop = topObject.transform;
+                }
+                capTop.localPosition = Vector3.up;
+                capTop.localScale = new Vector3(1f, capsuleCollider.radius * 2f / bodyHalf, 1f);
+                ApplyVisualColor(capTop.GetComponent<Renderer>(), color);
+                capTop.gameObject.SetActive(true);
+
+                Transform capBottom = visualRoot.transform.Find("VisualCapBottom");
+                if (capBottom == null)
+                {
+                    GameObject bottomObject = GetVisualFromPool(pool, spherePrimitive, visualRoot.transform);
+                    bottomObject.name = "VisualCapBottom";
+                    capBottom = bottomObject.transform;
+                }
+                capBottom.localPosition = Vector3.down;
+                capBottom.localScale = new Vector3(1f, capsuleCollider.radius * 2f / bodyHalf, 1f);
+                ApplyVisualColor(capBottom.GetComponent<Renderer>(), color);
+                capBottom.gameObject.SetActive(true);
+
+                visualRoot.transform.localEulerAngles = capsuleCollider.direction switch
+                {
+                    0 => new Vector3(0f, 0f, 90f),
+                    2 => new Vector3(90f, 0f, 0f),
+                    _ => Vector3.zero,
+                };
+            }
+            else if (collider is SphereCollider sphereCollider)
+            {
+                visualRoot.transform.localScale = Vector3.one * sphereCollider.radius * 2f;
+                visualRoot.transform.position = sphereCollider.bounds.center;
+            }
+            else if (collider is MeshCollider meshCollider)
+            {
+                Mesh sharedMesh = meshCollider.sharedMesh;
+                if (sharedMesh == null)
+                {
+                    return;
+                }
+                visualRoot.transform.localScale = Vector3.one;
+                visualRoot.transform.localPosition = Vector3.zero;
+                visualRoot.transform.localRotation = Quaternion.identity;
+                MeshFilter meshFilter = visualRoot.GetComponent<MeshFilter>();
+                if (meshFilter != null)
+                {
+                    meshFilter.mesh = sharedMesh;
+                }
+                if (sharedMesh.name.Contains("Plane") || sharedMesh.name.Contains("Quad") || sharedMesh.name.Contains("LargeStoneFloorLargeTiled2"))
+                {
+                    Transform meshBackface = visualRoot.transform.Find("VisualMeshBackface");
+                    if (meshBackface == null)
+                    {
+                        GameObject backface = GetVisualFromPool(pool, cubePrimitive, visualRoot.transform);
+                        backface.name = "VisualMeshBackface";
+                        meshBackface = backface.transform;
+                    }
+                    meshBackface.localPosition = Vector3.zero;
+                    meshBackface.localRotation = Quaternion.identity;
+                    meshBackface.localScale = -Vector3.one;
+                    MeshFilter backfaceFilter = meshBackface.GetComponent<MeshFilter>();
+                    if (backfaceFilter != null)
+                    {
+                        backfaceFilter.mesh = sharedMesh;
+                    }
+                    ApplyVisualColor(meshBackface.GetComponent<Renderer>(), color);
+                    meshBackface.gameObject.SetActive(true);
+                }
+            }
+        }
+
+        public GameObject GenerateHitboxVisual(Collider collider, Color color, Queue<GameObject> pool = null)
         {
             EnsureVisualResources();
-            GameObject gameObject = null;
-            if ((bool)collider)
+            if (!(bool)collider)
             {
-                if (collider is BoxCollider boxCollider)
-                {
-                    gameObject = UnityEngine.Object.Instantiate(cubePrimitive, collider.transform);
-                    gameObject.transform.localScale = boxCollider.size;
-                    gameObject.transform.position = boxCollider.bounds.center;
-                }
-                else if (collider is CapsuleCollider capsuleCollider)
-                {
-                    float num = capsuleCollider.height / 2f - capsuleCollider.radius;
-                    gameObject = UnityEngine.Object.Instantiate(cylinderPrimitive, collider.transform);
-                    gameObject.transform.localScale = new Vector3(capsuleCollider.radius * 2f, num, capsuleCollider.radius * 2f);
-                    gameObject.transform.position = capsuleCollider.bounds.center;
-                    GameObject gameObject2 = UnityEngine.Object.Instantiate(spherePrimitive, gameObject.transform);
-                    gameObject2.transform.localPosition = Vector3.up;
-                    gameObject2.transform.localScale = new Vector3(1f, capsuleCollider.radius * 2f / num, 1f);
-                    Material[] materials = gameObject2.GetComponent<Renderer>().materials;
-                    foreach (Material material in materials)
-                    {
-                        material.SetColor("_Color", color);
-                    }
-                    gameObject2.name = "Visual";
-                    gameObject2.SetActive(value: true);
-                    GameObject gameObject3 = UnityEngine.Object.Instantiate(spherePrimitive, gameObject.transform);
-                    gameObject3.transform.localPosition = Vector3.down;
-                    gameObject3.transform.localScale = new Vector3(1f, capsuleCollider.radius * 2f / num, 1f);
-                    Material[] materials2 = gameObject3.GetComponent<Renderer>().materials;
-                    foreach (Material material2 in materials2)
-                    {
-                        material2.SetColor("_Color", color);
-                    }
-                    gameObject3.name = "Visual";
-                    gameObject3.SetActive(value: true);
-                    Transform transform = gameObject.transform;
-                    int direction = capsuleCollider.direction;
-                    if (1 == 0)
-                    {
-                    }
-                    Vector3 localEulerAngles = direction switch
-                    {
-                        0 => new Vector3(0f, 0f, 90f),
-                        2 => new Vector3(90f, 0f, 0f),
-                        _ => Vector3.zero,
-                    };
-                    if (1 == 0)
-                    {
-                    }
-                    transform.localEulerAngles = localEulerAngles;
-                }
-                else if (collider is SphereCollider sphereCollider)
-                {
-                    gameObject = UnityEngine.Object.Instantiate(spherePrimitive, collider.transform);
-                    gameObject.transform.localScale = Vector3.one * sphereCollider.radius * 2f;
-                    gameObject.transform.position = sphereCollider.bounds.center;
-                }
-                else if (collider is MeshCollider meshCollider)
-                {
-                    gameObject = UnityEngine.Object.Instantiate(cubePrimitive, collider.transform);
-                    Mesh sharedMesh = meshCollider.sharedMesh;
-                    if (sharedMesh == null)
-                    {
-                        return null;
-                    }
-                    gameObject.GetComponent<MeshFilter>().mesh = sharedMesh;
-                    if (sharedMesh.name.Contains("Plane") || sharedMesh.name.Contains("Quad") || sharedMesh.name.Contains("LargeStoneFloorLargeTiled2"))
-                    {
-                        GameObject gameObject4 = UnityEngine.Object.Instantiate(gameObject, gameObject.transform);
-                        gameObject4.transform.localScale = -gameObject4.transform.localScale;
-                        Material[] materials3 = gameObject4.GetComponent<Renderer>().materials;
-                        foreach (Material material3 in materials3)
-                        {
-                            material3.SetColor("_Color", color);
-                        }
-                        gameObject4.name = "Visual";
-                        gameObject4.SetActive(value: true);
-                    }
-                }
+                return null;
             }
-            if (gameObject == null)
+            Queue<GameObject> usablePool = pool ?? airWallVisualPool;
+            GameObject gameObject = AcquireHitboxVisual(collider, usablePool);
+            ConfigureHitboxVisual(gameObject, collider, color, usablePool);
+            if (collider is MeshCollider meshCollider && meshCollider.sharedMesh == null)
             {
-                gameObject = UnityEngine.Object.Instantiate(cubePrimitive, collider.transform);
+                gameObject.SetActive(false);
+                usablePool.Enqueue(gameObject);
+                return null;
             }
-            Material[] materials4 = gameObject.GetComponent<Renderer>().materials;
-            foreach (Material material4 in materials4)
-            {
-                material4.SetColor("_Color", color);
-            }
+            ApplyVisualColor(gameObject.GetComponent<Renderer>(), color);
             gameObject.name = "Visual";
             gameObject.SetActive(value: true);
             return gameObject;
@@ -1390,7 +1507,7 @@ namespace YxModDll.Mod.Features
 
         public GameObject GenerateHitboxVisual(GameObject gameObject, Color color)
         {
-            return GenerateHitboxVisual(gameObject.GetComponent<Collider>(), color);
+            return GenerateHitboxVisual(gameObject.GetComponent<Collider>(), color, airWallVisualPool);
         }
 
         public static List<GameObject> GetAllChildren(GameObject gameObject, bool search)
@@ -1927,6 +2044,11 @@ namespace YxModDll.Mod.Features
         {
             Harmony.UnpatchID("com.plcc.hff.humanmod");
             ((MonoBehaviour)this).StopAllCoroutines();
+            if (autoRefreshCoroutine != null)
+            {
+                StopCoroutine(autoRefreshCoroutine);
+                autoRefreshCoroutine = null;
+            }
             deleteFakeObjects = false;
             RenderFakeObjects();
             ignoreCollision = false;
@@ -1936,8 +2058,8 @@ namespace YxModDll.Mod.Features
             UnityEngine.Object.Destroy(cylinderPrimitive);
             UnityEngine.Object.Destroy(markPrefab);
             UnityEngine.Object.Destroy(prefab);
-            CollectionExtensions.Do<GameObject>(checkpointVisuals.Concat(loadingZoneVisuals).Concat(deathZoneVisuals).Concat(airWallVisuals)
-                .Concat(instances)
+            ClearAllVisualPools();
+            CollectionExtensions.Do<GameObject>(instances
                 .Concat(marks), (Action<GameObject>)UnityEngine.Object.Destroy);
             UnityEngine.Object.Destroy(mapCamera?.gameObject);
         }
@@ -3092,6 +3214,7 @@ namespace YxModDll.Mod.Features
         [HarmonyPrefix]
         public static bool ShowLoadLevelProgress()
         {
+            instance?.ClearAllVisualPools();
             if (!loadingPreview)
             {
                 return true;
@@ -3197,4 +3320,3 @@ namespace YxModDll.Mod.Features
         //}
     }
 }
-
