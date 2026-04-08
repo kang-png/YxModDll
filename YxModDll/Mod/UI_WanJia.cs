@@ -61,6 +61,7 @@ namespace YxModDll.Mod
         public static bool allwuxiantiao;
         public static bool allchaojishanxian;
         public static bool allwallrun;
+        public static bool allzidongshenshou;
 
         public static Human human;
         private static bool allshouhua;
@@ -172,6 +173,7 @@ namespace YxModDll.Mod
                     GUILayout.EndHorizontal();
 
                     GUILayout.BeginHorizontal();
+                    UI.CreatAnNiu_AnXia("自动伸手", ref allzidongshenshou, false, ZiDongShenShou, "主机版自动伸手，独立于菜单里的简易自动伸手");
                     UI.CreatAnNiu_AnXia("超级闪现", ref allchaojishanxian, false, ChaoJiShanXian);
                     UI.CreatAnNiu_AnXia("轻功", ref allwallrun, false, WallRun);
                     GUILayout.EndHorizontal();
@@ -426,10 +428,12 @@ namespace YxModDll.Mod
                             Chat.SendYxModMsgClient(Chat.YxModMsgStr("dishu"), GetSelectedTargetToken());
                         }
                     });
+                    UI.CreatAnNiu_AnXia("黑砖", ref human.GetExt().heizhuan, false, HeiZhuan);
+					
                     GUILayout.EndHorizontal();
 
                     GUILayout.BeginHorizontal();
-                    UI.CreatAnNiu_AnXia("黑砖", ref human.GetExt().heizhuan, false, HeiZhuan);
+                    UI.CreatAnNiu_AnXia("自动伸手", ref human.GetExt().autoHandEnabled, false, ZiDongShenShou, "主机版自动伸手，独立于菜单里的简易自动伸手");
                     UI.CreatAnNiu_AnXia("超级闪现", ref human.GetExt().chaojishanxian, false, ChaoJiShanXian);
                     UI.CreatAnNiu_AnXia("轻功", ref human.GetExt().wallrun, false, WallRun);
                     GUILayout.EndHorizontal();
@@ -1016,6 +1020,58 @@ namespace YxModDll.Mod
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("wujiasi"), GetSelectedTargetToken());
+            }
+        }
+
+        private static void ZiDongShenShou()
+        {
+            if (NetGame.isServer || NetGame.isLocal)
+            {
+                if (humanID == 0)
+                {
+                    for (int i = 0; i < Human.all.Count; i++)
+                    {
+                        Human target = Human.all[i];
+                        if (target == null)
+                        {
+                            continue;
+                        }
+
+                    target.GetExt().autoHandEnabled = allzidongshenshou;
+                    if (allzidongshenshou)
+                    {
+                        AutomaticHand.Add(target);
+                    }
+                    else
+                    {
+                        AutomaticHand.Remove(target);
+                    }
+                }
+
+                Chat.TiShi($"所有玩家 的 自动伸手 已 {(allzidongshenshou ? "打开" : "关闭")}");
+            }
+            else
+            {
+                if (human == null)
+                {
+                    return;
+                }
+
+                if (human.GetExt().autoHandEnabled)
+                {
+                    AutomaticHand.Add(human);
+                }
+                else
+                {
+                    AutomaticHand.Remove(human);
+                }
+
+                Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().autoHandEnabled ? "打开" : "关闭")}了 {human.player.host.name} 的自动伸手");
+                }
+            }
+            else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || (humanID != 0 && KeJiZiJi())))
+            {
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("zidongshenshou"), GetSelectedTargetToken());
             }
         }
 

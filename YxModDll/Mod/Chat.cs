@@ -993,6 +993,41 @@ namespace YxModDll.Mod
                 return;
             }
 
+            else if (nick == YxModMsgStr("zidongshenshou") && msg.Length != 0)
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
+                {
+                    return;
+                }
+                Human firstTarget = targets[0];
+                bool enabled = !firstTarget.GetExt().autoHandEnabled;
+                bool applyToAll = string.Equals((msg ?? string.Empty).Trim(), AllTargetsToken, StringComparison.Ordinal);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().autoHandEnabled = enabled;
+                    if (enabled)
+                    {
+                        AutomaticHand.Add(target);
+                    }
+                    else
+                    {
+                        AutomaticHand.Remove(target);
+                    }
+                }
+                if (applyToAll)
+                {
+                    UI_WanJia.allzidongshenshou = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "打开" : "关闭")}了 {GetTargetDisplayName(targets)} 的自动伸手");
+                return;
+            }
+
             else if (nick == YxModMsgStr("heizhuan") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -2204,7 +2239,7 @@ namespace YxModDll.Mod
         {
             TiShi("所有命令：", TiShiMsgId.Null);
             TiShi("定点设置/定点/回溯/惯性/q定点/se定点/all定点/定点高度1/定点个数/定点提示 已存点", TiShiMsgId.Null);
-            TiShi("up/ifg/无假死/无碰撞/飞天/闪现/超人/挂件/传送/牵手/三级跳/空气炮/拆除/潜水/超级跳", TiShiMsgId.Null);
+            TiShi("up/ifg/无假死/无碰撞/自动伸手/飞天/闪现/超人/挂件/传送/牵手/三级跳/空气炮/拆除/潜水/超级跳", TiShiMsgId.Null);
             TiShi("冻结/转圈圈/陀螺/蹦迪/电臀/气球/气球戏法/倒立/磕头怪/吊死鬼/螃蟹/腿瘸/腿拐", TiShiMsgId.Null);
         }
         private static void MsgSetGongNeng(string msg, NetHost netHost, Human human)
@@ -2989,6 +3024,28 @@ namespace YxModDll.Mod
                         //YxMod.SetHumanKaiGuan(human, NengLi.无假死);
                         human.GetExt().wujiasi = !human.GetExt().wujiasi;
                         Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().wujiasi ? "打开了" : "关闭了")} 无假死");
+                        break;
+                    case "自动伸手":
+                        if (!UI_GongNeng.liaotiankuangquanxian_KaiGuan)
+                        {
+                            TiShi(netHost, $"聊天框权限系统已关闭");
+                            break;
+                        }
+                        if (!human.GetExt().liaotiankuangquanxian)
+                        {
+                            TiShi(netHost, $"你没有聊天框权限");
+                            break;
+                        }
+                        human.GetExt().autoHandEnabled = !human.GetExt().autoHandEnabled;
+                        if (human.GetExt().autoHandEnabled)
+                        {
+                            AutomaticHand.Add(human);
+                        }
+                        else
+                        {
+                            AutomaticHand.Remove(human);
+                        }
+                        Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().autoHandEnabled ? "打开了" : "关闭了")} 自动伸手");
                         break;
                     case "无碰撞":
                         if (!UI_GongNeng.liaotiankuangquanxian_KaiGuan)

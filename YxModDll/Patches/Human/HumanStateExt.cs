@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using UnityEngine;
 using YxModDll.Mod;
 using YxModDll.Mod.HumanAnimator;
+using YxModDll.Mod.Features;
 
 namespace YxModDll.Patches
 {
@@ -180,6 +181,13 @@ namespace YxModDll.Patches
         public float bufasudu = 1.5f;
         public bool wallrun;
 
+        public bool autoHandEnabled;
+        public bool autoHandUp;
+        public float autoHandOldYawAngle;
+        public float autoHandOldTime;
+        public bool autoHandOldLargeYaw;
+        public int autoHandGroundManagerTick;
+        public GroundManager autoHandGroundManager;
         public bool isHideAndSeek;
         public bool isSeek;
         public int hideAndSeekScore = 0;
@@ -286,6 +294,11 @@ namespace YxModDll.Patches
             chaichu = UI_WanJia.allchaichu;
             kongqipao = UI_WanJia.allkongqipao;
 
+            autoHandEnabled = UI_WanJia.allzidongshenshou;
+            if (autoHandEnabled)
+            {
+                AutomaticHand.Add(human);
+            }
             animator = human.gameObject.AddComponent<SmoothAnimator>();
             animator.human = human;
 
