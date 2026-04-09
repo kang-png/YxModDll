@@ -705,20 +705,20 @@ namespace YxModDll.Mod
             int num2 = HotKey.Is2(HotKey.ChuanSong).num2;
             if (num1 > -1 && num2 > -1)
             {
-                UI_ChuanSong.ChuanSongZhi(num1, num2);
+                UI_ChuanSong.ChuanSongZhi(num1 + 1, num2);
             }
 
             num1 = HotKey.Is2(HotKey.XuanFu).num1;//悬浮
             num2 = HotKey.Is2(HotKey.XuanFu).num2;
             if (num1 > -1 && num2 > -1)
             {
-                UI_XuanFu.XuanFuYu(num1, num2);
+                UI_XuanFu.XuanFuYu(num1 + 1, num2);
             }
             num1 = HotKey.Is2(HotKey.QianShou).num1;//牵手
             num2 = HotKey.Is2(HotKey.QianShou).num2;
             if (num1 > -1 && num2 > -1)
             {
-                UI_QianShou.QianShou(num1, num2);
+                UI_QianShou.QianShou(num1 + 1, num2);
             }
         }
        
