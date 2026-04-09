@@ -512,6 +512,8 @@ namespace YxModDll.Mod.Features
             CleanupHumanCache();
             if (MenuSystem.keyboardState == KeyboardState.None && enableHotkeys)
             {
+                FolderReplay.TryHandleHotkeys();
+
                 if (Input.GetKeyDown(KeyCode.H) && Human.Localplayer.hasGrabbed)
                 {
                     foreach (GameObject grabbedObject in Utils.grabManager.Invoke(Human.Localplayer).grabbedObjects)
@@ -1968,7 +1970,7 @@ namespace YxModDll.Mod.Features
             {
                 return false;
             }
-            if (!autoReach && !modifyHand && !modifySpeed && loadCheckpointState == 0 && !autoClimb && !aiMode && !enableHotkeys)
+            if (!autoReach && !modifyHand && !modifySpeed && loadCheckpointState == 0 && !autoClimb && !aiMode && !enableHotkeys && !FolderReplay.IsPlaying)
             {
                 return true;
             }
@@ -2063,6 +2065,10 @@ namespace YxModDll.Mod.Features
                             shooting = pointState == 1;
                             pointState++;
                         }
+                        if (FolderReplay.IsPlaying)
+                        {
+                            FolderReplay.ApplyCurrentFrame(ref walkForward, ref walkRight, ref cameraPitch, ref cameraYaw, ref leftExtend, ref rightExtend, ref jump);
+                        }
                         ___walkForward = walkForward;
                         ___walkRight = walkRight;
                         ___cameraPitch = cameraPitch;
@@ -2080,7 +2086,7 @@ namespace YxModDll.Mod.Features
                         ___jump = false;
                         ___shooting = false;
                     }
-                    if (autoReach && reach)
+                    if (autoReach && reach && !FolderReplay.IsPlaying)
                     {
                         ___leftExtend = 1f;
                         ___rightExtend = 1f;
