@@ -13,6 +13,10 @@ namespace YxModDll.Mod
         //public static Human bei_human;
         private void FixedUpdate()
         {
+            if (NetGame.isClient)
+            {
+                return;
+            }
             foreach (Human human in Human.all)
             {
 
