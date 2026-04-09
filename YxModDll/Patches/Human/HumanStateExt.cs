@@ -179,8 +179,8 @@ namespace YxModDll.Patches
 
         //public bool BoFangDongHua;
         public float bufasudu = 1.5f;
-        public bool wallrun;
-        public bool heatVision;
+        public bool wallrun; //轻功
+        public bool heatVision; //电眼逼人
 
         public bool autoHandEnabled;
         public bool autoHandUp;
