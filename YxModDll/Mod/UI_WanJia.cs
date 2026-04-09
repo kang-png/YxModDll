@@ -61,6 +61,7 @@ namespace YxModDll.Mod
         public static bool allwuxiantiao;
         public static bool allchaojishanxian;
         public static bool allwallrun;
+        public static bool allHeatVision;
         public static bool allzidongshenshou;
 
         public static Human human;
@@ -176,6 +177,10 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu_AnXia("自动伸手", ref allzidongshenshou, false, ZiDongShenShou, "主机版自动伸手，独立于菜单里的简易自动伸手");
                     UI.CreatAnNiu_AnXia("超级闪现", ref allchaojishanxian, false, ChaoJiShanXian);
                     UI.CreatAnNiu_AnXia("轻功", ref allwallrun, false, WallRun);
+                    GUILayout.EndHorizontal();
+
+                    GUILayout.BeginHorizontal();
+                    UI.CreatAnNiu_AnXia("电眼逼人", ref allHeatVision, false, HeatVision);
                     GUILayout.EndHorizontal();
 
                     GUILayout.Space(5);
@@ -436,6 +441,10 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu_AnXia("自动伸手", ref human.GetExt().autoHandEnabled, false, ZiDongShenShou, "主机版自动伸手，独立于菜单里的简易自动伸手");
                     UI.CreatAnNiu_AnXia("超级闪现", ref human.GetExt().chaojishanxian, false, ChaoJiShanXian);
                     UI.CreatAnNiu_AnXia("轻功", ref human.GetExt().wallrun, false, WallRun);
+                    GUILayout.EndHorizontal();
+
+                    GUILayout.BeginHorizontal();
+                    UI.CreatAnNiu_AnXia("电眼逼人", ref human.GetExt().heatVision, false, HeatVision);
                     GUILayout.EndHorizontal();
                 }
 
@@ -1417,6 +1426,47 @@ namespace YxModDll.Mod
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("wallrun"), GetSelectedTargetToken());
+            }
+        }
+
+        private static void HeatVision()
+        {
+            if (NetGame.isServer || NetGame.isLocal)
+            {
+                if (!UI_GongNeng.yulexitong_KaiGuan)
+                {
+                    UI_GongNeng.yulexitong_KaiGuan = true;
+                    UI_GongNeng.YuLeXiTong();
+                }
+                if (humanID == 0)
+                {
+                    for (int i = 0; i < Human.all.Count; i++)
+                    {
+                        Human.all[i].GetExt().heatVision = allHeatVision;
+                    }
+                    Chat.TiShi($"所有玩家 都 {(allHeatVision ? "学会了" : "忘记了")} 电眼逼人");
+                }
+                else
+                {
+                    Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().heatVision ? "赋予" : "取消了")} {human.player.host.name} 电眼逼人");
+                    string msg = $"{human.player.host.hostId};{human.GetExt().heatVision}";
+                    foreach (var host in NetGame.instance.readyclients)
+                    {
+                        if (host.players.Count > 0)
+                        {
+                            Human h = host.players[0].human;
+                            if (h != null && h.GetExt().isClient)
+                            {
+                                Chat.SendYxModMsgServer(host, Chat.YxModMsgStr("heatVision"),
+                                    $"{humanID - 1}:{human.GetExt().heatVision}");
+                            }
+                        }
+                    }
+                }
+            }
+            else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
+            {
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("heatVision"), GetSelectedTargetToken());
             }
         }
         private static void DianTun()//电臀
