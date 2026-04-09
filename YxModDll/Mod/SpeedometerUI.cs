@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
-using HumanAPI;
 using UnityEngine;
+using YxModDll.Mod.Features;
 
 namespace YxModDll.Mod
 {
@@ -10,25 +10,27 @@ namespace YxModDll.Mod
 
         private const string WindowXKey = "yxmod_speedometer_x";
         private const string WindowYKey = "yxmod_speedometer_y";
-        private const float WindowWidth = 280f;
-        private const float WindowHeight = 200f;
+        private const float WindowWidth = 300f;
+        private const float WindowHeight = 210f;
         private const int WindowId = 0x594D01;
 
         private readonly Queue<float> speedSamples = new Queue<float>();
         private Rect windowRect;
         private GUIStyle titleStyle;
         private GUIStyle valueStyle;
-        private GUIStyle unitStyle;
         private GUIStyle extraStyle;
         private GUIStyle buttonStyle;
         private float speedSum;
         private float sampleTimer;
         private float displayedSpeed;
         private float displayedAcceleration;
+        private float displayedHorizontalSpeed;
+        //private float displayedVerticalSpeed;
         private float peakSpeed;
         private bool hasLastSpeed;
         private float lastDisplayedSpeed;
         private Vector2 lastWindowPos;
+        private Human lastHuman;
 
         private void Awake()
         {
@@ -52,14 +54,27 @@ namespace YxModDll.Mod
             if (human == null)
             {
                 ResetDisplay();
+                lastHuman = null;
                 return;
             }
 
-            float currentSpeed = human.velocity.magnitude;
-            if (currentSpeed > peakSpeed)
+            if (human != lastHuman)
             {
-                peakSpeed = currentSpeed;
+                ResetDisplay();
+                lastHuman = human;
             }
+
+            float horizontalSpeed = FeatureManager.speed.magnitude;
+            float verticalSpeed = FeatureManager.vspeed;
+            float currentSpeed = Mathf.Sqrt(horizontalSpeed * horizontalSpeed + verticalSpeed * verticalSpeed);
+
+            if (float.IsNaN(currentSpeed) || float.IsInfinity(currentSpeed))
+            {
+                return;
+            }
+
+            displayedHorizontalSpeed = horizontalSpeed;
+            //displayedVerticalSpeed = verticalSpeed;
 
             speedSamples.Enqueue(currentSpeed);
             speedSum += currentSpeed;
@@ -90,6 +105,11 @@ namespace YxModDll.Mod
                 hasLastSpeed = true;
             }
 
+            if (displayedSpeed > peakSpeed)
+            {
+                peakSpeed = displayedSpeed;
+            }
+
             lastDisplayedSpeed = displayedSpeed;
         }
 
@@ -100,8 +120,7 @@ namespace YxModDll.Mod
                 return;
             }
 
-            Human human = Human.Localplayer;
-            if (human == null)
+            if (Human.Localplayer == null)
             {
                 return;
             }
@@ -120,15 +139,11 @@ namespace YxModDll.Mod
 
         private void DrawWindow(int id)
         {
-            Human human = Human.Localplayer;
-            if (human == null)
+            if (Human.Localplayer == null)
             {
                 GUI.DragWindow(new Rect(0f, 0f, WindowWidth, 26f));
                 return;
             }
-
-            float horizontalSpeed = new Vector2(human.velocity.x, human.velocity.z).magnitude;
-            //float verticalSpeed = human.velocity.y;
 
             GUILayout.BeginVertical();
             GUILayout.Space(4f);
@@ -136,13 +151,13 @@ namespace YxModDll.Mod
             GUILayout.Label(BuildRichLine("峰值", peakSpeed, "m/s", GetSpeedColor(peakSpeed)), valueStyle);
             GUILayout.Label(BuildRichLine("加速度", displayedAcceleration, "m/s²", GetAccelerationColor(displayedAcceleration), true), valueStyle);
             GUILayout.Space(2f);
-            GUILayout.Label($"水平: {horizontalSpeed:F2} m/s", extraStyle);
-            //GUILayout.Label($"垂直: {verticalSpeed:F2} m/s", extraStyle);
-            //GUILayout.Space(2f);
+            GUILayout.Label($"水平: {displayedHorizontalSpeed:F2} m/s", extraStyle);
+            //GUILayout.Label($"垂直: {displayedVerticalSpeed:F2} m/s", extraStyle);
+            GUILayout.Space(2f);
 
             GUILayout.BeginHorizontal();
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("重置峰值", buttonStyle, GUILayout.Width(88f), GUILayout.Height(24f)))
+            if (GUILayout.Button("重置峰值", buttonStyle, GUILayout.Width(88f), GUILayout.Height(22f)))
             {
                 peakSpeed = 0f;
             }
@@ -211,16 +226,6 @@ namespace YxModDll.Mod
                 };
             }
 
-            if (unitStyle == null)
-            {
-                unitStyle = new GUIStyle(GUI.skin.label)
-                {
-                    richText = true,
-                    alignment = TextAnchor.MiddleLeft,
-                    fontSize = 16
-                };
-            }
-
             if (extraStyle == null)
             {
                 extraStyle = new GUIStyle(GUI.skin.label)
@@ -255,6 +260,8 @@ namespace YxModDll.Mod
             speedSum = 0f;
             displayedSpeed = 0f;
             displayedAcceleration = 0f;
+            displayedHorizontalSpeed = 0f;
+            //displayedVerticalSpeed = 0f;
             peakSpeed = 0f;
             lastDisplayedSpeed = 0f;
             hasLastSpeed = false;
