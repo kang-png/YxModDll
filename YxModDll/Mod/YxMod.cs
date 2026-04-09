@@ -2680,6 +2680,134 @@ namespace YxModDll.Mod
             }
         }
 
+        public static void HeatVisionFun(Human human)
+        {
+            if (human.GetExt().heatVision)
+            {
+                if (human.controls.shootingFirework)
+                {
+                    HeatVision(human);
+                }
+                if (!human.controls.shootingFirework)
+                {
+                    StopHeatVision(human);
+                }
+            }
+            else
+            {
+                StopHeatVision(human);
+            }
+        }
+
+        public static void HeatVision(Human human)
+        {
+            LineRenderer[] componentsInChildren = human.ragdoll.partHead.rigidbody.GetComponentsInChildren<LineRenderer>();
+            Vector3 vector = human.ragdoll.partHead.transform.TransformPoint(-0.1f, 0.3f, 0.1f);
+            RaycastHit raycastHit;
+            bool flag = Physics.Raycast(vector, human.targetDirection, out raycastHit, 500f, -1, QueryTriggerInteraction.Ignore);
+            Vector3 vector2 = human.ragdoll.partHead.transform.TransformPoint(0.1f, 0.3f, 0.1f);
+            RaycastHit raycastHit2;
+            bool flag2 = Physics.Raycast(vector2, human.targetDirection, out raycastHit2, 500f, -1, QueryTriggerInteraction.Ignore);
+            if (flag && flag2)
+            {
+                human.GetComponentInChildren<HumanAudio>().underwater.PlayOneShot(human.ragdoll.partHead.transform.position, 1f, 20f, 0f);
+                if (componentsInChildren.Length == 0)
+                {
+                    LineRenderer lineRenderer = new GameObject
+                    {
+                        name = "LeftEye",
+                        transform =
+                    {
+                        parent = human.ragdoll.partHead.transform,
+                        position = vector
+                    }
+                    }.AddComponent<LineRenderer>();
+                    lineRenderer.material = new Material(Shader.Find("Sprites/Default"));
+                    lineRenderer.startColor = Color.red;
+                    lineRenderer.endColor = Color.red;
+                    lineRenderer.startWidth = 0.05f;
+                    lineRenderer.endWidth = 0.05f;
+                    lineRenderer.SetPosition(0, vector);
+                    lineRenderer.SetPosition(1, raycastHit.point);
+                    LineRenderer lineRenderer2 = new GameObject
+                    {
+                        name = "RightEye",
+                        transform =
+                    {
+                        parent = human.ragdoll.partHead.transform,
+                        position = vector2
+                    }
+                    }.AddComponent<LineRenderer>();
+                    lineRenderer2.material = new Material(Shader.Find("Sprites/Default"));
+                    lineRenderer2.startColor = Color.red;
+                    lineRenderer2.endColor = Color.red;
+                    lineRenderer2.startWidth = 0.05f;
+                    lineRenderer2.endWidth = 0.05f;
+                    lineRenderer2.SetPosition(0, vector2);
+                    lineRenderer2.SetPosition(1, raycastHit2.point);
+                    return;
+                }
+                if (componentsInChildren.Length == 2)
+                {
+                    foreach (LineRenderer lineRenderer3 in componentsInChildren)
+                    {
+                        if (lineRenderer3.gameObject.name == "LeftEye")
+                        {
+                            lineRenderer3.SetPosition(0, vector);
+                            lineRenderer3.SetPosition(1, raycastHit.point);
+                        }
+                        else if (lineRenderer3.gameObject.name == "RightEye")
+                        {
+                            lineRenderer3.SetPosition(0, vector2);
+                            lineRenderer3.SetPosition(1, raycastHit2.point);
+                        }
+                    }
+                    if (raycastHit.rigidbody != null)
+                    {
+                        Human componentInParent = raycastHit.rigidbody.GetComponentInParent<Human>();
+                        if (componentInParent != null && componentInParent != human)
+                        {
+                            raycastHit.rigidbody.AddExplosionForce(1000f, raycastHit.point, 5f, 0f, ForceMode.Impulse);
+                        }
+                        else if (componentInParent == null)
+                        {
+                            raycastHit.rigidbody.AddExplosionForce(1000f, raycastHit.point, 5f, 0f, ForceMode.Impulse);
+                        }
+                    }
+                    if (raycastHit2.rigidbody != null)
+                    {
+                        Human componentInParent2 = raycastHit2.rigidbody.GetComponentInParent<Human>();
+                        if (componentInParent2 != null && componentInParent2 != human)
+                        {
+                            raycastHit2.rigidbody.AddExplosionForce(1000f, raycastHit2.point, 5f, 0f, ForceMode.Impulse);
+                        }
+                        else if (componentInParent2 == null)
+                        {
+                            raycastHit2.rigidbody.AddExplosionForce(1000f, raycastHit2.point, 5f, 0f, ForceMode.Impulse);
+                            return;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                LineRenderer[] array = componentsInChildren;
+                for (int i = 0; i < array.Length; i++)
+                {
+                    UnityEngine.Object.Destroy(array[i].gameObject);
+                }
+            }
+        }
+
+        public static void StopHeatVision(Human human)
+        {
+            LineRenderer[] componentsInChildren = human.ragdoll.partHead.rigidbody.GetComponentsInChildren<LineRenderer>();
+            for (int i = 0; i < componentsInChildren.Length; i++)
+            {
+                UnityEngine.Object.Destroy(componentsInChildren[i].gameObject);
+            }
+        }
+
         public static void HideAndSeekFun(Human human)
         {
             if (human == null)

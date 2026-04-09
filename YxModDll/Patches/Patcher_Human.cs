@@ -163,6 +163,10 @@ namespace YxModDll.Patches
             Quaternion quaternion = Quaternion.Euler(instance.controls.targetPitchAngle, instance.controls.targetYawAngle, 0f);
             instance.targetDirection = quaternion * Vector3.forward;
             instance.targetLiftDirection = Quaternion.Euler(Mathf.Clamp(instance.controls.targetPitchAngle, -70f, 80f), instance.controls.targetYawAngle, 0f) * Vector3.forward;
+            if (NetGame.isClient)
+            {
+                YxMod.HeatVisionFun(instance);
+            }
             if (NetGame.isClient || ReplayRecorder.isPlaying)
             {
                 return;
@@ -356,6 +360,7 @@ namespace YxModDll.Patches
             YxMod.ShanXian_Fun(instance);
             YxMod.ChaoRen_Fun(instance);
             YxMod.WallRun(instance);
+            YxMod.HeatVisionFun(instance);
             YxMod.HideAndSeekFun(instance);
 
             //YxMod.BanShen_Fun(instance);

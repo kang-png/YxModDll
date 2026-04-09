@@ -1086,7 +1086,32 @@ namespace YxModDll.Mod
                 Chat.TiShi($"玩家 {netHost.name} {(enabled ? "教会了" : "废除了")} {GetTargetDisplayName(targets)} 轻功");
                 return;
             }
-
+            else if (nick == YxModMsgStr("heatVision") && msg.Length != 0)
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"你不是超级管理员");
+                    return;
+                }
+                if (!isDev && !UI_GongNeng.yulexitong_KaiGuan)
+                {
+                    TiShi(netHost, $"娱乐系统已关闭");
+                    return;
+                }
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
+                {
+                    return;
+                }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().heatVision);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().heatVision = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")}了 {GetTargetDisplayName(targets)} 电眼逼人");
+                return;
+            }
             else if (nick == YxModMsgStr("wupengzhuang") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
