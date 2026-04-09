@@ -163,7 +163,7 @@ namespace YxModDll.Patches
             Quaternion quaternion = Quaternion.Euler(instance.controls.targetPitchAngle, instance.controls.targetYawAngle, 0f);
             instance.targetDirection = quaternion * Vector3.forward;
             instance.targetLiftDirection = Quaternion.Euler(Mathf.Clamp(instance.controls.targetPitchAngle, -70f, 80f), instance.controls.targetYawAngle, 0f) * Vector3.forward;
-            if (NetGame.isClient)
+            if (NetGame.isClient && instance.player.isLocalPlayer)
             {
                 YxMod.HeatVisionFun(instance);
             }

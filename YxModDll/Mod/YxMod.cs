@@ -2767,20 +2767,62 @@ namespace YxModDll.Mod
 
         public static void HeatVisionFun(Human human)
         {
-            if (human.GetExt().heatVision)
+            if (human == null || human.ragdoll == null || human.ragdoll.partHead == null)
             {
-                if (human.controls.shootingFirework)
-                {
-                    HeatVision(human);
-                }
-                if (!human.controls.shootingFirework)
+                return;
+            }
+
+            Transform headTransform = human.ragdoll.partHead.transform;
+            bool hasHeatVisionLines =
+                headTransform.Find("LeftEye") != null ||
+                headTransform.Find("RightEye") != null;
+
+            // 娱乐系统总开关没开：只在残留线条存在时清一次
+            if (!UI_GongNeng.yulexitong_KaiGuan)
+            {
+                if (hasHeatVisionLines)
                 {
                     StopHeatVision(human);
                 }
+                return;
             }
-            else
+
+            // 注意：到这里才碰 GetExt，避免无意义初始化
+            bool heatVisionEnabled = human.GetExt().heatVision;
+            bool isShooting = human.controls != null && human.controls.shootingFirework;
+
+            if (heatVisionEnabled && isShooting)
+            {
+                HeatVision(human);
+                return;
+            }
+
+            // 只有确实存在残留线条时才停止，避免每帧白跑
+            if (hasHeatVisionLines)
             {
                 StopHeatVision(human);
+            }
+        }
+
+        public static void StopHeatVision(Human human)
+        {
+            if (human == null || human.ragdoll == null || human.ragdoll.partHead == null)
+            {
+                return;
+            }
+
+            Transform headTransform = human.ragdoll.partHead.transform;
+
+            Transform leftEye = headTransform.Find("LeftEye");
+            if (leftEye != null)
+            {
+                UnityEngine.Object.Destroy(leftEye.gameObject);
+            }
+
+            Transform rightEye = headTransform.Find("RightEye");
+            if (rightEye != null)
+            {
+                UnityEngine.Object.Destroy(rightEye.gameObject);
             }
         }
 
@@ -2884,14 +2926,6 @@ namespace YxModDll.Mod
             }
         }
 
-        public static void StopHeatVision(Human human)
-        {
-            LineRenderer[] componentsInChildren = human.ragdoll.partHead.rigidbody.GetComponentsInChildren<LineRenderer>();
-            for (int i = 0; i < componentsInChildren.Length; i++)
-            {
-                UnityEngine.Object.Destroy(componentsInChildren[i].gameObject);
-            }
-        }
 
         public static void HideAndSeekFun(Human human)
         {

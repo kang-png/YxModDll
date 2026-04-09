@@ -12,6 +12,7 @@ using System.Threading.Tasks;
 using UnityEngine;
 using YxModDll.Mod.Features;
 using YxModDll.Patches;
+using Debug = UnityEngine.Debug;
 
 
 
@@ -1966,6 +1967,11 @@ namespace YxModDll.Mod
         }
         public static void HuanFu(NetPlayer netPlayer, RagdollPresetMetadata skin)
         {
+            if (NetGame.instance == null || NetGame.instance.local == null)
+            {
+                Debug.LogError("[YxMod Skin Relay] HuanFu failed: NetGame.instance 或 local 为空");
+                return;
+            }
             if (netPlayer == null)
             {
                 Chat.TiShi(NetGame.instance.local, "本地玩家未加载");
@@ -1974,6 +1980,12 @@ namespace YxModDll.Mod
             if (skin == null)
             {
                 Chat.TiShi(NetGame.instance.local, "原皮肤未加载");
+                return;
+            }
+            if (NetGame.isClient && !netPlayer.isLocalPlayer)
+            {
+                Chat.TiShi(NetGame.instance.local, "客机只能更换自己的皮肤");
+                Debug.LogWarning($"[YxMod Skin Relay] 已拦截客机给非本地玩家换肤。targetSkinUserId={netPlayer.skinUserId}, targetLocalCoopIndex={netPlayer.localCoopIndex}");
                 return;
             }
 
@@ -1991,23 +2003,45 @@ namespace YxModDll.Mod
                 if (NetGame.isClient)
                 {
                     NetGame.instance.SendReliableToServer(netStream);
+                    Debug.Log($"[YxMod Skin Relay] 客机已发送原版 SendSkin 到主机。targetSkinUserId={netPlayer.skinUserId}, targetLocalCoopIndex={netPlayer.localCoopIndex}, bytes={array.Length}");
+
+                    if (YxMod.YxModServer)
+                    {
+                        Chat.SendSkinRelayRequest(netPlayer, skin);
+                    }
+                    else
+                    {
+                        Debug.Log("[YxMod Skin Relay] 主机未安装 YxMod，跳过额外皮肤转发协议");
+                    }
                 }
                 else
                 {
+                    int sentCount = 0;
+                    List<string> sentClients = new List<string>();
                     for (int i = 0; i < NetGame.instance.readyclients.Count; i++)
                     {
                         NetHost netHost = NetGame.instance.readyclients[i];
-                        if (netHost != null && netHost != NetGame.instance.local)
+                        if (netHost == null || netHost == NetGame.instance.local)
                         {
-                            NetGame.instance.SendReliable(netHost, netStream);
+                            continue;
                         }
-                        //    smethod_47("皮肤改变成功");
-                        //}
+                        if (netHost.connection == null)
+                        {
+                            Debug.LogWarning($"[YxMod Skin Relay] 主机换肤广播跳过 connection=null 的客户端：{netHost.name}(hostId={netHost.hostId})");
+                            continue;
+                        }
+
+                        NetGame.instance.SendReliable(netHost, netStream);
+                        sentCount++;
+                        sentClients.Add($"{(string.IsNullOrEmpty(netHost.name) ? "<unnamed>" : netHost.name)}(hostId={netHost.hostId})");
                     }
+
+                    Debug.Log($"[YxMod Skin Relay] 主机换肤已广播。targetSkinUserId={netPlayer.skinUserId}, targetLocalCoopIndex={netPlayer.localCoopIndex}, clients={sentCount}, clients=[{string.Join(", ", sentClients.ToArray())}]");
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                Debug.LogError($"[YxMod Skin Relay] HuanFu failed: {ex}");
                 Chat.TiShi(NetGame.instance.local, "皮肤改变失败");
             }
             finally

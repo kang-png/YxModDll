@@ -17,6 +17,7 @@ namespace YxModDll.Mod
     public class Chat
     {
         public static readonly System.Random _random = new System.Random();//全局随机种子，只创建一个
+        private const int MaxSkinRelayBytes = 2048 * 2048;
 
         public static bool JinRuLiKai_XiaoXi = true;
         public static bool JinRuLiKai_XiaoXi_CuTi;
@@ -128,6 +129,197 @@ namespace YxModDll.Mod
                 if (netStream != null)
                 {
                     netStream = netStream.Release();
+                }
+            }
+        }
+        public static void SendSkinRelayRequest(NetPlayer netPlayer, RagdollPresetMetadata skin)
+        {
+            if (!NetGame.isClient || NetGame.instance == null || NetGame.instance.local == null)
+            {
+                return;
+            }
+            if (netPlayer == null || skin == null)
+            {
+                Debug.LogWarning("[YxMod Skin Relay] 发送转发请求失败：netPlayer 或 skin 为空");
+                return;
+            }
+            if (!netPlayer.isLocalPlayer)
+            {
+                Debug.LogWarning($"[YxMod Skin Relay] 已拦截非本地玩家换肤转发请求：skinUserId={netPlayer.skinUserId}, localCoopIndex={netPlayer.localCoopIndex}");
+                return;
+            }
+
+            byte[] skinBytes = skin.GetSerialized();
+            if (skinBytes == null || skinBytes.Length == 0)
+            {
+                Debug.LogWarning("[YxMod Skin Relay] 发送转发请求失败：皮肤序列化数据为空");
+                return;
+            }
+            if (skinBytes.Length > MaxSkinRelayBytes)
+            {
+                Debug.LogWarning($"[YxMod Skin Relay] 发送转发请求失败：皮肤数据过大，bytes={skinBytes.Length}");
+                return;
+            }
+
+            List<string> clientInfos = new List<string>();
+            int relayCandidateCount = 0;
+            NetHost serverHost = NetGame.instance.server;
+            for (int i = 0; i < NetGame.instance.allclients.Count; i++)
+            {
+                NetHost client = NetGame.instance.allclients[i];
+                if (client == null)
+                {
+                    clientInfos.Add("null");
+                    continue;
+                }
+
+                bool isServer = serverHost != null && (client == serverHost || client.Equals(serverHost));
+                string clientName = string.IsNullOrEmpty(client.name) ? "<unnamed>" : client.name;
+                clientInfos.Add($"{clientName}(hostId={client.hostId}, isServer={isServer}, hasConn={client.connection != null})");
+
+                if (!isServer)
+                {
+                    relayCandidateCount++;
+                }
+            }
+
+            string payload = $"{netPlayer.localCoopIndex};{netPlayer.skinUserId};{Convert.ToBase64String(skinBytes)}";
+            Debug.Log(
+                $"[YxMod Skin Relay] 客机请求主机转发皮肤。targetSkinUserId={netPlayer.skinUserId}, " +
+                $"targetLocalCoopIndex={netPlayer.localCoopIndex}, bytes={skinBytes.Length}, " +
+                $"relayCandidates={relayCandidateCount}, allclients=[{string.Join(", ", clientInfos.ToArray())}]");
+
+            SendYxModMsgClient(YxModMsgStr("relaySkin"), payload);
+        }
+
+        private static bool TryParseSkinRelayPayload(string payload, out uint localCoopIndex, out string skinUserId, out byte[] skinBytes, out string error)
+        {
+            localCoopIndex = 0;
+            skinUserId = string.Empty;
+            skinBytes = null;
+            error = string.Empty;
+
+            if (string.IsNullOrEmpty(payload))
+            {
+                error = "payload 为空";
+                return false;
+            }
+
+            int firstSep = payload.IndexOf(';');
+            int secondSep = firstSep >= 0 ? payload.IndexOf(';', firstSep + 1) : -1;
+            if (firstSep <= 0 || secondSep <= firstSep)
+            {
+                error = "payload 格式无效";
+                return false;
+            }
+
+            string coopText = payload.Substring(0, firstSep);
+            skinUserId = payload.Substring(firstSep + 1, secondSep - firstSep - 1);
+            string base64 = payload.Substring(secondSep + 1);
+
+            if (!uint.TryParse(coopText, out localCoopIndex))
+            {
+                error = "localCoopIndex 解析失败";
+                return false;
+            }
+            if (string.IsNullOrEmpty(skinUserId))
+            {
+                error = "skinUserId 为空";
+                return false;
+            }
+            if (string.IsNullOrEmpty(base64))
+            {
+                error = "皮肤数据为空";
+                return false;
+            }
+
+            try
+            {
+                skinBytes = Convert.FromBase64String(base64);
+            }
+            catch (Exception ex)
+            {
+                error = $"Base64 解码失败：{ex.Message}";
+                return false;
+            }
+
+            if (skinBytes == null || skinBytes.Length == 0)
+            {
+                error = "皮肤字节为空";
+                return false;
+            }
+            if (skinBytes.Length > MaxSkinRelayBytes)
+            {
+                error = $"皮肤数据过大：{skinBytes.Length}";
+                return false;
+            }
+
+            return true;
+        }
+
+        private static void RelaySkinToReadyClientsFromServer(NetHost sourceHost, NetPlayer targetPlayer, byte[] skinBytes)
+        {
+            if (!NetGame.isServer || NetGame.instance == null)
+            {
+                return;
+            }
+            if (targetPlayer == null || skinBytes == null || skinBytes.Length == 0)
+            {
+                Debug.LogWarning("[YxMod Skin Relay] 服务端转发失败：targetPlayer 或 skinBytes 无效");
+                return;
+            }
+
+            NetStream relayStream = NetGame.BeginMessage(NetMsgId.SendSkin);
+            try
+            {
+                relayStream.WriteNetId(targetPlayer.localCoopIndex);
+                relayStream.Write(targetPlayer.skinUserId);
+                relayStream.WriteArray(skinBytes, 32);
+
+                int sentCount = 0;
+                List<string> sentClients = new List<string>();
+                List<string> skippedClients = new List<string>();
+
+                for (int i = 0; i < NetGame.instance.readyclients.Count; i++)
+                {
+                    NetHost readyHost = NetGame.instance.readyclients[i];
+                    if (readyHost == null)
+                    {
+                        skippedClients.Add("null");
+                        continue;
+                    }
+                    if (readyHost == NetGame.instance.local)
+                    {
+                        skippedClients.Add($"{(string.IsNullOrEmpty(readyHost.name) ? "<unnamed>" : readyHost.name)}(localHost)");
+                        continue;
+                    }
+                    if (readyHost == sourceHost)
+                    {
+                        skippedClients.Add($"{(string.IsNullOrEmpty(readyHost.name) ? "<unnamed>" : readyHost.name)}(sourceHost)");
+                        continue;
+                    }
+                    if (readyHost.connection == null)
+                    {
+                        skippedClients.Add($"{(string.IsNullOrEmpty(readyHost.name) ? "<unnamed>" : readyHost.name)}(hostId={readyHost.hostId}, noConnection)");
+                        continue;
+                    }
+
+                    NetGame.instance.SendReliable(readyHost, relayStream);
+                    sentCount++;
+                    sentClients.Add($"{(string.IsNullOrEmpty(readyHost.name) ? "<unnamed>" : readyHost.name)}(hostId={readyHost.hostId})");
+                }
+
+                string sourceName = sourceHost == null || string.IsNullOrEmpty(sourceHost.name) ? "<unnamed>" : sourceHost.name;
+                Debug.Log(
+                    $"[YxMod Skin Relay] 主机已转发客机皮肤。from={sourceName}, targetSkinUserId={targetPlayer.skinUserId}, " +
+                    $"targetLocalCoopIndex={targetPlayer.localCoopIndex}, bytes={skinBytes.Length}, sentClients={sentCount}, " +
+                    $"clients=[{string.Join(", ", sentClients.ToArray())}], skipped=[{string.Join(", ", skippedClients.ToArray())}]");
+            }
+            finally
+            {
+                if (relayStream != null)
+                {
+                    relayStream = relayStream.Release();
                 }
             }
         }
@@ -557,6 +749,39 @@ namespace YxModDll.Mod
                 KeJiQuanXianJiYi.ApplyRememberedPermission(human);
                 string value = (isDev || human.GetExt().kejiquanxian) ? "1" : "0";
                 SendYxModMsgServer(client, YxModMsgStr("kejiquanxian"), value);
+                return;
+            }
+            else if (nick == YxModMsgStr("relaySkin") && msg.Length != 0)
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"客机权限系统已关闭");
+                    Debug.Log($"[YxMod Skin Relay] 已拒绝皮肤转发请求：客机权限系统关闭。from={netHost.name}");
+                    return;
+                }
+                if (!isDev && !human.GetExt().kejiquanxian)
+                {
+                    TiShi(netHost, $"你没有客机权限，不能请求同步皮肤");
+                    Debug.Log($"[YxMod Skin Relay] 已拒绝皮肤转发请求：无客机权限。from={netHost.name}, skinUserId={player.skinUserId}");
+                    return;
+                }
+
+                if (!TryParseSkinRelayPayload(msg, out uint relayCoopIndex, out string relaySkinUserId, out byte[] relaySkinBytes, out string relayError))
+                {
+                    TiShi(netHost, $"皮肤同步请求无效");
+                    Debug.LogWarning($"[YxMod Skin Relay] 解析皮肤转发请求失败。from={netHost.name}, error={relayError}");
+                    return;
+                }
+
+                NetPlayer relayTargetPlayer = client.players.FirstOrDefault(p => p != null && p.localCoopIndex == relayCoopIndex && p.skinUserId == relaySkinUserId);
+                if (relayTargetPlayer == null)
+                {
+                    TiShi(netHost, $"皮肤同步目标不存在");
+                    Debug.LogWarning($"[YxMod Skin Relay] 找不到转发目标。from={netHost.name}, skinUserId={relaySkinUserId}, localCoopIndex={relayCoopIndex}");
+                    return;
+                }
+
+                RelaySkinToReadyClientsFromServer(client, relayTargetPlayer, relaySkinBytes);
                 return;
             }
             else if (nick == YxModMsgStr("huantu") && msg.Length != 0)
@@ -1099,7 +1324,7 @@ namespace YxModDll.Mod
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
                 {
-                    TiShi(netHost, $"你不是超级管理员");
+                    TiShi(netHost, $"你没有客机权限");
                     return;
                 }
                 if (!isDev && !UI_GongNeng.yulexitong_KaiGuan)
