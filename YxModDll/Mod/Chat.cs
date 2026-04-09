@@ -206,6 +206,15 @@ namespace YxModDll.Mod
                     UI_WanJia.bufasudu = result;
                 }
             }
+            else if (nick == YxModMsgStr("shiting") && msg.Length != 0)
+            {
+                Human target = ResolveRepresentativeHumanByTargetToken(msg);
+                if (target != null)
+                {
+                    target.GetExt().shiting = !(target.GetExt().shiting);
+                    YxMod.ShiTing(target, target.GetExt().shiting);
+                }
+            }
 
             else if (nick == YxModMsgStr("hideandseek") && msg.Length != 0)
             {
@@ -1250,6 +1259,29 @@ namespace YxModDll.Mod
                     YxMod.DongJie(target);
                 }
                 Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(targets)} {(enabled ? "冻结了" : "解冻了")}");
+                return;
+            }
+
+            else if (nick == YxModMsgStr("shiting") && msg.Length != 0)
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
+                {
+                    return;
+                }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().shiting);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().shiting = enabled;
+                    YxMod.ShiTing(target, enabled);
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "开启" : "关闭")}了 {GetTargetDisplayName(targets)} 的时停");
                 return;
             }
 

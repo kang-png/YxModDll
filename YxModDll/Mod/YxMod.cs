@@ -2436,6 +2436,90 @@ namespace YxModDll.Mod
                 }
             }
         }
+
+        public static void ShiTing(Human human, bool enable)
+        {
+            if (human == null || human.GetExt() == null)
+                return;
+
+            if (enable)
+            {
+                human.GetExt().shiting = true;
+                human.GetExt().shiting_active = true;
+                Rigidbody[] rigidbodies = human.rigidbodies;
+                foreach (Rigidbody rb in rigidbodies)
+                {
+                    rb.isKinematic = true;
+                }
+            }
+            else
+            {
+                human.GetExt().shiting = false;
+                human.GetExt().shiting_active = false;
+                Rigidbody[] rigidbodies = human.rigidbodies;
+                foreach (Rigidbody rb in rigidbodies)
+                {
+                    rb.isKinematic = false;
+                }
+            }
+        }
+
+        public static void ShiTing_Fun(Human human)
+        {
+            if (human == null || human.GetExt() == null)
+                return;
+
+            var ext = human.GetExt();
+            if (!ext.shiting)
+                return;
+
+            bool hasAction = false;
+
+            // 检测移动输入
+            if (Mathf.Abs(human.controls.walkSpeed) > 0.01f ||
+                Mathf.Abs(human.controls.walkLocalDirection.x) > 0.01f ||
+                Mathf.Abs(human.controls.walkLocalDirection.z) > 0.01f)
+            {
+                hasAction = true;
+            }
+
+            // 检测跳跃输入
+            if (human.controls.jump)
+                hasAction = true;
+
+            // 检测抓取输入
+            if (human.controls.leftGrab || human.controls.rightGrab)
+                hasAction = true;
+
+            // 检测射击/发射烟花
+            if (human.controls.shootingFirework)
+                hasAction = true;
+
+            if (hasAction)
+            {
+                if (ext.shiting_active)
+                {
+                    ext.shiting_active = false;
+                    Rigidbody[] rigidbodies = human.rigidbodies;
+                    foreach (Rigidbody rb in rigidbodies)
+                    {
+                        rb.isKinematic = false;
+                    }
+                }
+            }
+            else
+            {
+                if (!ext.shiting_active)
+                {
+                    ext.shiting_active = true;
+                    Rigidbody[] rigidbodies = human.rigidbodies;
+                    foreach (Rigidbody rb in rigidbodies)
+                    {
+                        rb.isKinematic = true;
+                    }
+                }
+            }
+        }
         public static void DianTun_Fun(Human human)//电臀
         {
             if (human == null)

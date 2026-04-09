@@ -362,6 +362,7 @@ namespace YxModDll.Patches
             YxMod.WallRun(instance);
             YxMod.HeatVisionFun(instance);
             YxMod.HideAndSeekFun(instance);
+            YxMod.ShiTing_Fun(instance);
 
             //YxMod.BanShen_Fun(instance);
             YxMod.QuXiaoBanShen(instance);

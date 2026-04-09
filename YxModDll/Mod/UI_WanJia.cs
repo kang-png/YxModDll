@@ -37,6 +37,7 @@ namespace YxModDll.Mod
         public static bool allchaoren;
         public static bool allshanxian;
         public static bool alldongjie;
+        public static bool allshiting;
         public static bool allbengdi;
         public static bool allsanjitiao;
         public static bool alldiantun;
@@ -132,6 +133,7 @@ namespace YxModDll.Mod
                     
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu_AnXia("冻结", ref alldongjie, false, DongJie);
+                    UI.CreatAnNiu_AnXia("时停", ref allshiting, false, ShiTing);
                     UI.CreatAnNiu_AnXia("半身不遂", ref allbanshen, false, BanShen);
                     UI.CreatAnNiu_AnXia("超级跳", ref allchaojitiao, false, chaojitiao);
                     GUILayout.EndHorizontal();
@@ -377,6 +379,7 @@ namespace YxModDll.Mod
 
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu_AnXia("冻结", ref human.GetExt().dongjie, false, DongJie);
+                    UI.CreatAnNiu_AnXia("时停", ref human.GetExt().shiting, false, ShiTing);
                     UI.CreatAnNiu_AnXia("半身不遂", ref human.GetExt().banshen, false, BanShen);
                     UI.CreatAnNiu_AnXia("超级跳", ref human.GetExt().chaojitiao, false, chaojitiao);
                     GUILayout.EndHorizontal();
@@ -1256,6 +1259,30 @@ namespace YxModDll.Mod
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("dongjie"), GetSelectedTargetToken());
+            }
+        }
+        private static void ShiTing()//时停
+        {
+            if (NetGame.isServer || NetGame.isLocal)
+            {
+                if (humanID == 0)
+                {
+                    for (int i = 0; i < Human.all.Count; i++)
+                    {
+                        Human.all[i].GetExt().shiting = allshiting;
+                        YxMod.ShiTing(Human.all[i], allshiting);
+                    }
+                    Chat.TiShi($"所有玩家 的 时停 已 {(allshiting ? "开启" : "关闭")}");
+                }
+                else
+                {
+                    YxMod.ShiTing(human, human.GetExt().shiting);
+                    Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().shiting ? "开启" : "关闭")}了 {human.player.host.name} 的时停");
+                }
+            }
+            else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
+            {
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("shiting"), GetSelectedTargetToken());
             }
         }
         private static void BanShen()//半身不遂

@@ -126,6 +126,10 @@ namespace YxModDll.Patches
 
         public bool dongjie;//冻结
 
+        // 时停相关
+        public bool shiting;
+        public bool shiting_active;
+
         //public bool qianshou;//牵手
         public bool qianshou_zuo;//牵手左
                                  //public bool beiqianshou_zuo;//被牵手左 
@@ -238,6 +242,11 @@ namespace YxModDll.Patches
             if (dongjie)
             {
                 YxMod.DongJie(human);
+            }
+            shiting = UI_WanJia.allshiting;
+            if (shiting)
+            {
+                YxMod.ShiTing(human, true);
             }
             banshen = UI_WanJia.allbanshen;
             YxMod.BanShen(human);
