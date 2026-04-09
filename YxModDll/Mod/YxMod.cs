@@ -204,6 +204,7 @@ namespace YxModDll.Mod
             HeiMingDan.Initialize();
             KeJiQuanXianJiYi.Initialize();
             gameObject.AddComponent<FPSCounter>();//FPS
+            gameObject.AddComponent<SpeedometerUI>();//速度计
             gameObject.AddComponent<YxModDll.Mod.Features.FeatureManager>();
 
             gameObject.AddComponent<Patcher_App>();

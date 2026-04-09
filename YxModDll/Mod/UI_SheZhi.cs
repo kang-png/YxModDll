@@ -162,6 +162,7 @@ namespace YxModDll.Mod
 
         ////////UI显示设置
         public static bool xianshimingzi;
+        public static bool xianshisuduji;
         //public static bool xiaoditu;
         public static bool guanqiajindu;
         //public static bool anjian;
@@ -572,6 +573,7 @@ namespace YxModDll.Mod
                     //}
                     //UI.CreatAnNiu_AnXia("头显控制按钮", ref touxiankongzhianniu, false);
                     UI.CreatAnNiu_AnXia("显示FPS", ref FPSCounter.showFPS , false,XianShiFPS);
+                    UI.CreatAnNiu_AnXia("显示速度计", ref SpeedometerUI.showSpeedometer, false, XianShiSuDuJi, "显示本地玩家的真实速度、峰值速度、加速度、水平速度和垂直速度");
 
                     //UI.CreatAnNiu_AnXia("显示关卡进度", ref guanqiajindu, false);
                     UI.CreatAnNiu_AnXia("显示小地图", ref MiniMap.instance.SetMiniMap, false,XianShiXiaoDiTu);
@@ -1440,6 +1442,8 @@ namespace YxModDll.Mod
             //显示设置
             KeyDisplayUI.showKeys = PlayerPrefs.GetInt("showKeys", 0) > 0;
             FPSCounter. showFPS = PlayerPrefs.GetInt("showFPS", 1) > 0;
+            SpeedometerUI.showSpeedometer = PlayerPrefs.GetInt("showSpeedometer", 0) > 0;
+            xianshisuduji = SpeedometerUI.showSpeedometer;
             xianshimingzi = PlayerPrefs.GetInt("xianshimingzi", 1) > 0;
             MiniMap.instance.SetMiniMap = PlayerPrefs.GetInt("SetMiniMap", 0) > 0;//显示小地图
 
@@ -1505,6 +1509,11 @@ namespace YxModDll.Mod
         public static void XianShiFPS()
         {
             PlayerPrefs.SetInt("showFPS", FPSCounter.showFPS ? 1 : 0);
+        }
+        public static void XianShiSuDuJi()
+        {
+            xianshisuduji = SpeedometerUI.showSpeedometer;
+            PlayerPrefs.SetInt("showSpeedometer", SpeedometerUI.showSpeedometer ? 1 : 0);
         }
 
         public static void XianShiAnJian()
