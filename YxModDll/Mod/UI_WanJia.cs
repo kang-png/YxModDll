@@ -526,81 +526,76 @@ namespace YxModDll.Mod
                 GUILayout.Space(5);
 
                 GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("皮肤管理>>")));
-                UI.CreatAnNiu("修复皮肤", false, () => {
-                    if (!human.player.isLocalPlayer)
-                    {
-                        (FeatureManager.instance).StartCoroutine(FeatureManager.instance.OnReceiveSkinCoroutine(human.player));
-                    }
-                }, "如果本地无皮肤数据，会向服务器请求一次（可能拿到旧皮肤）；已有本地数据时将直接应用。请勿重复点击。");
-                if (NetGame.isServer || NetGame.isLocal || (NetGame.isClient && KeJiZiJi()))
+                // 使用YxMod皮肤模块
+                if (SkinModule.Instance != null)
                 {
+                    // 换肤界面开关
                     GUILayout.BeginHorizontal();
-                    UI.CreatAnNiu("刷新皮肤", false, () =>
+                    UI.CreatAnNiu(SkinModule.Instance.SkinUiOn ? "关闭皮肤" : "打开皮肤", false, () =>
                     {
-                        WorkshopRepository.instance.presetRepo.ResetPresets();
-                    }, "清除皮肤缓存，重新加载 MainCharacter 和 CoopCharacter 皮肤");
-                    UI.CreatAnNiu("切换皮肤", false, () =>
-                    {
-                        var netPlayer = Human.Localplayer?.player;
-                        if (netPlayer != null)
+                        SkinModule.Instance.SkinUiOn = !SkinModule.Instance.SkinUiOn;
+                    }, "打开/关闭皮肤分身面板");
+                    UI.CreatAnNiu("修复皮肤", false, () => {
+                        if (!human.player.isLocalPlayer)
                         {
-                            // 读取当前皮肤索引（默认为0）
-                            int curIndex = PlayerPrefs.GetInt("MainSkinIndex", 0);
-                            // 切换到另一个（0 -> 1, 1 -> 0）
-                            int newIndex = (curIndex + 1) % 2;
+                            (FeatureManager.instance).StartCoroutine(FeatureManager.instance.OnReceiveSkinCoroutine(human.player));
+                        }
+                    }, "如果本地无皮肤数据，会向服务器请求一次");
+                    GUILayout.EndHorizontal();
 
-                            // 获取目标皮肤
-                            var newSkin = WorkshopRepository.instance.presetRepo.GetPlayerSkin(newIndex);
-                            if (newSkin != null)
+                    if (NetGame.isServer || NetGame.isLocal || (NetGame.isClient && KeJiZiJi()))
+                    {
+                        GUILayout.BeginHorizontal();
+                        UI.CreatAnNiu("刷新皮肤", false, () =>
+                        {
+                            WorkshopRepository.instance.ReloadLocalModels();
+                            WorkshopRepository.instance.ReloadLocalPresets();
+                            WorkshopRepository.instance.presetRepo.ResetPresets();
+                            Chat.TiShi(NetGame.instance.local, "皮肤已刷新");
+                        }, "清除皮肤缓存，重新加载所有皮肤");
+                        UI.CreatAnNiu("切换皮肤", false, () =>
+                        {
+                            var netPlayer = Human.Localplayer?.player;
+                            if (netPlayer != null)
                             {
-                                // 切换皮肤
-                                HuanFu(netPlayer, newSkin);
-                                // 保存新的索引
-                                PlayerPrefs.SetInt("MainSkinIndex", newIndex);
-                                // 显示提示
-                                Chat.TiShi(NetGame.instance.local, $"皮肤已切换为玩家{newIndex + 1}");
+                                int curIndex = PlayerPrefs.GetInt("MainSkinIndex", 0);
+                                int newIndex = (curIndex + 1) % 2;
+                                var newSkin = WorkshopRepository.instance.presetRepo.GetPlayerSkin(newIndex);
+                                if (newSkin != null)
+                                {
+                                    HuanFu(netPlayer, newSkin);
+                                    PlayerPrefs.SetInt("MainSkinIndex", newIndex);
+                                    Chat.TiShi(NetGame.instance.local, $"皮肤已切换为玩家{newIndex + 1}");
+                                }
+                                else
+                                {
+                                    Chat.TiShi(NetGame.instance.local, "皮肤切换失败，目标皮肤不存在");
+                                }
                             }
                             else
                             {
-                                Chat.TiShi(NetGame.instance.local, "皮肤切换失败，目标皮肤不存在");
+                                Chat.TiShi(NetGame.instance.local, "本地玩家未加载");
                             }
-                        }
-                        else
+                        }, "换皮肤会发送给所有人，请勿频繁切换");
+                        GUILayout.EndHorizontal();
+
+                        // 皮肤列表
+                        for (int j = 0; j < WorkshopRepository.instance.presetRepo.Count; j++)
                         {
-                            Chat.TiShi(NetGame.instance.local, "本地玩家未加载");
+                            RagdollPresetMetadata preset = WorkshopRepository.instance.presetRepo[j];
+                            if (preset == null) continue;
+
+                            string title = preset.title;
+                            if (title.Length > 12) title = title.Substring(0, 12) + "...";
+                            string btnText = $"{j + 1}. {title}";
+
+                            UI.CreatAnNiu_Left(btnText, false, () =>
+                            {
+                                human.player.skin = preset;
+                                HuanFu(human?.player, preset);
+                                Chat.TiShi(NetGame.instance.local, $"已切换到皮肤: {preset.title}");
+                            }, preset.title);
                         }
-                    }, "换皮肤会发送给所有人，请勿频繁切换。防止炸房，五分钟只能换一次");
-                    GUILayout.EndHorizontal();
-                    //UI.CreatAnNiu("打开文件", false, () =>
-                    //{
-                    //    Process.Start("explorer.exe", $"\"{Application.persistentDataPath}\"");
-                    //    Chat.TiShi(NetGame.instance.local, $"已打开文件夹：{Application.persistentDataPath}");
-                    //});
-                    //UI.CreatAnNiu("保存皮肤！慎点", false, () =>
-                    //{
-                    //    int slot = PlayerPrefs.GetInt("MainSkinIndex", 0);
-                    //    WorkshopRepository.instance.presetRepo.SaveSkin(slot, human.player.skin);
-                    //    string charName = slot == 0 ? "MainCharacter" : "CoopCharacter";
-                    //    Chat.TiShi(NetGame.instance.local, $"皮肤已保存到 {charName}，下次启动游戏会自动应用");
-
-                    //}, "注意：此操作会覆盖本地皮肤！工坊皮肤仅临时生效，想要永久生效请点击保存按钮。为了避免矛盾，不许保存别人皮肤。");
-                    //GUILayout.Label(ColorfulSpeek.colorshows("订阅皮肤列表"), UI.SetLabelStyle_JuZhong());
-                    for (int j = 0; j < WorkshopRepository.instance.presetRepo.Count; j++)
-                    {
-                        RagdollPresetMetadata preset = WorkshopRepository.instance.presetRepo[j];
-                        if (preset == null) continue;
-
-                        string title = preset.title;
-                        if (title.Length > 12) title = title.Substring(0, 12) + "...";
-                        string btnText = $"{j + 1}. {title}";
-
-                        // 用CreatAnNiu创建按钮，点击调用HuanFu换皮肤
-                        UI.CreatAnNiu_Left(btnText, false, () =>
-                        {
-                            human.player.skin = preset;
-                            HuanFu(human?.player, preset);
-                            Chat.TiShi(NetGame.instance.local, $"已切换到皮肤: {preset.title}");
-                        }, preset.title);
                     }
                 }
 

@@ -222,6 +222,7 @@ namespace YxModDll.Mod
 
             gameObject.AddComponent<DiTuSuoLueTu>();
             gameObject.AddComponent<JieMi_ZhaoBuTong>();
+            gameObject.AddComponent<SkinModule>();//皮肤管理模块
             gameObject.AddComponent<WuTiGuaJian>();
             //Debug.Log($"{SteamUser.GetSteamID().m_SteamID}");
             if (Chat.IsDeveloper(SteamUser.GetSteamID().m_SteamID.ToString()))

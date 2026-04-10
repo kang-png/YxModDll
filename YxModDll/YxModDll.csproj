@@ -241,6 +241,7 @@
     <Compile Include="Mod\ColorfulSpeek.cs" />
     <Compile Include="Mod\DingDian.cs" />
     <Compile Include="Mod\FPSCounter.cs" />
+    <Compile Include="Mod\SkinModule.cs" />
     <Compile Include="Mod\SpeedometerUI.cs" />
     <Compile Include="Mod\KeyDisplayUI.cs" />
     <Compile Include="Mod\KeJiQuanXianJiYi.cs" />
