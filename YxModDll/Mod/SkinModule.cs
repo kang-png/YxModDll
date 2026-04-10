@@ -2,211 +2,185 @@ using HumanAPI;
 using Multiplayer;
 using System;
 using UnityEngine;
-using YxModDll.Mod;
 
 namespace YxModDll.Mod
 {
     /// <summary>
-    /// 皮肤分身管理模块
-    /// 提供皮肤分身的添加和管理功能
+    /// 换肤模块：负责皮肤列表绘制、刷新，以及基于“唯一分身”原理的换肤逻辑。
+    /// 不再使用独立 OnGUI 悬浮窗，而是嵌入到原玩家面板的“皮肤管理”位置。
     /// </summary>
     public class SkinModule : MonoBehaviour
     {
         private static SkinModule _instance;
         public static SkinModule Instance => _instance;
 
-        /// <summary>
-        /// 皮肤分身UI是否开启
-        /// </summary>
-        public bool SkinUiOn { get; set; }
-
-        /// <summary>
-        /// 换肤界面滚动位置
-        /// </summary>
-        private Vector2 _huanfuScrollPos;
-
-        /// <summary>
-        /// UI窗口位置
-        /// </summary>
-        private const float UI_X = 1695f;
-        private const float UI_Y = 330f;
-        private const float UI_WIDTH = 160f;
-        private const float BTN_HEIGHT = 36f;
-        private const float BTN_WIDTH = 120f;
+        private Vector2 _skinListScrollPos;
+        private const float SkinItemThumbSize = 90f;
+        private const float SkinListHeight = 420f;
 
         private void Awake()
         {
             _instance = this;
-            SkinUiOn = false;
-            _huanfuScrollPos = Vector2.zero;
+            _skinListScrollPos = Vector2.zero;
         }
 
-        private void OnGUI()
+        private static void LocalTip(string message)
         {
-            if (SkinUiOn)
+            if (NetGame.instance != null && NetGame.instance.local != null)
             {
-                DrawSkinUI();
+                Chat.TiShi(NetGame.instance.local, message);
+            }
+            else
+            {
+                Debug.Log("[YxMod SkinModule] " + message);
             }
         }
 
-        /// <summary>
-        /// 绘制皮肤分身UI
-        /// </summary>
-        private void DrawSkinUI()
+        public void RefreshSkins()
         {
-            GUI.BeginGroup(new Rect(UI_X, UI_Y, UI_WIDTH, 300f));
-            GUI.Box(new Rect(0, 0, UI_WIDTH, 300f), "皮肤分身");
-
-            float yPos = 30f;
-
-            // 刷新皮肤按钮
-            if (GUI.Button(new Rect(20f, yPos, BTN_WIDTH, BTN_HEIGHT), "刷新皮肤"))
+            try
             {
+                if (WorkshopRepository.instance == null)
+                {
+                    LocalTip("皮肤仓库未加载");
+                    return;
+                }
+
                 WorkshopRepository.instance.ReloadLocalModels();
                 WorkshopRepository.instance.ReloadLocalPresets();
                 WorkshopRepository.instance.presetRepo.ResetPresets();
-                Chat.TiShi("皮肤已刷新");
+                LocalTip("皮肤已刷新");
             }
-            yPos += BTN_HEIGHT + 5f;
-
-            // 添加皮肤唯一分身按钮
-            if (GUI.Button(new Rect(20f, yPos, BTN_WIDTH, BTN_HEIGHT), "添加唯一分身"))
+            catch (Exception ex)
             {
-                OpenSkinSelector();
-            }
-            yPos += BTN_HEIGHT + 5f;
-
-            // 关闭按钮
-            if (GUI.Button(new Rect(20f, yPos, BTN_WIDTH, BTN_HEIGHT), "关闭"))
-            {
-                SkinUiOn = false;
-            }
-
-            GUI.EndGroup();
-
-            // 绘制换肤选择面板
-            if (_showSkinSelector)
-            {
-                DrawSkinSelector();
+                LocalTip("刷新皮肤失败: " + ex.Message);
             }
         }
 
-        private bool _showSkinSelector = false;
-
         /// <summary>
-        /// 打开皮肤选择器
+        /// 在原“皮肤列表”位置绘制嵌入式皮肤管理 UI。
         /// </summary>
-        public void OpenSkinSelector()
+        public void DrawEmbeddedSkinManager(Human human)
         {
-            _showSkinSelector = true;
-            _huanfuScrollPos = Vector2.zero;
-        }
-
-        /// <summary>
-        /// 绘制皮肤选择面板 - 滚动显示所有Workshop皮肤
-        /// </summary>
-        private void DrawSkinSelector()
-        {
-            float panelX = UI_X - 400f;
-            float panelY = UI_Y;
-            float panelWidth = 387f;
-            float panelHeight = 505f;
-
-            GUI.BeginGroup(new Rect(panelX, panelY, panelWidth, panelHeight + 50f));
-            GUI.Box(new Rect(0, 0, panelWidth, panelHeight + 50f), "选择皮肤");
+            if (WorkshopRepository.instance == null || WorkshopRepository.instance.presetRepo == null)
+            {
+                GUILayout.Label("皮肤仓库未加载", UI.SetLabelStyle_JuZhong());
+                return;
+            }
 
             int skinCount = WorkshopRepository.instance.presetRepo.Count;
-            float contentHeight = Math.Max((skinCount - 2) * 140f, panelHeight);
+            GUILayout.Label($"已读取皮肤：{skinCount} 个", UI.SetLabelStyle_JuZhong());
 
-            _huanfuScrollPos = GUI.BeginScrollView(
-                new Rect(5f, 25f, panelWidth - 10f, panelHeight),
-                _huanfuScrollPos,
-                new Rect(0f, 0f, panelWidth - 35f, contentHeight));
-
-            for (int i = 2; i < skinCount; i++)
+            using (UI.ScrollView(ref _skinListScrollPos, GUILayout.Height(SkinListHeight), GUILayout.ExpandWidth(true)))
             {
-                float itemY = (i - 2) * 140f;
-
-                var preset = WorkshopRepository.instance.presetRepo[i];
-                if (preset == null) continue;
-
-                // 缩略图
-                if (preset.thumbnailTexture != null)
+                if (skinCount <= 0)
                 {
-                    GUI.Label(new Rect(0f, itemY, 140f, 140f), preset.thumbnailTexture);
+                    GUILayout.Label("当前没有可用皮肤，先点上面的“刷新皮肤”试试。", UI.SetLabelStyle_JuZhong());
+                    return;
                 }
 
-                // 皮肤名称
-                string title = preset.title ?? $"皮肤 {i + 1}";
-                if (title.Length > 15) title = title.Substring(0, 15) + "...";
-                GUI.Label(new Rect(145f, itemY, 215f, 30f), $"{i + 1}: {title}");
-
-                // 添加皮肤唯一分身按钮 - 核心功能
-                if (GUI.Button(new Rect(145f, itemY + 35f, 215f, 40f), "添加皮肤唯一分身"))
+                for (int i = 0; i < skinCount; i++)
                 {
-                    AddSkinOnlyClone(preset);
+                    RagdollPresetMetadata preset = WorkshopRepository.instance.presetRepo[i];
+                    if (preset == null)
+                    {
+                        continue;
+                    }
+
+                    DrawSkinItem(human, preset, i);
+                }
+            }
+        }
+
+        private void DrawSkinItem(Human human, RagdollPresetMetadata preset, int index)
+        {
+            string title = string.IsNullOrEmpty(preset.title) ? $"皮肤 {index + 1}" : preset.title;
+            bool canAddClone = !string.IsNullOrEmpty(preset.folder);
+
+            using (UI.Horizontal())
+            {
+                Texture previewTexture = preset.thumbnailTexture;
+                if (previewTexture != null)
+                {
+                    GUILayout.Box(previewTexture, GUILayout.Width(SkinItemThumbSize), GUILayout.Height(SkinItemThumbSize));
+                }
+                else
+                {
+                    GUILayout.Box("无预览", GUILayout.Width(SkinItemThumbSize), GUILayout.Height(SkinItemThumbSize));
+                }
+
+                using (UI.Vertical(GUILayout.ExpandWidth(true), GUILayout.MinHeight(SkinItemThumbSize)))
+                {
+                    GUILayout.Label($"{index + 1}. {title}", UI.SetLabelStyle_JuZhong(), GUILayout.ExpandWidth(true));
+                    GUILayout.Space(4);
+
+                    using (UI.Horizontal())
+                    {
+                        if (canAddClone)
+                        {
+                            UI.CreatAnNiu("换肤", false, () => ChangeSkinByClone(preset), "通过分身换肤，并只保留当前这一套皮肤");
+                        }
+                        else
+                        {
+                            GUI.enabled = false;
+                            UI.CreatAnNiu("换肤", false, null, "该皮肤没有可用路径，不能换肤");
+                            GUI.enabled = true;
+                        }
+                    }
+
+                    if (!string.IsNullOrEmpty(preset.folder))
+                    {
+                        GUILayout.Label($"路径: {preset.folder}", UI.SetLabelStyle_JuZhong(), GUILayout.ExpandWidth(true));
+                    }
                 }
             }
 
-            GUI.EndScrollView();
-
-            // 关闭按钮
-            if (GUI.Button(new Rect(panelWidth - 100f, panelHeight + 15f, 90f, 30f), "关闭"))
-            {
-                _showSkinSelector = false;
-            }
-
-            // 单人模式重置皮肤路径
-            if (!NetGame.isClient && !NetGame.isServer)
-            {
-                PresetRepository.skinPaths[0] = "pr:MainCharacter";
-                PresetRepository.skinPaths[1] = "pr:CoopCharacter";
-            }
-
-            GUI.EndGroup();
+            GUILayout.Space(4);
+            UI.CreatFenGeXian();
+            GUILayout.Space(4);
         }
 
         /// <summary>
-        /// 添加皮肤唯一分身 - 清除所有玩家后只保留一个指定皮肤的玩家
+        /// 通过“唯一分身”流程换肤：清除当前本地玩家后，只保留一个指定皮肤的新本地玩家。
         /// </summary>
-        public void AddSkinOnlyClone(RagdollPresetMetadata preset)
+        public void ChangeSkinByClone(RagdollPresetMetadata preset)
         {
             if (preset == null)
             {
-                Chat.TiShi("皮肤数据无效");
+                LocalTip("皮肤数据无效");
+                return;
+            }
+
+            if (string.IsNullOrEmpty(preset.folder))
+            {
+                LocalTip("该皮肤没有可用路径，不能换肤");
                 return;
             }
 
             if (NetGame.instance == null || NetGame.instance.local == null)
             {
-                Chat.TiShi("游戏未正确初始化");
+                LocalTip("游戏未正确初始化");
                 return;
             }
 
             try
             {
-                // 设置皮肤路径
                 PresetRepository.skinPaths[0] = preset.folder;
                 PresetRepository.skinPaths[1] = preset.folder;
 
-                // 清除所有现有玩家（包括本体）
                 int currentCount = NetGame.instance.local.players.Count;
                 while (currentCount > 0)
                 {
-                    NetGame.instance.RemoveLocalPlayer(
-                        NetGame.instance.local.players[currentCount - 1]);
+                    NetGame.instance.RemoveLocalPlayer(NetGame.instance.local.players[currentCount - 1]);
                     currentCount--;
                 }
 
-                // 添加一个新的玩家（使用指定皮肤）
                 NetGame.instance.AddLocalPlayer();
-
-                Chat.TiShi($"已添加皮肤唯一分身: {preset.title}");
-                _showSkinSelector = false;
+                LocalTip($"已换肤: {(string.IsNullOrEmpty(preset.title) ? preset.folder : preset.title)}");
             }
             catch (Exception ex)
             {
-                Chat.TiShi("添加分身失败: " + ex.Message);
+                LocalTip("换肤失败: " + ex.Message);
             }
         }
     }

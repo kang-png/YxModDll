@@ -161,7 +161,8 @@ namespace YxModDll.Mod
                 }
 
                 uint coopIndex = player.localCoopIndex;
-                string suffix = coopIndex == 0 ? "" : $"分身{coopIndex}";
+                bool hasMultiplePlayers = host.players.Count > 1;
+                string suffix = (!hasMultiplePlayers || coopIndex == 0) ? "" : $"分身{coopIndex}";
                 string name = $"{displayNo}.{host.name}{suffix}";
                 tempNames.Add(ColorfulSpeek.colorshows(name));
                 displayNo++;
