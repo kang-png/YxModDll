@@ -669,21 +669,12 @@ namespace YxModDll.Mod
         }
         public static int GetClientHumanID()
         {
-            int id = 0;
-            if (NetGame.isClient)
+            if (!NetGame.isClient)
             {
-                List<NetHost> players = NetGame.instance.readyclients;//客户机名
-
-                for (int j = 0; j < players.Count; j++)
-                {
-                    if (players[j].hostId == NetGame.instance.local.hostId)
-                    {
-                        id = j + 1 + 1;
-                        break;
-                    }
-                }
+                return 0;
             }
-            return id;
+
+            return UI.GetLocalHumanListIndex(true);
         }
         private static void ChuanSongZhi()
         {

@@ -269,14 +269,7 @@ namespace YxModDll.Mod
                     if (ShowChuanSongUI)
                     {
                         ShowXuanFuUI = ShowQianShouUI = ShowBeiUI = false;
-                        if (NetGame.isServer)
-                        {
-                            UI_ChuanSong.yuan_humanID = 1;
-                        }
-                        else if (NetGame.isClient)
-                        {
-                            UI_ChuanSong.yuan_humanID = UI_WanJia.GetClientHumanID();
-                        }
+                        UI_ChuanSong.yuan_humanID = UI.GetLocalHumanListIndex(true);
                     }
                     if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowHuanTuUI)
                     {
@@ -289,14 +282,7 @@ namespace YxModDll.Mod
                     if (ShowXuanFuUI)
                     {
                         ShowChuanSongUI = ShowQianShouUI = false;
-                        if (NetGame.isServer)
-                        {
-                            UI_XuanFu.yuan_humanID = 1;
-                        }
-                        else if (NetGame.isClient)
-                        {
-                            UI_XuanFu.yuan_humanID = UI_WanJia.GetClientHumanID();
-                        }
+                        UI_XuanFu.yuan_humanID = UI.GetLocalHumanListIndex(true);
                     }
                     if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowHuanTuUI)
                     {
@@ -309,14 +295,7 @@ namespace YxModDll.Mod
                     if (ShowQianShouUI)
                     {
                         ShowChuanSongUI = ShowXuanFuUI = false;
-                        if (NetGame.isServer)
-                        {
-                            UI_QianShou.yuan_humanID = 1;
-                        }
-                        else if (NetGame.isClient)
-                        {
-                            UI_QianShou.yuan_humanID = UI_WanJia.GetClientHumanID();
-                        }
+                        UI_QianShou.yuan_humanID = UI.GetLocalHumanListIndex(true);
                     }
                     if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowHuanTuUI)
                     {

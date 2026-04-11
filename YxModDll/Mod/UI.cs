@@ -197,6 +197,51 @@ namespace YxModDll.Mod
             return false;
         }
 
+        private static IEnumerable<Human> EnumerateHumansInListOrder()
+        {
+            if (NetGame.instance == null)
+            {
+                yield break;
+            }
+
+            NetHost server = NetGame.instance.server;
+            if (server != null && server.players != null)
+            {
+                for (int i = 0; i < server.players.Count; i++)
+                {
+                    NetPlayer player = server.players[i];
+                    if (player != null && player.human != null)
+                    {
+                        yield return player.human;
+                    }
+                }
+            }
+
+            List<NetHost> hosts = NetGame.instance.readyclients;
+            if (hosts == null)
+            {
+                yield break;
+            }
+
+            for (int i = 0; i < hosts.Count; i++)
+            {
+                NetHost host = hosts[i];
+                if (host == null || host.players == null)
+                {
+                    continue;
+                }
+
+                for (int j = 0; j < host.players.Count; j++)
+                {
+                    NetPlayer player = host.players[j];
+                    if (player != null && player.human != null)
+                    {
+                        yield return player.human;
+                    }
+                }
+            }
+        }
+
         public static Human GetHumanByListIndex(int index, bool quanyuankongzhi = true)
         {
             if (index < 0)
@@ -210,23 +255,59 @@ namespace YxModDll.Mod
             }
 
             int currentIndex = quanyuankongzhi ? 1 : 0;
-            Human resolvedHuman;
-
-            if (TryResolveHumanFromHost(NetGame.instance.server, index, ref currentIndex, out resolvedHuman))
+            foreach (Human currentHuman in EnumerateHumansInListOrder())
             {
-                return resolvedHuman;
-            }
-
-            List<NetHost> hosts = NetGame.instance.readyclients;
-            for (int i = 0; i < hosts.Count; i++)
-            {
-                if (TryResolveHumanFromHost(hosts[i], index, ref currentIndex, out resolvedHuman))
+                if (currentIndex == index)
                 {
-                    return resolvedHuman;
+                    return currentHuman;
                 }
+
+                currentIndex++;
             }
 
             return null;
+        }
+
+        public static int GetHumanListIndex(Human targetHuman, bool quanyuankongzhi = true)
+        {
+            if (targetHuman == null)
+            {
+                return -1;
+            }
+
+            int currentIndex = quanyuankongzhi ? 1 : 0;
+            foreach (Human currentHuman in EnumerateHumansInListOrder())
+            {
+                if (currentHuman == targetHuman)
+                {
+                    return currentIndex;
+                }
+
+                currentIndex++;
+            }
+
+            return -1;
+        }
+
+        public static int GetLocalHumanListIndex(bool quanyuankongzhi = true)
+        {
+            Human localHuman = Human.Localplayer;
+            if (localHuman == null && NetGame.instance != null && NetGame.instance.local != null && NetGame.instance.local.players != null && NetGame.instance.local.players.Count > 0)
+            {
+                NetPlayer localPlayer = NetGame.instance.local.players[0];
+                if (localPlayer != null)
+                {
+                    localHuman = localPlayer.human;
+                }
+            }
+
+            int resolvedIndex = GetHumanListIndex(localHuman, quanyuankongzhi);
+            if (resolvedIndex >= 0)
+            {
+                return resolvedIndex;
+            }
+
+            return quanyuankongzhi ? 1 : 0;
         }
 
         public static int CreatHumanList(int index, bool quanyuankongzhi = true)
