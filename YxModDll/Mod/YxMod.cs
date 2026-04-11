@@ -5,6 +5,7 @@ using Steamworks;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Security.Cryptography;
 using UnityEngine;
@@ -66,6 +67,8 @@ namespace YxModDll.Mod
         private static readonly Dictionary<string, bool> heatVisionServerVisualStates = new Dictionary<string, bool>();
         private static readonly Dictionary<string, bool> heatVisionObservedVisualStates = new Dictionary<string, bool>();
         private static readonly Dictionary<string, float> heatVisionObservedVisualSince = new Dictionary<string, float>();
+        private static readonly Dictionary<string, Vector3> websLeftVisualAnchors = new Dictionary<string, Vector3>();
+        private static readonly Dictionary<string, Vector3> websRightVisualAnchors = new Dictionary<string, Vector3>();
         private const float HeatVisionVisualOffDebounceSeconds = 0.08f;
 
 
@@ -411,6 +414,7 @@ namespace YxModDll.Mod
                 if (!lastWasHostOrLocal)
                 {
                     ClearHeatVisionVisualCache();
+                    ClearWebsVisualCache();
                 }
             }
             lastWasHostOrLocal = hostOrLocal;
@@ -2878,6 +2882,109 @@ namespace YxModDll.Mod
             return headTransform.Find("LeftEye") != null || headTransform.Find("RightEye") != null;
         }
 
+        private static string GetWebsVisualHandToken(bool leftHand)
+        {
+            return leftHand ? "L" : "R";
+        }
+
+        private static bool TryParseWebsVisualHandToken(string handToken, out bool leftHand)
+        {
+            leftHand = true;
+            handToken = (handToken ?? string.Empty).Trim();
+            if (string.Equals(handToken, "L", StringComparison.OrdinalIgnoreCase))
+            {
+                leftHand = true;
+                return true;
+            }
+
+            if (string.Equals(handToken, "R", StringComparison.OrdinalIgnoreCase))
+            {
+                leftHand = false;
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool TryGetWebsVisualAnchor(string token, bool leftHand, out Vector3 anchor)
+        {
+            Dictionary<string, Vector3> states = leftHand ? websLeftVisualAnchors : websRightVisualAnchors;
+            return states.TryGetValue(token, out anchor);
+        }
+
+        private static void SetWebsVisualAnchor(string token, bool leftHand, Vector3 anchor)
+        {
+            if (leftHand)
+            {
+                websLeftVisualAnchors[token] = anchor;
+            }
+            else
+            {
+                websRightVisualAnchors[token] = anchor;
+            }
+        }
+
+        private static void ClearWebsVisualAnchor(string token, bool leftHand)
+        {
+            if (leftHand)
+            {
+                websLeftVisualAnchors.Remove(token);
+            }
+            else
+            {
+                websRightVisualAnchors.Remove(token);
+            }
+        }
+
+        private static void DestroyWebsVisualLine(ref LineRenderer lineRenderer)
+        {
+            if (lineRenderer != null)
+            {
+                UnityEngine.Object.Destroy(lineRenderer.gameObject);
+                lineRenderer = null;
+            }
+        }
+
+        private static void StopWebsVisual(Human human, bool leftHand)
+        {
+            if (human == null)
+            {
+                return;
+            }
+
+            var ext = human.GetExt();
+            if (leftHand)
+            {
+                DestroyWebsVisualLine(ref ext.websVisualLeft);
+            }
+            else
+            {
+                DestroyWebsVisualLine(ref ext.websVisualRight);
+            }
+        }
+
+        public static void ClearWebsVisualCache()
+        {
+            websLeftVisualAnchors.Clear();
+            websRightVisualAnchors.Clear();
+
+            if (Human.all == null)
+            {
+                return;
+            }
+
+            foreach (Human human in Human.all)
+            {
+                if (human == null)
+                {
+                    continue;
+                }
+
+                StopWebsVisual(human, true);
+                StopWebsVisual(human, false);
+            }
+        }
+
         public static void ClearHeatVisionVisualCache()
         {
             heatVisionActiveVisualTokens.Clear();
@@ -3065,6 +3172,355 @@ namespace YxModDll.Mod
             else if (HasHeatVisionLines(human))
             {
                 StopHeatVision(human);
+            }
+        }
+
+        public static void ApplyWebsVisualStatePayload(string payload)
+        {
+            string[] split = (payload ?? string.Empty).Split(';');
+            if (split.Length < 3)
+            {
+                return;
+            }
+
+            string token = (split[0] ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(token) || token == Chat.AllTargetsToken)
+            {
+                return;
+            }
+
+            bool leftHand;
+            if (!TryParseWebsVisualHandToken(split[1], out leftHand))
+            {
+                return;
+            }
+
+            int activeInt;
+            if (!int.TryParse(split[2], out activeInt))
+            {
+                return;
+            }
+
+            bool active = activeInt == 1;
+            if (!active)
+            {
+                ClearWebsVisualAnchor(token, leftHand);
+                Human target = Chat.ResolveRepresentativeHumanByTargetToken(token);
+                if (target != null)
+                {
+                    StopWebsVisual(target, leftHand);
+                }
+                return;
+            }
+
+            if (split.Length < 6)
+            {
+                return;
+            }
+
+            float x;
+            float y;
+            float z;
+            if (!float.TryParse(split[3], NumberStyles.Float, CultureInfo.InvariantCulture, out x)
+                || !float.TryParse(split[4], NumberStyles.Float, CultureInfo.InvariantCulture, out y)
+                || !float.TryParse(split[5], NumberStyles.Float, CultureInfo.InvariantCulture, out z))
+            {
+                return;
+            }
+
+            SetWebsVisualAnchor(token, leftHand, new Vector3(x, y, z));
+        }
+
+        private static bool HasWebsVisualReceivers()
+        {
+            if (!NetGame.isServer || NetGame.instance == null)
+            {
+                return false;
+            }
+
+            foreach (NetHost host in NetGame.instance.readyclients)
+            {
+                if (host == null || host.players == null || host.players.Count == 0)
+                {
+                    continue;
+                }
+
+                Human remoteHuman = host.players[0].human;
+                if (remoteHuman != null && remoteHuman.GetExt().isClient)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static string BuildWebsVisualPayload(string token, bool leftHand, bool active, Vector3 anchor)
+        {
+            string hand = GetWebsVisualHandToken(leftHand);
+            if (!active)
+            {
+                return $"{token};{hand};0";
+            }
+
+            return string.Format(
+                CultureInfo.InvariantCulture,
+                "{0};{1};1;{2};{3};{4}",
+                token,
+                hand,
+                anchor.x,
+                anchor.y,
+                anchor.z);
+        }
+
+        private static void BroadcastWebsVisualState(string token, bool leftHand, bool active, Vector3 anchor)
+        {
+            if (!NetGame.isServer || string.IsNullOrEmpty(token) || NetGame.instance == null)
+            {
+                return;
+            }
+
+            string payload = BuildWebsVisualPayload(token, leftHand, active, anchor);
+            foreach (NetHost host in NetGame.instance.readyclients)
+            {
+                if (host == null || host.players == null || host.players.Count == 0)
+                {
+                    continue;
+                }
+
+                Human remoteHuman = host.players[0].human;
+                if (remoteHuman == null || !remoteHuman.GetExt().isClient)
+                {
+                    continue;
+                }
+
+                Chat.SendYxModMsgServer(host, Chat.YxModMsgStr("websVisual"), payload);
+            }
+        }
+
+        private static void SyncWebsVisualState(Human human, bool leftHand, bool active, Vector3 anchor)
+        {
+            if (!NetGame.isServer || human == null)
+            {
+                return;
+            }
+
+            string token = Chat.GetHumanTargetToken(human);
+            if (string.IsNullOrEmpty(token))
+            {
+                return;
+            }
+
+            if (active)
+            {
+                SetWebsVisualAnchor(token, leftHand, anchor);
+            }
+            else
+            {
+                ClearWebsVisualAnchor(token, leftHand);
+            }
+
+            if (!HasWebsVisualReceivers())
+            {
+                return;
+            }
+
+            BroadcastWebsVisualState(token, leftHand, active, anchor);
+        }
+
+        private static bool TryGetSpringJointWorldAnchor(SpringJoint springJoint, out Vector3 anchor)
+        {
+            anchor = Vector3.zero;
+            if (springJoint == null)
+            {
+                return false;
+            }
+
+            if (springJoint.connectedBody != null)
+            {
+                anchor = springJoint.connectedBody.transform.TransformPoint(springJoint.connectedAnchor);
+            }
+            else
+            {
+                anchor = springJoint.connectedAnchor;
+            }
+
+            return true;
+        }
+
+        private static bool TryGetActiveWebAnchor(Human human, bool leftHand, out Vector3 anchor)
+        {
+            anchor = Vector3.zero;
+            if (human == null || human.ragdoll == null)
+            {
+                return false;
+            }
+
+            HumanSegment hand = leftHand ? human.ragdoll.partLeftHand : human.ragdoll.partRightHand;
+            if (hand == null || hand.rigidbody == null)
+            {
+                return false;
+            }
+
+            foreach (LineRenderer lineRenderer in hand.rigidbody.gameObject.GetComponentsInChildren<LineRenderer>())
+            {
+                if (lineRenderer == null)
+                {
+                    continue;
+                }
+
+                SpringJoint springJoint;
+                if (!human.GetExt().Webs.TryGetValue(lineRenderer, out springJoint) || springJoint == null)
+                {
+                    continue;
+                }
+
+                return TryGetSpringJointWorldAnchor(springJoint, out anchor);
+            }
+
+            return false;
+        }
+
+        public static void SyncCurrentWebsVisualStatesToClient(NetHost client)
+        {
+            if (!NetGame.isServer || client == null || Human.all == null)
+            {
+                return;
+            }
+
+            foreach (Human onlineHuman in Human.all)
+            {
+                if (onlineHuman == null || onlineHuman.player == null)
+                {
+                    continue;
+                }
+
+                string token = Chat.GetHumanTargetToken(onlineHuman);
+                if (string.IsNullOrEmpty(token))
+                {
+                    continue;
+                }
+
+                Vector3 leftAnchor = Vector3.zero;
+                bool leftActive = UI_GongNeng.yulexitong_KaiGuan && onlineHuman.GetExt().webs && TryGetActiveWebAnchor(onlineHuman, true, out leftAnchor);
+                Chat.SendYxModMsgServer(client, Chat.YxModMsgStr("websVisual"), BuildWebsVisualPayload(token, true, leftActive, leftAnchor));
+                if (leftActive)
+                {
+                    SetWebsVisualAnchor(token, true, leftAnchor);
+                }
+                else
+                {
+                    ClearWebsVisualAnchor(token, true);
+                }
+
+                Vector3 rightAnchor = Vector3.zero;
+                bool rightActive = UI_GongNeng.yulexitong_KaiGuan && onlineHuman.GetExt().webs && TryGetActiveWebAnchor(onlineHuman, false, out rightAnchor);
+                Chat.SendYxModMsgServer(client, Chat.YxModMsgStr("websVisual"), BuildWebsVisualPayload(token, false, rightActive, rightAnchor));
+                if (rightActive)
+                {
+                    SetWebsVisualAnchor(token, false, rightAnchor);
+                }
+                else
+                {
+                    ClearWebsVisualAnchor(token, false);
+                }
+            }
+        }
+
+        private static LineRenderer EnsureWebsVisualLine(Human human, bool leftHand)
+        {
+            if (human == null || human.ragdoll == null)
+            {
+                return null;
+            }
+
+            var ext = human.GetExt();
+            LineRenderer current = leftHand ? ext.websVisualLeft : ext.websVisualRight;
+            if (current != null)
+            {
+                return current;
+            }
+
+            HumanSegment hand = leftHand ? human.ragdoll.partLeftHand : human.ragdoll.partRightHand;
+            if (hand == null || hand.rigidbody == null)
+            {
+                return null;
+            }
+
+            GameObject visualObject = new GameObject(leftHand ? "YxWebVisualLeft" : "YxWebVisualRight");
+            visualObject.transform.SetParent(hand.rigidbody.gameObject.transform, false);
+            LineRenderer lineRenderer = visualObject.AddComponent<LineRenderer>();
+            lineRenderer.startColor = Color.white;
+            lineRenderer.endColor = Color.white;
+            lineRenderer.startWidth = 0.05f;
+            lineRenderer.endWidth = 0.05f;
+            lineRenderer.material = new Material(Shader.Find("Sprites/Default"));
+            lineRenderer.receiveShadows = true;
+            lineRenderer.shadowCastingMode = ShadowCastingMode.On;
+            lineRenderer.positionCount = 2;
+
+            if (leftHand)
+            {
+                ext.websVisualLeft = lineRenderer;
+            }
+            else
+            {
+                ext.websVisualRight = lineRenderer;
+            }
+
+            return lineRenderer;
+        }
+
+        public static void WebsClientVisualFun(Human human)
+        {
+            if (human == null || human.ragdoll == null || human.player == null)
+            {
+                return;
+            }
+
+            if (!YxModServer || !UI_GongNeng.yulexitong_KaiGuan)
+            {
+                StopWebsVisual(human, true);
+                StopWebsVisual(human, false);
+                return;
+            }
+
+            string token = Chat.GetHumanTargetToken(human);
+            if (string.IsNullOrEmpty(token))
+            {
+                StopWebsVisual(human, true);
+                StopWebsVisual(human, false);
+                return;
+            }
+
+            Vector3 leftAnchor;
+            if (TryGetWebsVisualAnchor(token, true, out leftAnchor))
+            {
+                LineRenderer leftLine = EnsureWebsVisualLine(human, true);
+                if (leftLine != null && human.ragdoll.partLeftHand != null)
+                {
+                    leftLine.SetPosition(0, human.ragdoll.partLeftHand.transform.position);
+                    leftLine.SetPosition(1, leftAnchor);
+                }
+            }
+            else
+            {
+                StopWebsVisual(human, true);
+            }
+
+            Vector3 rightAnchor;
+            if (TryGetWebsVisualAnchor(token, false, out rightAnchor))
+            {
+                LineRenderer rightLine = EnsureWebsVisualLine(human, false);
+                if (rightLine != null && human.ragdoll.partRightHand != null)
+                {
+                    rightLine.SetPosition(0, human.ragdoll.partRightHand.transform.position);
+                    rightLine.SetPosition(1, rightAnchor);
+                }
+            }
+            else
+            {
+                StopWebsVisual(human, false);
             }
         }
 
@@ -3281,65 +3737,82 @@ namespace YxModDll.Mod
 
         public static void WebsFun(Human human)
         {
-            if (human.GetExt().webs)
+            if (human == null || human.ragdoll == null)
             {
-                if (human.controls.shootingFirework && !human.GetExt().eChanged)
+                return;
+            }
+
+            bool featureEnabled = UI_GongNeng.yulexitong_KaiGuan && human.GetExt().webs;
+            if (!featureEnabled)
+            {
+                bool hadWebs = human.ragdoll.GetComponentInChildren<SpringJoint>() != null;
+                if (hadWebs)
                 {
-                    human.GetExt().eChanged = true;
-                    human.GetExt().ePressed = true;
-                }
-                if (human.GetExt().ePressed)
-                {
-                    if (human.GetExt().websManual && human.controls.shootingFirework)
-                    {
-                        // 待开发TODO
-                    }
-                    else if (!human.GetExt().websManual && human.controls.shootingFirework)
-                    {
-                        CreateSimpleWeb(human);
-                    }
-                    human.GetExt().ePressed = false;
+                    ReleaseLeftWebs(human);
+                    ReleaseRightWebs(human);
                 }
 
-                if (!human.controls.shootingFirework && human.GetExt().eChanged)
-                {
-                    human.GetExt().eChanged = false;
-                }
+                human.GetExt().eChanged = false;
+                human.GetExt().ePressed = false;
+                return;
+            }
 
-                if (human.GetExt().websManual)
+            if (human.controls.shootingFirework && !human.GetExt().eChanged)
+            {
+                human.GetExt().eChanged = true;
+                human.GetExt().ePressed = true;
+            }
+            if (human.GetExt().ePressed)
+            {
+                if (human.GetExt().websManual && human.controls.shootingFirework)
                 {
                     // 待开发TODO
                 }
-                else
+                else if (!human.GetExt().websManual && human.controls.shootingFirework)
                 {
-                    if (human.controls.jump)
-                    {
-                        SpringJoint[] componentsInChildren2 = human.ragdoll.GetComponentsInChildren<SpringJoint>();
-                        for (int i = 0; i < componentsInChildren2.Length; i++)
-                        {
-                            componentsInChildren2[i].maxDistance -= 0.1f;
-                        }
-                    }
-                    if (!human.controls.shootingFirework && human.ragdoll.GetComponentInChildren<SpringJoint>() != null)
-                    {
-                        ReleaseLeftWebs(human);
-                        ReleaseRightWebs(human);
-                    }
+                    CreateSimpleWeb(human);
+                }
+                human.GetExt().ePressed = false;
+            }
 
-                    if (human.ragdoll.GetComponentInChildren<SpringJoint>() != null)
+            if (!human.controls.shootingFirework && human.GetExt().eChanged)
+            {
+                human.GetExt().eChanged = false;
+            }
+
+            if (human.GetExt().websManual)
+            {
+                // 待开发TODO
+            }
+            else
+            {
+                if (human.controls.jump)
+                {
+                    SpringJoint[] componentsInChildren2 = human.ragdoll.GetComponentsInChildren<SpringJoint>();
+                    for (int i = 0; i < componentsInChildren2.Length; i++)
                     {
-                        if (human.controls.unsmoothedWalkSpeed < 0.5f)
-                        {
-                            human.state = HumanState.Idle;
-                        }
-                        else
-                        {
-                            human.state = HumanState.Walk;
-                        }
+                        componentsInChildren2[i].maxDistance -= 0.1f;
                     }
                 }
-                UpdateWebs(human);
+                if (!human.controls.shootingFirework && human.ragdoll.GetComponentInChildren<SpringJoint>() != null)
+                {
+                    ReleaseLeftWebs(human);
+                    ReleaseRightWebs(human);
+                }
+
+                if (human.ragdoll.GetComponentInChildren<SpringJoint>() != null)
+                {
+                    if (human.controls.unsmoothedWalkSpeed < 0.5f)
+                    {
+                        human.state = HumanState.Idle;
+                    }
+                    else
+                    {
+                        human.state = HumanState.Walk;
+                    }
+                }
             }
+            UpdateWebs(human);
         }
 
         public static void CreateSimpleWeb(Human human)
@@ -3392,10 +3865,22 @@ namespace YxModDll.Mod
             springJoint.damper = 100f;
             springJoint.breakForce = human.GetExt().webStrength;
             human.GetExt().Webs.Add(lineRenderer, springJoint);
+
+            Vector3 anchor;
+            if (TryGetSpringJointWorldAnchor(springJoint, out anchor))
+            {
+                bool leftHand = humanSegment == human.ragdoll.partLeftHand;
+                SyncWebsVisualState(human, leftHand, true, anchor);
+            }
         }
 
         public static void ReleaseLeftWebs(Human human)
         {
+            if (human == null || human.ragdoll == null || human.ragdoll.partLeftHand == null || human.ragdoll.partLeftHand.rigidbody == null)
+            {
+                return;
+            }
+
             foreach (LineRenderer lineRenderer in human.ragdoll.partLeftHand.rigidbody.gameObject.GetComponentsInChildren<LineRenderer>())
             {
                 SpringJoint obj;
@@ -3406,10 +3891,17 @@ namespace YxModDll.Mod
                 }
                 UnityEngine.Object.Destroy(lineRenderer.gameObject);
             }
+
+            SyncWebsVisualState(human, true, false, Vector3.zero);
         }
 
         public static void ReleaseRightWebs(Human human)
         {
+            if (human == null || human.ragdoll == null || human.ragdoll.partRightHand == null || human.ragdoll.partRightHand.rigidbody == null)
+            {
+                return;
+            }
+
             foreach (LineRenderer lineRenderer in human.ragdoll.partRightHand.rigidbody.gameObject.GetComponentsInChildren<LineRenderer>())
             {
                 SpringJoint obj;
@@ -3420,6 +3912,8 @@ namespace YxModDll.Mod
                 }
                 UnityEngine.Object.Destroy(lineRenderer.gameObject);
             }
+
+            SyncWebsVisualState(human, false, false, Vector3.zero);
         }
 
         public static void UpdateWebs(Human human)

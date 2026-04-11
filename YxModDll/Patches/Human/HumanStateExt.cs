@@ -189,6 +189,8 @@ namespace YxModDll.Patches
         public bool webs;
         public bool websManual; //是否多个蛛丝
         public Dictionary<LineRenderer, SpringJoint> Webs = new Dictionary<LineRenderer, SpringJoint>();
+        public LineRenderer websVisualLeft;
+        public LineRenderer websVisualRight;
         public float webStrength = 30000f;
         public bool eChanged;
         public bool ePressed;

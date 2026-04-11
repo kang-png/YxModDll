@@ -3,6 +3,7 @@ using Multiplayer;
 using Steamworks;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -147,6 +148,7 @@ namespace YxModDll.Mod
             {
                 YxMod.YxModServer = true;
                 YxMod.ClearHeatVisionVisualCache();
+                YxMod.ClearWebsVisualCache();
                 YxModHelloClient();//say holle
                 return;
             }
@@ -171,6 +173,11 @@ namespace YxModDll.Mod
                         YxMod.SetHeatVisionVisualStateByToken(split[0], activeInt == 1);
                     }
                 }
+                return;
+            }
+            if (nick == YxModMsgStr("websVisual") && msg.Length != 0)
+            {
+                YxMod.ApplyWebsVisualStatePayload(msg);
                 return;
             }
             if (nick == YxModMsgStr("scale") && msg.Length != 0)
@@ -566,6 +573,7 @@ namespace YxModDll.Mod
                 string value = (isDev || human.GetExt().kejiquanxian) ? "1" : "0";
                 SendYxModMsgServer(client, YxModMsgStr("kejiquanxian"), value);
                 YxMod.SyncCurrentHeatVisionVisualStatesToClient(client);
+                YxMod.SyncCurrentWebsVisualStatesToClient(client);
                 return;
             }
             else if (nick == YxModMsgStr("huantu") && msg.Length != 0)
