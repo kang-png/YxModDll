@@ -1136,6 +1136,32 @@ namespace YxModDll.Mod
                 Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")}了 {GetTargetDisplayName(targets)} 电眼逼人");
                 return;
             }
+            else if (nick == YxModMsgStr("webs") && msg.Length != 0)
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"你没有客机权限");
+                    return;
+                }
+                if (!isDev && !UI_GongNeng.yulexitong_KaiGuan)
+                {
+                    TiShi(netHost, $"娱乐系统已关闭");
+                    return;
+                }
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
+                {
+                    return;
+                }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().webs);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().webs = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} 将 {GetTargetDisplayName(targets)} {(enabled ? "变成蜘蛛侠" : "恢复常人")}");
+                return;
+            }
             else if (nick == YxModMsgStr("wupengzhuang") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)

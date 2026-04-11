@@ -1,11 +1,12 @@
 ﻿using HumanAPI;
 using Multiplayer;
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 using YxModDll.Mod;
-using YxModDll.Mod.HumanAnimator;
 using YxModDll.Mod.Features;
+using YxModDll.Mod.HumanAnimator;
 
 namespace YxModDll.Patches
 {
@@ -185,6 +186,12 @@ namespace YxModDll.Patches
         public float bufasudu = 1.5f;
         public bool wallrun; //轻功
         public bool heatVision; //电眼逼人
+        public bool webs;
+        public bool websManual; //是否多个蛛丝
+        public Dictionary<LineRenderer, SpringJoint> Webs = new Dictionary<LineRenderer, SpringJoint>();
+        public float webStrength = 30000f;
+        public bool eChanged;
+        public bool ePressed;
 
         public bool autoHandEnabled;
         public bool autoHandUp;

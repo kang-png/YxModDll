@@ -65,6 +65,7 @@ namespace YxModDll.Mod
         public static bool allwallrun;
         public static bool allHeatVision;
         public static bool allzidongshenshou;
+        public static bool allWebs;
 
         public static Human human;
         private static bool allshouhua;
@@ -184,6 +185,7 @@ namespace YxModDll.Mod
 
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu_AnXia("电眼逼人", ref allHeatVision, false, HeatVision);
+                    UI.CreatAnNiu_AnXia("蜘蛛侠", ref allWebs, false, Webs);
                     GUILayout.EndHorizontal();
 
                     GUILayout.Space(5);
@@ -449,6 +451,7 @@ namespace YxModDll.Mod
 
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu_AnXia("电眼逼人", ref human.GetExt().heatVision, false, HeatVision);
+                    UI.CreatAnNiu_AnXia("蜘蛛侠", ref human.GetExt().webs, false, Webs);
                     GUILayout.EndHorizontal();
                 }
 
@@ -1445,6 +1448,35 @@ namespace YxModDll.Mod
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("heatVision"), GetSelectedTargetToken());
             }
         }
+
+        private static void Webs()
+        {
+            if (NetGame.isServer || NetGame.isLocal)
+            {
+                if (!UI_GongNeng.yulexitong_KaiGuan)
+                {
+                    UI_GongNeng.yulexitong_KaiGuan = true;
+                    UI_GongNeng.YuLeXiTong();
+                }
+                if (humanID == 0)
+                {
+                    for (int i = 0; i < Human.all.Count; i++)
+                    {
+                        Human.all[i].GetExt().webs = allWebs;
+                    }
+                    Chat.TiShi($"所有玩家 都 {(allWebs ? "变成蜘蛛侠" : "恢复常人")}");
+                }
+                else
+                {
+                    Chat.TiShi($"玩家 {NetGame.instance.local.name} 将 {human.player.host.name} {(human.GetExt().webs ? "变成蜘蛛侠" : "恢复常人")}");
+                }
+            }
+            else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
+            {
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("webs"), GetSelectedTargetToken());
+            }
+        }
+
         private static void DianTun()//电臀
         {
             if (NetGame.isServer || NetGame.isLocal)

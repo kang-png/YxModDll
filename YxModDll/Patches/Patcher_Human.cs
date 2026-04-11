@@ -166,6 +166,7 @@ namespace YxModDll.Patches
             if (NetGame.isClient)
             {
                 YxMod.HeatVisionClientVisualFun(instance);
+                YxMod.WebsFun(instance);
             }
             if (NetGame.isClient || ReplayRecorder.isPlaying)
             {
@@ -361,6 +362,7 @@ namespace YxModDll.Patches
             YxMod.ChaoRen_Fun(instance);
             YxMod.WallRun(instance);
             YxMod.HeatVisionFun(instance);
+            YxMod.WebsFun(instance);
             YxMod.HideAndSeekFun(instance);
             YxMod.ShiTing_Fun(instance);
 

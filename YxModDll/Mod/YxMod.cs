@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using UnityEngine;
+using UnityEngine.Rendering;
 using YxModDll.Mod.Features;
 using YxModDll.Mod.HumanAnimator;
 using YxModDll.Patches;
@@ -3131,6 +3132,202 @@ namespace YxModDll.Mod
             }
         }
 
+        public static void WebsFun(Human human)
+        {
+            if (human.GetExt().webs)
+            {
+                if (human.controls.shootingFirework && !human.GetExt().eChanged)
+                {
+                    human.GetExt().eChanged = true;
+                    human.GetExt().ePressed = true;
+                }
+                if (human.GetExt().ePressed)
+                {
+                    if (human.GetExt().websManual && human.controls.shootingFirework)
+                    {
+                        // 待开发TODO
+                    }
+                    else if (!human.GetExt().websManual && human.controls.shootingFirework)
+                    {
+                        CreateSimpleWeb(human);
+                    }
+                    human.GetExt().ePressed = false;
+                }
+
+                if (!human.controls.shootingFirework && human.GetExt().eChanged)
+                {
+                    human.GetExt().eChanged = false;
+                }
+
+                if (human.GetExt().websManual)
+                {
+                    // 待开发TODO
+                }
+                else
+                {
+                    if (human.controls.jump)
+                    {
+                        SpringJoint[] componentsInChildren2 = human.ragdoll.GetComponentsInChildren<SpringJoint>();
+                        for (int i = 0; i < componentsInChildren2.Length; i++)
+                        {
+                            componentsInChildren2[i].maxDistance -= 0.1f;
+                        }
+                    }
+                    if (!human.controls.shootingFirework && human.ragdoll.GetComponentInChildren<SpringJoint>() != null)
+                    {
+                        ReleaseLeftWebs(human);
+                        ReleaseRightWebs(human);
+                    }
+
+                    if (human.ragdoll.GetComponentInChildren<SpringJoint>() != null)
+                    {
+                        if (human.controls.unsmoothedWalkSpeed < 0.5f)
+                        {
+                            human.state = HumanState.Idle;
+                        }
+                        else
+                        {
+                            human.state = HumanState.Walk;
+                        }
+                    }
+                }
+                UpdateWebs(human);
+            }
+        }
+
+        public static void CreateSimpleWeb(Human human)
+        {
+            Vector3 a = Vector3.Cross(Vector3.Cross(human.targetDirection, Vector3.up), human.targetDirection);
+            Vector3 vector = human.transform.position + human.targetDirection * 15f + a * 15f;
+            HumanSegment humanSegment = human.ragdoll.partLeftHand;
+            if (human.ragdoll.partLeftHand.sensor.grabObject == null && human.ragdoll.partRightHand.sensor.grabObject == null)
+            {
+                if (human.controls.leftGrab)
+                {
+                    humanSegment = human.ragdoll.partLeftHand;
+                }
+                else if (human.controls.rightGrab)
+                {
+                    humanSegment = human.ragdoll.partRightHand;
+                }
+            }
+            else if (human.ragdoll.partLeftHand.sensor.grabObject == null && human.ragdoll.partRightHand.sensor.grabObject != null)
+            {
+                humanSegment = human.ragdoll.partLeftHand;
+            }
+            else if (human.ragdoll.partRightHand.sensor.grabObject == null && human.ragdoll.partLeftHand.sensor.grabObject != null)
+            {
+                humanSegment = human.ragdoll.partRightHand;
+            }
+            LineRenderer lineRenderer = new GameObject
+            {
+                transform =
+            {
+                parent = humanSegment.rigidbody.gameObject.transform
+            },
+                name = "Web"
+            }.AddComponent<LineRenderer>();
+            lineRenderer.startColor = Color.white;
+            lineRenderer.endColor = Color.white;
+            lineRenderer.startWidth = 0.05f;
+            lineRenderer.endWidth = 0.05f;
+            lineRenderer.material = new Material(Shader.Find("Sprites/Default"));
+            lineRenderer.receiveShadows = true;
+            lineRenderer.shadowCastingMode = ShadowCastingMode.On;
+            lineRenderer.SetPosition(0, humanSegment.transform.position);
+            lineRenderer.SetPosition(1, vector);
+            SpringJoint springJoint = humanSegment.rigidbody.gameObject.AddComponent<SpringJoint>();
+            springJoint.maxDistance = Vector3.Distance(humanSegment.transform.position, vector);
+            springJoint.minDistance = 0.5f;
+            springJoint.autoConfigureConnectedAnchor = false;
+            springJoint.connectedAnchor = vector;
+            springJoint.spring = 1000f;
+            springJoint.damper = 100f;
+            springJoint.breakForce = human.GetExt().webStrength;
+            human.GetExt().Webs.Add(lineRenderer, springJoint);
+        }
+
+        public static void ReleaseLeftWebs(Human human)
+        {
+            foreach (LineRenderer lineRenderer in human.ragdoll.partLeftHand.rigidbody.gameObject.GetComponentsInChildren<LineRenderer>())
+            {
+                SpringJoint obj;
+                if (human.GetExt().Webs.TryGetValue(lineRenderer, out obj))
+                {
+                    human.GetExt().Webs.Remove(lineRenderer);
+                    UnityEngine.Object.Destroy(obj);
+                }
+                UnityEngine.Object.Destroy(lineRenderer.gameObject);
+            }
+        }
+
+        public static void ReleaseRightWebs(Human human)
+        {
+            foreach (LineRenderer lineRenderer in human.ragdoll.partRightHand.rigidbody.gameObject.GetComponentsInChildren<LineRenderer>())
+            {
+                SpringJoint obj;
+                if (human.GetExt().Webs.TryGetValue(lineRenderer, out obj))
+                {
+                    human.GetExt().Webs.Remove(lineRenderer);
+                    UnityEngine.Object.Destroy(obj);
+                }
+                UnityEngine.Object.Destroy(lineRenderer.gameObject);
+            }
+        }
+
+        public static void UpdateWebs(Human human)
+        {
+            LineRenderer[] componentsInChildren = human.ragdoll.partLeftHand.rigidbody.gameObject.GetComponentsInChildren<LineRenderer>();
+            LineRenderer[] componentsInChildren2 = human.ragdoll.partRightHand.rigidbody.gameObject.GetComponentsInChildren<LineRenderer>();
+            foreach (LineRenderer lineRenderer in componentsInChildren)
+            {
+                SpringJoint springJoint;
+                if (human.GetExt().Webs.TryGetValue(lineRenderer, out springJoint))
+                {
+                    if (springJoint != null)
+                    {
+                        lineRenderer.SetPosition(0, human.ragdoll.partLeftHand.transform.position);
+                        if (springJoint.connectedBody != null)
+                        {
+                            lineRenderer.SetPosition(1, springJoint.connectedBody.transform.TransformPoint(springJoint.connectedAnchor));
+                        }
+                        else
+                        {
+                            lineRenderer.SetPosition(1, springJoint.connectedAnchor);
+                        }
+                    }
+                    else
+                    {
+                        human.GetExt().Webs.Remove(lineRenderer);
+                        UnityEngine.Object.Destroy(lineRenderer.gameObject);
+                    }
+                }
+            }
+            foreach (LineRenderer lineRenderer2 in componentsInChildren2)
+            {
+                SpringJoint springJoint2;
+                if (human.GetExt().Webs.TryGetValue(lineRenderer2, out springJoint2))
+                {
+                    if (springJoint2 != null)
+                    {
+                        lineRenderer2.SetPosition(0, human.ragdoll.partRightHand.transform.position);
+                        if (springJoint2.connectedBody != null)
+                        {
+                            lineRenderer2.SetPosition(1, springJoint2.connectedBody.transform.TransformPoint(springJoint2.connectedAnchor));
+                        }
+                        else
+                        {
+                            lineRenderer2.SetPosition(1, springJoint2.connectedAnchor);
+                        }
+                    }
+                    else
+                    {
+                        human.GetExt().Webs.Remove(lineRenderer2);
+                        UnityEngine.Object.Destroy(lineRenderer2.gameObject);
+                    }
+                }
+            }
+        }
 
         public static void HideAndSeekFun(Human human)
         {
