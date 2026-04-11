@@ -1,4 +1,4 @@
-using HarmonyLib;
+﻿using HarmonyLib;
 using HarmonyLib.Tools;
 using HumanAPI;
 using Microsoft.Win32;
@@ -376,6 +376,8 @@ namespace YxModDll.Mod.Features
         private const float HumanCleanupInterval = 10f;
         private static float lastHumanCleanupTime;
         private static readonly List<Human> staleHumans = new List<Human>();
+        private static readonly HashSet<Human> activeHumans = new HashSet<Human>();
+        private static GUIStyle cachedXrayLabelStyle;
         public static Harmony harmony;
 
         public static int receiveCount;
@@ -450,11 +452,24 @@ namespace YxModDll.Mod.Features
             }
 
             lastHumanCleanupTime = Time.unscaledTime;
+            activeHumans.Clear();
+            if (Human.all != null)
+            {
+                for (int i = 0; i < Human.all.Count; i++)
+                {
+                    Human human = Human.all[i];
+                    if (human != null)
+                    {
+                        activeHumans.Add(human);
+                    }
+                }
+            }
+
             staleHumans.Clear();
 
             foreach (KeyValuePair<Human, HumanAttribute> pair in humans)
             {
-                if (pair.Key == null || !Human.all.Contains(pair.Key))
+                if (pair.Key == null || !activeHumans.Contains(pair.Key))
                 {
                     staleHumans.Add(pair.Key);
                 }
@@ -466,6 +481,34 @@ namespace YxModDll.Mod.Features
             }
 
             staleHumans.Clear();
+            activeHumans.Clear();
+        }
+
+        private static GUIStyle GetXrayLabelStyle()
+        {
+            if (cachedXrayLabelStyle == null)
+            {
+                cachedXrayLabelStyle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.UpperLeft,
+                    richText = true
+                };
+            }
+
+            return cachedXrayLabelStyle;
+        }
+
+        private static bool IsTheFieldOfView(Camera camera, Transform cameraTransform, Vector3 pos, out Vector3 screenPos)
+        {
+            screenPos = camera.WorldToScreenPoint(pos);
+            if (screenPos.z <= 0f)
+            {
+                return false;
+            }
+
+            Vector3 normalized = (pos - cameraTransform.position).normalized;
+            Vector3 viewport = camera.WorldToViewportPoint(pos);
+            return Vector3.Dot(cameraTransform.forward, normalized) > 0f && viewport.x > 0f && viewport.x < 1f && viewport.y > 0f && viewport.y < 1f;
         }
 
         private static void EnsureVisualResources()
@@ -679,24 +722,38 @@ namespace YxModDll.Mod.Features
 
         public void XrayPlayers()
         {
-            if (Human.Localplayer == null)
+            Human localHuman = Human.Localplayer;
+            if (localHuman == null)
             {
                 return;
             }
-            GUIStyle style = new GUIStyle
+
+            Camera camera = MainCamera;
+            if (camera == null)
             {
-                alignment = TextAnchor.UpperLeft
-            };
-            foreach (Human item7 in Human.all)
+                return;
+            }
+
+            Transform cameraTransform = camera.transform;
+            Transform localTransform = localHuman.transform;
+            float screenHeight = Screen.height;
+            GUIStyle style = GetXrayLabelStyle();
+
+            for (int i = 0; i < Human.all.Count; i++)
             {
-                if (!item7.IsLocalPlayer || FreeRoamCam.allowFreeRoam)
+                Human targetHuman = Human.all[i];
+                if (targetHuman == null || targetHuman.player == null)
                 {
-                    float num = Vector3.Distance(Human.Localplayer.transform.position, item7.transform.position);
-                    if (IsTheFieldOfView(item7.transform.position))
+                    continue;
+                }
+
+                if (!targetHuman.IsLocalPlayer || FreeRoamCam.allowFreeRoam)
+                {
+                    Vector3 targetPosition = targetHuman.transform.position;
+                    if (IsTheFieldOfView(camera, cameraTransform, targetPosition, out Vector3 screenPos))
                     {
-                        Vector3 vector = MainCamera.WorldToScreenPoint(item7.transform.position);
-                        int num2 = CalcSize(num);
-                        GUI.Label(new Rect(vector.x - 50f, (float)Screen.height - vector.y, 200f, 35f), string.Format("<color=#{0}>{1} {2:0.0}m</color>", item7.IsLocalPlayer ? "00FF00" : "FF0000", item7.player.host.name, num), style);
+                        float distance = Vector3.Distance(localTransform.position, targetPosition);
+                        GUI.Label(new Rect(screenPos.x - 50f, screenHeight - screenPos.y, 200f, 35f), $"<color=#{(targetHuman.IsLocalPlayer ? "00FF00" : "FF0000")}>{targetHuman.player.host.name} {distance:0.0}m</color>", style);
                     }
                 }
             }
@@ -704,15 +761,16 @@ namespace YxModDll.Mod.Features
             {
                 foreach (GameObject loadingZoneVisual in loadingZoneVisuals)
                 {
-                    if (!(loadingZoneVisual == null))
+                    if (loadingZoneVisual == null)
                     {
-                        Vector3 position = loadingZoneVisual.transform.position;
-                        if (IsTheFieldOfView(position))
-                        {
-                            float num3 = Vector3.Distance(Human.Localplayer.transform.position, position);
-                            Vector3 vector2 = MainCamera.WorldToScreenPoint(position);
-                            GUI.Label(new Rect(vector2.x - 50f, (float)Screen.height - vector2.y, 200f, 35f), $"<color=#00FF00>Pass {num3:0.0}m</color>", style);
-                        }
+                        continue;
+                    }
+
+                    Vector3 position = loadingZoneVisual.transform.position;
+                    if (IsTheFieldOfView(camera, cameraTransform, position, out Vector3 screenPos))
+                    {
+                        float distance = Vector3.Distance(localTransform.position, position);
+                        GUI.Label(new Rect(screenPos.x - 50f, screenHeight - screenPos.y, 200f, 35f), $"<color=#00FF00>Pass {distance:0.0}m</color>", style);
                     }
                 }
             }
@@ -720,29 +778,35 @@ namespace YxModDll.Mod.Features
             {
                 foreach (GameObject checkpointVisual in checkpointVisuals)
                 {
-                    if (!(checkpointVisual == null))
+                    if (checkpointVisual == null)
                     {
-                        Vector3 position2 = checkpointVisual.transform.position;
-                        Checkpoint component = checkpointVisual.transform.parent.GetComponent<Checkpoint>();
-                        int num4 = component?.number ?? checkpointVisual.transform.parent.GetComponent<SignalTriggerCheckpoint>().checkpointNum;
-                        int num5 = component?.subObjective ?? 0;
-                        if (IsTheFieldOfView(position2))
-                        {
-                            float num6 = Vector3.Distance(Human.Localplayer.transform.position, position2);
-                            Vector3 vector3 = MainCamera.WorldToScreenPoint(position2);
-                            GUI.Label(new Rect(vector3.x - 50f, (float)Screen.height - vector3.y, 200f, 35f), string.Format("<color=#FF8000>CP{0}{1} {2:0.0}m</color>", num4, (num5 > 0) ? ((object)num5) : "", num6), style);
-                        }
+                        continue;
+                    }
+
+                    Vector3 position = checkpointVisual.transform.position;
+                    Checkpoint component = checkpointVisual.transform.parent.GetComponent<Checkpoint>();
+                    int checkpointNumber = component?.number ?? checkpointVisual.transform.parent.GetComponent<SignalTriggerCheckpoint>().checkpointNum;
+                    int subObjective = component?.subObjective ?? 0;
+                    if (IsTheFieldOfView(camera, cameraTransform, position, out Vector3 screenPos))
+                    {
+                        float distance = Vector3.Distance(localTransform.position, position);
+                        GUI.Label(new Rect(screenPos.x - 50f, screenHeight - screenPos.y, 200f, 35f), $"<color=#FF8000>CP{checkpointNumber}{(subObjective > 0 ? subObjective.ToString() : string.Empty)} {distance:0.0}m</color>", style);
                     }
                 }
             }
-            Vector3 a = (FreeRoamCam.allowFreeRoam ? freeRoamCam.transform.position : Human.Localplayer.transform.position);
-            for (int num11 = 0; num11 < marks.Count; num11++)
+            for (int i = 0; i < marks.Count; i++)
             {
-                if (IsTheFieldOfView(marks[num11].transform.position))
+                GameObject mark = marks[i];
+                if (mark == null)
                 {
-                    float num12 = Vector3.Distance(Human.Localplayer.transform.position, marks[num11].transform.position);
-                    Vector3 vector6 = MainCamera.WorldToScreenPoint(marks[num11].transform.position);
-                    GUI.Label(new Rect(vector6.x - 50f, (float)Screen.height - vector6.y, 200f, 35f), $"<color=#FF00FF>#{num11 + 1} {num12:0.0}m</color>", style);
+                    continue;
+                }
+
+                Vector3 position = mark.transform.position;
+                if (IsTheFieldOfView(camera, cameraTransform, position, out Vector3 screenPos))
+                {
+                    float distance = Vector3.Distance(localTransform.position, position);
+                    GUI.Label(new Rect(screenPos.x - 50f, screenHeight - screenPos.y, 200f, 35f), $"<color=#FF00FF>#{i + 1} {distance:0.0}m</color>", style);
                 }
             }
         }

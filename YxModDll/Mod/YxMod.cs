@@ -44,8 +44,16 @@ namespace YxModDll.Mod
         public static AiBot aiBot;
         public static HideAndSeek hideAndSeek;
         private const float HumanCleanupInterval = 10f;
+        private const float HumanSyncInterval = 0.5f;
+        private const float BlacklistCheckInterval = 1f;
         private static float lastHumanCleanupTime;
+        private static float lastHumanSyncTime;
+        private static float lastBlacklistCheckTime;
+        private static int lastSyncedHumanCount = -1;
+        private static bool lastWasHostOrLocal;
+        private static Human lastClientFlaggedHuman;
         private static readonly List<Human> staleHumans = new List<Human>();
+        private static readonly HashSet<Human> activeHumans = new HashSet<Human>();
 
         public static bool IsHideAndSeek = false;
 
@@ -331,11 +339,24 @@ namespace YxModDll.Mod
             }
 
             lastHumanCleanupTime = Time.unscaledTime;
+            activeHumans.Clear();
+            if (Human.all != null)
+            {
+                for (int i = 0; i < Human.all.Count; i++)
+                {
+                    Human human = Human.all[i];
+                    if (human != null)
+                    {
+                        activeHumans.Add(human);
+                    }
+                }
+            }
+
             staleHumans.Clear();
 
             foreach (KeyValuePair<Human, HumanAttribute> pair in humans)
             {
-                if (pair.Key == null || !Human.all.Contains(pair.Key))
+                if (pair.Key == null || !activeHumans.Contains(pair.Key))
                 {
                     staleHumans.Add(pair.Key);
                 }
@@ -347,6 +368,117 @@ namespace YxModDll.Mod
             }
 
             staleHumans.Clear();
+            activeHumans.Clear();
+        }
+
+        private static void SyncHumanAttributesIfNeeded()
+        {
+            if (Game.instance == null || Human.all == null)
+            {
+                return;
+            }
+
+            int humanCount = Human.all.Count;
+            float now = Time.unscaledTime;
+            if (humanCount == lastSyncedHumanCount && now - lastHumanSyncTime < HumanSyncInterval)
+            {
+                return;
+            }
+
+            lastSyncedHumanCount = humanCount;
+            lastHumanSyncTime = now;
+
+            for (int i = 0; i < humanCount; i++)
+            {
+                Human human = Human.all[i];
+                if (human != null && !humans.ContainsKey(human))
+                {
+                    humans[human] = new HumanAttribute();
+                }
+            }
+        }
+
+        private static void UpdateNetworkModeFlags()
+        {
+            bool hostOrLocal = NetGame.isLocal || NetGame.isServer;
+            if (hostOrLocal)
+            {
+                YxModServer = false;
+                KeJiQuanXian = false;
+                if (!lastWasHostOrLocal)
+                {
+                    ClearHeatVisionVisualCache();
+                }
+            }
+            lastWasHostOrLocal = hostOrLocal;
+
+            if (!NetGame.isClient)
+            {
+                lastClientFlaggedHuman = null;
+                return;
+            }
+
+            try
+            {
+                if (NetGame.instance == null || NetGame.instance.local == null || NetGame.instance.local.players == null || NetGame.instance.local.players.Count == 0)
+                {
+                    return;
+                }
+
+                Human localHuman = NetGame.instance.local.players[0]?.human;
+                if (localHuman == null)
+                {
+                    return;
+                }
+
+                if (!ReferenceEquals(localHuman, lastClientFlaggedHuman) || !localHuman.GetExt().isClient)
+                {
+                    localHuman.GetExt().isClient = true;
+                    lastClientFlaggedHuman = localHuman;
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private static void CheckBlacklistPlayersIfNeeded()
+        {
+            if (NetGame.instance == null || NetGame.instance.readyclients == null)
+            {
+                return;
+            }
+
+            float now = Time.unscaledTime;
+            if (now - lastBlacklistCheckTime < BlacklistCheckInterval)
+            {
+                return;
+            }
+
+            lastBlacklistCheckTime = now;
+            List<NetHost> hosts = NetGame.instance.readyclients;
+            for (int i = 0; i < hosts.Count; i++)
+            {
+                NetHost host = hosts[i];
+                if (host == null || host.players == null)
+                {
+                    continue;
+                }
+
+                for (int j = 0; j < host.players.Count; j++)
+                {
+                    NetPlayer player = host.players[j];
+                    if (player == null || player.human == null)
+                    {
+                        continue;
+                    }
+
+                    if (Chat.Isblacklist(player.skinUserId))
+                    {
+                        UI_WanJia.TiChuFangJian(player.human, false);
+                    }
+                }
+            }
         }
         public void Update()
         {
@@ -410,19 +542,7 @@ namespace YxModDll.Mod
             //    //NetGame.instance.gameObject.AddComponent<DingDian>();//FPS
             //}
 
-            bool flag = Game.instance == null;
-            if (!flag)
-            {
-                foreach (Human key in Human.all)
-                {
-                    HumanAttribute humanAttribute;
-                    bool flag23 = !humans.TryGetValue(key, out humanAttribute);
-                    if (flag23)
-                    {
-                        humans[key] = new HumanAttribute();
-                    }
-                }
-            }
+            SyncHumanAttributesIfNeeded();
 
             if (UI_SheZhi.quchuqidonghuamian)
             {
@@ -435,35 +555,8 @@ namespace YxModDll.Mod
             {
                 UI_CaiDan.ZhenJiaTiChu = false;
             }
-            if (NetGame.isLocal || NetGame.isServer)  //初始化客机权限
-            {
-                YxModServer = false;
-                KeJiQuanXian = false;
-                ClearHeatVisionVisualCache();
-
-
-            }
-            if (NetGame.isClient)
-            {
-                try
-                {
-                    NetGame.instance.local.players[0].human.GetExt().isClient = true;
-                }
-                catch { }
-            }
-
-            List<NetHost> hosts = NetGame.instance.readyclients;
-            for (int j = 0; j < hosts.Count; j++)
-            {
-                //踢黑名单
-                foreach (NetPlayer player in hosts[j].players)
-                {
-                    if (Chat.Isblacklist(player.skinUserId))
-                    {
-                        UI_WanJia.TiChuFangJian(player.human, false);
-                    }
-                }
-            }
+            UpdateNetworkModeFlags();
+            CheckBlacklistPlayersIfNeeded();
         }
         private void KuaiJieJian_Update()
         {
