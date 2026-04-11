@@ -56,6 +56,36 @@ namespace YxModDll.Mod
             //Debug.Log("DuQuSheZhi");
         }
 
+
+        private static Human GetCurrentLocalHuman()
+        {
+            if (NetGame.instance != null && NetGame.instance.local != null && NetGame.instance.local.players != null)
+            {
+                for (int i = 0; i < NetGame.instance.local.players.Count; i++)
+                {
+                    NetPlayer player = NetGame.instance.local.players[i];
+                    if (player != null && player.human != null)
+                    {
+                        return player.human;
+                    }
+                }
+            }
+
+            if (Human.all != null)
+            {
+                for (int i = 0; i < Human.all.Count; i++)
+                {
+                    Human human = Human.all[i];
+                    if (human != null && human.player != null && human.player.isLocalPlayer)
+                    {
+                        return human;
+                    }
+                }
+            }
+
+            return null;
+        }
+
         public void ChuShiHuaUpdata()
         {
             if (m_geshu == geshu)
@@ -94,20 +124,33 @@ namespace YxModDll.Mod
             {
                 if (NetGame.isServer || NetGame.isLocal)
                 {
+                    Human localHuman = GetCurrentLocalHuman();
+                    if (localHuman == null)
+                    {
+                        return;
+                    }
+
                     if (!UI_GongNeng.dingdian_KaiGuan)
                     {
-                        //Chat.TiShi(Human.all[0].player.host, $"定点系统已关闭");
+                        //Chat.TiShi(localHuman.player.host, $"定点系统已关闭");
                         return;
                     }
-                    if (!Human.all[0].GetExt().dingdian.kaiguan)//Human.all[0].GetExt().dingdian.
+
+                    var ext = localHuman.GetExt();
+                    if (ext == null || ext.dingdian == null)
                     {
-                        //Chat.TiShi(Human.all[0].player.host, $"你的个人定点已关闭");
                         return;
                     }
-                    //if (human.all[0].dingdian.GetExt().DingDianFangShi == 0 || human.all[0].dingdian.GetExt().DingDianFangShi == 2)
-                    if (Human.all[0].GetExt().dingdian.q)
+
+                    if (!ext.dingdian.kaiguan)
                     {
-                        Human.all[0].GetExt().dingdian.CunDian(Human.all[0], true);//human.all[0].GetExt().dingdian.
+                        //Chat.TiShi(localHuman.player.host, $"你的个人定点已关闭");
+                        return;
+                    }
+
+                    if (ext.dingdian.q)
+                    {
+                        ext.dingdian.CunDian(localHuman, true);
                     }
                 }
                 else if (NetGame.isClient)
