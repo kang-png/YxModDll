@@ -4,6 +4,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -26,11 +27,19 @@ namespace YxModDll.Mod.Features
         private const string FolderName = "YxMod录制";
         private const string RemoteFolderName = "YxMod录制";
         private static readonly KeyCode ReplayModifierKey = KeyCode.U;
+        private static readonly KeyCode RecordModifierKey = KeyCode.J;  // 录制修饰键
 
         private static readonly char[] SplitChars = new char[] { ' ', '	', ',' };
         private static readonly List<ReplayFrame> currentFrames = new List<ReplayFrame>();
         private static readonly HashSet<int> downloadingSlots = new HashSet<int>();
         private static readonly Dictionary<int, string[]> fileDownloadUrls = BuildDownloadUrls();
+
+        // 录制相关字段
+        private static bool isRecording = false;
+        private static int recordingSlot = -1;
+        private static List<ReplayFrame> recordingFrames = new List<ReplayFrame>();
+        private static float lastRecordTime = 0f;
+        private static float recordInterval = 0.008333f; // 约120帧/秒的录制间隔
 
         private static int currentSlot = -1;
         private static int currentFrameIndex = 0;
@@ -41,9 +50,32 @@ namespace YxModDll.Mod.Features
             get { return currentSlot > 0 && currentFrames.Count > 0; }
         }
 
+        public static bool IsRecording
+        {
+            get { return isRecording; }
+        }
+
         public static bool IsReplayComboHeld()
         {
             if (!Input.GetKey(ReplayModifierKey))
+            {
+                return false;
+            }
+
+            for (int i = 1; i <= MaxSlot; i++)
+            {
+                if (Input.GetKey(GetAlphaKey(i)) || Input.GetKey(GetKeypadKey(i)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public static bool IsRecordComboHeld()
+        {
+            if (!Input.GetKey(RecordModifierKey))
             {
                 return false;
             }
@@ -66,25 +98,205 @@ namespace YxModDll.Mod.Features
                 return;
             }
 
-            if (!Input.GetKey(ReplayModifierKey))
+            if (Input.GetKey(RecordModifierKey))
+            {
+                for (int i = 1; i <= MaxSlot; i++)
+                {
+                    if (Input.GetKeyDown(GetAlphaKey(i)) || Input.GetKeyDown(GetKeypadKey(i)))
+                    {
+                        ToggleRecordSlot(i);
+                        break;
+                    }
+                }
+                return;
+            }
+
+            // 处理回放快捷键 (U + 数字)
+            if (Input.GetKey(ReplayModifierKey))
+            {
+                for (int i = 1; i <= MaxSlot; i++)
+                {
+                    if (Input.GetKeyDown(GetAlphaKey(i)) || Input.GetKeyDown(GetKeypadKey(i)))
+                    {
+                        ToggleSlot(i);
+                        break;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// 切换录制槽位
+        /// </summary>
+        public static void ToggleRecordSlot(int slot)
+        {
+            if (slot < 1 || slot > MaxSlot)
             {
                 return;
             }
 
-            for (int i = 1; i <= MaxSlot; i++)
+            if (IsPlaying)
             {
-                if (Input.GetKeyDown(GetAlphaKey(i)) || Input.GetKeyDown(GetKeypadKey(i)))
+                Tip("请先停止回放再开始录制");
+                return;
+            }
+
+            if (isRecording)
+            {
+                if (recordingSlot == slot)
                 {
-                    ToggleSlot(i);
-                    break;
+                    // 停止录制并保存
+                    StopRecordingAndSave();
+                }
+                else
+                {
+                    Tip($"正在录制动作 {recordingSlot}，请先停止当前录制");
                 }
             }
+            else
+            {
+                // 开始录制前检查文件是否存在，提示用户
+                string folderPath = GetFolderPath();
+                string filePath = Path.Combine(folderPath, slot.ToString() + ".txt");
+                if (File.Exists(filePath))
+                {
+                    Tip($"动作 {slot} 已有录制文件，将覆盖保存");
+                }
+                StartRecording(slot);
+            }
+        }
+
+        /// <summary>
+        /// 开始录制
+        /// </summary>
+        private static void StartRecording(int slot)
+        {
+            recordingFrames.Clear();
+            recordingSlot = slot;
+            isRecording = true;
+            lastRecordTime = Time.time;
+            Tip($"开始录制动作 {slot}，按 J+{slot} 停止录制");
+        }
+
+        /// <summary>
+        /// 停止录制并保存到文件
+        /// </summary>
+        private static void StopRecordingAndSave()
+        {
+            if (!isRecording)
+            {
+                return;
+            }
+
+            isRecording = false;
+
+            if (recordingFrames.Count == 0)
+            {
+                Tip($"动作 {recordingSlot} 录制失败：未录制到任何帧");
+                recordingSlot = -1;
+                return;
+            }
+
+            // 保存到文件
+            string saveError;
+            if (SaveRecordingToFile(recordingSlot, recordingFrames, out saveError))
+            {
+                Tip($"动作 {recordingSlot} 录制完成并保存，共 {recordingFrames.Count} 帧");
+            }
+            else
+            {
+                Tip($"动作 {recordingSlot} 保存失败：{saveError}");
+            }
+
+            recordingSlot = -1;
+            recordingFrames.Clear();
+        }
+
+        /// <summary>
+        /// 保存录制数据到文件
+        /// </summary>
+        private static bool SaveRecordingToFile(int slot, List<ReplayFrame> frames, out string error)
+        {
+            error = null;
+            string folderPath = GetFolderPath();
+            string filePath = Path.Combine(folderPath, slot.ToString() + ".txt");
+
+            try
+            {
+                if (!Directory.Exists(folderPath))
+                {
+                    Directory.CreateDirectory(folderPath);
+                }
+
+                using (StreamWriter writer = new StreamWriter(filePath, false, Encoding.UTF8))
+                {
+                    foreach (ReplayFrame frame in frames)
+                    {
+                        // 格式: walkForward walkRight jump leftExtend rightExtend cameraPitch cameraYaw
+                        writer.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                            "{0} {1} {2} {3} {4} {5} {6}",
+                            frame.walkForward,
+                            frame.walkRight,
+                            frame.jump ? "True" : "False",
+                            frame.leftExtend,
+                            frame.rightExtend,
+                            frame.cameraPitch,
+                            frame.cameraYaw));
+                    }
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 录制当前帧（需要在Update中每帧调用）
+        /// </summary>
+        public static void RecordFrame(float walkForward, float walkRight, bool jump,
+                                       float leftExtend, float rightExtend,
+                                       float cameraPitch, float cameraYaw)
+        {
+            if (!isRecording)
+            {
+                return;
+            }
+
+            // 控制录制频率，避免录制过多帧导致文件过大
+            float currentTime = Time.time;
+            if (currentTime - lastRecordTime < recordInterval)
+            {
+                return;
+            }
+            lastRecordTime = currentTime;
+
+            ReplayFrame frame = new ReplayFrame
+            {
+                walkForward = walkForward,
+                walkRight = walkRight,
+                jump = jump,
+                leftExtend = leftExtend,
+                rightExtend = rightExtend,
+                cameraPitch = cameraPitch,
+                cameraYaw = cameraYaw
+            };
+
+            recordingFrames.Add(frame);
         }
 
         public static void ToggleSlot(int slot)
         {
             if (slot < 1 || slot > MaxSlot)
             {
+                return;
+            }
+
+            if (isRecording)
+            {
+                Tip($"正在录制动作 {recordingSlot}，请先停止录制");
                 return;
             }
 
@@ -128,6 +340,20 @@ namespace YxModDll.Mod.Features
             if (!string.IsNullOrEmpty(message))
             {
                 Tip(message);
+            }
+        }
+
+        /// <summary>
+        /// 停止录制（不保存）
+        /// </summary>
+        public static void StopRecording()
+        {
+            if (isRecording)
+            {
+                isRecording = false;
+                recordingFrames.Clear();
+                Tip($"动作 {recordingSlot} 录制已取消");
+                recordingSlot = -1;
             }
         }
 
