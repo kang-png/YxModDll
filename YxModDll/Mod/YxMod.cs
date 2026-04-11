@@ -69,6 +69,8 @@ namespace YxModDll.Mod
         private static readonly Dictionary<string, float> heatVisionObservedVisualSince = new Dictionary<string, float>();
         private static readonly Dictionary<string, Vector3> websLeftVisualAnchors = new Dictionary<string, Vector3>();
         private static readonly Dictionary<string, Vector3> websRightVisualAnchors = new Dictionary<string, Vector3>();
+        private static readonly Dictionary<Human, LineRenderer> websVisualLeftLines = new Dictionary<Human, LineRenderer>();
+        private static readonly Dictionary<Human, LineRenderer> websVisualRightLines = new Dictionary<Human, LineRenderer>();
         private const float HeatVisionVisualOffDebounceSeconds = 0.08f;
 
 
@@ -2945,6 +2947,11 @@ namespace YxModDll.Mod
             }
         }
 
+        private static Dictionary<Human, LineRenderer> GetWebsVisualLineCache(bool leftHand)
+        {
+            return leftHand ? websVisualLeftLines : websVisualRightLines;
+        }
+
         private static void StopWebsVisual(Human human, bool leftHand)
         {
             if (human == null)
@@ -2952,15 +2959,15 @@ namespace YxModDll.Mod
                 return;
             }
 
-            var ext = human.GetExt();
-            if (leftHand)
+            Dictionary<Human, LineRenderer> cache = GetWebsVisualLineCache(leftHand);
+            LineRenderer current;
+            if (!cache.TryGetValue(human, out current))
             {
-                DestroyWebsVisualLine(ref ext.websVisualLeft);
+                return;
             }
-            else
-            {
-                DestroyWebsVisualLine(ref ext.websVisualRight);
-            }
+
+            DestroyWebsVisualLine(ref current);
+            cache.Remove(human);
         }
 
         public static void ClearWebsVisualCache()
@@ -2968,21 +2975,19 @@ namespace YxModDll.Mod
             websLeftVisualAnchors.Clear();
             websRightVisualAnchors.Clear();
 
-            if (Human.all == null)
+            foreach (var pair in websVisualLeftLines.ToArray())
             {
-                return;
+                LineRenderer line = pair.Value;
+                DestroyWebsVisualLine(ref line);
             }
+            websVisualLeftLines.Clear();
 
-            foreach (Human human in Human.all)
+            foreach (var pair in websVisualRightLines.ToArray())
             {
-                if (human == null)
-                {
-                    continue;
-                }
-
-                StopWebsVisual(human, true);
-                StopWebsVisual(human, false);
+                LineRenderer line = pair.Value;
+                DestroyWebsVisualLine(ref line);
             }
+            websVisualRightLines.Clear();
         }
 
         public static void ClearHeatVisionVisualCache()
@@ -3434,9 +3439,9 @@ namespace YxModDll.Mod
                 return null;
             }
 
-            var ext = human.GetExt();
-            LineRenderer current = leftHand ? ext.websVisualLeft : ext.websVisualRight;
-            if (current != null)
+            Dictionary<Human, LineRenderer> cache = GetWebsVisualLineCache(leftHand);
+            LineRenderer current;
+            if (cache.TryGetValue(human, out current) && current != null)
             {
                 return current;
             }
@@ -3459,15 +3464,7 @@ namespace YxModDll.Mod
             lineRenderer.shadowCastingMode = ShadowCastingMode.On;
             lineRenderer.positionCount = 2;
 
-            if (leftHand)
-            {
-                ext.websVisualLeft = lineRenderer;
-            }
-            else
-            {
-                ext.websVisualRight = lineRenderer;
-            }
-
+            cache[human] = lineRenderer;
             return lineRenderer;
         }
 
