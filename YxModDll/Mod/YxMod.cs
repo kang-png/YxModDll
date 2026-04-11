@@ -53,6 +53,9 @@ namespace YxModDll.Mod
         public static int fenshen_cam;//分身相机
         public static bool SuperJumpEnabled = false; // 超级跳是否启用
 
+        private static readonly HashSet<string> heatVisionActiveVisualTokens = new HashSet<string>();
+        private static readonly Dictionary<string, bool> heatVisionServerVisualStates = new Dictionary<string, bool>();
+
 
         //public static bool YanZheng_OK;
         //public static string YanZheng_Str = "";
@@ -435,6 +438,7 @@ namespace YxModDll.Mod
             {
                 YxModServer = false;
                 KeJiQuanXian = false;
+                ClearHeatVisionVisualCache();
 
 
             }
@@ -463,7 +467,7 @@ namespace YxModDll.Mod
         private void KuaiJieJian_Update()
         {
             //if (Game.GetKeyDown(KeyCode.F7))///软趴趴 创建房间
-            if(HotKey.Is(HotKey.ChuangJianFangJian))
+            if (HotKey.Is(HotKey.ChuangJianFangJian))
             {
                 ChuangJianFangJian();
             }
@@ -645,7 +649,7 @@ namespace YxModDll.Mod
                         UI_GongNeng.feitianxitong_KaiGuan = true;
                         UI_GongNeng.FeiTianXiTong();
                     }
-                    human.GetExt().feitian= !human.GetExt().feitian;
+                    human.GetExt().feitian = !human.GetExt().feitian;
                     SetFeiTian(human);
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().feitian ? "赋予" : "取消了")} {human.player.host.name} 飞天能力");
                     if (human.GetExt().feitian)
@@ -654,7 +658,7 @@ namespace YxModDll.Mod
                     }
 
                 }
-                else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian ))
+                else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian))
                 {
                     Chat.SendYxModMsgClient(Chat.YxModMsgStr("feitian"), $"{num1}");
                 }
@@ -672,11 +676,11 @@ namespace YxModDll.Mod
                         UI_GongNeng.FeiTianXiTong();
                     }
 
-                    human.GetExt().chaoren= !human.GetExt().chaoren;
+                    human.GetExt().chaoren = !human.GetExt().chaoren;
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().chaoren ? "赋予" : "取消了")} {human.player.host.name} 超人能力");
-                    
+
                 }
-                else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian ))
+                else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian))
                 {
                     Chat.SendYxModMsgClient(Chat.YxModMsgStr("chaoren"), $"{num1}");
                 }
@@ -694,7 +698,7 @@ namespace YxModDll.Mod
                     }
                     human.GetExt().shanxian = !human.GetExt().shanxian;
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().shanxian ? "赋予" : "取消了")} {human.player.host.name} 闪现能力");
-                    
+
                 }
                 else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian))
                 {
@@ -722,7 +726,7 @@ namespace YxModDll.Mod
                 UI_QianShou.QianShou(num1 + 1, num2);
             }
         }
-       
+
         public static void ChuangJianFangJian()//快速创建房间
         {
             try
@@ -1119,7 +1123,7 @@ namespace YxModDll.Mod
         //}
         public static void DiShu(Human human)
         {
-            if (human.GetExt(). dishu)
+            if (human.GetExt().dishu)
             {
                 for (int i = 0; i < human.rigidbodies.Length; i++)
                 {
@@ -1135,10 +1139,10 @@ namespace YxModDll.Mod
             {
                 human.rigidbodies[i].detectCollisions = true;
             }
-            
+
         }
 
-        public static void DiShu(Human human,bool KaiGuan)
+        public static void DiShu(Human human, bool KaiGuan)
         {
             human.GetExt().dishu = KaiGuan;
             if (KaiGuan)
@@ -1149,7 +1153,7 @@ namespace YxModDll.Mod
                     human.rigidbodies[i].detectCollisions = false;
                 }
                 human.ragdoll.partHead.rigidbody.detectCollisions = true;
-                
+
             }
             else
             {
@@ -1158,7 +1162,7 @@ namespace YxModDll.Mod
                 {
                     human.rigidbodies[i].detectCollisions = true;
                 }
-                
+
             }
         }
 
@@ -1185,7 +1189,7 @@ namespace YxModDll.Mod
 
                     // 设置新位置
                     //currentHuman.SetPosition(newPosition);
-                    currentHuman.StartCoroutine(SmoothMove(currentHuman, newPosition , 0.3f));
+                    currentHuman.StartCoroutine(SmoothMove(currentHuman, newPosition, 0.3f));
                 }
             }
         }
@@ -1546,7 +1550,7 @@ namespace YxModDll.Mod
         }
         public static void EndNaoSiNi(Human human)
         {
-            human.GetExt().naosini=false;
+            human.GetExt().naosini = false;
             // 重置状态（恢复重力）
             human.GetExt().naosini_zhuanquanTime = 0f;
             // 右臂
@@ -1812,9 +1816,9 @@ namespace YxModDll.Mod
             ntphuman.GetExt().ntp_human = human;
             enThrowing(ntphuman, false);
 
-            foreach(var rb in ntphuman.rigidbodies)
+            foreach (var rb in ntphuman.rigidbodies)
             {
-                rb.isKinematic= true;
+                rb.isKinematic = true;
             }
 
             Chat.TiShi($"玩家 {ntphuman.player.host.name} 悬浮到了 {human.player.host.name} 的头上");
@@ -1914,7 +1918,7 @@ namespace YxModDll.Mod
             List<Collider> ignoredColliders = new List<Collider>();
             //RaycastHit[] hits = Physics.SphereCastAll(rootStart, checkRadius, dir, distance, mask, QueryTriggerInteraction.Ignore);
             // ⚠️ 不再传 mask，直接检测所有层
-            RaycastHit[] hits = Physics.SphereCastAll(rootStart,checkRadius,dir,distance,~0, QueryTriggerInteraction.Ignore);
+            RaycastHit[] hits = Physics.SphereCastAll(rootStart, checkRadius, dir, distance, ~0, QueryTriggerInteraction.Ignore);
 
             foreach (var hit in hits)
             {
@@ -2766,6 +2770,156 @@ namespace YxModDll.Mod
             }
         }
 
+        private static bool HasHeatVisionLines(Human human)
+        {
+            if (human == null || human.ragdoll == null || human.ragdoll.partHead == null)
+            {
+                return false;
+            }
+
+            Transform headTransform = human.ragdoll.partHead.transform;
+            return headTransform.Find("LeftEye") != null || headTransform.Find("RightEye") != null;
+        }
+
+        public static void ClearHeatVisionVisualCache()
+        {
+            heatVisionActiveVisualTokens.Clear();
+            heatVisionServerVisualStates.Clear();
+        }
+
+        public static void SetHeatVisionVisualStateByToken(string token, bool active)
+        {
+            token = (token ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(token) || token == Chat.AllTargetsToken)
+            {
+                return;
+            }
+
+            if (active)
+            {
+                heatVisionActiveVisualTokens.Add(token);
+            }
+            else
+            {
+                heatVisionActiveVisualTokens.Remove(token);
+                Human target = Chat.ResolveRepresentativeHumanByTargetToken(token);
+                if (target != null)
+                {
+                    StopHeatVision(target);
+                }
+            }
+        }
+
+        public static bool IsHeatVisionVisualActive(Human human)
+        {
+            string token = Chat.GetHumanTargetToken(human);
+            return !string.IsNullOrEmpty(token) && heatVisionActiveVisualTokens.Contains(token);
+        }
+
+        private static void BroadcastHeatVisionVisualState(string token, bool active)
+        {
+            if (!NetGame.isServer || string.IsNullOrEmpty(token) || NetGame.instance == null)
+            {
+                return;
+            }
+
+            string payload = $"{token};{(active ? 1 : 0)}";
+            foreach (NetHost host in NetGame.instance.readyclients)
+            {
+                if (host == null || host.players == null || host.players.Count == 0)
+                {
+                    continue;
+                }
+
+                Human remoteHuman = host.players[0].human;
+                if (remoteHuman == null || !remoteHuman.GetExt().isClient)
+                {
+                    continue;
+                }
+
+                Chat.SendYxModMsgServer(host, Chat.YxModMsgStr("heatVisionVisual"), payload);
+            }
+        }
+
+        public static void SyncCurrentHeatVisionVisualStatesToClient(NetHost client)
+        {
+            if (!NetGame.isServer || client == null)
+            {
+                return;
+            }
+
+            foreach (Human onlineHuman in Human.all)
+            {
+                if (onlineHuman == null || onlineHuman.player == null)
+                {
+                    continue;
+                }
+
+                string token = Chat.GetHumanTargetToken(onlineHuman);
+                if (string.IsNullOrEmpty(token))
+                {
+                    continue;
+                }
+
+                bool isActive = UI_GongNeng.yulexitong_KaiGuan
+                    && onlineHuman.GetExt().heatVision
+                    && onlineHuman.controls != null
+                    && onlineHuman.controls.shootingFirework;
+
+                Chat.SendYxModMsgServer(client, Chat.YxModMsgStr("heatVisionVisual"), $"{token};{(isActive ? 1 : 0)}");
+                heatVisionServerVisualStates[token] = isActive;
+            }
+        }
+
+        private static void SyncHeatVisionVisualState(Human human, bool active)
+        {
+            if (!NetGame.isServer || human == null)
+            {
+                return;
+            }
+
+            string token = Chat.GetHumanTargetToken(human);
+            if (string.IsNullOrEmpty(token))
+            {
+                return;
+            }
+
+            bool lastState;
+            if (heatVisionServerVisualStates.TryGetValue(token, out lastState) && lastState == active)
+            {
+                return;
+            }
+
+            heatVisionServerVisualStates[token] = active;
+            BroadcastHeatVisionVisualState(token, active);
+        }
+
+        public static void HeatVisionClientVisualFun(Human human)
+        {
+            if (human == null || human.ragdoll == null || human.ragdoll.partHead == null)
+            {
+                return;
+            }
+
+            if (!YxModServer || !UI_GongNeng.yulexitong_KaiGuan)
+            {
+                if (HasHeatVisionLines(human))
+                {
+                    StopHeatVision(human);
+                }
+                return;
+            }
+
+            if (IsHeatVisionVisualActive(human))
+            {
+                HeatVisionVisual(human, false, false);
+            }
+            else if (HasHeatVisionLines(human))
+            {
+                StopHeatVision(human);
+            }
+        }
+
         public static void HeatVisionFun(Human human)
         {
             if (human == null || human.ragdoll == null || human.ragdoll.partHead == null)
@@ -2773,14 +2927,15 @@ namespace YxModDll.Mod
                 return;
             }
 
-            Transform headTransform = human.ragdoll.partHead.transform;
-            bool hasHeatVisionLines =
-                headTransform.Find("LeftEye") != null ||
-                headTransform.Find("RightEye") != null;
+            bool hasHeatVisionLines = HasHeatVisionLines(human);
 
-            // 娱乐系统总开关没开：只在残留线条存在时清一次
             if (!UI_GongNeng.yulexitong_KaiGuan)
             {
+                if (NetGame.isServer)
+                {
+                    SyncHeatVisionVisualState(human, false);
+                }
+
                 if (hasHeatVisionLines)
                 {
                     StopHeatVision(human);
@@ -2788,17 +2943,21 @@ namespace YxModDll.Mod
                 return;
             }
 
-            // 注意：到这里才碰 GetExt，避免无意义初始化
             bool heatVisionEnabled = human.GetExt().heatVision;
             bool isShooting = human.controls != null && human.controls.shootingFirework;
+            bool isActive = heatVisionEnabled && isShooting;
 
-            if (heatVisionEnabled && isShooting)
+            if (NetGame.isServer)
             {
-                HeatVision(human);
+                SyncHeatVisionVisualState(human, isActive);
+            }
+
+            if (isActive)
+            {
+                HeatVisionVisual(human, true, true);
                 return;
             }
 
-            // 只有确实存在残留线条时才停止，避免每帧白跑
             if (hasHeatVisionLines)
             {
                 StopHeatVision(human);
@@ -2827,28 +2986,69 @@ namespace YxModDll.Mod
             }
         }
 
-        public static void HeatVision(Human human)
+        private static Vector3 GetHeatVisionRayDirection(Human human)
+        {
+            if (human == null || human.ragdoll == null || human.ragdoll.partHead == null)
+            {
+                return Vector3.forward;
+            }
+
+            Transform headTransform = human.ragdoll.partHead.transform;
+            Vector3 direction = human.targetDirection;
+
+            // 远端玩家在客机本地的 controls.targetYawAngle / targetPitchAngle 可能并不可靠，
+            // 继续直接用 human.targetDirection 会导致看到“别人”的激光方向偏掉。
+            // 这里对“客机视角下的非本地玩家”改用头部骨骼朝向，和本地实际看到的人物朝向保持一致。
+            if (NetGame.isClient && human.player != null && !human.player.isLocalPlayer)
+            {
+                direction = headTransform.forward;
+            }
+
+            if (direction.sqrMagnitude < 0.0001f)
+            {
+                direction = headTransform.forward;
+            }
+
+            if (direction.sqrMagnitude < 0.0001f)
+            {
+                direction = Vector3.forward;
+            }
+
+            return direction.normalized;
+        }
+
+        private static void HeatVisionVisual(Human human, bool playAudio, bool applyForce)
         {
             LineRenderer[] componentsInChildren = human.ragdoll.partHead.rigidbody.GetComponentsInChildren<LineRenderer>();
-            Vector3 vector = human.ragdoll.partHead.transform.TransformPoint(-0.1f, 0.3f, 0.1f);
+            Transform headTransform = human.ragdoll.partHead.transform;
+            Vector3 rayDirection = GetHeatVisionRayDirection(human);
+            Vector3 vector = headTransform.TransformPoint(-0.1f, 0.3f, 0.1f);
             RaycastHit raycastHit;
-            bool flag = Physics.Raycast(vector, human.targetDirection, out raycastHit, 500f, -1, QueryTriggerInteraction.Ignore);
-            Vector3 vector2 = human.ragdoll.partHead.transform.TransformPoint(0.1f, 0.3f, 0.1f);
+            bool flag = Physics.Raycast(vector, rayDirection, out raycastHit, 500f, -1, QueryTriggerInteraction.Ignore);
+            Vector3 vector2 = headTransform.TransformPoint(0.1f, 0.3f, 0.1f);
             RaycastHit raycastHit2;
-            bool flag2 = Physics.Raycast(vector2, human.targetDirection, out raycastHit2, 500f, -1, QueryTriggerInteraction.Ignore);
+            bool flag2 = Physics.Raycast(vector2, rayDirection, out raycastHit2, 500f, -1, QueryTriggerInteraction.Ignore);
             if (flag && flag2)
             {
-                human.GetComponentInChildren<HumanAudio>().underwater.PlayOneShot(human.ragdoll.partHead.transform.position, 1f, 20f, 0f);
+                if (playAudio)
+                {
+                    HumanAudio audio = human.GetComponentInChildren<HumanAudio>();
+                    if (audio != null && audio.underwater != null)
+                    {
+                        audio.underwater.PlayOneShot(human.ragdoll.partHead.transform.position, 1f, 20f, 0f);
+                    }
+                }
+
                 if (componentsInChildren.Length == 0)
                 {
                     LineRenderer lineRenderer = new GameObject
                     {
                         name = "LeftEye",
                         transform =
-                    {
-                        parent = human.ragdoll.partHead.transform,
-                        position = vector
-                    }
+                        {
+                            parent = human.ragdoll.partHead.transform,
+                            position = vector
+                        }
                     }.AddComponent<LineRenderer>();
                     lineRenderer.material = new Material(Shader.Find("Sprites/Default"));
                     lineRenderer.startColor = Color.red;
@@ -2857,14 +3057,15 @@ namespace YxModDll.Mod
                     lineRenderer.endWidth = 0.05f;
                     lineRenderer.SetPosition(0, vector);
                     lineRenderer.SetPosition(1, raycastHit.point);
+
                     LineRenderer lineRenderer2 = new GameObject
                     {
                         name = "RightEye",
                         transform =
-                    {
-                        parent = human.ragdoll.partHead.transform,
-                        position = vector2
-                    }
+                        {
+                            parent = human.ragdoll.partHead.transform,
+                            position = vector2
+                        }
                     }.AddComponent<LineRenderer>();
                     lineRenderer2.material = new Material(Shader.Find("Sprites/Default"));
                     lineRenderer2.startColor = Color.red;
@@ -2873,9 +3074,8 @@ namespace YxModDll.Mod
                     lineRenderer2.endWidth = 0.05f;
                     lineRenderer2.SetPosition(0, vector2);
                     lineRenderer2.SetPosition(1, raycastHit2.point);
-                    return;
                 }
-                if (componentsInChildren.Length == 2)
+                else if (componentsInChildren.Length == 2)
                 {
                     foreach (LineRenderer lineRenderer3 in componentsInChildren)
                     {
@@ -2890,39 +3090,43 @@ namespace YxModDll.Mod
                             lineRenderer3.SetPosition(1, raycastHit2.point);
                         }
                     }
-                    if (raycastHit.rigidbody != null)
+                }
+
+                if (!applyForce)
+                {
+                    return;
+                }
+
+                if (raycastHit.rigidbody != null)
+                {
+                    Human componentInParent = raycastHit.rigidbody.GetComponentInParent<Human>();
+                    if (componentInParent != null && componentInParent != human)
                     {
-                        Human componentInParent = raycastHit.rigidbody.GetComponentInParent<Human>();
-                        if (componentInParent != null && componentInParent != human)
-                        {
-                            raycastHit.rigidbody.AddExplosionForce(1000f, raycastHit.point, 5f, 0f, ForceMode.Impulse);
-                        }
-                        else if (componentInParent == null)
-                        {
-                            raycastHit.rigidbody.AddExplosionForce(1000f, raycastHit.point, 5f, 0f, ForceMode.Impulse);
-                        }
+                        raycastHit.rigidbody.AddExplosionForce(1000f, raycastHit.point, 5f, 0f, ForceMode.Impulse);
                     }
-                    if (raycastHit2.rigidbody != null)
+                    else if (componentInParent == null)
                     {
-                        Human componentInParent2 = raycastHit2.rigidbody.GetComponentInParent<Human>();
-                        if (componentInParent2 != null && componentInParent2 != human)
-                        {
-                            raycastHit2.rigidbody.AddExplosionForce(1000f, raycastHit2.point, 5f, 0f, ForceMode.Impulse);
-                        }
-                        else if (componentInParent2 == null)
-                        {
-                            raycastHit2.rigidbody.AddExplosionForce(1000f, raycastHit2.point, 5f, 0f, ForceMode.Impulse);
-                            return;
-                        }
+                        raycastHit.rigidbody.AddExplosionForce(1000f, raycastHit.point, 5f, 0f, ForceMode.Impulse);
+                    }
+                }
+                if (raycastHit2.rigidbody != null)
+                {
+                    Human componentInParent2 = raycastHit2.rigidbody.GetComponentInParent<Human>();
+                    if (componentInParent2 != null && componentInParent2 != human)
+                    {
+                        raycastHit2.rigidbody.AddExplosionForce(1000f, raycastHit2.point, 5f, 0f, ForceMode.Impulse);
+                    }
+                    else if (componentInParent2 == null)
+                    {
+                        raycastHit2.rigidbody.AddExplosionForce(1000f, raycastHit2.point, 5f, 0f, ForceMode.Impulse);
                     }
                 }
             }
             else
             {
-                LineRenderer[] array = componentsInChildren;
-                for (int i = 0; i < array.Length; i++)
+                foreach (LineRenderer lineRenderer in componentsInChildren)
                 {
-                    UnityEngine.Object.Destroy(array[i].gameObject);
+                    UnityEngine.Object.Destroy(lineRenderer.gameObject);
                 }
             }
         }
@@ -3078,9 +3282,9 @@ namespace YxModDll.Mod
 
             // 按住鼠标（举手）时取消闪现
             // 通过比较判断是否是本地玩家
-            bool isLocalPlayer = NetGame.instance.local != null && 
-                                 NetGame.instance.local.players != null && 
-                                 NetGame.instance.local.players.Count > 0 && 
+            bool isLocalPlayer = NetGame.instance.local != null &&
+                                 NetGame.instance.local.players != null &&
+                                 NetGame.instance.local.players.Count > 0 &&
                                  human == NetGame.instance.local.players[0].human;
 
             // 所有玩家都用 grab 状态检测，额外对本地玩家使用 Input.GetMouseButton

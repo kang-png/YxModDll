@@ -1438,19 +1438,6 @@ namespace YxModDll.Mod
                 else
                 {
                     Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().heatVision ? "赋予" : "取消了")} {human.player.host.name} 电眼逼人");
-                    string msg = $"{human.player.host.hostId};{human.GetExt().heatVision}";
-                    foreach (var host in NetGame.instance.readyclients)
-                    {
-                        if (host.players.Count > 0)
-                        {
-                            Human h = host.players[0].human;
-                            if (h != null && h.GetExt().isClient)
-                            {
-                                Chat.SendYxModMsgServer(host, Chat.YxModMsgStr("heatVision"),
-                                    $"{humanID - 1}:{human.GetExt().heatVision}");
-                            }
-                        }
-                    }
                 }
             }
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))

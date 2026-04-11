@@ -142,6 +142,7 @@ namespace YxModDll.Mod
             {
                 //Debug.Log("客户端收到Hello1");
                 YxMod.YxModServer = true;
+                YxMod.ClearHeatVisionVisualCache();
                 YxModHelloClient();//say holle
             }
             else if (nick == YxModMsgStr("kejiquanxian") && msg.Length != 0)
@@ -150,6 +151,18 @@ namespace YxModDll.Mod
                 if (int.TryParse(msg, out result))
                 {
                     YxMod.KeJiQuanXian = result == 1;
+                }
+            }
+            else if (nick == YxModMsgStr("heatVisionVisual") && msg.Length != 0)
+            {
+                string[] split = msg.Split(';');
+                if (split.Length == 2)
+                {
+                    int activeInt;
+                    if (int.TryParse(split[1], out activeInt))
+                    {
+                        YxMod.SetHeatVisionVisualStateByToken(split[0], activeInt == 1);
+                    }
                 }
             }
             else if (nick == YxModMsgStr("scale") && msg.Length != 0)
@@ -395,7 +408,7 @@ namespace YxModDll.Mod
             return targets;
         }
 
-        private static Human ResolveRepresentativeHumanByTargetToken(string token)
+        public static Human ResolveRepresentativeHumanByTargetToken(string token)
         {
             List<Human> targets = ResolveHumansByTargetToken(token);
             return targets.Count > 0 ? targets[0] : null;
@@ -558,6 +571,7 @@ namespace YxModDll.Mod
                 KeJiQuanXianJiYi.ApplyRememberedPermission(human);
                 string value = (isDev || human.GetExt().kejiquanxian) ? "1" : "0";
                 SendYxModMsgServer(client, YxModMsgStr("kejiquanxian"), value);
+                YxMod.SyncCurrentHeatVisionVisualStatesToClient(client);
                 return;
             }
             else if (nick == YxModMsgStr("huantu") && msg.Length != 0)
