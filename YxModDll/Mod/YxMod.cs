@@ -64,6 +64,9 @@ namespace YxModDll.Mod
 
         private static readonly HashSet<string> heatVisionActiveVisualTokens = new HashSet<string>();
         private static readonly Dictionary<string, bool> heatVisionServerVisualStates = new Dictionary<string, bool>();
+        private static readonly Dictionary<string, bool> heatVisionObservedVisualStates = new Dictionary<string, bool>();
+        private static readonly Dictionary<string, float> heatVisionObservedVisualSince = new Dictionary<string, float>();
+        private const float HeatVisionVisualOffDebounceSeconds = 0.08f;
 
 
         //public static bool YanZheng_OK;
@@ -2879,6 +2882,8 @@ namespace YxModDll.Mod
         {
             heatVisionActiveVisualTokens.Clear();
             heatVisionServerVisualStates.Clear();
+            heatVisionObservedVisualStates.Clear();
+            heatVisionObservedVisualSince.Clear();
         }
 
         public static void SetHeatVisionVisualStateByToken(string token, bool active)
@@ -2908,6 +2913,30 @@ namespace YxModDll.Mod
         {
             string token = Chat.GetHumanTargetToken(human);
             return !string.IsNullOrEmpty(token) && heatVisionActiveVisualTokens.Contains(token);
+        }
+
+        private static bool HasHeatVisionVisualReceivers()
+        {
+            if (!NetGame.isServer || NetGame.instance == null)
+            {
+                return false;
+            }
+
+            foreach (NetHost host in NetGame.instance.readyclients)
+            {
+                if (host == null || host.players == null || host.players.Count == 0)
+                {
+                    continue;
+                }
+
+                Human remoteHuman = host.players[0].human;
+                if (remoteHuman != null && remoteHuman.GetExt().isClient)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static void BroadcastHeatVisionVisualState(string token, bool active)
@@ -2962,6 +2991,8 @@ namespace YxModDll.Mod
 
                 Chat.SendYxModMsgServer(client, Chat.YxModMsgStr("heatVisionVisual"), $"{token};{(isActive ? 1 : 0)}");
                 heatVisionServerVisualStates[token] = isActive;
+                heatVisionObservedVisualStates[token] = isActive;
+                heatVisionObservedVisualSince[token] = Time.unscaledTime;
             }
         }
 
@@ -2978,13 +3009,36 @@ namespace YxModDll.Mod
                 return;
             }
 
+            bool observedState;
+            if (!heatVisionObservedVisualStates.TryGetValue(token, out observedState) || observedState != active)
+            {
+                heatVisionObservedVisualStates[token] = active;
+                heatVisionObservedVisualSince[token] = Time.unscaledTime;
+            }
+
             bool lastState;
             if (heatVisionServerVisualStates.TryGetValue(token, out lastState) && lastState == active)
             {
                 return;
             }
 
+            if (!active)
+            {
+                float observedSince;
+                if (!heatVisionObservedVisualSince.TryGetValue(token, out observedSince) ||
+                    Time.unscaledTime - observedSince < HeatVisionVisualOffDebounceSeconds)
+                {
+                    return;
+                }
+            }
+
             heatVisionServerVisualStates[token] = active;
+
+            if (!HasHeatVisionVisualReceivers())
+            {
+                return;
+            }
+
             BroadcastHeatVisionVisualState(token, active);
         }
 

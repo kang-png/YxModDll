@@ -166,7 +166,10 @@ namespace YxModDll.Patches
             if (NetGame.isClient)
             {
                 YxMod.HeatVisionClientVisualFun(instance);
-                YxMod.WebsFun(instance);
+                if (instance.player.isLocalPlayer)
+                {
+                    YxMod.WebsFun(instance);
+                }
             }
             if (NetGame.isClient || ReplayRecorder.isPlaying)
             {

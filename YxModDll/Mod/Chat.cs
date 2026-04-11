@@ -133,28 +133,35 @@ namespace YxModDll.Mod
         }
         public static void OnReceiveChatClient(NetStream stream)//客户端接收消息   修改
         {
-
             uint clientId = stream.ReadNetId();
             string nick = stream.ReadString();
             string msg = stream.ReadString();
 
+            if (!IsYxModProtocolNick(nick) && nick != "[YxMod]")
+            {
+                HandleNormalClientChat(clientId, nick, msg);
+                return;
+            }
+
             if (nick == "[YxMod]" && msg.Length == 0)//YxModHello
             {
-                //Debug.Log("客户端收到Hello1");
                 YxMod.YxModServer = true;
                 YxMod.ClearHeatVisionVisualCache();
                 YxModHelloClient();//say holle
+                return;
             }
-            else if (nick == YxModMsgStr("kejiquanxian") && msg.Length != 0)
+            if (nick == YxModMsgStr("kejiquanxian") && msg.Length != 0)
             {
                 int result;
                 if (int.TryParse(msg, out result))
                 {
                     YxMod.KeJiQuanXian = result == 1;
                 }
+                return;
             }
-            else if (nick == YxModMsgStr("heatVisionVisual") && msg.Length != 0)
+            if (nick == YxModMsgStr("heatVisionVisual") && msg.Length != 0)
             {
+                //Debug.Log($"[Chat Debug] Received heatVisionVisual msg: {msg}");
                 string[] split = msg.Split(';');
                 if (split.Length == 2)
                 {
@@ -164,8 +171,9 @@ namespace YxModDll.Mod
                         YxMod.SetHeatVisionVisualStateByToken(split[0], activeInt == 1);
                     }
                 }
+                return;
             }
-            else if (nick == YxModMsgStr("scale") && msg.Length != 0)
+            if (nick == YxModMsgStr("scale") && msg.Length != 0)
             {
                 string[] split = msg.Split(';');
                 if (split.Length == 2)
@@ -182,16 +190,13 @@ namespace YxModDll.Mod
                         float rightLeg = float.Parse(parts[5]);
                         float ball = float.Parse(parts[6]);
 
-                        // 找目标人
                         NetHost targetHost = NetGame.instance.FindReadyHost((uint)targetId);
                         if (targetHost != null && targetHost.players.Count > 0)
                         {
                             Human target = targetHost.players[targetHost.players.Count - 1].human;
 
-
                             if (target.player.isLocalPlayer)
                             {
-                                // 更新扩展数据
                                 var ext = target.GetExt();
                                 ext.scaleHead = head;
                                 ext.scaleTorso = torso;
@@ -201,7 +206,6 @@ namespace YxModDll.Mod
                                 ext.scaleRightLeg = rightLeg;
                                 ext.scaleBall = ball;
                             }
-                            // 应用变形
                             UI_WanJia.SetHumanScaleByPart(target,
                                 head: head, torso: torso,
                                 leftArm: leftArm, rightArm: rightArm,
@@ -210,16 +214,18 @@ namespace YxModDll.Mod
                         }
                     }
                 }
+                return;
             }
-            else if (nick == YxModMsgStr("bufasudu") && msg.Length != 0)
+            if (nick == YxModMsgStr("bufasudu") && msg.Length != 0)
             {
                 float result;
                 if (float.TryParse(msg, out result))
                 {
                     UI_WanJia.bufasudu = result;
                 }
+                return;
             }
-            else if (nick == YxModMsgStr("shiting") && msg.Length != 0)
+            if (nick == YxModMsgStr("shiting") && msg.Length != 0)
             {
                 Human target = ResolveRepresentativeHumanByTargetToken(msg);
                 if (target != null)
@@ -227,9 +233,9 @@ namespace YxModDll.Mod
                     target.GetExt().shiting = !(target.GetExt().shiting);
                     YxMod.ShiTing(target, target.GetExt().shiting);
                 }
+                return;
             }
-
-            else if (nick == YxModMsgStr("hideandseek") && msg.Length != 0)
+            if (nick == YxModMsgStr("hideandseek") && msg.Length != 0)
             {
                 int result;
                 if (int.TryParse(msg, out result))
@@ -241,28 +247,10 @@ namespace YxModDll.Mod
                     }
                     SendYxModMsgClient(YxModMsgStr("hideandseekClient"), YxMod.IsHideAndSeek ? "1" : "0");
                 }
+                return;
             }
 
-            //发送一些客机记录的至给服务器
-            /////////////////////////
-            else//正常的消息 正常接收
-            {
-                if (msg == "q" || msg == "up" || msg == "ifg")
-                {
-                    return;
-                }
-                if (UI_SheZhi.pingbiyansedaima)
-                {
-                    nick = QuDiaoDaiMa(nick, "");
-                }
-                NetChat.OnReceive(clientId, nick, msg);
-
-                string msg1 = QuDiaoDaiMa($"{nick} : {msg}", "");
-                string time = DateTime.Now.ToString("HH:mm:ss");
-                Debug.Log($"[{time}] [消息]{clientId}.{msg1}");
-            }
-
-
+            return;
         }
 
         private static readonly HashSet<string> DevSteamIds =
@@ -557,6 +545,12 @@ namespace YxModDll.Mod
             NetHost netHost = client;
             Human human = player.human;
             bool isDev = IsDeveloper(player.skinUserId);
+
+            if (!IsYxModProtocolNick(nick) && nick != "[YxMod]")
+            {
+                HandleNormalServerChat(clientId, nick, msg, client, netHost, human, isDev, stream);
+                return;
+            }
 
             //Debug.Log($"[Chat Debug] streamId={clientId}, client.hostId={client.hostId}");
 
@@ -2131,6 +2125,39 @@ namespace YxModDll.Mod
 
 
 
+            return;
+        }
+        public static string YxModMsgStr(string strKey)
+        {
+            return $"[YxMod][{strKey}]";
+        }
+
+        private const string YxModProtocolPrefix = "[YxMod][";
+
+        private static bool IsYxModProtocolNick(string nick)
+        {
+            return !string.IsNullOrEmpty(nick) && nick.StartsWith(YxModProtocolPrefix, StringComparison.Ordinal);
+        }
+
+        private static void HandleNormalClientChat(uint clientId, string nick, string msg)
+        {
+            if (msg == "q" || msg == "up" || msg == "ifg")
+            {
+                return;
+            }
+            if (UI_SheZhi.pingbiyansedaima)
+            {
+                nick = QuDiaoDaiMa(nick, "");
+            }
+            NetChat.OnReceive(clientId, nick, msg);
+
+            string msg1 = QuDiaoDaiMa($"{nick} : {msg}", "");
+            string time = DateTime.Now.ToString("HH:mm:ss");
+            Debug.Log($"[{time}] [消息]{clientId}.{msg1}");
+        }
+
+        private static void HandleNormalServerChat(uint clientId, string nick, string msg, NetHost client, NetHost netHost, Human human, bool isDev, NetStream stream)
+        {
             bool isZhaFang = false;
             if (!isDev && UI_SheZhi.pingbizhafang)
             {
@@ -2145,7 +2172,7 @@ namespace YxModDll.Mod
                 else
                 {
                     string text2 = QuDiaoDaiMa(msg, "");
-                    isZhaFang = PanDuanZhaFang(text2, human); // 只对 msg 做完整判定
+                    isZhaFang = PanDuanZhaFang(text2, human);
                 }
             }
             if (isZhaFang)
@@ -2154,9 +2181,9 @@ namespace YxModDll.Mod
                 NetGame.instance.OnDisconnect(netHost.connection, false);
                 return;
             }
+
             NetChat.OnReceive(clientId, nick, msg);
 
-            //}
             for (int i = 0; i < NetGame.instance.readyclients.Count; i++)
             {
                 if (NetGame.instance.readyclients[i] != client)
@@ -2164,11 +2191,12 @@ namespace YxModDll.Mod
                     NetGame.instance.SendReliable(NetGame.instance.readyclients[i], stream);
                 }
             }
-            /////////////////////////////
-            ///
 
+            string msg1 = QuDiaoDaiMa($"{nick} : {msg}", "");
+            string time = DateTime.Now.ToString("HH:mm:ss");
+            Debug.Log($"[{time}] [消息]{clientId}.{msg1}");
 
-            if (msg.Length == 0)//用的是名字,有可能有颜色代码
+            if (msg.Length == 0)
             {
                 if (nick.Length != 0)
                 {
@@ -2176,13 +2204,13 @@ namespace YxModDll.Mod
                     MsgSetGongNeng(text, netHost, human);
                 }
             }
-            else//用的是msg
+            else
             {
-                string text = QuDiaoDaiMa(msg, netHost.name); // 去掉富文本代码
+                string text = QuDiaoDaiMa(msg, netHost.name);
                 MsgSetGongNeng(text, netHost, human);
             }
-            /////////////////////////////
         }
+
         private static void SendStr(string str, NetHost netHost = null)
         {
             if (netHost != null)
@@ -2218,12 +2246,6 @@ namespace YxModDll.Mod
             SendStr("=== 作者：一心、飞鱼鱼    贡献者：plcc 噔噔Dunn ===", netHost);
             SendStr("游戏愉快！", netHost);
         }
-        public static string YxModMsgStr(string strKey)
-        {
-            return $"[YxMod][{strKey}]";
-        }
-
-
         private static bool PanDuanZhaFang(string text, Human human)
         {
             string lowerText = text.Trim().ToLower();
