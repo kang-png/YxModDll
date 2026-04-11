@@ -1970,7 +1970,7 @@ namespace YxModDll.Mod.Features
             {
                 return false;
             }
-            if (!autoReach && !modifyHand && !modifySpeed && loadCheckpointState == 0 && !autoClimb && !aiMode && !enableHotkeys && !FolderReplay.IsPlaying)
+            if (!autoReach && !modifyHand && !modifySpeed && loadCheckpointState == 0 && !autoClimb && !aiMode && !enableHotkeys && !FolderReplay.IsPlaying && !FolderReplay.IsRecording)
             {
                 return true;
             }
@@ -2078,6 +2078,18 @@ namespace YxModDll.Mod.Features
                         ___jump = jump;
                         ___playDead = playDead;
                         ___shooting = shooting;
+                        if (FolderReplay.IsRecording)
+                        {
+                            FolderReplay.RecordFrame(
+                                walkForward,
+                                walkRight,
+                                jump,
+                                leftExtend,
+                                rightExtend,
+                                cameraPitch,
+                                cameraYaw
+                            );
+                        }
                     }
                     else
                     {
