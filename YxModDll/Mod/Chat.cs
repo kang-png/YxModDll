@@ -2146,6 +2146,23 @@ namespace YxModDll.Mod
         {
             return !string.IsNullOrEmpty(nick) && nick.StartsWith(YxModProtocolPrefix, StringComparison.Ordinal);
         }
+        private static string GetDebugRealName(uint clientId, string nick)
+        {
+            NetHost host = null;
+
+            if (NetGame.instance != null)
+            {
+                host = NetGame.instance.FindReadyHost(clientId);
+                if (host == null)
+                {
+                    host = NetGame.instance.FindAnyHost(clientId);
+                }
+            }
+
+            string realName = host != null ? host.name : null;
+
+            return realName;
+        }
 
         private static void HandleNormalClientChat(uint clientId, string nick, string msg)
         {
@@ -2159,9 +2176,10 @@ namespace YxModDll.Mod
             }
             NetChat.OnReceive(clientId, nick, msg);
 
-            string msg1 = QuDiaoDaiMa($"{nick} : {msg}", "");
+            string debugName = GetDebugRealName(clientId, nick);
+            string cleanMsg = QuDiaoDaiMa($"{nick} : {msg}", "").Replace(debugName, "");
             string time = DateTime.Now.ToString("HH:mm:ss");
-            Debug.Log($"[{time}] [消息]{clientId}.{msg1}");
+            Debug.Log($"[{time}] [消息]{clientId}.{debugName} : {cleanMsg}");
         }
 
         private static void HandleNormalServerChat(uint clientId, string nick, string msg, NetHost client, NetHost netHost, Human human, bool isDev, NetStream stream)
@@ -2200,9 +2218,10 @@ namespace YxModDll.Mod
                 }
             }
 
-            string msg1 = QuDiaoDaiMa($"{nick} : {msg}", "");
+            string debugName = netHost.name;
+            string cleanMsg = QuDiaoDaiMa($"{nick} : {msg}", "").Replace(debugName, "");
             string time = DateTime.Now.ToString("HH:mm:ss");
-            Debug.Log($"[{time}] [消息]{clientId}.{msg1}");
+            Debug.Log($"[{time}] [消息]{clientId}.{debugName} : {cleanMsg}");
 
             if (msg.Length == 0)
             {
