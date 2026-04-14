@@ -135,6 +135,15 @@ function Send-GroupText {
   }
 }
 
+function Decode-Utf8Base64 {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Base64Text
+  )
+
+  return [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($Base64Text))
+}
+
 function Wait-ForRemoteFile {
   param(
     [Parameter(Mandatory = $true)]
@@ -193,7 +202,7 @@ if ($null -ne $existingFile) {
       busid    = $existingBusId
     } | Out-Null
 
-    Send-GroupText -Text "Detected new client build. Replacing group file: $FileName"
+    Send-GroupText -Text ((Decode-Utf8Base64 -Base64Text "5qOA5rWL5Yiw5a6i5oi356uv5pu05paw77yM5q2j5Zyo6KaG55uW576k5paH5Lu277ya") + $FileName)
   } catch {
     Write-Warning "Failed to delete existing group file '$FileName': $($_.Exception.Message)"
   }
@@ -239,7 +248,11 @@ if ($null -ne $uploadedFile) {
 }
 
 if ([string]::IsNullOrWhiteSpace($uploadedFileId)) {
-  Send-GroupText -Text "Upload finished: $FileName (upload succeeded, but no file_id was returned)"
+  Send-GroupText -Text (
+    (Decode-Utf8Base64 -Base64Text "5paw5a6i5oi356uv5LiK5Lyg5a6M5oiQ77ya") +
+    $FileName +
+    (Decode-Utf8Base64 -Base64Text "77yI5LiK5Lyg5oiQ5Yqf77yM5L2G5o6l5Y+j5pyq6L+U5ZueIGZpbGVfaWTvvIk=")
+  )
   Write-Warning "upload_group_file did not return file_id."
   exit 0
 }
@@ -272,16 +285,20 @@ if (-not [string]::IsNullOrWhiteSpace($downloadUrl)) {
     }
   }
 
-  $message = "Upload finished: $FileName"
+  $message = (Decode-Utf8Base64 -Base64Text "5paw5a6i5oi356uv5LiK5Lyg5a6M5oiQ77ya") + $FileName
   if (-not [string]::IsNullOrWhiteSpace($PublicPageUrl)) {
-    $message += "`nPage: $PublicPageUrl"
+    $message += "`n" + (Decode-Utf8Base64 -Base64Text "6aG16Z2i5LiL6L2977ya") + $PublicPageUrl
   }
-  $message += "`nGroup file URL: $downloadUrl"
+  $message += "`n" + (Decode-Utf8Base64 -Base64Text "576k5paH5Lu255u06ZO+77ya") + $downloadUrl
   Send-GroupText -Text $message
 } else {
-  $message = "Upload finished: $FileName (failed to resolve group file URL)"
+  $message = (
+    (Decode-Utf8Base64 -Base64Text "5paw5a6i5oi356uv5LiK5Lyg5a6M5oiQ77ya") +
+    $FileName +
+    (Decode-Utf8Base64 -Base64Text "77yI6I635Y+W576k5paH5Lu255u06ZO+5aSx6LSl77yJ")
+  )
   if (-not [string]::IsNullOrWhiteSpace($PublicPageUrl)) {
-    $message += "`nPage: $PublicPageUrl"
+    $message += "`n" + (Decode-Utf8Base64 -Base64Text "6aG16Z2i5LiL6L2977ya") + $PublicPageUrl
   }
   Send-GroupText -Text $message
 }
