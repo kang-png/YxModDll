@@ -111,3 +111,20 @@ jobs:
         git push origin main
       shell: pwsh
 
+    - name: Upload ZIP to QQ group root
+      if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
+      env:
+        NAPCAT_BASE_URL: ${{ vars.NAPCAT_BASE_URL }}
+        NAPCAT_TOKEN: ${{ secrets.ONEBOT_TOKEN }}
+      shell: pwsh
+      run: |
+        $downloadUrl = "https://raw.githubusercontent.com/${{ github.repository_owner }}/YxModDll-Static/main/YxModRelease.zip"
+
+        .\.github\scripts\upload-qq-group-file.ps1 `
+          -Token $env:NAPCAT_TOKEN `
+          -BaseUrl $env:NAPCAT_BASE_URL `
+          -GroupId "385272989" `
+          -FileName "YxModRelease.zip" `
+          -FileSource $downloadUrl `
+          -PublicPageUrl "https://yxmod.cc/"
+
