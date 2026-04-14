@@ -763,7 +763,7 @@ namespace YxModDll.Mod
                 }
                 else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian))
                 {
-                    Chat.SendYxModMsgClient(Chat.YxModMsgStr("feitian"), $"{num1}");
+                    Chat.SendYxModMsgClient(Chat.YxModMsgStr("feitian"), Chat.GetHumanTargetToken(human));
                 }
             }
 
@@ -785,7 +785,7 @@ namespace YxModDll.Mod
                 }
                 else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian))
                 {
-                    Chat.SendYxModMsgClient(Chat.YxModMsgStr("chaoren"), $"{num1}");
+                    Chat.SendYxModMsgClient(Chat.YxModMsgStr("chaoren"), Chat.GetHumanTargetToken(human));
                 }
             }
             num1 = HotKey.Is1(HotKey.ZhiDingShanXian).num1;//指定闪现
@@ -805,7 +805,7 @@ namespace YxModDll.Mod
                 }
                 else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian))
                 {
-                    Chat.SendYxModMsgClient(Chat.YxModMsgStr("shanxian"), $"{num1}");
+                    Chat.SendYxModMsgClient(Chat.YxModMsgStr("shanxian"), Chat.GetHumanTargetToken(human));
                 }
             }
 

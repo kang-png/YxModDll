@@ -2270,7 +2270,7 @@ namespace YxModDll.Mod
             SendStr("发送 “Y+数字(0-28)” 更改 Y 键动作，如 “y1” 更改 Y 键为坐下。", netHost);
             SendStr("发送 “帮助” 查看更多功能。当前版本：YxMod3.0。", netHost);
             SendStr("文件下载地址: yxmod.cc，交流群: 385272989", netHost);
-            SendStr("=== 作者：一心、飞鱼鱼    贡献者：plcc 噔噔Dunn ===", netHost);
+            SendStr("=== 作者：一心、飞鱼鱼    贡献者：plcc 噔噔Dunn 嗯哼 ===", netHost);
             SendStr("游戏愉快！", netHost);
         }
         private static bool PanDuanZhaFang(string text, Human human)
