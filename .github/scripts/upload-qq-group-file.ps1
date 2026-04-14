@@ -229,7 +229,7 @@ try {
   } -AllowInvalidJson
 
   if ($null -ne $postUploadRootResponse -and $null -ne $postUploadRootResponse.data -and $null -ne $postUploadRootResponse.data.files) {
-    $uploadedFile = @($postUploadRootResponse.data.files | Where-Object { $_.file_name -eq $FileName } | Select-Object -First 1)
+    $uploadedFile = $postUploadRootResponse.data.files | Where-Object { $_.file_name -eq $FileName } | Select-Object -First 1
   }
 } catch {
   Write-Warning "Failed to re-read group root files after upload: $($_.Exception.Message)"
