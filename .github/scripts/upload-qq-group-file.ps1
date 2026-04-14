@@ -193,7 +193,7 @@ if ($null -ne $existingFile) {
       busid    = $existingBusId
     } | Out-Null
 
-    Send-GroupText -Text "检测到客户端更新，正在覆盖群文件：$FileName"
+    Send-GroupText -Text "Detected new client build. Replacing group file: $FileName"
   } catch {
     Write-Warning "Failed to delete existing group file '$FileName': $($_.Exception.Message)"
   }
@@ -239,7 +239,7 @@ if ($null -ne $uploadedFile) {
 }
 
 if ([string]::IsNullOrWhiteSpace($uploadedFileId)) {
-  Send-GroupText -Text "新客户端上传完成：$FileName（上传成功，但接口未返回 file_id）"
+  Send-GroupText -Text "Upload finished: $FileName (upload succeeded, but no file_id was returned)"
   Write-Warning "upload_group_file did not return file_id."
   exit 0
 }
@@ -272,16 +272,16 @@ if (-not [string]::IsNullOrWhiteSpace($downloadUrl)) {
     }
   }
 
-  $message = "新客户端上传完成：$FileName"
+  $message = "Upload finished: $FileName"
   if (-not [string]::IsNullOrWhiteSpace($PublicPageUrl)) {
-    $message += "`n页面下载：$PublicPageUrl"
+    $message += "`nPage: $PublicPageUrl"
   }
-  $message += "`n群文件直链：$downloadUrl"
+  $message += "`nGroup file URL: $downloadUrl"
   Send-GroupText -Text $message
 } else {
-  $message = "新客户端上传完成：$FileName（获取群文件直链失败）"
+  $message = "Upload finished: $FileName (failed to resolve group file URL)"
   if (-not [string]::IsNullOrWhiteSpace($PublicPageUrl)) {
-    $message += "`n页面下载：$PublicPageUrl"
+    $message += "`nPage: $PublicPageUrl"
   }
   Send-GroupText -Text $message
 }
