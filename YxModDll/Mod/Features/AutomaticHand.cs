@@ -106,6 +106,9 @@ namespace YxModDll.Mod.Features
             ext.autoHandOldYawAngle = human.controls.cameraYawAngle;
             ext.autoHandOldTime = Time.time;
             ext.autoHandOldLargeYaw = false;
+            ext.autoHandHasSmoothedAim = false;
+            ext.autoHandSmoothedPitchAngle = human.controls.targetPitchAngle;
+            ext.autoHandSmoothedYawAngle = human.controls.targetYawAngle;
 
             if (!CanRun())
             {
@@ -137,6 +140,7 @@ namespace YxModDll.Mod.Features
             ext.autoHandEnabled = false;
             ext.autoHandUp = false;
             ext.autoHandOldLargeYaw = false;
+            ext.autoHandHasSmoothedAim = false;
 
             if (human.controls != null)
             {
@@ -338,8 +342,25 @@ namespace YxModDll.Mod.Features
 
         public void OnFixedUpdate(Human human, float leftExtend, float rightExtend, bool leftGrab, bool rightGrab)
         {
+            var ext = human.GetExt();
             float targetPitchAngle = human.controls.targetPitchAngle;
             float targetYawAngle = human.controls.targetYawAngle;
+            if (!human.IsLocalPlayer && ext != null)
+            {
+                if (!ext.autoHandHasSmoothedAim)
+                {
+                    ext.autoHandHasSmoothedAim = true;
+                    ext.autoHandSmoothedPitchAngle = targetPitchAngle;
+                    ext.autoHandSmoothedYawAngle = targetYawAngle;
+                }
+
+                float smoothing = 1f - Mathf.Exp(-18f * Time.deltaTime);
+                ext.autoHandSmoothedPitchAngle = Mathf.Lerp(ext.autoHandSmoothedPitchAngle, targetPitchAngle, smoothing);
+                ext.autoHandSmoothedYawAngle = Mathf.LerpAngle(ext.autoHandSmoothedYawAngle, targetYawAngle, smoothing);
+                targetPitchAngle = ext.autoHandSmoothedPitchAngle;
+                targetYawAngle = ext.autoHandSmoothedYawAngle;
+            }
+
             bool grab = leftGrab;
             bool grab2 = rightGrab;
             bool onGround = human.onGround;

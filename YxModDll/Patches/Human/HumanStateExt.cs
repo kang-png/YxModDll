@@ -200,6 +200,9 @@ namespace YxModDll.Patches
         public float autoHandOldYawAngle;
         public float autoHandOldTime;
         public bool autoHandOldLargeYaw;
+        public bool autoHandHasSmoothedAim;
+        public float autoHandSmoothedPitchAngle;
+        public float autoHandSmoothedYawAngle;
         public int autoHandGroundManagerTick;
         public GroundManager autoHandGroundManager;
         public bool isHideAndSeek;
