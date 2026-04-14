@@ -51,7 +51,9 @@ function Invoke-NapCatApi {
     [string]$Action,
 
     [Parameter(Mandatory = $true)]
-    [hashtable]$Body
+    [hashtable]$Body,
+
+    [switch]$AllowInvalidJson
   )
 
   $uri = "$BaseUrl/$Action"
@@ -59,12 +61,37 @@ function Invoke-NapCatApi {
 
   Write-Host "Calling $uri"
 
-  return Invoke-RestMethod `
+  $response = Invoke-WebRequest `
     -Method Post `
     -Uri $uri `
     -Headers $headers `
     -ContentType "application/json; charset=utf-8" `
     -Body $bodyBytes
+
+  $content = [string]$response.Content
+  if ($null -eq $content) {
+    return $null
+  }
+
+  $content = $content.Trim()
+  if ($content.Length -gt 0 -and [int][char]$content[0] -eq 0xFEFF) {
+    $content = $content.Substring(1)
+  }
+
+  if ([string]::IsNullOrWhiteSpace($content)) {
+    return $null
+  }
+
+  try {
+    return $content | ConvertFrom-Json -Depth 20
+  } catch {
+    if ($AllowInvalidJson) {
+      Write-Warning "NapCat returned non-standard JSON for '$Action'. Continuing without parsing. Raw response: $content"
+      return $null
+    }
+
+    throw "NapCat returned invalid JSON for '$Action': $content"
+  }
 }
 
 function Send-GroupText {
@@ -114,31 +141,39 @@ function Wait-ForRemoteFile {
 
 Wait-ForRemoteFile -Source $FileSource
 
-$rootResponse = Invoke-NapCatApi -Action "get_group_root_files" -Body @{
-  group_id   = [int64]$GroupId
-  file_count = $RootFileCount
-}
-
 $rootFiles = @()
-if ($null -ne $rootResponse.data -and $null -ne $rootResponse.data.files) {
-  $rootFiles = @($rootResponse.data.files)
+try {
+  $rootResponse = Invoke-NapCatApi -Action "get_group_root_files" -Body @{
+    group_id   = [int64]$GroupId
+    file_count = $RootFileCount
+  } -AllowInvalidJson
+
+  if ($null -ne $rootResponse -and $null -ne $rootResponse.data -and $null -ne $rootResponse.data.files) {
+    $rootFiles = @($rootResponse.data.files)
+  }
+} catch {
+  Write-Warning "Failed to read group root files before upload: $($_.Exception.Message)"
 }
 
 $existingFile = $rootFiles | Where-Object { $_.file_name -eq $FileName } | Select-Object -First 1
 
 if ($null -ne $existingFile) {
-  $existingBusId = if ($null -ne $existingFile.busid) { [int]$existingFile.busid } else { 102 }
+  try {
+    $existingBusId = if ($null -ne $existingFile.busid) { [int]$existingFile.busid } else { 102 }
 
-  Write-Host "Deleting existing root file '$FileName' (file_id=$($existingFile.file_id), busid=$existingBusId)"
-  Invoke-NapCatApi -Action "delete_group_file" -Body @{
-    group_id = [int64]$GroupId
-    file_id  = $existingFile.file_id
-    busid    = $existingBusId
-  } | Out-Null
+    Write-Host "Deleting existing root file '$FileName' (file_id=$($existingFile.file_id), busid=$existingBusId)"
+    Invoke-NapCatApi -Action "delete_group_file" -Body @{
+      group_id = [int64]$GroupId
+      file_id  = $existingFile.file_id
+      busid    = $existingBusId
+    } | Out-Null
 
-  Send-GroupText -Text "Detected new client build. Replacing group file: $FileName"
+    Send-GroupText -Text "Detected new client build. Replacing group file: $FileName"
+  } catch {
+    Write-Warning "Failed to delete existing group file '$FileName': $($_.Exception.Message)"
+  }
 } else {
-  Write-Host "No existing root file named '$FileName' was found."
+  Write-Host "Existing root file '$FileName' was not found or could not be listed. Upload will continue."
 }
 
 $uploadResponse = Invoke-NapCatApi -Action "upload_group_file" -Body @{
@@ -150,16 +185,20 @@ $uploadResponse = Invoke-NapCatApi -Action "upload_group_file" -Body @{
 $uploadedFileId = $null
 $uploadedBusId = 102
 
-# NapCat may return a transient upload token rather than the real group file_id.
-# Re-read the group root files and use the persisted file record for follow-up APIs.
-$postUploadRootResponse = Invoke-NapCatApi -Action "get_group_root_files" -Body @{
-  group_id   = [int64]$GroupId
-  file_count = $RootFileCount
-}
-
 $uploadedFile = $null
-if ($null -ne $postUploadRootResponse.data -and $null -ne $postUploadRootResponse.data.files) {
-  $uploadedFile = @($postUploadRootResponse.data.files | Where-Object { $_.file_name -eq $FileName } | Select-Object -First 1)
+try {
+  # NapCat may return a transient upload token rather than the real group file_id.
+  # Re-read the group root files and use the persisted file record for follow-up APIs.
+  $postUploadRootResponse = Invoke-NapCatApi -Action "get_group_root_files" -Body @{
+    group_id   = [int64]$GroupId
+    file_count = $RootFileCount
+  } -AllowInvalidJson
+
+  if ($null -ne $postUploadRootResponse -and $null -ne $postUploadRootResponse.data -and $null -ne $postUploadRootResponse.data.files) {
+    $uploadedFile = @($postUploadRootResponse.data.files | Where-Object { $_.file_name -eq $FileName } | Select-Object -First 1)
+  }
+} catch {
+  Write-Warning "Failed to re-read group root files after upload: $($_.Exception.Message)"
 }
 
 if ($null -ne $uploadedFile) {
