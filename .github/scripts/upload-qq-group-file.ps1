@@ -57,40 +57,65 @@ function Invoke-NapCatApi {
   )
 
   $uri = "$BaseUrl/$Action"
-  $bodyBytes = ConvertTo-Utf8JsonBytes -InputObject $Body
+  $json = $Body | ConvertTo-Json -Depth 10 -Compress
+  $requestFile = Join-Path $env:TEMP ("napcat-request-" + [guid]::NewGuid().ToString("N") + ".json")
+  $responseFile = Join-Path $env:TEMP ("napcat-response-" + [guid]::NewGuid().ToString("N") + ".txt")
 
   Write-Host "Calling $uri"
 
-  $response = Invoke-WebRequest `
-    -Method Post `
-    -Uri $uri `
-    -Headers $headers `
-    -ContentType "application/json; charset=utf-8" `
-    -Body $bodyBytes
-
-  $content = [string]$response.Content
-  if ($null -eq $content) {
-    return $null
-  }
-
-  $content = $content.Trim()
-  if ($content.Length -gt 0 -and [int][char]$content[0] -eq 0xFEFF) {
-    $content = $content.Substring(1)
-  }
-
-  if ([string]::IsNullOrWhiteSpace($content)) {
-    return $null
-  }
-
   try {
-    return $content | ConvertFrom-Json -Depth 20
-  } catch {
-    if ($AllowInvalidJson) {
-      Write-Warning "NapCat returned non-standard JSON for '$Action'. Continuing without parsing. Raw response: $content"
+    Set-Content -LiteralPath $requestFile -Value $json -Encoding utf8
+
+    $curlArgs = @(
+      "-sS"
+      "-X", "POST"
+      $uri
+      "-H", "Authorization: Bearer $Token"
+      "-H", "Content-Type: application/json; charset=utf-8"
+      "--data-binary", "@$requestFile"
+      "--output", $responseFile
+      "--write-out", "%{http_code}"
+    )
+
+    $statusCode = [int]((& curl.exe @curlArgs).Trim())
+    $content = if (Test-Path -LiteralPath $responseFile) {
+      Get-Content -LiteralPath $responseFile -Raw
+    } else {
+      ""
+    }
+
+    if ($content) {
+      $content = $content.Trim()
+      if ($content.Length -gt 0 -and [int][char]$content[0] -eq 0xFEFF) {
+        $content = $content.Substring(1)
+      }
+    }
+
+    if ($statusCode -lt 200 -or $statusCode -ge 300) {
+      if ([string]::IsNullOrWhiteSpace($content)) {
+        throw "HTTP $statusCode with empty response body."
+      }
+
+      throw "HTTP ${statusCode}: $content"
+    }
+
+    if ([string]::IsNullOrWhiteSpace($content)) {
       return $null
     }
 
-    throw "NapCat returned invalid JSON for '$Action': $content"
+    try {
+      return $content | ConvertFrom-Json -Depth 20
+    } catch {
+      if ($AllowInvalidJson) {
+        Write-Warning "NapCat returned non-standard JSON for '$Action'. Continuing without parsing. Raw response: $content"
+        return $null
+      }
+
+      throw "NapCat returned invalid JSON for '$Action': $content"
+    }
+  } finally {
+    Remove-Item -LiteralPath $requestFile -ErrorAction Ignore
+    Remove-Item -LiteralPath $responseFile -ErrorAction Ignore
   }
 }
 

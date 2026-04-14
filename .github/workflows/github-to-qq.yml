@@ -3,7 +3,8 @@ name: GitHub Commit to QQ
 on:
   push:
     paths-ignore:
-      - 'docs/**'   # docs 改动不触发构建
+      - 'docs/**'
+      - '.*/**'
 
 jobs:
   send-to-qq:
@@ -19,10 +20,7 @@ jobs:
           $GroupId = '${{ secrets.ONEBOT_GROUP_ID }}'
           $AccessToken = '${{ secrets.ONEBOT_TOKEN }}'
 
-          # 构建消息
-          $Message = "[GitHub] $Repo 有新的提交`n提交者: $Author`n- $CommitMsg `n $CommitUrl "
-          
+          $Message = "[GitHub] $Repo has a new commit.`nAuthor: $Author`n- $CommitMsg`n$CommitUrl"
           $Json = @{ group_id = $GroupId; message = $Message } | ConvertTo-Json -Compress
 
-          # 一行 curl 发送
-          curl -X POST "http://mc1.top:8083/send_group_msg" -H "Content-Type: application/json" -H "Authorization: Bearer $AccessToken" -d $Json --connect-timeout 5 --max-time 10
+          curl.exe -X POST "http://mc1.top:8083/send_group_msg" -H "Content-Type: application/json" -H "Authorization: Bearer $AccessToken" -d $Json --connect-timeout 5 --max-time 10
