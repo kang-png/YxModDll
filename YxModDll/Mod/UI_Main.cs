@@ -142,6 +142,130 @@ namespace YxModDll.Mod
         public static Rect beiUiRect = new Rect(beiUI_left, beiUI_top, beiUI_kuan, beiUI_gao);
         public UI_Windows bei = new UI_Windows(UI.TranslateButtonText("被..背"), beiUiRect);
 
+        private const int BaseCaiDanWidth = 180;
+        private const int BaseGongNengWidth = 240;
+        private const int BaseWanjiaWidth = 480;
+        private const int BaseWutiWidth = 400;
+        private const int BaseChuanSongWidth = 230;
+
+        private static int GetWanJiaLanguageExtraWidth()
+        {
+            switch (UI.GetCurrentLanguageCode())
+            {
+                case "zh":
+                case "cht":
+                    return 0;
+                case "en":
+                    return 160;
+                case "jp":
+                case "kor":
+                    return 80;
+                case "de":
+                case "ru":
+                case "fra":
+                case "spa":
+                case "pt":
+                case "it":
+                    return 140;
+                default:
+                    return 120;
+            }
+        }
+
+        private static int GetCaiDanLanguageExtraWidth()
+        {
+            switch (UI.GetCurrentLanguageCode())
+            {
+                case "zh":
+                case "cht":
+                    return 0;
+                case "en":
+                    return 45;
+                case "jp":
+                case "kor":
+                    return 20;
+                case "de":
+                case "ru":
+                case "fra":
+                case "spa":
+                case "pt":
+                case "it":
+                    return 55;
+                default:
+                    return 30;
+            }
+        }
+
+        private void RefreshDynamicLayout()
+        {
+            int dynamicCaiDanWidth = BaseCaiDanWidth + GetCaiDanLanguageExtraWidth();
+            int dynamicWanJiaWidth = BaseWanjiaWidth + GetWanJiaLanguageExtraWidth();
+            int dynamicGongNengLeft = caidanUI_left + dynamicCaiDanWidth + chuangtiUI_juli + dynamicWanJiaWidth + chuangtiUI_juli;
+            int dynamicWutiLeft = dynamicGongNengLeft;
+            int dynamicWanJiaLeft = caidanUI_left + dynamicCaiDanWidth + chuangtiUI_juli;
+            int dynamicSheZhiLeft = dynamicWanJiaLeft;
+            int dynamicChuanSongLeft = dynamicWanJiaLeft;
+            int dynamicXuanFuLeft = dynamicWanJiaLeft;
+            int dynamicQianShouLeft = dynamicChuanSongLeft + BaseChuanSongWidth + chuangtiUI_juli;
+            int dynamicBeiLeft = dynamicQianShouLeft;
+
+            bool unchanged =
+                caidanUI_kuan == dynamicCaiDanWidth &&
+                wanjiaUI_kuan == dynamicWanJiaWidth &&
+                gongnengUI_left == dynamicGongNengLeft &&
+                wutiUI_left == dynamicWutiLeft &&
+                wanjiaUI_left == dynamicWanJiaLeft &&
+                shezhiUI_left == dynamicSheZhiLeft &&
+                chuansongUI_left == dynamicChuanSongLeft &&
+                xuanfuUI_left == dynamicXuanFuLeft &&
+                qianshouUI_left == dynamicQianShouLeft &&
+                beiUI_left == dynamicBeiLeft;
+
+            if (unchanged)
+            {
+                return;
+            }
+
+            caidanUI_kuan = dynamicCaiDanWidth;
+            wanjiaUI_kuan = dynamicWanJiaWidth;
+            shezhiUI_kuan = dynamicWanJiaWidth;
+            gongnengUI_kuan = BaseGongNengWidth;
+            wutiUI_kuan = BaseWutiWidth;
+            chuansongUI_kuan = BaseChuanSongWidth;
+            xuanfuUI_kuan = BaseChuanSongWidth;
+            qianshouUI_kuan = BaseChuanSongWidth;
+            beiUI_kuan = BaseChuanSongWidth;
+
+            gongnengUI_left = dynamicGongNengLeft;
+            wutiUI_left = dynamicWutiLeft;
+            wanjiaUI_left = dynamicWanJiaLeft;
+            shezhiUI_left = dynamicSheZhiLeft;
+            chuansongUI_left = dynamicChuanSongLeft;
+            xuanfuUI_left = dynamicXuanFuLeft;
+            qianshouUI_left = dynamicQianShouLeft;
+            beiUI_left = dynamicBeiLeft;
+
+            caidanUiRect = new Rect(caidanUI_left, caidanUI_top, caidanUI_kuan, caidanUI_gao);
+            gongnengUiRect = new Rect(gongnengUI_left, gongnengUI_top, gongnengUI_kuan, gongnengUI_gao);
+            wanjiaUiRect = new Rect(wanjiaUI_left, wanjiaUI_top, wanjiaUI_kuan, wanjiaUI_gao);
+            shezhiUiRect = new Rect(shezhiUI_left, shezhiUI_top, shezhiUI_kuan, shezhiUI_gao);
+            wutiUiRect = new Rect(wutiUI_left, wutiUI_top, wutiUI_kuan, wutiUI_gao);
+            chuansongUiRect = new Rect(chuansongUI_left, chuansongUI_top, chuansongUI_kuan, chuansongUI_gao);
+            xuanfuUiRect = new Rect(xuanfuUI_left, xuanfuUI_top, xuanfuUI_kuan, xuanfuUI_gao);
+            qianshouUiRect = new Rect(qianshouUI_left, qianshouUI_top, qianshouUI_kuan, qianshouUI_gao);
+            beiUiRect = new Rect(beiUI_left, beiUI_top, beiUI_kuan, beiUI_gao);
+
+            caidan.SetRect(caidanUiRect);
+            gongneng.SetRect(gongnengUiRect);
+            wanjia.SetRect(wanjiaUiRect);
+            shezhi.SetRect(shezhiUiRect);
+            wuti.SetRect(wutiUiRect);
+            chuansong.SetRect(chuansongUiRect);
+            xuanfu.SetRect(xuanfuUiRect);
+            qianshou.SetRect(qianshouUiRect);
+            bei.SetRect(beiUiRect);
+        }
+
         void Awake()
         {
             // 使用Debug.Log()方法来将文本输出到控制台
@@ -388,6 +512,7 @@ namespace YxModDll.Mod
         void OnGUI()
         {
             UI.EnsureStyles();
+            RefreshDynamicLayout();
             UI.currentTooltip = null;
             if (!UI_SheZhi.shift_xianshishubiao)
             {

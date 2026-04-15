@@ -70,6 +70,11 @@ namespace YxModDll.Mod
             TuoDong();
         }
 
+        public void SetRect(Rect newRect)
+        {
+            rect = newRect;
+        }
+
         private void CreatBiaoTiLanUI(UiState state)//创建界面标题栏
         {
             biaotiUiweith = (int)rect.width;

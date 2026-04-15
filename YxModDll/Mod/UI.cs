@@ -835,6 +835,18 @@ namespace YxModDll.Mod
             // 返回原文（下次再回来会看到翻译结果）
             return originalText;
         }
+
+        public static string GetCurrentLanguageCode()
+        {
+            string targetLang = LocalizationManager.CurrentLanguage;
+            if (string.IsNullOrEmpty(targetLang))
+            {
+                return "en";
+            }
+
+            return LanguageNameToCode(targetLang);
+        }
+
         private static string LanguageNameToCode(string name)
         {
             return name switch
@@ -1196,6 +1208,7 @@ namespace YxModDll.Mod
             ["躲猫猫模式"] = new() { ["English"] = "HideMode", ["Korean"] = "숨바꼭질모드" },
             ["感染者模式"] = new() { ["English"] = "InfectMode", ["Korean"] = "감염자모드" },
             ["AiBot设置"] = new() { ["English"] = "AiBotSet", ["Korean"] = "AiBot설정" },
+            ["AI机器人"] = new() { ["English"] = "AI Bot", ["Korean"] = "AI로봇" },
             ["拉黑"] = new() { ["English"] = "Blacklist", ["Korean"] = "차단" },
             ["被..背>>"] = new() { ["English"] = "CarryMe>>", ["Korean"] = "업기받기>>" },
             ["取消被背"] = new() { ["English"] = "Uncarry", ["Korean"] = "업기취소" },
@@ -1215,6 +1228,17 @@ namespace YxModDll.Mod
             ["查看"] = new() { ["English"] = "View", ["Korean"] = "보기" },
             ["移除"] = new() { ["English"] = "Remove", ["Korean"] = "제거" },
             ["添加"] = new() { ["English"] = "Add", ["Korean"] = "추가" },
+            ["已添加"] = new() { ["English"] = "Added", ["Korean"] = "추가됨" },
+            ["换图列表"] = new() { ["English"] = "Map List", ["Korean"] = "맵 목록" },
+            ["个"] = new() { ["English"] = "", ["Korean"] = "개" },
+            ["左边点“添加”后，这里会变成你的常用换图列表。"] = new() { ["English"] = "Click Add on the left to build your favorite map list here.", ["Korean"] = "왼쪽에서 추가를 누르면 여기에 자주 쓰는 맵 목록이 생깁니다." },
+            ["当前状态"] = new() { ["English"] = "Status", ["Korean"] = "현재 상태" },
+            ["开启"] = new() { ["English"] = "On", ["Korean"] = "켜짐" },
+            ["关闭"] = new() { ["English"] = "Off", ["Korean"] = "꺼짐" },
+            ["设置猎人出生点"] = new() { ["English"] = "Set Hunter Spawn", ["Korean"] = "술래 스폰 설정" },
+            ["当前猎人出生点"] = new() { ["English"] = "Hunter Spawn", ["Korean"] = "현재 술래 스폰" },
+            ["当前AiBot"] = new() { ["English"] = "Current AiBot", ["Korean"] = "현재 AiBot" },
+            ["切换AiBot"] = new() { ["English"] = "Switch AiBot", ["Korean"] = "AiBot 전환" },
             ["清空全部记忆"] = new() { ["English"] = "ClearMem", ["Korean"] = "기록삭제" },
             ["清空全部踢出记录"] = new() { ["English"] = "ClearKick", ["Korean"] = "강퇴기록삭제" },
             ["显示速度计"] = new() { ["English"] = "Speedo", ["Korean"] = "속도계" },

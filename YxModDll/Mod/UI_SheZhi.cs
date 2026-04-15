@@ -902,8 +902,8 @@ namespace YxModDll.Mod
                     GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("躲猫猫模式")), UI.SetLabelStyle_JuZhong());
 
                     GUILayout.BeginVertical();
-                    GUILayout.Label($"当前猎人出生点: {HideAndSeek.seekPosition}", GUILayout.Width(200));
-                    if (GUILayout.Button("设置猎人出生点", GUILayout.Width(200)))
+                    GUILayout.Label($"{UI.TranslateButtonText("当前猎人出生点")}: {HideAndSeek.seekPosition}", GUILayout.Width(220));
+                    if (GUILayout.Button(UI.TranslateButtonText("设置猎人出生点"), UI.styleButton(), GUILayout.Width(220)))
                     {
                         HideAndSeek.SetSeekPosition();
                         Chat.TiShi($"成功设置猎人出生点为 {HideAndSeek.seekPosition}");
@@ -913,9 +913,10 @@ namespace YxModDll.Mod
 
                     GUILayout.BeginVertical();
 
-                    GUILayout.Label($"当前状态: {(HideAndSeek.hideAndSeekMod ? "开启" : "关闭")}", GUILayout.Width(120));
+                    GUILayout.Label($"{UI.TranslateButtonText("当前状态")}: {UI.TranslateButtonText(HideAndSeek.hideAndSeekMod ? "开启" : "关闭")}", GUILayout.Width(160));
 
-                    if (GUILayout.Button(HideAndSeek.hideAndSeekMod ? "关闭" : "开启", GUILayout.Width(80)))
+                    string hideAndSeekToggleText = HideAndSeek.hideAndSeekMod ? "关闭" : "开启";
+                    if (GUILayout.Button(UI.TranslateButtonText(hideAndSeekToggleText), UI.styleButton(), GUILayout.Width(90)))
                     {
                         // 点击按钮切换状态
                         HideAndSeek.hideAndSeekMod = !HideAndSeek.hideAndSeekMod;
@@ -938,9 +939,10 @@ namespace YxModDll.Mod
                     GUILayout.BeginVertical();
 
                     var infect = YxMod.EnsureInfectMod();
-                    GUILayout.Label($"当前状态: {(infect != null && infect.state != InfectState.None ? "开启" : "关闭")}", GUILayout.Width(120));
+                    GUILayout.Label($"{UI.TranslateButtonText("当前状态")}: {UI.TranslateButtonText(infect != null && infect.state != InfectState.None ? "开启" : "关闭")}", GUILayout.Width(160));
 
-                    if (GUILayout.Button(infect != null && infect.state != InfectState.None ? "关闭" : "开启", GUILayout.Width(80)))
+                    string infectToggleText = infect != null && infect.state != InfectState.None ? "关闭" : "开启";
+                    if (GUILayout.Button(UI.TranslateButtonText(infectToggleText), UI.styleButton(), GUILayout.Width(90)))
                     {
                         infect = YxMod.EnsureInfectMod();
                         if (infect == null)
@@ -967,13 +969,13 @@ namespace YxModDll.Mod
 
                     GUILayout.BeginVertical();
 
-                    GUILayout.Label($"当前AiBot: {YxMod.aiBot.GetCurrentBotName()}", GUILayout.Width(120));
+                    GUILayout.Label($"{UI.TranslateButtonText("当前AiBot")}: {YxMod.aiBot.GetCurrentBotName()}", GUILayout.Width(180));
 
                     GUILayout.Space(10);
                     GUILayout.EndVertical();
                     var allBots = YxMod.aiBot.GetAllBotNames();
 
-                    GUILayout.Label("切换AiBot:", UI.SetLabelStyle_JuZhong());
+                    GUILayout.Label($"{UI.TranslateButtonText("切换AiBot")}:", UI.SetLabelStyle_JuZhong());
 
                     int buttonsPerRow = 3;
                     for (int i1 = 0; i1 < allBots.Count; i1 += buttonsPerRow)
@@ -990,7 +992,7 @@ namespace YxModDll.Mod
                                 GUI.backgroundColor = Color.green;
                             }
 
-                            if (GUILayout.Button(botName, GUILayout.Width(100), GUILayout.Height(30)))
+                            if (GUILayout.Button(botName, UI.styleButton(), GUILayout.Width(100), GUILayout.Height(30)))
                             {
                                 if (YxMod.aiBot.SwitchAiBot(botName))
                                 {

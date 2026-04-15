@@ -364,6 +364,13 @@ namespace YxModDll.Mod
             GUILayout.EndVertical();
         }
 
+        private static float GetTranslatedButtonWidth(string text, float minWidth)
+        {
+            string translated = UI.TranslateButtonText(text);
+            float calculated = UI.styleButton().CalcSize(new GUIContent(translated)).x + 20f;
+            return Mathf.Max(minWidth, calculated);
+        }
+
         private static void DrawSubscribedColumn()
         {
             float columnWidth = (UI_Main.huantuUI_kuan - 18f) * 0.5f;
@@ -398,7 +405,7 @@ namespace YxModDll.Mod
         {
             float columnWidth = (UI_Main.huantuUI_kuan - 18f) * 0.5f;
             GUILayout.BeginVertical(GUILayout.Width(columnWidth));
-            GUILayout.Label(ColorfulSpeek.colorshows($"换图列表：{selectedLevelIds.Count}个"), UI.SetLabelStyle_JuZhong());
+            GUILayout.Label(ColorfulSpeek.colorshows($"{UI.TranslateButtonText("换图列表")}：{selectedLevelIds.Count}{UI.TranslateButtonText("个")}"), UI.SetLabelStyle_JuZhong());
 
             GUILayout.BeginHorizontal();
             string sequentialText = NetGame.isClient ? "顺序请求" : "顺序换图";
@@ -414,7 +421,7 @@ namespace YxModDll.Mod
             selectedScrollPosition = GUILayout.BeginScrollView(selectedScrollPosition, GUILayout.Height(UI_Main.huantuUI_gao - 180));
             if (selectedLevelIds.Count == 0)
             {
-                GUILayout.Label("左边点“添加”后，这里会变成你的常用换图列表。", UI.SetLabelStyle_JuZhong());
+                GUILayout.Label(UI.TranslateButtonText("左边点“添加”后，这里会变成你的常用换图列表。"), UI.SetLabelStyle_JuZhong());
             }
             else
             {
@@ -447,12 +454,13 @@ namespace YxModDll.Mod
 
             GUILayout.BeginHorizontal();
             string actionName = NetGame.isClient ? "请求" : "换图";
-            if (GUILayout.Button(actionName, UI.styleButton(), GUILayout.Width(70)))
+            if (GUILayout.Button(UI.TranslateButtonText(actionName), UI.styleButton(), GUILayout.Width(GetTranslatedButtonWidth(actionName, 70f))))
             {
                 TriggerLevelAction(level);
             }
             GUI.enabled = !alreadyAdded;
-            if (GUILayout.Button(alreadyAdded ? "已添加" : "添加", UI.styleButton(), GUILayout.Width(70)))
+            string addButtonText = alreadyAdded ? "已添加" : "添加";
+            if (GUILayout.Button(UI.TranslateButtonText(addButtonText), UI.styleButton(), GUILayout.Width(GetTranslatedButtonWidth(addButtonText, 70f))))
             {
                 AddToSelectedList(level);
             }
@@ -484,12 +492,12 @@ namespace YxModDll.Mod
             if (!isMissing)
             {
                 string actionName = NetGame.isClient ? "请求换图" : "换图";
-                if (GUILayout.Button(actionName, UI.styleButton(), GUILayout.Width(90)))
+                if (GUILayout.Button(UI.TranslateButtonText(actionName), UI.styleButton(), GUILayout.Width(GetTranslatedButtonWidth(actionName, 90f))))
                 {
                     TriggerLevelAction(level);
                 }
             }
-            if (GUILayout.Button("移除", UI.styleButton(), GUILayout.Width(70)))
+            if (GUILayout.Button(UI.TranslateButtonText("移除"), UI.styleButton(), GUILayout.Width(GetTranslatedButtonWidth("移除", 70f))))
             {
                 RemoveFromSelectedList(workshopId);
             }
