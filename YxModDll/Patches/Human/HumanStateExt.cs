@@ -195,6 +195,11 @@ namespace YxModDll.Patches
         public bool eChanged;
         public bool ePressed;
 
+        public bool flips;
+        public bool canFlip;
+        public bool jumpChanged;
+        public bool jumpPressed;
+
         public bool autoHandEnabled;
         public bool autoHandUp;
         public float autoHandOldYawAngle;

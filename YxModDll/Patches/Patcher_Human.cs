@@ -363,6 +363,7 @@ namespace YxModDll.Patches
             YxMod.WallRun(instance);
             YxMod.HeatVisionFun(instance);
             YxMod.WebsFun(instance);
+            YxMod.Flips(instance);
             YxMod.HideAndSeekFun(instance);
             YxMod.ShiTing_Fun(instance);
 

@@ -2873,6 +2873,268 @@ namespace YxModDll.Mod
             }
         }
 
+        public static void Flips(Human human) // 空翻
+        {
+            if (human.GetExt().flips && Utils.groundManager.Invoke(human).onGround && !human.GetExt().canFlip)
+            {
+                human.GetExt().canFlip = true;
+            }
+            if (human.controls.jump && !human.GetExt().jumpChanged)
+            {
+                human.GetExt().jumpPressed = true;
+                human.GetExt().jumpChanged = true;
+            }
+            if (human.GetExt().jumpPressed)
+            {
+                if (human.GetExt().flips)
+                {
+                    Vector3 vector = new Vector3(human.targetDirection.x, 0f, human.targetDirection.z);
+                    Vector3 to = -vector;
+                    Vector3 vector2 = Vector3.Cross(human.targetDirection, Vector3.up);
+                    Vector3 to2 = -vector2;
+                    if (!Utils.groundManager.Invoke(human).onGround && human.GetExt().canFlip)
+                    {
+                        if (human.controls.unsmoothedWalkSpeed < 0.5f)
+                        {
+                            Flips_DoubleJump(human);
+                        }
+                        else if (Vector3.Angle(human.controls.walkDirection, vector) <= 10f)
+                        {
+                            Flips_FrontFlip(human);
+                        }
+                        else if (Vector3.Angle(human.controls.walkDirection, to) <= 10f)
+                        {
+                            Flips_BackFlip(human);
+                        }
+                        else if (Vector3.Angle(human.controls.walkDirection, vector2) <= 10f)
+                        {
+                            Flips_LeftFlip(human);
+                        }
+                        else if (Vector3.Angle(human.controls.walkDirection, to2) <= 10f)
+                        {
+                            Flips_RightFlip(human);
+                        }
+                        else
+                        {
+                            Flips_DoubleJump(human);
+                        }
+                        human.GetExt().canFlip = false;
+                    }
+                }
+            }
+            human.GetExt().jumpPressed = false;
+            if (!human.controls.jump)
+            {
+                human.GetExt().jumpChanged = false;
+            }
+        }
+
+        public static void Flips_DoubleJump(Human human)
+        {
+            SetHumanVelocity(human, "x", "0", "z");
+            AddForce(human, Vector3.up * 8f, ForceMode.VelocityChange);
+            human.state = HumanState.Idle;
+        }
+
+        public static void Flips_FrontFlip(Human human)
+        {
+            human.StartCoroutine(FFF(human));
+        }
+
+        private static IEnumerator FFF(Human human)
+        {
+            Vector3 axis = Vector3.Cross(human.targetDirection, Vector3.up).normalized * -125f;
+            Vector3 force = new Vector3(human.targetDirection.x * 3f, 8f, human.targetDirection.z * 3f);
+            human.state = HumanState.Fall;
+            float mAV = human.ragdoll.partWaist.rigidbody.maxAngularVelocity;
+            human.ragdoll.partWaist.rigidbody.maxAngularVelocity = 10000f;
+            SetHumanVelocity(human, "x", "0", "z");
+            AddForce(human, force, ForceMode.VelocityChange);
+            float timePassed = 0f;
+            while (timePassed <= 0.5f)
+            {
+                timePassed += Time.deltaTime;
+                human.ragdoll.partWaist.rigidbody.angularVelocity = axis;
+                yield return new WaitForFixedUpdate();
+            }
+            human.ragdoll.partWaist.rigidbody.maxAngularVelocity = mAV;
+            timePassed = 0f;
+            while (timePassed <= 0.5f)
+            {
+                timePassed += Time.deltaTime;
+                Rigidbody[] componentsInChildren = human.ragdoll.GetComponentsInChildren<Rigidbody>();
+                for (int i = 0; i < componentsInChildren.Length; i++)
+                {
+                    componentsInChildren[i].angularVelocity = Vector3.zero;
+                }
+                yield return new WaitForFixedUpdate();
+            }
+            human.state = HumanState.Idle;
+            if (human.controls.shootingFirework)
+            {
+                human.GetExt().canFlip = true;
+            }
+            yield break;
+        }
+
+        public static void Flips_BackFlip(Human human)
+        {
+            human.StartCoroutine(FBF(human));
+        }
+
+        private static IEnumerator FBF(Human human)
+        {
+            Vector3 axis = Vector3.Cross(human.targetDirection, Vector3.up).normalized * 125f;
+            Vector3 force = new Vector3(human.targetDirection.x * -3f, 8f, human.targetDirection.z * -3f);
+            human.state = HumanState.Fall;
+            float mAV = human.ragdoll.partWaist.rigidbody.maxAngularVelocity;
+            human.ragdoll.partWaist.rigidbody.maxAngularVelocity = 10000f;
+            SetHumanVelocity(human, "x", "0", "z");
+            AddForce(human, force, ForceMode.VelocityChange);
+            float timePassed = 0f;
+            while (timePassed <= 0.5f)
+            {
+                timePassed += Time.deltaTime;
+                human.ragdoll.partWaist.rigidbody.angularVelocity = axis;
+                yield return new WaitForFixedUpdate();
+            }
+            human.ragdoll.partWaist.rigidbody.maxAngularVelocity = mAV;
+            timePassed = 0f;
+            while (timePassed <= 0.5f)
+            {
+                timePassed += Time.deltaTime;
+                Rigidbody[] componentsInChildren = human.ragdoll.GetComponentsInChildren<Rigidbody>();
+                for (int i = 0; i < componentsInChildren.Length; i++)
+                {
+                    componentsInChildren[i].angularVelocity = Vector3.zero;
+                }
+                yield return new WaitForFixedUpdate();
+            }
+            human.state = HumanState.Idle;
+            if (human.controls.shootingFirework)
+            {
+                human.GetExt().canFlip = true;
+            }
+            yield break;
+        }
+
+        public static void Flips_LeftFlip(Human human)
+        {
+            human.StartCoroutine(FLF(human));
+        }
+
+        private static IEnumerator FLF(Human human)
+        {
+            Vector3 axis = new Vector3(human.targetDirection.x, 0f, human.targetDirection.z).normalized * 100f;
+            Vector3 force = Vector3.Cross(human.targetDirection, Vector3.up).normalized * 3f + Vector3.up * 8f;
+            human.state = HumanState.Fall;
+            float mAV = human.ragdoll.partWaist.rigidbody.maxAngularVelocity;
+            human.ragdoll.partWaist.rigidbody.maxAngularVelocity = 10000f;
+            SetHumanVelocity(human, "x", "0", "z");
+            AddForce(human, force, ForceMode.VelocityChange);
+            float timePassed = 0f;
+            while (timePassed <= 0.5f)
+            {
+                timePassed += Time.deltaTime;
+                human.ragdoll.partWaist.rigidbody.angularVelocity = axis;
+                yield return new WaitForFixedUpdate();
+            }
+            human.ragdoll.partWaist.rigidbody.maxAngularVelocity = mAV;
+            timePassed = 0f;
+            while (timePassed <= 0.5f)
+            {
+                timePassed += Time.deltaTime;
+                Rigidbody[] componentsInChildren = human.ragdoll.GetComponentsInChildren<Rigidbody>();
+                for (int i = 0; i < componentsInChildren.Length; i++)
+                {
+                    componentsInChildren[i].angularVelocity = Vector3.zero;
+                }
+                yield return new WaitForFixedUpdate();
+            }
+            human.state = HumanState.Idle;
+            if (human.controls.shootingFirework)
+            {
+                human.GetExt().canFlip = true;
+            }
+            yield break;
+        }
+
+        public static void Flips_RightFlip(Human human)
+        {
+            human.StartCoroutine(FRF(human));
+        }
+
+        private static IEnumerator FRF(Human human)
+        {
+            Vector3 axis = new Vector3(human.targetDirection.x, 0f, human.targetDirection.z).normalized * -100f;
+            Vector3 force = Vector3.Cross(human.targetDirection, Vector3.up).normalized * -3f + Vector3.up * 8f;
+            human.state = HumanState.Fall;
+            float mAV = human.ragdoll.partWaist.rigidbody.maxAngularVelocity;
+            human.ragdoll.partWaist.rigidbody.maxAngularVelocity = 10000f;
+            SetHumanVelocity(human, "x", "0", "z");
+            AddForce(human, force, ForceMode.VelocityChange);
+            float timePassed = 0f;
+            while (timePassed <= 0.5f)
+            {
+                timePassed += Time.deltaTime;
+                human.ragdoll.partWaist.rigidbody.angularVelocity = axis;
+                yield return new WaitForFixedUpdate();
+            }
+            human.ragdoll.partWaist.rigidbody.maxAngularVelocity = mAV;
+            timePassed = 0f;
+            while (timePassed <= 0.5f)
+            {
+                timePassed += Time.deltaTime;
+                Rigidbody[] componentsInChildren = human.ragdoll.GetComponentsInChildren<Rigidbody>();
+                for (int i = 0; i < componentsInChildren.Length; i++)
+                {
+                    componentsInChildren[i].angularVelocity = Vector3.zero;
+                }
+                yield return new WaitForFixedUpdate();
+            }
+            human.state = HumanState.Idle;
+            if (human.controls.shootingFirework)
+            {
+                human.GetExt().canFlip = true;
+            }
+            yield break;
+        }
+
+        public static void SetHumanVelocity(Human human, string x, string y, string z)
+        {
+            float num;
+            if (float.TryParse(x, out num))
+            {
+                foreach (Rigidbody rigidbody in human.GetComponentsInChildren<Rigidbody>())
+                {
+                    rigidbody.velocity = new Vector3(num, rigidbody.velocity.y, rigidbody.velocity.z);
+                }
+            }
+            if (float.TryParse(y, out num))
+            {
+                foreach (Rigidbody rigidbody2 in human.GetComponentsInChildren<Rigidbody>())
+                {
+                    rigidbody2.velocity = new Vector3(rigidbody2.velocity.x, num, rigidbody2.velocity.z);
+                }
+            }
+            if (float.TryParse(z, out num))
+            {
+                foreach (Rigidbody rigidbody3 in human.GetComponentsInChildren<Rigidbody>())
+                {
+                    rigidbody3.velocity = new Vector3(rigidbody3.velocity.x, rigidbody3.velocity.y, num);
+                }
+            }
+        }
+
+        public static void AddForce(Human human, Vector3 force, ForceMode mode)
+        {
+            Rigidbody[] componentsInChildren = human.GetComponentsInChildren<Rigidbody>();
+            for (int i = 0; i < componentsInChildren.Length; i++)
+            {
+                componentsInChildren[i].AddForce(force, mode);
+            }
+        }
+
         private static bool HasHeatVisionLines(Human human)
         {
             if (human == null || human.ragdoll == null || human.ragdoll.partHead == null)

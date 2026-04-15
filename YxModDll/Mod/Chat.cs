@@ -1112,6 +1112,32 @@ namespace YxModDll.Mod
                 Chat.TiShi($"玩家 {netHost.name} {(enabled ? "教会了" : "废除了")} {GetTargetDisplayName(targets)} 轻功");
                 return;
             }
+            else if (nick == YxModMsgStr("flips") && msg.Length != 0)
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+                if (!isDev && !UI_GongNeng.yulexitong_KaiGuan)
+                {
+                    TiShi(netHost, $"娱乐系统已关闭");
+                    return;
+                }
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
+                {
+                    return;
+                }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().flips);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().flips = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "教会" : "废除")}了 {GetTargetDisplayName(targets)} 空翻");
+                return;
+            }
             else if (nick == YxModMsgStr("heatVision") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)

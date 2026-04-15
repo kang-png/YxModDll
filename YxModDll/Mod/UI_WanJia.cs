@@ -66,6 +66,7 @@ namespace YxModDll.Mod
         public static bool allHeatVision;
         public static bool allzidongshenshou;
         public static bool allWebs;
+        public static bool allFlips;
 
         public static Human human;
         private static bool allshouhua;
@@ -186,6 +187,7 @@ namespace YxModDll.Mod
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu_AnXia("电眼逼人", ref allHeatVision, false, HeatVision);
                     UI.CreatAnNiu_AnXia("蜘蛛侠", ref allWebs, false, Webs);
+                    UI.CreatAnNiu_AnXia("空翻", ref allFlips, false, Flips);
                     GUILayout.EndHorizontal();
 
                     GUILayout.Space(5);
@@ -452,6 +454,7 @@ namespace YxModDll.Mod
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu_AnXia("电眼逼人", ref human.GetExt().heatVision, false, HeatVision);
                     UI.CreatAnNiu_AnXia("蜘蛛侠", ref human.GetExt().webs, false, Webs);
+                    UI.CreatAnNiu_AnXia("空翻", ref human.GetExt().flips, false, Flips);
                     GUILayout.EndHorizontal();
                 }
 
@@ -1474,6 +1477,34 @@ namespace YxModDll.Mod
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("webs"), GetSelectedTargetToken());
+            }
+        }
+
+        private static void Flips()
+        {
+            if (NetGame.isServer || NetGame.isLocal)
+            {
+                if (!UI_GongNeng.yulexitong_KaiGuan)
+                {
+                    UI_GongNeng.yulexitong_KaiGuan = true;
+                    UI_GongNeng.YuLeXiTong();
+                }
+                if (humanID == 0)
+                {
+                    for (int i = 0; i < Human.all.Count; i++)
+                    {
+                        Human.all[i].GetExt().flips = allFlips;
+                    }
+                    Chat.TiShi($"所有玩家 都 {(allFlips ? "学会" : "忘记")} 空翻");
+                }
+                else
+                {
+                    Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().flips ? "教会了" : "废除了")} {human.player.host.name} 空翻");
+                }
+            }
+            else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
+            {
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("flips"), GetSelectedTargetToken());
             }
         }
 
