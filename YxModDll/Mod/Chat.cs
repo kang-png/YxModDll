@@ -242,6 +242,15 @@ namespace YxModDll.Mod
                 }
                 return;
             }
+            if (nick == YxModMsgStr("shitingguanxing") && msg.Length != 0)
+            {
+                Human target = ResolveRepresentativeHumanByTargetToken(msg);
+                if (target != null)
+                {
+                    target.GetExt().shiting_guanxing = !(target.GetExt().shiting_guanxing);
+                }
+                return;
+            }
             if (nick == YxModMsgStr("hideandseek") && msg.Length != 0)
             {
                 int result;
@@ -1351,6 +1360,28 @@ namespace YxModDll.Mod
                     YxMod.ShiTing(target, enabled);
                 }
                 Chat.TiShi($"玩家 {netHost.name} {(enabled ? "开启" : "关闭")}了 {GetTargetDisplayName(targets)} 的时停");
+                return;
+            }
+
+            else if (nick == YxModMsgStr("shitingguanxing") && msg.Length != 0)
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
+                {
+                    return;
+                }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().shiting_guanxing);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().shiting_guanxing = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "开启" : "关闭")}了 {GetTargetDisplayName(targets)} 的时停惯性");
                 return;
             }
 
@@ -3389,6 +3420,42 @@ namespace YxModDll.Mod
                         human.GetExt().dongjie = !human.GetExt().dongjie;
                         YxMod.DongJie(human);
                         Chat.TiShi($"玩家 {human.player.host.name} 被 {(human.GetExt().dongjie ? "冻结了" : "解冻了")}");
+                        break;
+                    case "时停":
+                    case "时间停止":
+                        if (!UI_GongNeng.liaotiankuangquanxian_KaiGuan)
+                        {
+                            TiShi(netHost, $"聊天框权限系统已关闭");
+                            break;
+                        }
+                        if (!human.GetExt().liaotiankuangquanxian)
+                        {
+                            TiShi(netHost, $"你没有聊天框权限");
+                            break;
+                        }
+                        if (!UI_GongNeng.yulexitong_KaiGuan)
+                        {
+                            TiShi(netHost, $"娱乐系统已关闭");
+                            break;
+                        }
+                        human.GetExt().shiting = !human.GetExt().shiting;
+                        YxMod.ShiTing(human, human.GetExt().shiting);
+                        Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().shiting ? "开启了" : "关闭了")} 时停");
+                        break;
+                    case "时停惯性":
+                    case "时停物理":
+                        if (!UI_GongNeng.liaotiankuangquanxian_KaiGuan)
+                        {
+                            TiShi(netHost, $"聊天框权限系统已关闭");
+                            break;
+                        }
+                        if (!human.GetExt().liaotiankuangquanxian)
+                        {
+                            TiShi(netHost, $"你没有聊天框权限");
+                            break;
+                        }
+                        human.GetExt().shiting_guanxing = !human.GetExt().shiting_guanxing;
+                        Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().shiting_guanxing ? "开启了" : "关闭了")} 时停物理惯性");
                         break;
                     case "半身":
                     case "半身不遂":

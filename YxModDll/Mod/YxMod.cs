@@ -2550,24 +2550,42 @@ namespace YxModDll.Mod
             if (human == null || human.GetExt() == null)
                 return;
 
+            var ext = human.GetExt();
             if (enable)
             {
-                human.GetExt().shiting = true;
-                human.GetExt().shiting_active = true;
-                Rigidbody[] rigidbodies = human.rigidbodies;
-                foreach (Rigidbody rb in rigidbodies)
+                ext.shiting = true;
+                ext.shiting_active = true;
+
+                // 初始化速度存储数组
+                if (ext.shiting_velocities == null || ext.shiting_velocities.Length != human.rigidbodies.Length)
                 {
-                    rb.isKinematic = true;
+                    ext.shiting_velocities = new Vector3[human.rigidbodies.Length];
+                    ext.shiting_angularVelocities = new Vector3[human.rigidbodies.Length];
+                }
+
+                Rigidbody[] rigidbodies = human.rigidbodies;
+                for (int i = 0; i < rigidbodies.Length; i++)
+                {
+                    // 保存当前速度
+                    ext.shiting_velocities[i] = rigidbodies[i].velocity;
+                    ext.shiting_angularVelocities[i] = rigidbodies[i].angularVelocity;
+                    rigidbodies[i].isKinematic = true;
                 }
             }
             else
             {
-                human.GetExt().shiting = false;
-                human.GetExt().shiting_active = false;
+                ext.shiting = false;
+                ext.shiting_active = false;
                 Rigidbody[] rigidbodies = human.rigidbodies;
-                foreach (Rigidbody rb in rigidbodies)
+                for (int i = 0; i < rigidbodies.Length; i++)
                 {
-                    rb.isKinematic = false;
+                    rigidbodies[i].isKinematic = false;
+                    // 恢复物理惯性
+                    if (ext.shiting_guanxing && ext.shiting_velocities != null && i < ext.shiting_velocities.Length)
+                    {
+                        rigidbodies[i].velocity = ext.shiting_velocities[i];
+                        rigidbodies[i].angularVelocity = ext.shiting_angularVelocities[i];
+                    }
                 }
             }
         }
@@ -2609,9 +2627,15 @@ namespace YxModDll.Mod
                 {
                     ext.shiting_active = false;
                     Rigidbody[] rigidbodies = human.rigidbodies;
-                    foreach (Rigidbody rb in rigidbodies)
+                    for (int i = 0; i < rigidbodies.Length; i++)
                     {
-                        rb.isKinematic = false;
+                        rigidbodies[i].isKinematic = false;
+                        // 恢复物理惯性
+                        if (ext.shiting_guanxing && ext.shiting_velocities != null && i < ext.shiting_velocities.Length)
+                        {
+                            rigidbodies[i].velocity = ext.shiting_velocities[i];
+                            rigidbodies[i].angularVelocity = ext.shiting_angularVelocities[i];
+                        }
                     }
                 }
             }
@@ -2621,9 +2645,20 @@ namespace YxModDll.Mod
                 {
                     ext.shiting_active = true;
                     Rigidbody[] rigidbodies = human.rigidbodies;
-                    foreach (Rigidbody rb in rigidbodies)
+
+                    // 初始化速度存储数组
+                    if (ext.shiting_velocities == null || ext.shiting_velocities.Length != rigidbodies.Length)
                     {
-                        rb.isKinematic = true;
+                        ext.shiting_velocities = new Vector3[rigidbodies.Length];
+                        ext.shiting_angularVelocities = new Vector3[rigidbodies.Length];
+                    }
+
+                    for (int i = 0; i < rigidbodies.Length; i++)
+                    {
+                        // 保存当前速度
+                        ext.shiting_velocities[i] = rigidbodies[i].velocity;
+                        ext.shiting_angularVelocities[i] = rigidbodies[i].angularVelocity;
+                        rigidbodies[i].isKinematic = true;
                     }
                 }
             }

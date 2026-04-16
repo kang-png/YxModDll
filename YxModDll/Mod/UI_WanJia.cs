@@ -1253,6 +1253,24 @@ namespace YxModDll.Mod
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("shiting"), GetSelectedTargetToken());
             }
         }
+        private static void ShiTingGuanXing()//时停惯性
+        {
+            if (NetGame.isServer || NetGame.isLocal)
+            {
+                if (humanID == 0)
+                {
+                    for (int i = 0; i < Human.all.Count; i++)
+                    {
+                        Human.all[i].GetExt().shiting_guanxing = human.GetExt().shiting_guanxing;
+                    }
+                    Chat.TiShi($"所有玩家 的 时停惯性 已 {(human.GetExt().shiting_guanxing ? "开启" : "关闭")}");
+                }
+                else
+                {
+                    Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().shiting_guanxing ? "开启" : "关闭")}了 {human.player.host.name} 的时停惯性");
+                }
+            }
+        }
         private static void BanShen()//半身不遂
         {
             if (NetGame.isServer || NetGame.isLocal)

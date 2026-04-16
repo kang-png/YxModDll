@@ -130,6 +130,9 @@ namespace YxModDll.Patches
         // 时停相关
         public bool shiting;
         public bool shiting_active;
+        public bool shiting_guanxing = true; // 时停是否带物理惯性（默认开启）
+        public Vector3[] shiting_velocities; // 存储每个刚体的速度
+        public Vector3[] shiting_angularVelocities; // 存储每个刚体的角速度
 
         //public bool qianshou;//牵手
         public bool qianshou_zuo;//牵手左
