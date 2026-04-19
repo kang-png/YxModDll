@@ -38,8 +38,6 @@ namespace YxModDll.Mod.Features
         private static bool isRecording = false;
         private static int recordingSlot = -1;
         private static List<ReplayFrame> recordingFrames = new List<ReplayFrame>();
-        private static float lastRecordTime = 0f;
-        private static float recordInterval = 0.008333f; // 约120帧/秒的录制间隔
 
         private static int currentSlot = -1;
         private static int currentFrameIndex = 0;
@@ -174,7 +172,6 @@ namespace YxModDll.Mod.Features
             recordingFrames.Clear();
             recordingSlot = slot;
             isRecording = true;
-            lastRecordTime = Time.time;
             Tip($"开始录制动作 {slot}，按 J+{slot} 停止录制");
         }
 
@@ -264,14 +261,6 @@ namespace YxModDll.Mod.Features
             {
                 return;
             }
-
-            // 控制录制频率，避免录制过多帧导致文件过大
-            float currentTime = Time.time;
-            if (currentTime - lastRecordTime < recordInterval)
-            {
-                return;
-            }
-            lastRecordTime = currentTime;
 
             ReplayFrame frame = new ReplayFrame
             {
