@@ -84,6 +84,19 @@ namespace YxModDll.Mod
         public static int photoRingExtraSlots = PlayerPrefs.GetInt("photoRingExtraSlots", 0);
         public static float photoYawOffset = PlayerPrefs.GetFloat("photoYawOffset", 0f);
 
+        private static void ApplyPhotoPreset(int mode, float spacing, float baseHeight, float rowHeightStep, float lineSpacing, int eachLineNum, int ringExtraSlots, float yawOffset)
+        {
+            photoMode = mode;
+            photoSpacing = spacing;
+            photoBaseHeight = baseHeight;
+            photoRowHeightStep = rowHeightStep;
+            photoLineSpacing = lineSpacing;
+            photoEachLineNum = eachLineNum;
+            photoRingExtraSlots = ringExtraSlots;
+            photoYawOffset = yawOffset;
+            SavePhotoSettings();
+        }
+
         private static void NormalizePhotoSettings()
         {
             photoLeaderHumanID = Mathf.Max(1, photoLeaderHumanID);
@@ -400,6 +413,21 @@ namespace YxModDll.Mod
                         UI.CreatShuZhi("每排人数", ref photoEachLineNum, 1, 20, 1, SavePhotoSettings, yuan: 4);
                         UI.CreatShuZhi("环形占位", ref photoRingExtraSlots, 0, 20, 1, SavePhotoSettings, yuan: 0);
                         UI.CreatShuZhi("朝向偏移", ref photoYawOffset, -180f, 180f, 5f, SavePhotoSettings, yuan: 0f);
+
+                        GUILayout.Label(ColorfulSpeek.colorshows("预设"));
+                        GUILayout.BeginHorizontal();
+                        UI.CreatAnNiu("三人交错", false, () => ApplyPhotoPreset(0, 0.6f, -2f, 0.4f, 0.8f, 3, 0, 0f), "适合 3 列交错合影。");
+                        UI.CreatAnNiu("三人直线", false, () => ApplyPhotoPreset(1, 0.6f, -2f, 0.4f, 0.8f, 3, 0, 0f), "适合 3 列直线排队。");
+                        GUILayout.EndHorizontal();
+
+                        GUILayout.BeginHorizontal();
+                        UI.CreatAnNiu("五人宽排", false, () => ApplyPhotoPreset(0, 0.8f, -2f, 0.3f, 0.9f, 5, 0, 0f), "更宽的交错队形，适合大合照。");
+                        UI.CreatAnNiu("台阶合影", false, () => ApplyPhotoPreset(0, 0.6f, -2f, 0.6f, 0.8f, 3, 0, 0f), "抬高每排高度，做出阶梯感。");
+                        GUILayout.EndHorizontal();
+
+                        GUILayout.BeginHorizontal();
+                        UI.CreatAnNiu("环形围拍", false, () => ApplyPhotoPreset(2, 0.2f, -2f, 0f, 1f, 4, 0, 0f), "切换为环形站位。");
+                        GUILayout.EndHorizontal();
                     }
 
                     GUILayout.BeginHorizontal();
