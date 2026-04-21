@@ -142,16 +142,46 @@ namespace YxModDll.Mod
             return rotation * localOffset;
         }
 
-        private static float GetPhotoLateralOffset(int slotIndex, bool staggered)
+        private static List<float> BuildCenteredRowSlots(int totalSlots)
         {
-            float distanceIndex = slotIndex / 2 + 1f;
-            if (staggered)
+            List<float> slots = new List<float>(Mathf.Max(totalSlots, 0));
+            if (totalSlots <= 0)
             {
-                distanceIndex -= 0.5f;
+                return slots;
             }
 
-            float sign = (slotIndex % 2 == 0) ? -1f : 1f;
-            return distanceIndex * sign * photoSpacing;
+            slots.Add(0f);
+            for (int step = 1; slots.Count < totalSlots; step++)
+            {
+                slots.Add(step * photoSpacing);
+                if (slots.Count < totalSlots)
+                {
+                    slots.Add(-step * photoSpacing);
+                }
+            }
+
+            return slots;
+        }
+
+        private static List<float> BuildGapCenterRowSlots(int totalSlots)
+        {
+            List<float> slots = new List<float>(Mathf.Max(totalSlots, 0));
+            if (totalSlots <= 0)
+            {
+                return slots;
+            }
+
+            for (int step = 0; slots.Count < totalSlots; step++)
+            {
+                float offset = (step + 0.5f) * photoSpacing;
+                slots.Add(offset);
+                if (slots.Count < totalSlots)
+                {
+                    slots.Add(-offset);
+                }
+            }
+
+            return slots;
         }
 
         private static List<Vector3> BuildPhotoFormationOffsets(Human leader, int followerCount)
@@ -163,40 +193,53 @@ namespace YxModDll.Mod
             }
 
             NormalizePhotoSettings();
-            for (int l = 0; l < followerCount; l++)
+            if (photoMode == 2)
             {
-                Vector3 localOffset;
-                if (photoMode == 0)
+                for (int l = 0; l < followerCount; l++)
                 {
-                    int rowIndex = l / photoEachLineNum;
-                    int slotIndex = l % photoEachLineNum;
-                    bool staggered = (rowIndex % 2) == 1;
-                    float lateral = GetPhotoLateralOffset(slotIndex, staggered);
-                    float forward = -rowIndex * photoLineSpacing;
-                    localOffset = new Vector3(
-                        lateral,
-                        photoBaseHeight + rowIndex * photoRowHeightStep,
-                        forward);
+                    Vector3 localOffset = Quaternion.Euler(0f, 360f * l / Mathf.Max(1, followerCount + photoRingExtraSlots), 0f) * (Vector3.forward * (photoSpacing * 10f));
+                    localOffset.y = photoBaseHeight;
+                    offsets.Add(LocalPhotoOffsetToWorld(leader, localOffset));
                 }
-                else if (photoMode == 1)
+                return offsets;
+            }
+
+            int firstRowFollowerCount = Mathf.Max(photoEachLineNum - 1, 0);
+            if (firstRowFollowerCount > 0)
+            {
+                List<float> firstRowSlots = BuildCenteredRowSlots(photoEachLineNum);
+                firstRowSlots.RemoveAll(x => Mathf.Abs(x) < 0.001f);
+                int takeCount = Mathf.Min(firstRowFollowerCount, followerCount);
+                for (int i = 0; i < takeCount; i++)
                 {
-                    int slotIndex = l % photoEachLineNum;
-                    int rowIndex = l / photoEachLineNum;
-                    float lateral = GetPhotoLateralOffset(slotIndex, false);
-                    localOffset = new Vector3(
-                        lateral,
+                    Vector3 localOffset = new Vector3(
+                        firstRowSlots[i],
+                        photoBaseHeight,
+                        0f);
+                    offsets.Add(LocalPhotoOffsetToWorld(leader, localOffset));
+                }
+            }
+
+            int assignedCount = offsets.Count;
+            int rowIndex = 1;
+            while (assignedCount < followerCount)
+            {
+                List<float> rowSlots = (photoMode == 0 && rowIndex % 2 == 1)
+                    ? BuildGapCenterRowSlots(photoEachLineNum)
+                    : BuildCenteredRowSlots(photoEachLineNum);
+
+                int rowCount = Mathf.Min(photoEachLineNum, followerCount - assignedCount);
+                for (int slotIndex = 0; slotIndex < rowCount; slotIndex++)
+                {
+                    Vector3 localOffset = new Vector3(
+                        rowSlots[slotIndex],
                         photoBaseHeight + rowIndex * photoRowHeightStep,
                         -rowIndex * photoLineSpacing);
-                }
-                else
-                {
-                    int slotCount = Mathf.Max(1, followerCount + photoRingExtraSlots);
-                    float radius = photoSpacing * 10f;
-                    localOffset = Quaternion.Euler(0f, 360f * l / slotCount, 0f) * (Vector3.forward * radius);
-                    localOffset.y = photoBaseHeight;
+                    offsets.Add(LocalPhotoOffsetToWorld(leader, localOffset));
+                    assignedCount++;
                 }
 
-                offsets.Add(LocalPhotoOffsetToWorld(leader, localOffset));
+                rowIndex++;
             }
 
             return offsets;
