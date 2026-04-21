@@ -72,6 +72,155 @@ namespace YxModDll.Mod
         private static bool allshouhua;
 
         public static float bufasudu = 1.5f;
+        private static bool photoSettingsExpanded;
+        private static bool photoFormationActive;
+        public static int photoLeaderHumanID = PlayerPrefs.GetInt("photoLeaderHumanID", 1);
+        public static int photoMode = PlayerPrefs.GetInt("photoMode", 0);
+        public static float photoSpacing = PlayerPrefs.GetFloat("photoSpacing", 0.5f);
+        public static float photoBaseHeight = PlayerPrefs.GetFloat("photoBaseHeight", -2f);
+        public static float photoRowHeightStep = PlayerPrefs.GetFloat("photoRowHeightStep", 0f);
+        public static float photoLineSpacing = PlayerPrefs.GetFloat("photoLineSpacing", 1f);
+        public static int photoEachLineNum = PlayerPrefs.GetInt("photoEachLineNum", 4);
+        public static int photoRingExtraSlots = PlayerPrefs.GetInt("photoRingExtraSlots", 0);
+        public static float photoYawOffset = PlayerPrefs.GetFloat("photoYawOffset", 0f);
+
+        private static void NormalizePhotoSettings()
+        {
+            photoLeaderHumanID = Mathf.Max(1, photoLeaderHumanID);
+            photoMode = Mathf.Clamp(photoMode, 0, 2);
+            photoSpacing = Mathf.Clamp(photoSpacing, 0.1f, 3f);
+            photoBaseHeight = Mathf.Clamp(photoBaseHeight, -5f, 5f);
+            photoRowHeightStep = Mathf.Clamp(photoRowHeightStep, -3f, 3f);
+            photoLineSpacing = Mathf.Clamp(photoLineSpacing, 0.1f, 5f);
+            photoEachLineNum = Mathf.Clamp(photoEachLineNum, 1, 20);
+            photoRingExtraSlots = Mathf.Clamp(photoRingExtraSlots, 0, 20);
+            photoYawOffset = Mathf.Clamp(photoYawOffset, -180f, 180f);
+        }
+
+        private static void PersistPhotoSettings()
+        {
+            PlayerPrefs.SetInt("photoLeaderHumanID", photoLeaderHumanID);
+            PlayerPrefs.SetInt("photoMode", photoMode);
+            PlayerPrefs.SetFloat("photoSpacing", photoSpacing);
+            PlayerPrefs.SetFloat("photoBaseHeight", photoBaseHeight);
+            PlayerPrefs.SetFloat("photoRowHeightStep", photoRowHeightStep);
+            PlayerPrefs.SetFloat("photoLineSpacing", photoLineSpacing);
+            PlayerPrefs.SetInt("photoEachLineNum", photoEachLineNum);
+            PlayerPrefs.SetInt("photoRingExtraSlots", photoRingExtraSlots);
+            PlayerPrefs.SetFloat("photoYawOffset", photoYawOffset);
+            PlayerPrefs.Save();
+        }
+
+        private static void SavePhotoSettings()
+        {
+            NormalizePhotoSettings();
+            PersistPhotoSettings();
+            if (photoFormationActive)
+            {
+                ArrangeAllHumansFacing(ResolvePhotoLeader(), false);
+            }
+        }
+
+        private static Human ResolvePhotoLeader()
+        {
+            NormalizePhotoSettings();
+            Human leader = UI.GetHumanByListIndex(photoLeaderHumanID, true);
+            if (leader != null)
+            {
+                return leader;
+            }
+
+            photoLeaderHumanID = UI.GetLocalHumanListIndex(true);
+            PersistPhotoSettings();
+            return UI.GetHumanByListIndex(photoLeaderHumanID, true) ?? Human.Localplayer;
+        }
+
+        private static Vector3 LocalPhotoOffsetToWorld(Human leader, Vector3 localOffset)
+        {
+            float formationYaw = leader.controls.cameraYawAngle + photoYawOffset;
+            Quaternion rotation = Quaternion.Euler(0f, formationYaw, 0f);
+            return rotation * localOffset;
+        }
+
+        private static float GetPhotoLateralOffset(int slotIndex, bool staggered)
+        {
+            float distanceIndex = slotIndex / 2 + 1f;
+            if (staggered)
+            {
+                distanceIndex -= 0.5f;
+            }
+
+            float sign = (slotIndex % 2 == 0) ? -1f : 1f;
+            return distanceIndex * sign * photoSpacing;
+        }
+
+        private static List<Vector3> BuildPhotoFormationOffsets(Human leader, int followerCount)
+        {
+            List<Vector3> offsets = new List<Vector3>(followerCount);
+            if (leader == null || followerCount <= 0)
+            {
+                return offsets;
+            }
+
+            NormalizePhotoSettings();
+            for (int l = 0; l < followerCount; l++)
+            {
+                Vector3 localOffset;
+                if (photoMode == 0)
+                {
+                    int rowIndex = l / photoEachLineNum;
+                    int slotIndex = l % photoEachLineNum;
+                    bool staggered = (rowIndex % 2) == 1;
+                    float lateral = GetPhotoLateralOffset(slotIndex, staggered);
+                    float forward = -rowIndex * photoLineSpacing;
+                    localOffset = new Vector3(
+                        lateral,
+                        photoBaseHeight + rowIndex * photoRowHeightStep,
+                        forward);
+                }
+                else if (photoMode == 1)
+                {
+                    int slotIndex = l % photoEachLineNum;
+                    int rowIndex = l / photoEachLineNum;
+                    float lateral = GetPhotoLateralOffset(slotIndex, false);
+                    localOffset = new Vector3(
+                        lateral,
+                        photoBaseHeight + rowIndex * photoRowHeightStep,
+                        -rowIndex * photoLineSpacing);
+                }
+                else
+                {
+                    int slotCount = Mathf.Max(1, followerCount + photoRingExtraSlots);
+                    float radius = photoSpacing * 10f;
+                    localOffset = Quaternion.Euler(0f, 360f * l / slotCount, 0f) * (Vector3.forward * radius);
+                    localOffset.y = photoBaseHeight;
+                }
+
+                offsets.Add(LocalPhotoOffsetToWorld(leader, localOffset));
+            }
+
+            return offsets;
+        }
+
+        private static void DisablePhotoFormation()
+        {
+            photoFormationActive = false;
+            if (Human.all == null)
+            {
+                return;
+            }
+
+            foreach (Human currentHuman in Human.all)
+            {
+                if (currentHuman == null)
+                {
+                    continue;
+                }
+
+                currentHuman.GetExt().ntp_FormationOffset = Vector3.zero;
+                currentHuman.GetExt().ntp_UseFormationOffset = false;
+            }
+        }
 
         private static string GetSelectedTargetToken()
         {
@@ -194,18 +343,37 @@ namespace YxModDll.Mod
                     UI.CreatFenGeXian();//分割线
                     GUILayout.Space(5);
 
+                    UI.CreatAnNiu_AnXia("拍照站位设置", ref photoSettingsExpanded, false);
+                    if (photoSettingsExpanded)
+                    {
+                        int maxPhotoLeaderId = Mathf.Max(1, Human.all == null ? 1 : Human.all.Count);
+                        UI.CreatShuZhi("拍照参照人", ref photoLeaderHumanID, 1, maxPhotoLeaderId, 1, SavePhotoSettings, yuan: 1);
+                        UI.CreatShuZhi("拍照模式", ref photoMode, 0, 2, 1, SavePhotoSettings, yuan: 0);
+                        GUILayout.Label(ColorfulSpeek.colorshows("模式 0=交错双排 1=多排直线 2=环形站位"));
+                        UI.CreatShuZhi("人物间距", ref photoSpacing, 0.1f, 3f, 0.1f, SavePhotoSettings, yuan: 0.5f);
+                        UI.CreatShuZhi("基础高度", ref photoBaseHeight, -5f, 5f, 0.1f, SavePhotoSettings, yuan: -2f);
+                        UI.CreatShuZhi("每排抬高", ref photoRowHeightStep, -3f, 3f, 0.1f, SavePhotoSettings, yuan: 0f);
+                        UI.CreatShuZhi("排距", ref photoLineSpacing, 0.1f, 5f, 0.1f, SavePhotoSettings, yuan: 1f);
+                        UI.CreatShuZhi("每排人数", ref photoEachLineNum, 1, 20, 1, SavePhotoSettings, yuan: 4);
+                        UI.CreatShuZhi("环形占位", ref photoRingExtraSlots, 0, 20, 1, SavePhotoSettings, yuan: 0);
+                        UI.CreatShuZhi("朝向偏移", ref photoYawOffset, -180f, 180f, 5f, SavePhotoSettings, yuan: 0f);
+                    }
+
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu("悬浮列队", false, () =>
                     {
-                        foreach (Human human in Human.all)
+                        if (!(NetGame.isServer || NetGame.isLocal))
                         {
-                            YxMod.QuXiaoGuaJian(human);
+                            Chat.TiShi(NetGame.instance.local, "拍照站位仅房主有效");
+                            return;
                         }
-                        //Chat.TiShi("所有玩家已在主机带领下列队完成。");
-                        ArrangeAllHumansFacing(Human.Localplayer);
-                    }, "所有玩家以主机为队长，左右排成一列。");
+
+                        photoFormationActive = true;
+                        ArrangeAllHumansFacing(ResolvePhotoLeader(), true);
+                    }, "按拍照参数把所有玩家围绕参照人自动站位。");
                     UI.CreatAnNiu("取消悬浮", false, () =>
                     {
+                        DisablePhotoFormation();
                         foreach (Human human in Human.all)
                         {
                             YxMod.QuXiaoGuaJian(human);
@@ -2081,45 +2249,34 @@ namespace YxModDll.Mod
         //        }
         //    }
         //}
-        public static void ArrangeAllHumansFacing(Human leader)
+        public static void ArrangeAllHumansFacing(Human leader, bool announce = true)
         {
             List<Human> allHumans = Human.all;
             if (allHumans == null || leader == null) return;
 
             List<Human> followers = new List<Human>(allHumans);
-            followers.Remove(leader); // 去掉队长
-
-            float spacing = 1f;  // 间距
-            float offsetY = -2f; // 悬浮高度
-
-            // 使用队长摄像机方向作为参考
-            float cameraYaw = leader.controls.cameraYawAngle;
-            Vector3 right = Quaternion.Euler(0f, cameraYaw, 0f) * Vector3.right;
-
-            Human prevLeft = leader; // 上一个挂左边的人
-            Human prevRight = leader; // 上一个挂右边的人
+            followers.Remove(leader);
+            List<Vector3> formationOffsets = BuildPhotoFormationOffsets(leader, followers.Count);
+            photoFormationActive = true;
 
             for (int i = 0; i < followers.Count; i++)
             {
                 Human follower = followers[i];
+                if (!follower.GetExt().ntp || follower.GetExt().ntp_human != leader)
+                {
+                    YxMod.SetGuaJian(leader, follower);
+                }
+                follower.GetExt().ntp_Offset = Vector3.zero;
+                follower.GetExt().ntp_FormationOffset = formationOffsets[i];
+                follower.GetExt().ntp_UseFormationOffset = true;
+            }
 
-                // 奇数（i=0,2,4...）挂左边，偶数（i=1,3,5...）挂右边
-                bool isLeft = (i % 2 == 0);
+            leader.GetExt().ntp_FormationOffset = Vector3.zero;
+            leader.GetExt().ntp_UseFormationOffset = false;
 
-                Vector3 offset = right * (isLeft ? -spacing : spacing);
-                offset.y = offsetY;
-
-                // 通过 SetGuaJian 来挂载，传入参数注意顺序
-                YxMod.SetGuaJian(isLeft ? prevLeft : prevRight, follower);
-
-                // 设置偏移量，挂载后更新
-                follower.GetExt().ntp_Offset = offset;
-
-                // 更新各侧的上一人
-                if (isLeft)
-                    prevLeft = follower;
-                else
-                    prevRight = follower;
+            if (announce)
+            {
+                Chat.TiShi($"已按拍照模式 {photoMode} 完成站位，参照玩家编号 {photoLeaderHumanID}");
             }
         }
         private void SuoFang(Human human)

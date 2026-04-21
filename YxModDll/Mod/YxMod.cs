@@ -1798,6 +1798,8 @@ namespace YxModDll.Mod
                         rigidbody.position += new Vector3(0f, 1f, 0f);
                     }
                     human.GetExt().ntp_Offset = Vector3.zero;
+                    human.GetExt().ntp_FormationOffset = Vector3.zero;
+                    human.GetExt().ntp_UseFormationOffset = false;
                     human.GetExt().ntp_human = null;
                     enThrowing(human, true);
                 }
@@ -1806,41 +1808,44 @@ namespace YxModDll.Mod
 
             if (human.GetExt().ntp)
             {
-                if (human.controls.walkSpeed != 0f && human.GetExt().ntp_Offset.sqrMagnitude < 25f)
+                if (!human.GetExt().ntp_UseFormationOffset)
                 {
-                    human.GetExt().ntp_Offset = human.GetExt().ntp_Offset + human.controls.walkDirection * 0.1f;
-                    if (human.GetExt().ntp_Offset.x > 3f)
+                    if (human.controls.walkSpeed != 0f && human.GetExt().ntp_Offset.sqrMagnitude < 25f)
                     {
-                        human.GetExt().ntp_Offset.x = 3f;
+                        human.GetExt().ntp_Offset = human.GetExt().ntp_Offset + human.controls.walkDirection * 0.1f;
+                        if (human.GetExt().ntp_Offset.x > 3f)
+                        {
+                            human.GetExt().ntp_Offset.x = 3f;
+                        }
+                        else if (human.GetExt().ntp_Offset.x < -3f)
+                        {
+                            human.GetExt().ntp_Offset.x = -3f;
+                        }
+                        if (human.GetExt().ntp_Offset.z > 3f)
+                        {
+                            human.GetExt().ntp_Offset.z = 3f;
+                        }
+                        else if (human.GetExt().ntp_Offset.z < -3f)
+                        {
+                            human.GetExt().ntp_Offset.z = -3f;
+                        }
                     }
-                    else if (human.GetExt().ntp_Offset.x < -3f)
+                    if (human.controls.jump && human.GetExt().ntp_Offset.y < 5f)
                     {
-                        human.GetExt().ntp_Offset.x = -3f;
+                        human.GetExt().ntp_Offset.y = human.GetExt().ntp_Offset.y + 0.1f;
                     }
-                    if (human.GetExt().ntp_Offset.z > 3f)
+                    if (human.GetExt().ntp_Offset.y > -2f && human.controls.unconscious)
                     {
-                        human.GetExt().ntp_Offset.z = 3f;
+                        human.GetExt().ntp_Offset.y = human.GetExt().ntp_Offset.y - 0.1f;
+                        if (human.GetExt().ntp_Offset.y < -2f)
+                        {
+                            human.GetExt().ntp_Offset.y = -2f;
+                        }
                     }
-                    else if (human.GetExt().ntp_Offset.z < -3f)
+                    if (human.controls.shootingFirework)
                     {
-                        human.GetExt().ntp_Offset.z = -3f;
+                        human.GetExt().ntp_Offset = Vector3.zero;
                     }
-                }
-                if (human.controls.jump && human.GetExt().ntp_Offset.y < 5f)
-                {
-                    human.GetExt().ntp_Offset.y = human.GetExt().ntp_Offset.y + 0.1f;
-                }
-                if (human.GetExt().ntp_Offset.y > -2f && human.controls.unconscious)
-                {
-                    human.GetExt().ntp_Offset.y = human.GetExt().ntp_Offset.y - 0.1f;
-                    if (human.GetExt().ntp_Offset.y < -2f)
-                    {
-                        human.GetExt().ntp_Offset.y = -2f;
-                    }
-                }
-                if (human.controls.shootingFirework)
-                {
-                    human.GetExt().ntp_Offset = Vector3.zero;
                 }
                 if (human.GetExt().ntp_human != null)
                 {
@@ -1849,6 +1854,10 @@ namespace YxModDll.Mod
                         human.rigidbodies[l].rotation = human.GetExt().ntp_human.rigidbodies[l].rotation;
                         Vector3 position = human.GetExt().ntp_human.rigidbodies[l].position + human.GetExt().ntp_Offset;
                         position.y += 2f;
+                        if (human.GetExt().ntp_UseFormationOffset)
+                        {
+                            position += human.GetExt().ntp_FormationOffset;
+                        }
                         human.rigidbodies[l].position = position;
                         human.rigidbodies[l].velocity = human.GetExt().ntp_human.rigidbodies[l].velocity;
                     }
@@ -1912,6 +1921,8 @@ namespace YxModDll.Mod
             }
             ntphuman.GetExt().ntp = true;
             ntphuman.GetExt().ntp_human = human;
+            ntphuman.GetExt().ntp_FormationOffset = Vector3.zero;
+            ntphuman.GetExt().ntp_UseFormationOffset = false;
             enThrowing(ntphuman, false);
 
             foreach (var rb in ntphuman.rigidbodies)
@@ -1938,6 +1949,8 @@ namespace YxModDll.Mod
                     rigidbody.isKinematic = false;
                 }
                 human.GetExt().ntp_Offset = Vector3.zero;
+                human.GetExt().ntp_FormationOffset = Vector3.zero;
+                human.GetExt().ntp_UseFormationOffset = false;
                 human.GetExt().ntp_human = null;
                 enThrowing(human, true);
                 //Chat.TiShi($"{human.player.host.name} 放弃了 当头部挂件");

@@ -63,6 +63,8 @@ namespace YxModDll.Patches
         public bool ntp;
         public bool fzntp;//房主的ntphuman
         public Vector3 ntp_Offset;
+        public Vector3 ntp_FormationOffset;
+        public bool ntp_UseFormationOffset;
 
         public bool Fly; //飞天
         public bool shanxian; //闪现
