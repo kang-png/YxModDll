@@ -302,6 +302,8 @@ namespace YxModDll.Patches
                 _velocities.SetValue(instance, velocities);
             }
 
+            YxMod.ServerAttribute_Fun(instance);
+
             // 你之前加的所有YxMod相关调用
             UI_SheZhi.GuaJiTiXing_Fun(instance);
             YxMod.ZuoXia_Fun(instance);

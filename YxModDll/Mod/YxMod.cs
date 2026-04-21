@@ -2826,6 +2826,62 @@ namespace YxModDll.Mod
             }
         }
 
+        public static void ServerAttribute_Fun(Human human)
+        {
+            if (human == null)
+            {
+                return;
+            }
+
+            HumanStateExt ext = human.GetExt();
+            if (ext == null)
+            {
+                return;
+            }
+
+            if (ext.serverHandForceEnabled && human.motionControl2?.hands != null)
+            {
+                human.motionControl2.hands.maxLiftForce = ext.serverHandForceValue;
+            }
+
+            if (ext.serverWeightEnabled)
+            {
+                human.weight = ext.serverWeightValue;
+            }
+
+            if (ext.serverMassEnabled)
+            {
+                human.mass = ext.serverMassValue;
+            }
+
+            if (ext.serverDragEnabled)
+            {
+                human.SetDrag(ext.serverDragValue, true);
+                ext.accessor.overridenDrag = true;
+            }
+
+            if (ext.serverSpeedEnabled && human.controls.walkSpeed != 0f)
+            {
+                for (int i = 0; i < human.rigidbodies.Length; i++)
+                {
+                    human.rigidbodies[i].AddForce(human.controls.walkDirection * ext.serverSpeedValue, ForceMode.Force);
+                }
+            }
+
+            if (ext.serverJumpEnabled && human.jump && !ext.serverJumpUsed)
+            {
+                ext.serverJumpUsed = true;
+                for (int i = 0; i < human.rigidbodies.Length; i++)
+                {
+                    human.rigidbodies[i].AddForce(Vector3.up * ext.serverJumpValue, ForceMode.Impulse);
+                }
+            }
+            else if (!human.controls.jump)
+            {
+                ext.serverJumpUsed = false;
+            }
+        }
+
         public static void HeiZhuan_Fun(Human human) //黑砖
         {
             if (human.disableInput != human.GetExt().heizhuan)

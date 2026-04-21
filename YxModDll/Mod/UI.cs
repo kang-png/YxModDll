@@ -33,6 +33,8 @@ namespace YxModDll.Mod
         private static GUIStyle _styleButtonLeft;
         private static GUIStyle _styleTxt;
         private static GUIStyle _styleLabelCenter;
+        private static GUIStyle _styleInputCompact;
+        private static GUIStyle _styleButtonCompact;
         private static bool _stylesInited = false;
         public static void EnsureStyles()
         {
@@ -45,6 +47,8 @@ namespace YxModDll.Mod
             _styleButtonLeft = CreateStyleButtonLeft();
             _styleTxt = CreateTxtStyle();
             _styleLabelCenter = CreateLabelStyleCenter();
+            _styleInputCompact = CreateInputCompactStyle();
+            _styleButtonCompact = CreateButtonCompactStyle();
 
             _stylesInited = true;
         }
@@ -127,6 +131,33 @@ namespace YxModDll.Mod
             };
             styleTxt.normal.textColor = Color.white;
             return styleTxt;
+        }
+
+        private static GUIStyle CreateInputCompactStyle()
+        {
+            var style = new GUIStyle(GUI.skin.textField)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 16,
+                fixedHeight = 28f
+            };
+            style.normal.textColor = Color.white;
+            style.padding = new RectOffset(6, 6, 4, 4);
+            return style;
+        }
+
+        private static GUIStyle CreateButtonCompactStyle()
+        {
+            var style = new GUIStyle(GUI.skin.button)
+            {
+                normal = { background = anniuTexture, textColor = Color.white },
+                active = { background = anniuTexture2 },
+                hover = { background = anniuTexture2, textColor = Color.black },
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 16,
+                fixedHeight = 28f
+            };
+            return style;
         }
 
         private static GUIStyle CreateLabelStyleCenter()
@@ -381,6 +412,8 @@ namespace YxModDll.Mod
         public static GUIStyle styleButton_Left() => _styleButtonLeft;
         public static GUIStyle SetTxtStyle() => _styleTxt;
         public static GUIStyle SetLabelStyle_JuZhong() => _styleLabelCenter;
+        public static GUIStyle SetInputCompactStyle() => _styleInputCompact;
+        public static GUIStyle styleButton_Compact() => _styleButtonCompact;
 
         // 缓存高度
         internal static readonly Dictionary<string, float> heightCache = new();
@@ -624,6 +657,49 @@ namespace YxModDll.Mod
 
                 str = newStr;
                 callback?.Invoke();
+            }
+
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+        }
+
+        public static void CreatShuRuShuZhi(string name, ref string str, int maxLength, Action applyCallback, Action resetCallback, string tooltip = null, float labelWidth = 96f, float inputWidth = 92f, float buttonWidth = 58f)
+        {
+            GUILayout.BeginHorizontal();
+
+            string translatedName = TranslateButtonText(name);
+            GUILayout.Label(GetColoredName(translatedName), GUILayout.Width(labelWidth));
+
+            string newStr = GUILayout.TextField(str ?? string.Empty, SetInputCompactStyle(), GUILayout.Width(inputWidth));
+            if (newStr.Length > maxLength)
+            {
+                newStr = newStr.Substring(0, maxLength);
+            }
+            str = newStr;
+
+            string applyText = TranslateButtonText("更改");
+            GUIContent applyContent = GetContent(GetColoredName(applyText));
+            Rect applyRect = GUILayoutUtility.GetRect(applyContent, styleButton_Compact(), GUILayout.Width(buttonWidth), GUILayout.Height(28f));
+            if (GUI.Button(applyRect, applyContent, styleButton_Compact()))
+            {
+                applyCallback?.Invoke();
+            }
+
+            string resetText = TranslateButtonText("重置");
+            GUIContent resetContent = GetContent(GetColoredName(resetText));
+            Rect resetRect = GUILayoutUtility.GetRect(resetContent, styleButton_Compact(), GUILayout.Width(buttonWidth), GUILayout.Height(28f));
+            if (GUI.Button(resetRect, resetContent, styleButton_Compact()))
+            {
+                resetCallback?.Invoke();
+            }
+
+            if (!string.IsNullOrEmpty(tooltip))
+            {
+                Vector2 mousePos = Event.current.mousePosition;
+                if (applyRect.Contains(mousePos) || resetRect.Contains(mousePos))
+                {
+                    currentTooltip = TranslateButtonText(tooltip);
+                }
             }
 
             GUILayout.FlexibleSpace();
@@ -1121,7 +1197,9 @@ namespace YxModDll.Mod
             ["虚假人数"] = new() { ["English"] = "FakePlayer", ["Korean"] = "가짜인원" },
             ["体重"] = new() { ["English"] = "Weight", ["Korean"] = "체중" },
             ["修改重力"] = new() { ["English"] = "ChangeGravity", ["Korean"] = "중력변경" },
+            ["重力"] = new() { ["English"] = "Gravity", ["Korean"] = "중력" },
             ["倍速"] = new() { ["English"] = "SpeedMult", ["Korean"] = "속도배율" },
+            ["移速"] = new() { ["English"] = "MoveSpeed", ["Korean"] = "이동속도" },
             ["手部力量"] = new() { ["English"] = "HandPow", ["Korean"] = "손힘" },
             ["普通手长"] = new() { ["English"] = "HandLen", ["Korean"] = "일반팔길이" },
             ["伸手手长"] = new() { ["English"] = "HandExt", ["Korean"] = "뻗은팔길이" },
@@ -1154,6 +1232,7 @@ namespace YxModDll.Mod
             ["服务端属性>>"] = new() { ["English"] = "Server>>", ["Korean"] = "서버>>" },
             ["颜色设置"] = new() { ["English"] = "Color", ["Korean"] = "색상" },
             ["大小设置"] = new() { ["English"] = "Size", ["Korean"] = "크기" },
+            ["更改"] = new() { ["English"] = "Apply", ["Korean"] = "적용" },
             ["重置"] = new() { ["English"] = "Reset", ["Korean"] = "리셋" },
             ["全员控制"] = new() { ["English"] = "AllPlayers", ["Korean"] = "전원제어" },
             ["分身时分屏显示"] = new() { ["English"] = "splitScreenEnabled", ["Korean"] = "분신시분할화면" },

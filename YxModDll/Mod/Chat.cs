@@ -1955,6 +1955,64 @@ namespace YxModDll.Mod
                 }
                 return;
             }
+            else if (nick == YxModMsgStr("serverattr") && msg.Length != 0)
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+
+                string[] parts = msg.Split('|');
+                if (parts.Length < 3)
+                {
+                    TiShi(netHost, "服务端属性请求格式无效");
+                    return;
+                }
+
+                string key = parts[0];
+                string action = parts[1];
+                string token = parts[2];
+                string rawValue = parts.Length >= 4 ? parts[3] : string.Empty;
+
+                List<Human> targets = ResolveCommandTargets(token, netHost, human, isDev);
+                if (targets.Count == 0)
+                {
+                    return;
+                }
+
+                string label = UI_WanJia.GetServerAttributeLabel(key);
+                if (string.Equals(action, "set", StringComparison.OrdinalIgnoreCase))
+                {
+                    string displayValue = null;
+                    foreach (Human target in targets)
+                    {
+                        if (!UI_WanJia.TryApplyServerAttributeValue(target, key, rawValue, out displayValue, out string error))
+                        {
+                            TiShi(netHost, error);
+                            return;
+                        }
+                    }
+
+                    Chat.TiShi($"玩家 {netHost.name} 将 {GetTargetDisplayName(targets)} 的{label}变更为 {displayValue}");
+                    return;
+                }
+
+                if (string.Equals(action, "reset", StringComparison.OrdinalIgnoreCase))
+                {
+                    string displayValue = null;
+                    foreach (Human target in targets)
+                    {
+                        displayValue = UI_WanJia.ResetServerAttributeValue(target, key);
+                    }
+
+                    Chat.TiShi($"玩家 {netHost.name} 将 {GetTargetDisplayName(targets)} 的{label}重置为 {displayValue}");
+                    return;
+                }
+
+                TiShi(netHost, "服务端属性请求格式无效");
+                return;
+            }
             else if (nick == YxModMsgStr("kongqipao") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)

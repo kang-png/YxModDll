@@ -4,6 +4,7 @@ using Steamworks;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -290,6 +291,361 @@ namespace YxModDll.Mod
         private static string GetTargetToken(Human targetHuman)
         {
             return Chat.GetHumanTargetToken(targetHuman);
+        }
+
+        private static string FormatServerAttributeValue(float value)
+        {
+            return value.ToString("0.##", CultureInfo.InvariantCulture);
+        }
+
+        private static bool TryParseServerAttributeFloat(string input, out float value)
+        {
+            input = (input ?? string.Empty).Trim();
+            return float.TryParse(input, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+                || float.TryParse(input, NumberStyles.Float, CultureInfo.CurrentCulture, out value);
+        }
+
+        private static bool IsHostOrLocalServerAttributeEditing()
+        {
+            return NetGame.isServer || NetGame.isLocal;
+        }
+
+        private static bool CanEditServerAttributes()
+        {
+            return IsHostOrLocalServerAttributeEditing()
+                || (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()));
+        }
+
+        internal static string GetServerAttributeLabel(string key)
+        {
+            switch (key)
+            {
+                case "handforce":
+                    return "手部力量";
+                case "movespeed":
+                    return "移速";
+                case "jump":
+                    return "跳跃";
+                case "weight":
+                    return "重力";
+                case "drag":
+                    return "阻力";
+                case "mass":
+                    return "跳跃间距";
+                default:
+                    return key;
+            }
+        }
+
+        private static bool TryNormalizeServerAttributeValue(string key, string rawValue, out string normalizedValue, out string error)
+        {
+            normalizedValue = null;
+            error = null;
+
+            if (!TryParseServerAttributeFloat(rawValue, out float value))
+            {
+                error = $"{GetServerAttributeLabel(key)} 输入无效";
+                return false;
+            }
+
+            switch (key)
+            {
+                case "handforce":
+                case "movespeed":
+                case "jump":
+                case "weight":
+                case "drag":
+                    if (value < 0f)
+                    {
+                        error = $"{GetServerAttributeLabel(key)} 输入无效";
+                        return false;
+                    }
+                    break;
+                case "mass":
+                    if (value <= 0f)
+                    {
+                        error = $"{GetServerAttributeLabel(key)} 输入无效";
+                        return false;
+                    }
+                    break;
+                default:
+                    error = "未知服务端属性";
+                    return false;
+            }
+
+            normalizedValue = FormatServerAttributeValue(value);
+            return true;
+        }
+
+        private static void EnsureServerAttributeInputs(Human targetHuman)
+        {
+            HumanStateExt ext = targetHuman.GetExt();
+
+            if (string.IsNullOrEmpty(ext.serverHandForceInput))
+            {
+                ext.serverHandForceInput = FormatServerAttributeValue(ext.serverHandForceEnabled ? ext.serverHandForceValue : ext.defaultHandLiftForce);
+            }
+            if (string.IsNullOrEmpty(ext.serverSpeedInput))
+            {
+                ext.serverSpeedInput = FormatServerAttributeValue(ext.serverSpeedEnabled ? ext.serverSpeedValue : 0f);
+            }
+            if (string.IsNullOrEmpty(ext.serverJumpInput))
+            {
+                ext.serverJumpInput = FormatServerAttributeValue(ext.serverJumpEnabled ? ext.serverJumpValue : 0f);
+            }
+            if (string.IsNullOrEmpty(ext.serverWeightInput))
+            {
+                ext.serverWeightInput = FormatServerAttributeValue(ext.serverWeightEnabled ? ext.serverWeightValue : ext.defaultWeight);
+            }
+            bool hasCurrentDrag = targetHuman.rigidbodies != null && targetHuman.rigidbodies.Length > 0 && targetHuman.rigidbodies[0] != null;
+            float currentDrag = hasCurrentDrag ? targetHuman.rigidbodies[0].drag : ext.defaultDrag;
+            if (!ext.serverDragEnabled && (string.IsNullOrEmpty(ext.serverDragInput) || ext.serverDragInput == FormatServerAttributeValue(ext.defaultDrag)))
+            {
+                ext.defaultDrag = currentDrag;
+                ext.serverDragInput = FormatServerAttributeValue(currentDrag);
+            }
+            else if (string.IsNullOrEmpty(ext.serverDragInput))
+            {
+                ext.serverDragInput = FormatServerAttributeValue(ext.serverDragEnabled ? ext.serverDragValue : currentDrag);
+            }
+            if (string.IsNullOrEmpty(ext.serverMassInput))
+            {
+                ext.serverMassInput = FormatServerAttributeValue(ext.serverMassEnabled ? ext.serverMassValue : ext.defaultMass);
+            }
+        }
+
+        private static string GetServerAttributeResetInput(Human targetHuman, string key)
+        {
+            HumanStateExt ext = targetHuman.GetExt();
+            EnsureServerAttributeInputs(targetHuman);
+
+            switch (key)
+            {
+                case "handforce":
+                    return FormatServerAttributeValue(ext.defaultHandLiftForce);
+                case "movespeed":
+                case "jump":
+                    return "0";
+                case "weight":
+                    return FormatServerAttributeValue(ext.defaultWeight);
+                case "drag":
+                    return FormatServerAttributeValue(ext.defaultDrag);
+                case "mass":
+                    return FormatServerAttributeValue(ext.defaultMass);
+                default:
+                    return "0";
+            }
+        }
+
+        internal static bool TryApplyServerAttributeValue(Human targetHuman, string key, string normalizedValue, out string displayValue, out string error)
+        {
+            displayValue = null;
+            error = null;
+
+            HumanStateExt ext = targetHuman.GetExt();
+            EnsureServerAttributeInputs(targetHuman);
+
+            if (!TryParseServerAttributeFloat(normalizedValue, out float value))
+            {
+                error = $"{GetServerAttributeLabel(key)} 输入无效";
+                return false;
+            }
+
+            switch (key)
+            {
+                case "handforce":
+                    ext.serverHandForceEnabled = true;
+                    ext.serverHandForceValue = value;
+                    if (targetHuman.motionControl2?.hands != null)
+                    {
+                        targetHuman.motionControl2.hands.maxLiftForce = value;
+                    }
+                    ext.serverHandForceInput = FormatServerAttributeValue(value);
+                    displayValue = ext.serverHandForceInput;
+                    return true;
+                case "movespeed":
+                    ext.serverSpeedEnabled = value > 0f;
+                    ext.serverSpeedValue = ext.serverSpeedEnabled ? value : 0f;
+                    ext.serverSpeedInput = FormatServerAttributeValue(ext.serverSpeedValue);
+                    displayValue = ext.serverSpeedInput;
+                    return true;
+                case "jump":
+                    ext.serverJumpEnabled = value > 0f;
+                    ext.serverJumpValue = ext.serverJumpEnabled ? value : 0f;
+                    ext.serverJumpUsed = false;
+                    ext.serverJumpInput = FormatServerAttributeValue(ext.serverJumpValue);
+                    displayValue = ext.serverJumpInput;
+                    return true;
+                case "weight":
+                    ext.serverWeightEnabled = value > 0f;
+                    ext.serverWeightValue = ext.serverWeightEnabled ? value : ext.defaultWeight;
+                    targetHuman.weight = ext.serverWeightValue;
+                    ext.serverWeightInput = FormatServerAttributeValue(ext.serverWeightValue);
+                    displayValue = ext.serverWeightInput;
+                    return true;
+                case "drag":
+                    if (value <= 0f)
+                    {
+                        ext.serverDragEnabled = false;
+                        ext.serverDragValue = ext.defaultDrag;
+                        ext.accessor.overridenDrag = false;
+                        targetHuman.ResetDrag();
+                        if (targetHuman.rigidbodies != null && targetHuman.rigidbodies.Length > 0 && targetHuman.rigidbodies[0] != null)
+                        {
+                            ext.defaultDrag = targetHuman.rigidbodies[0].drag;
+                        }
+                        ext.serverDragInput = FormatServerAttributeValue(ext.defaultDrag);
+                    }
+                    else
+                    {
+                        ext.serverDragEnabled = true;
+                        ext.serverDragValue = value;
+                        targetHuman.SetDrag(value, true);
+                        ext.accessor.overridenDrag = true;
+                        ext.serverDragInput = FormatServerAttributeValue(value);
+                    }
+                    displayValue = ext.serverDragInput;
+                    return true;
+                case "mass":
+                    ext.serverMassEnabled = true;
+                    ext.serverMassValue = value;
+                    targetHuman.mass = value;
+                    ext.serverMassInput = FormatServerAttributeValue(value);
+                    displayValue = ext.serverMassInput;
+                    return true;
+                default:
+                    error = "未知服务端属性";
+                    return false;
+            }
+        }
+
+        internal static string ResetServerAttributeValue(Human targetHuman, string key)
+        {
+            HumanStateExt ext = targetHuman.GetExt();
+            EnsureServerAttributeInputs(targetHuman);
+
+            switch (key)
+            {
+                case "handforce":
+                    ext.serverHandForceEnabled = false;
+                    ext.serverHandForceValue = ext.defaultHandLiftForce;
+                    if (targetHuman.motionControl2?.hands != null)
+                    {
+                        targetHuman.motionControl2.hands.maxLiftForce = ext.defaultHandLiftForce;
+                    }
+                    ext.serverHandForceInput = FormatServerAttributeValue(ext.defaultHandLiftForce);
+                    return ext.serverHandForceInput;
+                case "movespeed":
+                    ext.serverSpeedEnabled = false;
+                    ext.serverSpeedValue = 0f;
+                    ext.serverSpeedInput = "0";
+                    return ext.serverSpeedInput;
+                case "jump":
+                    ext.serverJumpEnabled = false;
+                    ext.serverJumpValue = 0f;
+                    ext.serverJumpUsed = false;
+                    ext.serverJumpInput = "0";
+                    return ext.serverJumpInput;
+                case "weight":
+                    ext.serverWeightEnabled = false;
+                    ext.serverWeightValue = ext.defaultWeight;
+                    targetHuman.weight = ext.defaultWeight;
+                    ext.serverWeightInput = FormatServerAttributeValue(ext.defaultWeight);
+                    return ext.serverWeightInput;
+                case "drag":
+                    ext.serverDragEnabled = false;
+                    ext.serverDragValue = ext.defaultDrag;
+                    ext.accessor.overridenDrag = false;
+                    targetHuman.ResetDrag();
+                    if (targetHuman.rigidbodies != null && targetHuman.rigidbodies.Length > 0 && targetHuman.rigidbodies[0] != null)
+                    {
+                        ext.defaultDrag = targetHuman.rigidbodies[0].drag;
+                    }
+                    ext.serverDragInput = FormatServerAttributeValue(ext.defaultDrag);
+                    return ext.serverDragInput;
+                case "mass":
+                    ext.serverMassEnabled = false;
+                    ext.serverMassValue = ext.defaultMass;
+                    targetHuman.mass = ext.defaultMass;
+                    ext.serverMassInput = FormatServerAttributeValue(ext.defaultMass);
+                    return ext.serverMassInput;
+                default:
+                    return "0";
+            }
+        }
+
+        private static void SendServerAttributeClientCommand(string key, string action, string value = null)
+        {
+            string targetToken = GetSelectedTargetToken();
+            if (string.IsNullOrEmpty(targetToken))
+            {
+                return;
+            }
+
+            string payload = value == null
+                ? $"{key}|{action}|{targetToken}"
+                : $"{key}|{action}|{targetToken}|{value}";
+            Chat.SendYxModMsgClient(Chat.YxModMsgStr("serverattr"), payload);
+        }
+
+        private static void DrawSingleServerAttributeInput(Human targetHuman, string key, Func<string> getInput, Action<string> setInput)
+        {
+            string label = GetServerAttributeLabel(key);
+            string inputValue = getInput();
+
+            UI.CreatShuRuShuZhi(label, ref inputValue, 16, () =>
+            {
+                if (!TryNormalizeServerAttributeValue(key, inputValue, out string normalizedValue, out string error))
+                {
+                    Chat.TiShi(error);
+                    return;
+                }
+
+                if (IsHostOrLocalServerAttributeEditing())
+                {
+                    if (!TryApplyServerAttributeValue(targetHuman, key, normalizedValue, out string displayValue, out error))
+                    {
+                        Chat.TiShi(error);
+                        return;
+                    }
+
+                    inputValue = displayValue;
+                    Chat.TiShi($"{targetHuman.player.host.name} 的{label}变更为 {displayValue}");
+                }
+                else
+                {
+                    inputValue = normalizedValue;
+                    SendServerAttributeClientCommand(key, "set", normalizedValue);
+                }
+            }, () =>
+            {
+                if (IsHostOrLocalServerAttributeEditing())
+                {
+                    string displayValue = ResetServerAttributeValue(targetHuman, key);
+                    inputValue = displayValue;
+                    Chat.TiShi($"{targetHuman.player.host.name} 的{label}重置为 {displayValue}");
+                }
+                else
+                {
+                    inputValue = GetServerAttributeResetInput(targetHuman, key);
+                    SendServerAttributeClientCommand(key, "reset");
+                }
+            });
+
+            setInput(inputValue);
+        }
+
+        private static void DrawServerAttributeInputs(Human targetHuman)
+        {
+            HumanStateExt ext = targetHuman.GetExt();
+            EnsureServerAttributeInputs(targetHuman);
+
+            DrawSingleServerAttributeInput(targetHuman, "handforce", () => ext.serverHandForceInput, value => ext.serverHandForceInput = value);
+            DrawSingleServerAttributeInput(targetHuman, "movespeed", () => ext.serverSpeedInput, value => ext.serverSpeedInput = value);
+            DrawSingleServerAttributeInput(targetHuman, "jump", () => ext.serverJumpInput, value => ext.serverJumpInput = value);
+            DrawSingleServerAttributeInput(targetHuman, "weight", () => ext.serverWeightInput, value => ext.serverWeightInput = value);
+            DrawSingleServerAttributeInput(targetHuman, "drag", () => ext.serverDragInput, value => ext.serverDragInput = value);
+            DrawSingleServerAttributeInput(targetHuman, "mass", () => ext.serverMassInput, value => ext.serverMassInput = value);
         }
 
         public static void CreatUI()//创建菜单功能区
@@ -698,7 +1054,7 @@ namespace YxModDll.Mod
                 }
 
 
-                if (NetGame.isServer || NetGame.isLocal)
+                if (CanEditServerAttributes())
                 {
                     GUILayout.Space(5);
                     UI.CreatFenGeXian();//分割线
@@ -707,34 +1063,7 @@ namespace YxModDll.Mod
                     GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("服务端属性>>")));
 
                     UI.CreatShuZhi("自定义Y", ref human.GetExt().numY, 0, 28, 1, null, yuan: 0);
-                    float drag = human.rigidbodies[0].drag;
-                    float mass = human.mass;
-                    float maxLiftForce = human.motionControl2.hands.maxLiftForce;
-                    float weight = human.weight;
-
-                    //UI.CreatShuZhi("体重", ref weight, 500f, 2000f, 10f, () => {
-                    //    human.weight = weight;
-                    //}, yuan: 1020.24f);
-
-                    //GUILayout.BeginHorizontal();
-                    //UI.CreatShuZhi("阻力", ref drag, 0f, 5f, 0.1f, () => {
-                    //    human.SetDrag(drag, true);
-                    //});
-                    //if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("重置")), UI.styleButton()))
-                    //{
-                    //    human.ResetDrag();
-                    //    drag = human.rigidbodies[0].drag;
-                    //}
-                    ////GUILayout.FlexibleSpace();
-                    //GUILayout.EndHorizontal();
-
-                    //UI.CreatShuZhi("手部力量", ref maxLiftForce, 0f, 1000f, 50f, () => {
-                    //    human.motionControl2.hands.maxLiftForce = maxLiftForce;
-                    //}, yuan: 500f);
-
-                    //UI.CreatShuZhi("跳跃间距", ref mass, 10f, 200f, 5f, () => {
-                    //    human.mass = mass;
-                    //}, yuan: 104f);
+                    DrawServerAttributeInputs(human);
 
                 }
                 if (NetGame.isServer || NetGame.isLocal || (NetGame.isClient && KeJiZiJi()))

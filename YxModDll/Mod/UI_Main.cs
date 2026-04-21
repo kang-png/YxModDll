@@ -46,7 +46,7 @@ namespace YxModDll.Mod
 
         public static bool ShowShuBiao;
 
-        private static int mainUI_kuan = 910;
+        private static int mainUI_kuan = 990;
         private static int mainUI_gao = 35;
         private static int mainUI_left = (Screen.width - mainUI_kuan) / 2;
         private static int mainUI_top = 0;
@@ -144,7 +144,8 @@ namespace YxModDll.Mod
 
         private const int BaseCaiDanWidth = 180;
         private const int BaseGongNengWidth = 240;
-        private const int BaseWanjiaWidth = 480;
+        // Leave more room for the right-side controls inside the player panel.
+        private const int BaseWanjiaWidth = 560;
         private const int BaseWutiWidth = 400;
         private const int BaseChuanSongWidth = 230;
 

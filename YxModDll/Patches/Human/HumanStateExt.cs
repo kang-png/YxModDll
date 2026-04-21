@@ -2,6 +2,7 @@
 using Multiplayer;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 using YxModDll.Mod;
@@ -58,6 +59,32 @@ namespace YxModDll.Patches
         public bool naosini;
         public float naosini_zhuanquanTime;
         public int numY;//Y   0 晕倒    1 坐下     2 跪下    3 一字马   4 踢腿   5拳王
+
+        public bool serverHandForceEnabled;
+        public float serverHandForceValue;
+        public bool serverSpeedEnabled;
+        public float serverSpeedValue;
+        public bool serverJumpEnabled;
+        public float serverJumpValue;
+        public bool serverJumpUsed;
+        public bool serverWeightEnabled;
+        public float serverWeightValue;
+        public bool serverDragEnabled;
+        public float serverDragValue;
+        public bool serverMassEnabled;
+        public float serverMassValue;
+
+        public float defaultHandLiftForce = 500f;
+        public float defaultWeight = 1020.24f;
+        public float defaultDrag = 0f;
+        public float defaultMass = 104f;
+
+        public string serverHandForceInput;
+        public string serverSpeedInput;
+        public string serverJumpInput;
+        public string serverWeightInput;
+        public string serverDragInput;
+        public string serverMassInput;
 
         public Human ntp_human;
         public bool ntp;
@@ -220,6 +247,43 @@ namespace YxModDll.Patches
         public int hideAndSeekScore = 0;
         public bool isDoubleSeek = false;
 
+        private static string FormatServerAttributeValue(float value)
+        {
+            return value.ToString("0.##", CultureInfo.InvariantCulture);
+        }
+
+        private void InitializeServerAttributeDefaults()
+        {
+            if (human?.motionControl2?.hands != null)
+            {
+                defaultHandLiftForce = human.motionControl2.hands.maxLiftForce;
+            }
+
+            if (human != null)
+            {
+                defaultWeight = human.weight;
+                defaultMass = human.mass;
+                if (human.rigidbodies != null && human.rigidbodies.Length > 0 && human.rigidbodies[0] != null)
+                {
+                    defaultDrag = human.rigidbodies[0].drag;
+                }
+            }
+
+            serverHandForceValue = defaultHandLiftForce;
+            serverSpeedValue = 0f;
+            serverJumpValue = 0f;
+            serverWeightValue = defaultWeight;
+            serverDragValue = defaultDrag;
+            serverMassValue = defaultMass;
+
+            serverHandForceInput = FormatServerAttributeValue(serverHandForceValue);
+            serverSpeedInput = FormatServerAttributeValue(serverSpeedValue);
+            serverJumpInput = FormatServerAttributeValue(serverJumpValue);
+            serverWeightInput = FormatServerAttributeValue(serverWeightValue);
+            serverDragInput = FormatServerAttributeValue(serverDragValue);
+            serverMassInput = FormatServerAttributeValue(serverMassValue);
+        }
+
 
         public HumanStateExt(Human human)
         {
@@ -247,6 +311,7 @@ namespace YxModDll.Patches
             lastCaoZuoTime = Time.time;
             qianshou_zuo_humanHand = new HumanSegment();
             qianshou_you_humanHand = new HumanSegment();
+            InitializeServerAttributeDefaults();
 
             kejiquanxian = UI_WanJia.allkejiquanxian;
             liaotiankuangquanxian = UI_WanJia.allliaotiankuangquanxian;
