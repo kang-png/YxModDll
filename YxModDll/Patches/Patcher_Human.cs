@@ -360,6 +360,7 @@ namespace YxModDll.Patches
             YxMod.FeiTian_Fun(instance);
             YxMod.ShanXian_Fun(instance);
             YxMod.ChaoRen_Fun(instance);
+            YxMod.HeiZhuan_Fun(instance);
             YxMod.WallRun(instance);
             YxMod.HeatVisionFun(instance);
             YxMod.WebsFun(instance);

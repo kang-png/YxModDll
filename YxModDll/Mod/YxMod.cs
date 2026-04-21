@@ -1167,11 +1167,6 @@ namespace YxModDll.Mod
             {
                 return;
             }
-            if (human.GetExt().heizhuan)
-            {
-                human.state = HumanState.Unconscious;
-                return;
-            }
             if (!UI_GongNeng.wujiasi_KaiGuan)
             {
                 return;
@@ -2111,10 +2106,6 @@ namespace YxModDll.Mod
         {
             if (human == null)
             { return; }
-            if (human.GetExt().heizhuan)
-            {
-                return;
-            }
             if (!UI_GongNeng.shanxianxitong_KaiGuan)
             {
                 human.GetExt().shanxian = false;
@@ -2159,10 +2150,6 @@ namespace YxModDll.Mod
         {
             if (human == null)
             { return; }
-            if (human.GetExt().heizhuan)
-            {
-                return;
-            }
             if (!UI_GongNeng.feitianxitong_KaiGuan)
             {
                 if (human.GetExt().feitian)
@@ -2404,10 +2391,6 @@ namespace YxModDll.Mod
         {
             if (human == null)
             { return; }
-            if (human.GetExt().heizhuan)
-            {
-                return;
-            }
             if (!UI_GongNeng.feitianxitong_KaiGuan)
             {
                 human.GetExt().chaoren = false;
@@ -2827,6 +2810,14 @@ namespace YxModDll.Mod
                 human.GetExt().accessor.jumpDelay = 0.1f;
                 human.GetExt().accessor.groundDelay = 0.1f;
                 human.state = HumanState.Jump;
+            }
+        }
+
+        public static void HeiZhuan_Fun(Human human) //黑砖
+        {
+            if (human.disableInput != human.GetExt().heizhuan)
+            {
+                human.disableInput = human.GetExt().heizhuan;
             }
         }
 
