@@ -555,6 +555,7 @@ namespace YxModDll.Mod.Features
             }
 
             CleanupHumanCache();
+            ShadowFollowManager.UpdateAll();
             if (MenuSystem.keyboardState == KeyboardState.None && enableHotkeys)
             {
                 FolderReplay.TryHandleHotkeys();

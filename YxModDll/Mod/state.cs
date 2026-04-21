@@ -14,6 +14,7 @@
         QianShou,
         Bei,
         HuanTu,
+        ShadowFollow,
     }
     public enum TiShiMsgId
     {

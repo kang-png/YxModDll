@@ -132,6 +132,9 @@ namespace YxModDll.Mod
                 case UiState.QianShou:
                     UI_QianShou.CreatUI();
                     break;
+                case UiState.ShadowFollow:
+                    UI_ShadowFollow.CreatUI();
+                    break;
             }
 
             GUILayout.EndArea();
@@ -198,6 +201,9 @@ namespace YxModDll.Mod
                     break;
                 case UiState.Bei:
                     UI_Main.ShowBeiUI = !UI_Main.ShowBeiUI;
+                    break;
+                case UiState.ShadowFollow:
+                    UI_Main.ShowShadowFollowUI = !UI_Main.ShowShadowFollowUI;
                     break;
             }
         }

@@ -32,6 +32,8 @@ namespace YxModDll.Mod
         public static bool ShowChuanSongUI;
         public static bool ShowXuanFuUI;
         public static bool ShowQianShouUI;
+        public static bool ShowShadowFollowUI;
+        public static bool ShowShadowFollowUI2;
 
         public static bool ShowUI2 = true;
         public static bool ShowCaiDanUI2 = true;
@@ -141,6 +143,14 @@ namespace YxModDll.Mod
         public static int beiUI_top = chuansongUI_top + chuansongUI_gao + chuangtiUI_juli;
         public static Rect beiUiRect = new Rect(beiUI_left, beiUI_top, beiUI_kuan, beiUI_gao);
         public UI_Windows bei = new UI_Windows(UI.TranslateButtonText("被..背"), beiUiRect);
+
+        // 影子跟随UI
+        public static int shadowFollowUI_kuan = 220;
+        public static int shadowFollowUI_gao = 300;
+        public static int shadowFollowUI_left = xuanfuUI_left + xuanfuUI_kuan + chuangtiUI_juli;
+        public static int shadowFollowUI_top = xuanfuUI_top;
+        public static Rect shadowFollowUiRect = new Rect(shadowFollowUI_left, shadowFollowUI_top, shadowFollowUI_kuan, shadowFollowUI_gao);
+        public UI_Windows shadowFollow = new UI_Windows("影子跟随", shadowFollowUiRect);
 
         private const int BaseCaiDanWidth = 180;
         private const int BaseGongNengWidth = 240;
@@ -314,6 +324,7 @@ namespace YxModDll.Mod
                     ShowQianShouUI2 = ShowQianShouUI; ShowQianShouUI = false;
                     ShowBeiUI2 = ShowBeiUI; ShowBeiUI = false;
                     ShowHuanTuUI2 = ShowHuanTuUI; ShowHuanTuUI=false;
+                    ShowShadowFollowUI2 = ShowShadowFollowUI; ShowShadowFollowUI = false;
                     ShowShuBiao = false;
                 }
                 else
@@ -328,6 +339,7 @@ namespace YxModDll.Mod
                     ShowQianShouUI = ShowQianShouUI2;
                     ShowBeiUI = ShowBeiUI2;
                     ShowHuanTuUI = ShowHuanTuUI2;
+                    ShowShadowFollowUI = ShowShadowFollowUI2;
                     ShowShuBiao = true;
                 }
                 ShowUI = !ShowUI;
@@ -336,7 +348,7 @@ namespace YxModDll.Mod
 
             if (Input.GetKeyDown(KeyCode.Tab))
             {
-                if (ShowCaiDanUI || ShowGongNengUI || ShowWanJiaUI || ShowWuTiUI || ShowSheZhiUI || ShowChuanSongUI || ShowXuanFuUI || ShowQianShouUI || ShowBeiUI || ShowHuanTuUI)
+                if (ShowCaiDanUI || ShowGongNengUI || ShowWanJiaUI || ShowWuTiUI || ShowSheZhiUI || ShowChuanSongUI || ShowXuanFuUI || ShowQianShouUI || ShowBeiUI || ShowHuanTuUI || ShowShadowFollowUI)
                 {
                     XianShiCaiDan(false);
                 }
@@ -484,6 +496,7 @@ namespace YxModDll.Mod
                 ShowQianShouUI = ShowQianShouUI2;
                 ShowBeiUI = ShowBeiUI2;
                 ShowHuanTuUI = ShowHuanTuUI2;
+                ShowShadowFollowUI = ShowShadowFollowUI2;
                 ShowShuBiao = true;
             }
             else
@@ -499,6 +512,7 @@ namespace YxModDll.Mod
                 ShowQianShouUI2 = ShowQianShouUI; ShowQianShouUI = false;
                 ShowBeiUI2 = ShowBeiUI; ShowBeiUI = false;
                 ShowHuanTuUI2 = ShowHuanTuUI; ShowHuanTuUI = false;
+                ShowShadowFollowUI2 = ShowShadowFollowUI; ShowShadowFollowUI = false;
                 ShowShuBiao = false;
             }
         }
@@ -593,6 +607,11 @@ namespace YxModDll.Mod
                 {
                     ShowUI = true; ShowShuBiao = true;
                     huantu.CreatWindowsUi(UiState.HuanTu);
+                }
+                if (ShowShadowFollowUI)
+                {
+                    ShowUI = true; ShowShuBiao = true;
+                    shadowFollow.CreatWindowsUi(UiState.ShadowFollow);
                 }
             }
             UI.DrawTooltip();

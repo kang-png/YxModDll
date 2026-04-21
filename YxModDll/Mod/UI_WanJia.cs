@@ -971,6 +971,7 @@ namespace YxModDll.Mod
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu("传送至>>", false, ChuanSongZhi);
                     UI.CreatAnNiu("悬浮于>>", false, XuanFuYu);
+                    UI.CreatAnNiu("影子跟随>>", false, YinZiGenSui);
                     GUILayout.EndHorizontal();
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu("牵手>>", false, QianShou);
@@ -1275,6 +1276,17 @@ namespace YxModDll.Mod
                 UI_Main.xuanfuUiRect.yMin = UI_Main.wanjiaUiRect.yMin;
             }
             UI_XuanFu.yuan_humanID = humanID;
+        }
+        private static void YinZiGenSui()//影子跟随
+        {
+            UI_Main.ShowShadowFollowUI = true;
+            if (UI_Main.ShowShadowFollowUI)
+            {
+                UI_Main.ShowChuanSongUI = UI_Main.ShowQianShouUI = UI_Main.ShowBeiUI = UI_Main.ShowXuanFuUI = false;
+                UI_Main.shadowFollowUiRect.xMin = UI_Main.wanjiaUiRect.xMin + 150;
+                UI_Main.shadowFollowUiRect.yMin = UI_Main.wanjiaUiRect.yMin;
+            }
+            UI_ShadowFollow.yuan_humanID = humanID;
         }
         private static void QianShou()//牵手
         {

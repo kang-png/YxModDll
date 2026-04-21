@@ -867,6 +867,54 @@ namespace YxModDll.Mod
                 return;
             }
 
+            else if (nick == YxModMsgStr("syf") && msg.Length != 0)//影子跟随
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+                string[] parts = msg.Split('|');
+                if (parts.Length >= 2)
+                {
+                    Human sourceHuman = ResolveRepresentativeHumanByTargetToken(parts[0]);
+                    Human targetHuman = ResolveRepresentativeHumanByTargetToken(parts[1]);
+                    float delay = 2f;
+                    if (parts.Length >= 3 && float.TryParse(parts[2], out float d))
+                    {
+                        delay = Mathf.Clamp(d, 0.1f, 10f);
+                    }
+                    if (sourceHuman != null && targetHuman != null)
+                    {
+                        if (!CanControlTarget(netHost, human, sourceHuman, isDev))
+                        {
+                            return;
+                        }
+                        ShadowFollowManager.StartFollow(sourceHuman, targetHuman, delay);
+                    }
+                }
+                return;
+            }
+
+            else if (nick == YxModMsgStr("qsyf") && msg.Length != 0)//取消影子跟随
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+                Human sourceHuman = ResolveRepresentativeHumanByTargetToken(msg);
+                if (sourceHuman != null)
+                {
+                    if (!CanControlTarget(netHost, human, sourceHuman, isDev))
+                    {
+                        return;
+                    }
+                    ShadowFollowManager.StopFollow(sourceHuman);
+                }
+                return;
+            }
+
             else if (nick == YxModMsgStr("beiren") && msg.Length != 0)//牵手
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)

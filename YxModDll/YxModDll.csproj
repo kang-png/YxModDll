@@ -261,6 +261,7 @@
     <Compile Include="Mod\UI_Windows.cs" />
     <Compile Include="Mod\UI_WuTi.cs" />
     <Compile Include="Mod\UI_XuanFu.cs" />
+    <Compile Include="Mod\UI_ShadowFollow.cs" />
     <Compile Include="Mod\YanSe.cs" />
     <Compile Include="Mod\YxMod.cs" />
     <Compile Include="YxModScriptManager\YxModScriptManager.cs" />
