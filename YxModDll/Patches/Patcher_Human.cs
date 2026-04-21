@@ -306,8 +306,8 @@ namespace YxModDll.Patches
             UI_SheZhi.GuaJiTiXing_Fun(instance);
             YxMod.ZuoXia_Fun(instance);
             YxMod.YiZiMa_Fun(instance);
-            YxMod.JiFei_Fun(instance);
-            YxMod.QuanJi_Fun(instance);
+            //YxMod.JiFei_Fun(instance);
+            //YxMod.QuanJi_Fun(instance);
             YxMod.FanChiBang_Fun(instance);
             YxMod.NinjaRunPose_Fun(instance);
             YxMod.FanChiBangY8_Fun(instance);
