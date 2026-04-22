@@ -161,6 +161,11 @@ namespace YxModDll.Mod
                 }
                 return;
             }
+            if (nick == YxModMsgStr("wjlb") && msg.Length != 0)
+            {
+                YxMod.HandleRemoteGListResponse(msg);
+                return;
+            }
             if (nick == YxModMsgStr("heatVisionVisual") && msg.Length != 0)
             {
                 //Debug.Log($"[Chat Debug] Received heatVisionVisual msg: {msg}");
@@ -2241,8 +2246,10 @@ namespace YxModDll.Mod
             }
             else if (nick == YxModMsgStr("wjlb") && msg.Length == 0)
             {
-
-                Chat.TiShi(netHost, "玩家列表");
+                if (NetGame.instance != null)
+                {
+                    NetGame.instance.StartCoroutine(SendRemotePlayerListCoroutine(netHost));
+                }
                 return;
             }
             else if (nick == YxModMsgStr("scale") && msg.Length != 0)
@@ -2298,6 +2305,14 @@ namespace YxModDll.Mod
 
             return;
         }
+
+        private static System.Collections.IEnumerator SendRemotePlayerListCoroutine(NetHost netHost)
+        {
+            string result = null;
+            yield return IPUtils.GetPlayerListStringAsync(text => result = text);
+            SendYxModMsgServer(netHost, YxModMsgStr("wjlb"), string.IsNullOrWhiteSpace(result) ? "玩家列表查询失败" : result);
+        }
+
         public static string YxModMsgStr(string strKey)
         {
             return $"[YxMod][{strKey}]";

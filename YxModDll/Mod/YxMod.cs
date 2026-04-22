@@ -5702,7 +5702,26 @@ namespace YxModDll.Mod
                 return;
             }
 
+            if (NetGame.isClient && YxMod.YxModServer && !NetGame.isServer && !NetGame.isLocal)
+            {
+                isGListQueryRunning = true;
+                ShowLocalNotice("正在向主机请求玩家归属地...");
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("wjlb"));
+                StartCoroutine(CmdGListClientTimeoutCoroutine());
+                return;
+            }
+
             StartCoroutine(CmdGListCoroutine());
+        }
+
+        private IEnumerator CmdGListClientTimeoutCoroutine()
+        {
+            yield return new WaitForSeconds(8f);
+            if (isGListQueryRunning)
+            {
+                isGListQueryRunning = false;
+                ShowLocalNotice("玩家归属地请求超时");
+            }
         }
 
         private IEnumerator CmdGListCoroutine()
@@ -5723,7 +5742,18 @@ namespace YxModDll.Mod
             }
         }
 
-        private static void ShowLocalNotice(string message)
+        public static void HandleRemoteGListResponse(string message)
+        {
+            YxMod yxMod = FindObjectOfType<YxMod>();
+            if (yxMod != null)
+            {
+                yxMod.isGListQueryRunning = false;
+            }
+
+            ShowLocalNotice(string.IsNullOrWhiteSpace(message) ? "玩家列表查询失败" : message);
+        }
+
+        internal static void ShowLocalNotice(string message)
         {
             if (string.IsNullOrWhiteSpace(message))
             {
