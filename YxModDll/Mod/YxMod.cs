@@ -5725,7 +5725,7 @@ namespace YxModDll.Mod
             {
                 IPUtils.LogTrace("客户端 /glist 等待主机响应超时");
                 isGListQueryRunning = false;
-                ShowLocalNotice("玩家归属地请求超时");
+                //ShowLocalNotice("玩家归属地请求超时");
             }
         }
 
