@@ -41,7 +41,18 @@ namespace YxModDll.Patches
                             {
                                 return;
                             }
-                            collision.rigidbody.AddForceAtPosition(pushDir * forceMagnitude, contact.point, ForceMode.Impulse);
+                            if (componentInParent != null)
+                            {
+                                Rigidbody[] rigidbodies = componentInParent.GetComponentsInChildren<Rigidbody>();
+                                foreach (Rigidbody rigidbody in rigidbodies)
+                                {
+                                    rigidbody.AddForceAtPosition(pushDir * forceMagnitude, contact.point, ForceMode.Impulse);
+                                }
+                            }
+                            else
+                            {
+                                collision.rigidbody.AddForceAtPosition(pushDir * forceMagnitude, contact.point, ForceMode.Impulse);
+                            }
                             __instance.human.GetExt().titui = false;
                         }
 
@@ -51,7 +62,18 @@ namespace YxModDll.Patches
                             {
                                 return;
                             }
-                            collision.rigidbody.AddForceAtPosition(pushDir * forceMagnitude, contact.point, ForceMode.Impulse);
+                            if (componentInParent != null)
+                            {
+                                Rigidbody[] rigidbodies = componentInParent.GetComponentsInChildren<Rigidbody>();
+                                foreach (Rigidbody rigidbody in rigidbodies)
+                                {
+                                    rigidbody.AddForceAtPosition(pushDir * forceMagnitude, contact.point, ForceMode.Impulse);
+                                }
+                            }
+                            else
+                            {
+                                collision.rigidbody.AddForceAtPosition(pushDir * forceMagnitude, contact.point, ForceMode.Impulse);
+                            }
                             __instance.human.GetExt().chuquan = false;
                         }
                     }
