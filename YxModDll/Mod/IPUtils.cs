@@ -5,24 +5,32 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.Networking;
+using YxModDll.Patches;
 
 namespace YxModDll.Mod
 {
     internal static class IPUtils
     {
         private const int RequestTimeoutSeconds = 5;
+        private const float ClientProbeTimeoutSeconds = 6f;
         private const string UnknownLocation = "未知";
         private const string LocalLocationCacheKey = "__local__";
+        private const string LogPrefix = "[YxMod][glist]";
+        private const int MaxLogPreviewLength = 160;
 
         private static readonly Dictionary<string, string> LocationCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<uint, string> ClientReportedLocations = new Dictionary<uint, string>();
 
         public static IEnumerator GetPlayerListStringAsync(Action<string> onComplete)
         {
             List<PlayerDisplayInfo> players = CollectOnlinePlayers();
+            LogTrace($"开始组装玩家归属地列表: playerCount={players.Count}");
             if (players.Count == 0)
             {
+                LogTrace("当前没有可见在线玩家");
                 onComplete?.Invoke("当前没有在线玩家");
                 yield break;
             }
@@ -37,16 +45,23 @@ namespace YxModDll.Mod
                 }
 
                 string location = null;
+                LogTrace($"开始解析位置: player={player.DisplayName}, cacheKey={SafeForLog(player.LocationCacheKey)}, ip={SafeForLog(player.IPAddress)}, requiresClientProbe={player.RequiresClientProbe}, host={DescribeHost(player.Host)}");
                 if (string.Equals(player.LocationCacheKey, LocalLocationCacheKey, StringComparison.OrdinalIgnoreCase))
                 {
                     yield return QueryLocalLocationWithFallbackAsync(result => location = result);
+                }
+                else if (player.RequiresClientProbe)
+                {
+                    yield return QueryClientReportedLocationAsync(player.Host, result => location = result);
                 }
                 else
                 {
                     yield return QueryRemoteLocationWithFallbackAsync(player.IPAddress, result => location = result);
                 }
 
-                LocationCache[player.LocationCacheKey] = NormalizeResolvedLocation(location);
+                string normalizedLocation = NormalizeResolvedLocation(location);
+                LocationCache[player.LocationCacheKey] = normalizedLocation;
+                LogTrace($"位置解析完成: cacheKey={SafeForLog(player.LocationCacheKey)}, location={normalizedLocation}");
             }
 
             List<string> entries = new List<string>(players.Count);
@@ -66,7 +81,9 @@ namespace YxModDll.Mod
                 entries.Add($"{player.DisplayName}[{location}]");
             }
 
-            onComplete?.Invoke("当前玩家：" + string.Join("、", entries.ToArray()));
+            string resultText = "当前玩家：" + string.Join("、", entries.ToArray());
+            LogTrace($"玩家归属地列表完成: {resultText}");
+            onComplete?.Invoke(resultText);
         }
 
         public static string TryGetPlayerIPAddress(string skinUserId)
@@ -74,16 +91,20 @@ namespace YxModDll.Mod
             ulong steamIdValue;
             if (string.IsNullOrEmpty(skinUserId) || !ulong.TryParse(skinUserId, out steamIdValue))
             {
+                LogTrace($"skinUserId 无法解析为 SteamID: skinUserId={SafeForLog(skinUserId)}");
                 return null;
             }
 
+            LogTrace($"准备查询 P2P IP: steamId={steamIdValue}");
             return TryGetPlayerIPAddress(new CSteamID(steamIdValue));
         }
 
         public static string TryGetPlayerIPAddress(CSteamID steamID)
         {
             P2PSessionState_t sessionState;
-            if (!SteamNetworking.GetP2PSessionState(steamID, out sessionState))
+            bool hasSession = SteamNetworking.GetP2PSessionState(steamID, out sessionState);
+            LogTrace($"P2P SessionState: steamId={steamID.m_SteamID}, hasSession={hasSession}, active={sessionState.m_bConnectionActive}, connecting={sessionState.m_bConnecting}, error={sessionState.m_eP2PSessionError}, usingRelay={sessionState.m_bUsingRelay}, remoteIpRaw={sessionState.m_nRemoteIP}, remotePort={sessionState.m_nRemotePort}, bytesQueued={sessionState.m_nBytesQueuedForSend}, packetsQueued={sessionState.m_nPacketsQueuedForSend}");
+            if (!hasSession)
             {
                 return null;
             }
@@ -91,10 +112,13 @@ namespace YxModDll.Mod
             uint ip = sessionState.m_nRemoteIP;
             if (ip == 0)
             {
+                LogTrace($"P2P SessionState 没有远端 IP: steamId={steamID.m_SteamID}, usingRelay={sessionState.m_bUsingRelay}");
                 return null;
             }
 
-            return ConvertUIntToIP(ip);
+            string convertedIp = ConvertUIntToIP(ip);
+            LogTrace($"P2P IP 转换结果: steamId={steamID.m_SteamID}, ip={convertedIp}");
+            return convertedIp;
         }
 
         public static string ConvertUIntToIP(uint ip)
@@ -106,6 +130,24 @@ namespace YxModDll.Mod
             }
 
             return new IPAddress(bytes).ToString();
+        }
+
+        public static IEnumerator GetLocalLocationAsync(Action<string> onResult)
+        {
+            yield return QueryLocalLocationWithFallbackAsync(onResult);
+        }
+
+        public static void SetClientReportedLocation(uint hostId, string location)
+        {
+            if (hostId == 0)
+            {
+                LogTrace($"忽略客机自报归属地: hostId=0, location={SafeForLog(location)}");
+                return;
+            }
+
+            string normalizedLocation = NormalizeResolvedLocation(location);
+            ClientReportedLocations[hostId] = normalizedLocation;
+            LogTrace($"收到客机自报归属地: hostId={hostId}, location={normalizedLocation}");
         }
 
         private static List<PlayerDisplayInfo> CollectOnlinePlayers()
@@ -122,6 +164,7 @@ namespace YxModDll.Mod
             List<NetHost> readyClients = NetGame.instance.readyclients;
             if (readyClients == null)
             {
+                LogTrace("CollectOnlinePlayers: readyclients 为空，仅返回服务端玩家");
                 return players;
             }
 
@@ -137,6 +180,7 @@ namespace YxModDll.Mod
         {
             if (host == null || host.players == null)
             {
+                LogTrace($"跳过空主机或空玩家列表: host={DescribeHost(host)}");
                 return;
             }
 
@@ -152,8 +196,11 @@ namespace YxModDll.Mod
 
             if (visiblePlayerCount == 0)
             {
+                LogTrace($"主机没有可见玩家: host={DescribeHost(host)}");
                 return;
             }
+
+            LogTrace($"开始枚举主机玩家: host={DescribeHost(host)}, rawPlayerCount={host.players.Count}, visiblePlayerCount={visiblePlayerCount}");
 
             for (int i = 0; i < host.players.Count; i++)
             {
@@ -167,11 +214,13 @@ namespace YxModDll.Mod
                 string suffix = visiblePlayerCount > 1 && player.localCoopIndex > 0 ? $"分身{player.localCoopIndex}" : string.Empty;
                 string ipAddress = null;
                 string locationCacheKey = null;
-
+                bool requiresClientProbe = false;
                 NetHost playerHost = player.host ?? host;
-                if (IsLocalHost(playerHost))
+                string resolvePath = "unknown";
+                if (IsLocalPlayer(player, playerHost))
                 {
                     locationCacheKey = LocalLocationCacheKey;
+                    resolvePath = "local";
                 }
                 else
                 {
@@ -179,14 +228,25 @@ namespace YxModDll.Mod
                     if (!string.IsNullOrEmpty(ipAddress))
                     {
                         locationCacheKey = ipAddress;
+                        resolvePath = "p2p-ip";
+                    }
+                    else if (CanProbeClientLocation(player, playerHost))
+                    {
+                        locationCacheKey = $"client:{playerHost.hostId}";
+                        requiresClientProbe = true;
+                        resolvePath = "client-probe";
                     }
                 }
+
+                LogTrace($"玩家枚举结果: name={baseName + suffix}, steamId={SafeForLog(player.skinUserId)}, localCoopIndex={player.localCoopIndex}, isLocalPlayer={player.isLocalPlayer}, host={DescribeHost(playerHost)}, extClient={player.human.GetExt().isClient}, path={resolvePath}, ip={SafeForLog(ipAddress)}, cacheKey={SafeForLog(locationCacheKey)}");
 
                 players.Add(new PlayerDisplayInfo
                 {
                     DisplayName = baseName + suffix,
+                    Host = playerHost,
                     IPAddress = ipAddress,
-                    LocationCacheKey = locationCacheKey
+                    LocationCacheKey = locationCacheKey,
+                    RequiresClientProbe = requiresClientProbe
                 });
             }
         }
@@ -206,18 +266,67 @@ namespace YxModDll.Mod
             return "玩家";
         }
 
-        private static bool IsLocalHost(NetHost host)
+        private static bool IsLocalPlayer(NetPlayer player, NetHost host)
         {
-            return host != null
-                && NetGame.instance != null
-                && NetGame.instance.local != null
-                && ReferenceEquals(host, NetGame.instance.local);
+            if (player != null && player.isLocalPlayer)
+            {
+                return true;
+            }
+
+            return host != null && host.isLocal;
+        }
+
+        private static bool CanProbeClientLocation(NetPlayer player, NetHost host)
+        {
+            return NetGame.isServer
+                && host != null
+                && !host.isLocal
+                && player != null
+                && player.human != null
+                && player.human.GetExt().isClient;
+        }
+
+        private static IEnumerator QueryClientReportedLocationAsync(NetHost host, Action<string> onResult)
+        {
+            if (host == null)
+            {
+                LogTrace("客机自报归属地查询失败: host 为 null");
+                onResult?.Invoke(null);
+                yield break;
+            }
+
+            string existing;
+            if (ClientReportedLocations.TryGetValue(host.hostId, out existing) && !string.IsNullOrWhiteSpace(existing))
+            {
+                LogTrace($"客机自报归属地缓存命中: hostId={host.hostId}, location={existing}");
+                onResult?.Invoke(existing);
+                yield break;
+            }
+
+            LogTrace($"向客机请求本机归属地: host={DescribeHost(host)}");
+            Chat.SendYxModMsgServer(host, Chat.YxModMsgStr("glistlocreq"));
+            float deadline = Time.realtimeSinceStartup + ClientProbeTimeoutSeconds;
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                if (ClientReportedLocations.TryGetValue(host.hostId, out existing) && !string.IsNullOrWhiteSpace(existing))
+                {
+                    LogTrace($"收到客机归属地响应: hostId={host.hostId}, location={existing}");
+                    onResult?.Invoke(existing);
+                    yield break;
+                }
+
+                yield return null;
+            }
+
+            LogTrace($"等待客机归属地响应超时: host={DescribeHost(host)}, timeoutSeconds={ClientProbeTimeoutSeconds}");
+            onResult?.Invoke(null);
         }
 
         private static IEnumerator QueryRemoteLocationWithFallbackAsync(string ip, Action<string> onResult)
         {
             if (string.IsNullOrWhiteSpace(ip))
             {
+                LogTrace("远端归属地查询跳过: ip 为空");
                 onResult?.Invoke(null);
                 yield break;
             }
@@ -227,6 +336,7 @@ namespace YxModDll.Mod
             yield return QueryIpApiAsync(ip, result => location = result);
             if (!string.IsNullOrEmpty(location))
             {
+                LogTrace($"远端归属地命中 ip-api: ip={ip}, location={location}");
                 onResult?.Invoke(location);
                 yield break;
             }
@@ -234,6 +344,7 @@ namespace YxModDll.Mod
             yield return QueryIpSbAsync(ip, result => location = result);
             if (!string.IsNullOrEmpty(location))
             {
+                LogTrace($"远端归属地命中 ip.sb: ip={ip}, location={location}");
                 onResult?.Invoke(location);
                 yield break;
             }
@@ -241,10 +352,12 @@ namespace YxModDll.Mod
             yield return QueryRealIpAsync(ip, result => location = result);
             if (!string.IsNullOrEmpty(location))
             {
+                LogTrace($"远端归属地命中 realip: ip={ip}, location={location}");
                 onResult?.Invoke(location);
                 yield break;
             }
 
+            LogTrace($"远端归属地查询全部失败: ip={ip}");
             onResult?.Invoke(null);
         }
 
@@ -255,6 +368,7 @@ namespace YxModDll.Mod
             yield return QueryQQNewsAsync(result => location = result);
             if (!string.IsNullOrEmpty(location))
             {
+                LogTrace($"本机归属地命中 QQNews: location={location}");
                 onResult?.Invoke(location);
                 yield break;
             }
@@ -262,6 +376,7 @@ namespace YxModDll.Mod
             yield return QueryMyIpAsync(result => location = result);
             if (!string.IsNullOrEmpty(location))
             {
+                LogTrace($"本机归属地命中 myip.ipip.net: location={location}");
                 onResult?.Invoke(location);
                 yield break;
             }
@@ -269,11 +384,13 @@ namespace YxModDll.Mod
             yield return QueryIpApiAsync(null, result => location = result);
             if (!string.IsNullOrEmpty(location))
             {
+                LogTrace($"本机归属地命中 ip-api: location={location}");
                 onResult?.Invoke(location);
                 yield break;
             }
 
             yield return QueryRealIpAsync(string.Empty, result => location = result);
+            LogTrace($"本机归属地最终回退结果: location={SafeForLog(location)}");
             onResult?.Invoke(location);
         }
 
@@ -287,14 +404,20 @@ namespace YxModDll.Mod
                 yield break;
             }
 
-            QQNewsResponse response = TryDeserialize<QQNewsResponse>(responseText);
-            if (response == null || response.ret != 0)
+            int? ret = TryGetJsonIntValue(responseText, "ret");
+            if (!ret.HasValue || ret.Value != 0)
             {
+                LogTrace($"QQNews 返回无效: body={PreviewForLog(responseText)}");
                 onResult?.Invoke(null);
                 yield break;
             }
 
-            onResult?.Invoke(FormatLocation(response.province, response.city, response.country));
+            string location = FormatLocation(
+                TryGetJsonStringValue(responseText, "province"),
+                TryGetJsonStringValue(responseText, "city"),
+                TryGetJsonStringValue(responseText, "country"));
+            LogTrace($"QQNews 解析结果: location={SafeForLog(location)}");
+            onResult?.Invoke(location);
         }
 
         private static IEnumerator QueryMyIpAsync(Action<string> onResult)
@@ -307,16 +430,20 @@ namespace YxModDll.Mod
                 yield break;
             }
 
-            MyIpResponse response = TryDeserialize<MyIpResponse>(responseText);
-            if (response == null || response.data == null || response.data.location == null)
+            string ret = TryGetJsonStringValue(responseText, "ret");
+            string[] locationParts = TryGetJsonStringArray(responseText, "location");
+            if (!string.Equals(ret, "ok", StringComparison.OrdinalIgnoreCase) || locationParts == null || locationParts.Length == 0)
             {
+                LogTrace($"myip.ipip.net 返回无效: body={PreviewForLog(responseText)}");
                 onResult?.Invoke(null);
                 yield break;
             }
 
-            string province = response.data.location.Length > 1 ? response.data.location[1] : null;
-            string city = response.data.location.Length > 2 ? response.data.location[2] : null;
-            onResult?.Invoke(FormatLocation(province, city, null));
+            string province = locationParts.Length > 1 ? locationParts[1] : null;
+            string city = locationParts.Length > 2 ? locationParts[2] : null;
+            string location = FormatLocation(province, city, null);
+            LogTrace($"myip.ipip.net 解析结果: location={SafeForLog(location)}");
+            onResult?.Invoke(location);
         }
 
         private static IEnumerator QueryIpApiAsync(string ip, Action<string> onResult)
@@ -333,14 +460,20 @@ namespace YxModDll.Mod
                 yield break;
             }
 
-            IpApiResponse response = TryDeserialize<IpApiResponse>(responseText);
-            if (response == null || !string.Equals(response.status, "success", StringComparison.OrdinalIgnoreCase))
+            string status = TryGetJsonStringValue(responseText, "status");
+            if (!string.Equals(status, "success", StringComparison.OrdinalIgnoreCase))
             {
+                LogTrace($"ip-api 返回无效: ip={SafeForLog(ip)}, body={PreviewForLog(responseText)}");
                 onResult?.Invoke(null);
                 yield break;
             }
 
-            onResult?.Invoke(FormatLocation(response.regionName, response.city, response.country));
+            string location = FormatLocation(
+                TryGetJsonStringValue(responseText, "regionName"),
+                TryGetJsonStringValue(responseText, "city"),
+                TryGetJsonStringValue(responseText, "country"));
+            LogTrace($"ip-api 解析结果: ip={SafeForLog(ip)}, location={SafeForLog(location)}");
+            onResult?.Invoke(location);
         }
 
         private static IEnumerator QueryIpSbAsync(string ip, Action<string> onResult)
@@ -353,14 +486,19 @@ namespace YxModDll.Mod
                 yield break;
             }
 
-            IpSbResponse response = TryDeserialize<IpSbResponse>(responseText);
-            if (response == null)
+            string region = TryGetJsonStringValue(responseText, "region");
+            string city = TryGetJsonStringValue(responseText, "city");
+            string country = TryGetJsonStringValue(responseText, "country");
+            if (string.IsNullOrWhiteSpace(region) && string.IsNullOrWhiteSpace(city) && string.IsNullOrWhiteSpace(country))
             {
+                LogTrace($"ip.sb 返回无效: ip={SafeForLog(ip)}, body={PreviewForLog(responseText)}");
                 onResult?.Invoke(null);
                 yield break;
             }
 
-            onResult?.Invoke(FormatLocation(response.region, response.city, response.country));
+            string location = FormatLocation(region, city, country);
+            LogTrace($"ip.sb 解析结果: ip={SafeForLog(ip)}, location={SafeForLog(location)}");
+            onResult?.Invoke(location);
         }
 
         private static IEnumerator QueryRealIpAsync(string ip, Action<string> onResult)
@@ -376,18 +514,24 @@ namespace YxModDll.Mod
                 yield break;
             }
 
-            RealIpResponse response = TryDeserialize<RealIpResponse>(responseText);
-            if (response == null)
+            string province = TryGetJsonStringValue(responseText, "province");
+            string city = TryGetJsonStringValue(responseText, "city");
+            string country = TryGetJsonStringValue(responseText, "country");
+            if (string.IsNullOrWhiteSpace(province) && string.IsNullOrWhiteSpace(city) && string.IsNullOrWhiteSpace(country))
             {
+                LogTrace($"realip 返回无效: ip={SafeForLog(ip)}, body={PreviewForLog(responseText)}");
                 onResult?.Invoke(null);
                 yield break;
             }
 
-            onResult?.Invoke(FormatLocation(response.province, response.city, response.country));
+            string location = FormatLocation(province, city, country);
+            LogTrace($"realip 解析结果: ip={SafeForLog(ip)}, location={SafeForLog(location)}");
+            onResult?.Invoke(location);
         }
 
         private static IEnumerator SendRequestAsync(string url, Action<string> onResult)
         {
+            LogTrace($"开始请求归属地接口: url={url}");
             using (UnityWebRequest request = UnityWebRequest.Get(url))
             {
                 request.timeout = RequestTimeoutSeconds;
@@ -396,6 +540,7 @@ namespace YxModDll.Mod
                 yield return request.SendWebRequest();
                 if (request.isNetworkError || request.isHttpError || request.downloadHandler == null)
                 {
+                    LogTrace($"归属地接口请求失败: url={url}, error={SafeForLog(request.error)}, responseCode={request.responseCode}, networkError={request.isNetworkError}, httpError={request.isHttpError}");
                     yield break;
                 }
 
@@ -403,9 +548,11 @@ namespace YxModDll.Mod
                 string responseText = DecodeUtf8Response(data);
                 if (string.IsNullOrWhiteSpace(responseText))
                 {
+                    LogTrace($"归属地接口返回空内容: url={url}, dataLength={(data == null ? 0 : data.Length)}");
                     yield break;
                 }
 
+                LogTrace($"归属地接口请求成功: url={url}, body={PreviewForLog(responseText)}");
                 onResult?.Invoke(responseText.Trim());
             }
         }
@@ -431,6 +578,84 @@ namespace YxModDll.Mod
             return text.Replace("\0", string.Empty);
         }
 
+        private static string TryGetJsonStringValue(string json, string key)
+        {
+            if (string.IsNullOrWhiteSpace(json) || string.IsNullOrWhiteSpace(key))
+            {
+                return null;
+            }
+
+            Match match = Regex.Match(
+                json,
+                $"\"{Regex.Escape(key)}\"\\s*:\\s*\"(?<value>(?:\\\\.|[^\"])*)\"",
+                RegexOptions.CultureInvariant | RegexOptions.Singleline);
+            if (!match.Success)
+            {
+                return null;
+            }
+
+            return Regex.Unescape(match.Groups["value"].Value);
+        }
+
+        private static int? TryGetJsonIntValue(string json, string key)
+        {
+            if (string.IsNullOrWhiteSpace(json) || string.IsNullOrWhiteSpace(key))
+            {
+                return null;
+            }
+
+            Match match = Regex.Match(
+                json,
+                $"\"{Regex.Escape(key)}\"\\s*:\\s*(?<value>-?\\d+)",
+                RegexOptions.CultureInvariant | RegexOptions.Singleline);
+            if (!match.Success)
+            {
+                return null;
+            }
+
+            int value;
+            if (!int.TryParse(match.Groups["value"].Value, out value))
+            {
+                return null;
+            }
+
+            return value;
+        }
+
+        private static string[] TryGetJsonStringArray(string json, string key)
+        {
+            if (string.IsNullOrWhiteSpace(json) || string.IsNullOrWhiteSpace(key))
+            {
+                return null;
+            }
+
+            Match arrayMatch = Regex.Match(
+                json,
+                $"\"{Regex.Escape(key)}\"\\s*:\\s*\\[(?<items>.*?)\\]",
+                RegexOptions.CultureInvariant | RegexOptions.Singleline);
+            if (!arrayMatch.Success)
+            {
+                return null;
+            }
+
+            MatchCollection itemMatches = Regex.Matches(
+                arrayMatch.Groups["items"].Value,
+                "\"(?<value>(?:\\\\.|[^\"])*)\"",
+                RegexOptions.CultureInvariant | RegexOptions.Singleline);
+            if (itemMatches.Count == 0)
+            {
+                return Array.Empty<string>();
+            }
+
+            string[] values = new string[itemMatches.Count];
+            for (int i = 0; i < itemMatches.Count; i++)
+            {
+                values[i] = Regex.Unescape(itemMatches[i].Groups["value"].Value);
+            }
+
+            return values;
+        }
+
         private static T TryDeserialize<T>(string json) where T : class
         {
             if (string.IsNullOrWhiteSpace(json))
@@ -454,21 +679,47 @@ namespace YxModDll.Mod
             return string.IsNullOrWhiteSpace(location) ? UnknownLocation : location;
         }
 
+        internal static void LogTrace(string message)
+        {
+            // Debug.Log($"{LogPrefix} {message}");
+        }
+
+        private static string DescribeHost(NetHost host)
+        {
+            if (host == null)
+            {
+                return "host=null";
+            }
+
+            return $"hostId={host.hostId},name={SafeForLog(host.name)},isLocal={host.isLocal},isReady={host.isReady}";
+        }
+
+        private static string SafeForLog(string value)
+        {
+            return string.IsNullOrEmpty(value) ? "<null>" : value;
+        }
+
+        private static string PreviewForLog(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return "<empty>";
+            }
+
+            string trimmed = value.Replace("\r", "\\r").Replace("\n", "\\n");
+            if (trimmed.Length > MaxLogPreviewLength)
+            {
+                return trimmed.Substring(0, MaxLogPreviewLength) + "...";
+            }
+
+            return trimmed;
+        }
+
         private static string FormatLocation(string province, string city, string country)
         {
             string normalizedProvince = NormalizeProvince(province);
             string normalizedCity = NormalizeCity(city);
             string normalizedCountry = NormalizeCountry(country);
-
-            if (!string.IsNullOrEmpty(normalizedProvince) && !string.IsNullOrEmpty(normalizedCity))
-            {
-                if (string.Equals(normalizedProvince, normalizedCity, StringComparison.OrdinalIgnoreCase) || IsMunicipality(normalizedProvince))
-                {
-                    return normalizedProvince;
-                }
-
-                return JoinLocationParts(normalizedProvince, normalizedCity);
-            }
 
             if (!string.IsNullOrEmpty(normalizedProvince))
             {
@@ -620,8 +871,10 @@ namespace YxModDll.Mod
         private sealed class PlayerDisplayInfo
         {
             public string DisplayName;
+            public NetHost Host;
             public string IPAddress;
             public string LocationCacheKey;
+            public bool RequiresClientProbe;
         }
 
         [Serializable]

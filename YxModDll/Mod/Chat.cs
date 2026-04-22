@@ -81,6 +81,11 @@ namespace YxModDll.Mod
                 return;
             }
 
+            if (IsGListDebugNick(name))
+            {
+                IPUtils.LogTrace($"客机发送协议消息: nick={name}, msg={PreviewForGListLog(msg)}, localHostId={(NetGame.instance != null && NetGame.instance.local != null ? NetGame.instance.local.hostId.ToString() : "<null>")}");
+            }
+
             NetStream netStream = NetGame.BeginMessage(NetMsgId.Chat);
             try
             {
@@ -111,6 +116,11 @@ namespace YxModDll.Mod
             {
                 //Debug.Log("SendChatMessageToClient：netHost为空");
                 return;
+            }
+
+            if (IsGListDebugNick(YxModMsg))
+            {
+                IPUtils.LogTrace($"主机发送协议消息: nick={YxModMsg}, msg={PreviewForGListLog(msg)}, targetHostId={netHost.hostId}, targetName={PreviewForGListLog(netHost.name)}");
             }
             NetStream netStream = NetGame.BeginMessage(NetMsgId.Chat);
             try
@@ -161,8 +171,18 @@ namespace YxModDll.Mod
                 }
                 return;
             }
+            if (nick == YxModMsgStr("glistlocreq"))
+            {
+                IPUtils.LogTrace($"客机收到主机归属地探测请求: clientId={clientId}, nick={nick}");
+                if (NetGame.instance != null)
+                {
+                    NetGame.instance.StartCoroutine(SendLocalLocationResponseCoroutine());
+                }
+                return;
+            }
             if (nick == YxModMsgStr("wjlb") && msg.Length != 0)
             {
+                IPUtils.LogTrace($"客机收到 /glist 结果: clientId={clientId}, msg={PreviewForGListLog(msg)}");
                 YxMod.HandleRemoteGListResponse(msg);
                 return;
             }
@@ -588,6 +608,12 @@ namespace YxModDll.Mod
                 SendYxModMsgServer(client, YxModMsgStr("kejiquanxian"), value);
                 YxMod.SyncCurrentHeatVisionVisualStatesToClient(client);
                 YxMod.SyncCurrentWebsVisualStatesToClient(client);
+                return;
+            }
+            else if (nick == YxModMsgStr("glistlocrsp") && msg.Length != 0)
+            {
+                IPUtils.LogTrace($"主机收到客机归属地响应: hostId={client.hostId}, name={PreviewForGListLog(client.name)}, msg={PreviewForGListLog(msg)}");
+                IPUtils.SetClientReportedLocation(client.hostId, msg);
                 return;
             }
             else if (nick == YxModMsgStr("huantu") && msg.Length != 0)
@@ -2246,6 +2272,7 @@ namespace YxModDll.Mod
             }
             else if (nick == YxModMsgStr("wjlb") && msg.Length == 0)
             {
+                IPUtils.LogTrace($"主机收到 /glist 请求: fromHostId={client.hostId}, name={PreviewForGListLog(client.name)}");
                 if (NetGame.instance != null)
                 {
                     NetGame.instance.StartCoroutine(SendRemotePlayerListCoroutine(netHost));
@@ -2308,9 +2335,20 @@ namespace YxModDll.Mod
 
         private static System.Collections.IEnumerator SendRemotePlayerListCoroutine(NetHost netHost)
         {
+            IPUtils.LogTrace($"主机开始生成远程 /glist 响应: targetHostId={(netHost != null ? netHost.hostId.ToString() : "<null>")}, targetName={(netHost != null ? PreviewForGListLog(netHost.name) : "<null>")}");
             string result = null;
             yield return IPUtils.GetPlayerListStringAsync(text => result = text);
+            IPUtils.LogTrace($"主机准备发送 /glist 响应: targetHostId={(netHost != null ? netHost.hostId.ToString() : "<null>")}, result={PreviewForGListLog(result)}");
             SendYxModMsgServer(netHost, YxModMsgStr("wjlb"), string.IsNullOrWhiteSpace(result) ? "玩家列表查询失败" : result);
+        }
+
+        private static System.Collections.IEnumerator SendLocalLocationResponseCoroutine()
+        {
+            IPUtils.LogTrace("客机开始查询本机归属地并准备回传给主机");
+            string result = null;
+            yield return IPUtils.GetLocalLocationAsync(text => result = text);
+            IPUtils.LogTrace($"客机归属地查询完成，准备回传: result={PreviewForGListLog(result)}");
+            SendYxModMsgClient(YxModMsgStr("glistlocrsp"), string.IsNullOrWhiteSpace(result) ? "未知" : result);
         }
 
         public static string YxModMsgStr(string strKey)
@@ -2323,6 +2361,29 @@ namespace YxModDll.Mod
         private static bool IsYxModProtocolNick(string nick)
         {
             return !string.IsNullOrEmpty(nick) && nick.StartsWith(YxModProtocolPrefix, StringComparison.Ordinal);
+        }
+
+        private static bool IsGListDebugNick(string nick)
+        {
+            return nick == YxModMsgStr("wjlb")
+                || nick == YxModMsgStr("glistlocreq")
+                || nick == YxModMsgStr("glistlocrsp");
+        }
+
+        private static string PreviewForGListLog(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return "<empty>";
+            }
+
+            string trimmed = value.Replace("\r", "\\r").Replace("\n", "\\n");
+            if (trimmed.Length > 120)
+            {
+                return trimmed.Substring(0, 120) + "...";
+            }
+
+            return trimmed;
         }
         private static string GetDebugRealName(uint clientId, string nick)
         {
