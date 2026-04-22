@@ -5692,18 +5692,21 @@ namespace YxModDll.Mod
         {
             if (isGListQueryRunning)
             {
+                IPUtils.LogTrace("本地执行 /glist 被忽略: 上一次查询仍在进行中");
                 ShowLocalNotice("正在查询玩家归属地，请稍候...");
                 return;
             }
 
             if (NetGame.instance == null || !NetGame.isNetStarted)
             {
+                IPUtils.LogTrace($"本地执行 /glist 失败: NetGame.instance={(NetGame.instance != null)}, isNetStarted={NetGame.isNetStarted}");
                 ShowLocalNotice("当前不在联机房间");
                 return;
             }
 
             if (NetGame.isClient && YxMod.YxModServer && !NetGame.isServer && !NetGame.isLocal)
             {
+                IPUtils.LogTrace($"客户端执行 /glist，准备请求主机: isClient={NetGame.isClient}, isServer={NetGame.isServer}, isLocal={NetGame.isLocal}, YxModServer={YxMod.YxModServer}");
                 isGListQueryRunning = true;
                 ShowLocalNotice("正在向主机请求玩家归属地...");
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("wjlb"));
@@ -5711,6 +5714,7 @@ namespace YxModDll.Mod
                 return;
             }
 
+            IPUtils.LogTrace($"本地执行 /glist，直接在当前端查询: isClient={NetGame.isClient}, isServer={NetGame.isServer}, isLocal={NetGame.isLocal}, YxModServer={YxMod.YxModServer}");
             StartCoroutine(CmdGListCoroutine());
         }
 
@@ -5719,6 +5723,7 @@ namespace YxModDll.Mod
             yield return new WaitForSeconds(8f);
             if (isGListQueryRunning)
             {
+                IPUtils.LogTrace("客户端 /glist 等待主机响应超时");
                 isGListQueryRunning = false;
                 ShowLocalNotice("玩家归属地请求超时");
             }
@@ -5729,21 +5734,25 @@ namespace YxModDll.Mod
             isGListQueryRunning = true;
             try
             {
+                IPUtils.LogTrace("开始在当前端执行 /glist 本地查询");
                 ShowLocalNotice("正在查询玩家归属地...");
 
                 string result = null;
                 yield return IPUtils.GetPlayerListStringAsync(text => result = text);
 
+                IPUtils.LogTrace($"当前端 /glist 查询完成: result={(string.IsNullOrWhiteSpace(result) ? "<empty>" : result)}");
                 ShowLocalNotice(string.IsNullOrWhiteSpace(result) ? "玩家列表查询失败" : result);
             }
             finally
             {
+                IPUtils.LogTrace("当前端 /glist 查询流程结束");
                 isGListQueryRunning = false;
             }
         }
 
         public static void HandleRemoteGListResponse(string message)
         {
+            IPUtils.LogTrace($"收到主机返回的 /glist 结果: message={(string.IsNullOrWhiteSpace(message) ? "<empty>" : message)}");
             YxMod yxMod = FindObjectOfType<YxMod>();
             if (yxMod != null)
             {
