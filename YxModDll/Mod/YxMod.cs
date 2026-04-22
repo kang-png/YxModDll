@@ -72,6 +72,7 @@ namespace YxModDll.Mod
         private static readonly Dictionary<Human, LineRenderer> websVisualLeftLines = new Dictionary<Human, LineRenderer>();
         private static readonly Dictionary<Human, LineRenderer> websVisualRightLines = new Dictionary<Human, LineRenderer>();
         private const float HeatVisionVisualOffDebounceSeconds = 0.08f;
+        private bool isGListQueryRunning;
 
 
         //public static bool YanZheng_OK;
@@ -268,6 +269,7 @@ namespace YxModDll.Mod
             NetChat.RegisterCommand(true, true, "say", new Action<string>(this.CmdSay), null);
             NetChat.RegisterCommand(true, true, "shuo", new Action<string>(this.CmdSay), null);
             NetChat.RegisterCommand(true, true, "说", new Action<string>(this.CmdSay), null);
+            NetChat.RegisterCommand(true, true, "glist", new Action(this.CmdGList), null);
 
 
 
@@ -5684,6 +5686,57 @@ namespace YxModDll.Mod
         {
             if (string.IsNullOrWhiteSpace(text)) return;
             Chat.Send(text, false);
+        }
+
+        private void CmdGList()
+        {
+            if (isGListQueryRunning)
+            {
+                ShowLocalNotice("正在查询玩家归属地，请稍候...");
+                return;
+            }
+
+            if (NetGame.instance == null || !NetGame.isNetStarted)
+            {
+                ShowLocalNotice("当前不在联机房间");
+                return;
+            }
+
+            StartCoroutine(CmdGListCoroutine());
+        }
+
+        private IEnumerator CmdGListCoroutine()
+        {
+            isGListQueryRunning = true;
+            try
+            {
+                ShowLocalNotice("正在查询玩家归属地...");
+
+                string result = null;
+                yield return IPUtils.GetPlayerListStringAsync(text => result = text);
+
+                ShowLocalNotice(string.IsNullOrWhiteSpace(result) ? "玩家列表查询失败" : result);
+            }
+            finally
+            {
+                isGListQueryRunning = false;
+            }
+        }
+
+        private static void ShowLocalNotice(string message)
+        {
+            if (string.IsNullOrWhiteSpace(message))
+            {
+                return;
+            }
+
+            if (NetGame.instance != null && NetGame.instance.local != null)
+            {
+                Chat.TiShi(NetGame.instance.local, message, TiShiMsgId.Null);
+                return;
+            }
+
+            Chat.TiShi(message, TiShiMsgId.Null);
         }
 
     }

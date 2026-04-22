@@ -45,6 +45,48 @@ function ConvertTo-Utf8JsonBytes {
   return [System.Text.Encoding]::UTF8.GetBytes($json)
 }
 
+function Get-PropertyValue {
+  param(
+    [AllowNull()]
+    [object]$InputObject,
+
+    [Parameter(Mandatory = $true)]
+    [string]$Name
+  )
+
+  if ($null -eq $InputObject) {
+    return $null
+  }
+
+  if ($InputObject -is [System.Collections.IDictionary]) {
+    if ($InputObject.Contains($Name)) {
+      return $InputObject[$Name]
+    }
+
+    return $null
+  }
+
+  if ($InputObject -is [System.Array]) {
+    return $null
+  }
+
+  $property = $InputObject.PSObject.Properties[$Name]
+  if ($null -ne $property) {
+    return $property.Value
+  }
+
+  return $null
+}
+
+function Test-IsHttpUrl {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Value
+  )
+
+  return $Value -match '^https?://'
+}
+
 function Invoke-NapCatApi {
   param(
     [Parameter(Mandatory = $true)]
@@ -119,6 +161,31 @@ function Invoke-NapCatApi {
   }
 }
 
+function Get-GroupRootFiles {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Stage
+  )
+
+  try {
+    $rootResponse = Invoke-NapCatApi -Action "get_group_root_files" -Body @{
+      group_id   = [int64]$GroupId
+      file_count = $RootFileCount
+    } -AllowInvalidJson
+
+    $rootData = Get-PropertyValue -InputObject $rootResponse -Name "data"
+    $rootFiles = Get-PropertyValue -InputObject $rootData -Name "files"
+    if ($null -eq $rootFiles) {
+      return @()
+    }
+
+    return @($rootFiles)
+  } catch {
+    Write-Warning "Failed to read group root files ${Stage}: $($_.Exception.Message)"
+    return @()
+  }
+}
+
 function Send-GroupText {
   param(
     [Parameter(Mandatory = $true)]
@@ -164,32 +231,94 @@ function Wait-ForRemoteFile {
   throw "Remote file did not become reachable in time: $Source"
 }
 
-Wait-ForRemoteFile -Source $FileSource
+function Upload-LocalFileToNapCatStream {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Path,
 
-$rootFiles = @()
-try {
-  $rootResponse = Invoke-NapCatApi -Action "get_group_root_files" -Body @{
-    group_id   = [int64]$GroupId
-    file_count = $RootFileCount
-  } -AllowInvalidJson
+    [Parameter(Mandatory = $true)]
+    [string]$TargetFileName
+  )
 
-  if ($null -ne $rootResponse -and $null -ne $rootResponse.data -and $null -ne $rootResponse.data.files) {
-    $rootFiles = @($rootResponse.data.files)
+  $resolvedPath = (Resolve-Path -LiteralPath $Path -ErrorAction Stop).ProviderPath
+  if (-not (Test-Path -LiteralPath $resolvedPath -PathType Leaf)) {
+    throw "Local file does not exist: $resolvedPath"
   }
-} catch {
-  Write-Warning "Failed to read group root files before upload: $($_.Exception.Message)"
+
+  $fileBytes = [System.IO.File]::ReadAllBytes($resolvedPath)
+  if ($fileBytes.Length -le 0) {
+    throw "Local file is empty: $resolvedPath"
+  }
+
+  $chunkSize = 256KB
+  $totalChunks = [Math]::Max(1, [int][Math]::Ceiling($fileBytes.Length / [double]$chunkSize))
+  $streamId = [guid]::NewGuid().ToString("N")
+
+  Write-Host "Uploading local file via upload_file_stream: $resolvedPath ($($fileBytes.Length) bytes, $totalChunks chunks)"
+
+  for ($chunkIndex = 0; $chunkIndex -lt $totalChunks; $chunkIndex++) {
+    $offset = $chunkIndex * $chunkSize
+    $length = [Math]::Min($chunkSize, $fileBytes.Length - $offset)
+    $chunkBytes = New-Object byte[] $length
+    [System.Array]::Copy($fileBytes, $offset, $chunkBytes, 0, $length)
+
+    $chunkResponse = Invoke-NapCatApi -Action "upload_file_stream" -Body @{
+      stream_id    = $streamId
+      filename     = $TargetFileName
+      chunk_index  = $chunkIndex
+      total_chunks = $totalChunks
+      chunk_data   = [System.Convert]::ToBase64String($chunkBytes)
+    }
+
+    $chunkStatus = [string](Get-PropertyValue -InputObject $chunkResponse -Name "status")
+    if ($chunkStatus -eq "failed") {
+      $chunkMessage = [string](Get-PropertyValue -InputObject $chunkResponse -Name "msg")
+      throw "NapCat upload_file_stream failed at chunk $chunkIndex/${totalChunks}: $chunkMessage"
+    }
+  }
+
+  $completeResponse = Invoke-NapCatApi -Action "upload_file_stream" -Body @{
+    stream_id   = $streamId
+    is_complete = $true
+  }
+
+  $completeStatus = [string](Get-PropertyValue -InputObject $completeResponse -Name "status")
+  if ($completeStatus -eq "failed") {
+    $completeMessage = [string](Get-PropertyValue -InputObject $completeResponse -Name "msg")
+    throw "NapCat upload_file_stream completion failed: $completeMessage"
+  }
+
+  $completeData = Get-PropertyValue -InputObject $completeResponse -Name "data"
+  $filePath = [string](Get-PropertyValue -InputObject $completeData -Name "file_path")
+  if ([string]::IsNullOrWhiteSpace($filePath)) {
+    throw "NapCat upload_file_stream completed without returning file_path."
+  }
+
+  Write-Host "Stream upload completed. NapCat file path: $filePath"
+  return $filePath
 }
+
+$uploadSource = $FileSource
+if (Test-IsHttpUrl -Value $FileSource) {
+  Wait-ForRemoteFile -Source $FileSource
+} else {
+  $uploadSource = Upload-LocalFileToNapCatStream -Path $FileSource -TargetFileName $FileName
+}
+
+$rootFiles = Get-GroupRootFiles -Stage "before upload"
 
 $existingFile = $rootFiles | Where-Object { $_.file_name -eq $FileName } | Select-Object -First 1
 
 if ($null -ne $existingFile) {
   try {
-    $existingBusId = if ($null -ne $existingFile.busid) { [int]$existingFile.busid } else { 102 }
+    $existingFileId = [string](Get-PropertyValue -InputObject $existingFile -Name "file_id")
+    $existingBusIdValue = Get-PropertyValue -InputObject $existingFile -Name "busid"
+    $existingBusId = if ($null -ne $existingBusIdValue) { [int]$existingBusIdValue } else { 102 }
 
-    Write-Host "Deleting existing root file '$FileName' (file_id=$($existingFile.file_id), busid=$existingBusId)"
+    Write-Host "Deleting existing root file '$FileName' (file_id=$existingFileId, busid=$existingBusId)"
     Invoke-NapCatApi -Action "delete_group_file" -Body @{
       group_id = [int64]$GroupId
-      file_id  = $existingFile.file_id
+      file_id  = $existingFileId
       busid    = $existingBusId
     } | Out-Null
 
@@ -203,7 +332,7 @@ if ($null -ne $existingFile) {
 
 $uploadResponse = Invoke-NapCatApi -Action "upload_group_file" -Body @{
   group_id = [int64]$GroupId
-  file     = $FileSource
+  file     = $uploadSource
   name     = $FileName
 }
 
@@ -211,30 +340,25 @@ $uploadedFileId = $null
 $uploadedBusId = 102
 
 $uploadedFile = $null
-try {
-  # NapCat may return a transient upload token rather than the real group file_id.
-  # Re-read the group root files and use the persisted file record for follow-up APIs.
-  $postUploadRootResponse = Invoke-NapCatApi -Action "get_group_root_files" -Body @{
-    group_id   = [int64]$GroupId
-    file_count = $RootFileCount
-  } -AllowInvalidJson
-
-  if ($null -ne $postUploadRootResponse -and $null -ne $postUploadRootResponse.data -and $null -ne $postUploadRootResponse.data.files) {
-    $uploadedFile = @($postUploadRootResponse.data.files | Where-Object { $_.file_name -eq $FileName } | Select-Object -First 1)
-  }
-} catch {
-  Write-Warning "Failed to re-read group root files after upload: $($_.Exception.Message)"
-}
+$postUploadRootFiles = Get-GroupRootFiles -Stage "after upload"
+$uploadedFile = $postUploadRootFiles | Where-Object { $_.file_name -eq $FileName } | Select-Object -First 1
 
 if ($null -ne $uploadedFile) {
-  $uploadedFileId = [string]$uploadedFile.file_id
-  if ($null -ne $uploadedFile.busid) {
-    $uploadedBusId = [int]$uploadedFile.busid
+  $uploadedFileId = [string](Get-PropertyValue -InputObject $uploadedFile -Name "file_id")
+  $uploadedBusIdValue = Get-PropertyValue -InputObject $uploadedFile -Name "busid"
+  if ($null -ne $uploadedBusIdValue) {
+    $uploadedBusId = [int]$uploadedBusIdValue
   }
-} elseif ($null -ne $uploadResponse.data -and $null -ne $uploadResponse.data.file_id) {
-  $uploadedFileId = [string]$uploadResponse.data.file_id
-  if ($null -ne $uploadResponse.data.busid) {
-    $uploadedBusId = [int]$uploadResponse.data.busid
+} else {
+  $uploadData = Get-PropertyValue -InputObject $uploadResponse -Name "data"
+  $uploadFileId = Get-PropertyValue -InputObject $uploadData -Name "file_id"
+  if ($null -ne $uploadFileId) {
+    $uploadedFileId = [string]$uploadFileId
+  }
+
+  $uploadBusId = Get-PropertyValue -InputObject $uploadData -Name "busid"
+  if ($null -ne $uploadBusId) {
+    $uploadedBusId = [int]$uploadBusId
   }
 }
 
@@ -253,8 +377,10 @@ try {
     busid    = $uploadedBusId
   }
 
-  if ($null -ne $urlResponse.data -and $null -ne $urlResponse.data.url) {
-    $downloadUrl = [string]$urlResponse.data.url
+  $urlData = Get-PropertyValue -InputObject $urlResponse -Name "data"
+  $resolvedDownloadUrl = Get-PropertyValue -InputObject $urlData -Name "url"
+  if ($null -ne $resolvedDownloadUrl) {
+    $downloadUrl = [string]$resolvedDownloadUrl
   }
 } catch {
   Write-Warning "Failed to resolve uploaded group file URL: $($_.Exception.Message)"
