@@ -232,6 +232,8 @@ namespace YxModDll.Patches
         public bool jumpChanged;
         public bool jumpPressed;
 
+        public DateTime startTime = DateTime.Now; //玩家进入游戏的开始时间
+
         public bool autoHandEnabled;
         public bool autoHandUp;
         public float autoHandOldYawAngle;

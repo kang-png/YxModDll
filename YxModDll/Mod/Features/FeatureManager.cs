@@ -444,6 +444,9 @@ namespace YxModDll.Mod.Features
             Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_FreeRoamCam), "com.plcc.hff.humanmod");
             //碰撞补丁
             Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_CollisionSensor), "com.plcc.hff.humanmod");
+            //聊天等级补丁
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_NetGameOnHelo), "com.plcc.hff.humanmod");
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_NetGameSendChatMessage), "com.plcc.hff.humanmod");
         }
 
         private static void CleanupHumanCache()

@@ -56,10 +56,11 @@ namespace YxModDll.Mod
         private static readonly List<Human> staleHumans = new List<Human>();
         private static readonly HashSet<Human> activeHumans = new HashSet<Human>();
 
-        public static bool IsHideAndSeek = false;
+        public static DateTime startTime = DateTime.Now;
 
         public static bool YxModServer = false;
         public static bool KeJiQuanXian = false;
+        public static bool IsHideAndSeek = false;
         public static int fenshen_cam;//分身相机
         public static bool SuperJumpEnabled = false; // 超级跳是否启用
 

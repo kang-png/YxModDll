@@ -174,6 +174,7 @@
   <ItemGroup>
     <Compile Include="EntryPoint.cs" />
     <Compile Include="Mod\AiBot.cs" />
+    <Compile Include="Mod\ChatLevel.cs" />
     <Compile Include="Mod\HideAndSeek.cs" />
     <Compile Include="Mod\InfectMod.cs" />
     <Compile Include="Mod\HumanAnimator\DONGZUO_State.cs" />
@@ -215,6 +216,8 @@
     <Compile Include="Patches\Patcher_Human.cs" />
     <Compile Include="Patches\Patcher_Level.cs" />
     <Compile Include="Patches\Patcher_NetGame.cs" />
+    <Compile Include="Patches\Patcher_NetGameOnHelo.cs" />
+    <Compile Include="Patches\Patcher_NetGameSendChatMessage.cs" />
     <Compile Include="Patches\Patcher_NetPlayer.cs" />
     <Compile Include="Patches\Patcher_PlayerManager.cs" />
     <Compile Include="Patches\Patcher_LevelRepository.cs" />

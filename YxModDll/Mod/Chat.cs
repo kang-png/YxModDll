@@ -2447,13 +2447,26 @@ namespace YxModDll.Mod
                 return;
             }
 
-            NetChat.OnReceive(clientId, nick, msg);
+            NetStream streamNew = NetGame.BeginMessage(NetMsgId.Chat);
+            streamNew.WriteNetId(clientId);
+            Human currentHuman = Human.all.Find(human => human.player.host == netHost);
+            string nickNew = nick;
+            if (currentHuman != null)
+            {
+                string stage = ChatLevel.GetCurrentStage(currentHuman);
+                nickNew = $"{(msg != null ? stage : "")}{nickNew}";
+            }
+
+            NetChat.OnReceive(clientId, nickNew, msg);
+
+            streamNew.Write(nickNew);
+            streamNew.Write(msg);
 
             for (int i = 0; i < NetGame.instance.readyclients.Count; i++)
             {
                 if (NetGame.instance.readyclients[i] != client)
                 {
-                    NetGame.instance.SendReliable(NetGame.instance.readyclients[i], stream);
+                    NetGame.instance.SendReliable(NetGame.instance.readyclients[i], streamNew);
                 }
             }
 
@@ -4280,15 +4293,21 @@ namespace YxModDll.Mod
         public static void SendChatMessage(string name, string msg)
         {
             //string friendPersonaName = SteamFriends.GetFriendPersonaName(SteamUser.GetSteamID());
-            NetChat.OnReceive(NetGame.instance.local.hostId, name, msg);
+            string nameNew = name;
+            if (YxMod.YxModServer || NetGame.isServer)
+            {
+                string stage = ChatLevel.GetCurrentStageByTime(YxMod.startTime);
+                nameNew = $"{(msg != null ? stage : "")}{name}";
+            }
+            NetChat.OnReceive(NetGame.instance.local.hostId, nameNew, msg);
             NetStream netStream = NetGame.BeginMessage(NetMsgId.Chat);
             try
             {
                 netStream.WriteNetId(NetGame.instance.local.hostId);
-                netStream.Write(name);
-                netStream.Write(msg);
                 if (NetGame.isServer)
                 {
+                    netStream.Write(nameNew);
+                    netStream.Write(msg);
                     for (int i = 0; i < NetGame.instance.readyclients.Count; i++)
                     {
                         NetGame.instance.SendReliable(NetGame.instance.readyclients[i], netStream);
@@ -4296,6 +4315,8 @@ namespace YxModDll.Mod
                 }
                 else if (NetGame.instance.server != null && NetGame.instance.server.isReady)
                 {
+                    netStream.Write(name);
+                    netStream.Write(msg);
                     NetGame.instance.SendReliableToServer(netStream);
                 }
             }
