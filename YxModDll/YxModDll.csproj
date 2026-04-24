@@ -176,6 +176,7 @@
     <Compile Include="Mod\AiBot.cs" />
     <Compile Include="Mod\ChatLevel.cs" />
     <Compile Include="Mod\HideAndSeek.cs" />
+    <Compile Include="Mod\HideAndSeekChange.cs" />
     <Compile Include="Mod\InfectMod.cs" />
     <Compile Include="Mod\HumanAnimator\DONGZUO_State.cs" />
     <Compile Include="Mod\HumanAnimator\PlayAnimator.cs" />
@@ -190,6 +191,7 @@
     <Compile Include="Mod\SteamScopedPrefs.cs" />
     <Compile Include="Mod\UI_Bei.cs" />
     <Compile Include="Mod\KeJiQuanXianJoinPatch.cs" />
+    <Compile Include="Mod\WutiChange.cs" />
     <Compile Include="Mod\YxModEffectRegistry.cs" />
     <Compile Include="Mod\DiTuSuoLueTu.cs" />
     <Compile Include="Mod\Features\AutomaticHand.cs" />

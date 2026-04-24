@@ -44,6 +44,7 @@ namespace YxModDll.Mod
         public static InfectMod infectMod;
         public static AiBot aiBot;
         public static HideAndSeek hideAndSeek;
+        public static readonly Dictionary<GameObject, Human> wutiHuman = new Dictionary<GameObject, Human>();
         private const float HumanCleanupInterval = 10f;
         private const float HumanSyncInterval = 0.5f;
         private const float BlacklistCheckInterval = 1f;
@@ -259,6 +260,9 @@ namespace YxModDll.Mod
             gameObject.AddComponent<PlayAnimator>();
 
             gameObject.AddComponent<Patcher_LegMuscles>();
+
+            gameObject.AddComponent<HideAndSeekChange>();
+            gameObject.AddComponent<WutiChange>();
 
             aiBot = gameObject.AddComponent<AiBot>();
 
@@ -4358,6 +4362,122 @@ namespace YxModDll.Mod
                         {
                             Chat.TiShi($"寻找者胜利，游戏结算！！！", TiShiMsgId.HongSeTiShi);
                             HideAndSeek.Settlement();
+                        }
+                        else
+                        {
+                            List<Human> hideHumans = Human.all.Where(h => h.GetExt().isHideAndSeek && !h.GetExt().isSeek).ToList();
+                            string playerNames = string.Join("，", hideHumans.Select(h => h.player.host.name));
+                            Chat.TiShi($"剩余幸存者名单：{playerNames}");
+                        }
+                    }
+                }
+            }
+        }
+
+        public static void HideAndSeekChangeFun(Human human)
+        {
+            if (human == null)
+            { return; }
+            if (!HideAndSeekChange.hideAndSeekMod)
+            {
+                return;
+            }
+            if (human.GetExt().isHideAndSeek && !human.GetExt().isSeek)
+            {
+                GameObject grabObject = human.ragdoll.partLeftHand.sensor.grabObject;
+                if (grabObject != null)
+                {
+                    Human componentInParent = grabObject.GetComponentInParent<Human>();
+                    if (componentInParent != null)
+                    {
+                        return;
+                    }
+                    Collider collider = grabObject.GetComponent<Collider>();
+                    grabObject.TryGetComponent<Rigidbody>(out Rigidbody rb);
+                    if (rb && collider != null && !wutiHuman.ContainsKey(grabObject) && human.controls.shootingFirework && !human.GetExt().isSeek && HideAndSeekChange.trueHideAndSeekFlag && HideAndSeekChange.hideOrSeek)
+                    {
+                        wutiHuman[grabObject] = human;
+                        human.ReleaseGrab(1f);
+                        human.GetExt().dongjie = true;
+                        human.transform.position = grabObject.transform.position + new Vector3(0, -9999f, 0);
+                        human.GetExt().becomePosition = grabObject.transform.position + new Vector3(0, 0.5f, 0);
+                        Vector3 size = collider.bounds.size;
+                        if (human != Human.all[0])
+                        {
+                            Chat.SendYxModMsgServer(human.player.host, Chat.YxModMsgStr("hideandseekChange"), $"{grabObject.transform.position.x},{grabObject.transform.position.y},{grabObject.transform.position.z}|{size.x},{size.y},{size.z}");
+                        }
+                        else
+                        {
+                            WutiChange.positions = grabObject.transform.position;
+                            WutiChange.size = size;
+                            WutiChange.isBecome = true;
+                            WutiChange.SetFreeRoamCam();
+                        }
+                        return;
+                    }
+                }
+                return;
+            }
+            if (human.GetExt().isHideAndSeek && human.GetExt().isSeek)
+            {
+                GameObject grabObject = human.ragdoll.partLeftHand.sensor.grabObject;
+                if (grabObject != null)
+                {
+                    Human componentInParent = grabObject.GetComponentInParent<Human>();
+                    if (wutiHuman.TryGetValue(grabObject, out Human targetHuman))
+                    {
+                        if (targetHuman != null && targetHuman.GetExt().isHideAndSeek && !targetHuman.GetExt().isSeek && HideAndSeekChange.trueHideAndSeekFlag && !HideAndSeekChange.hideOrSeek)
+                        {
+                            Chat.TiShi($"寻找者 {human.player.host.name} 抓到了 {targetHuman.player.host.name}，获得1分", TiShiMsgId.HongSeTiShi);
+                            targetHuman.GetExt().dongjie = false;
+                            targetHuman.transform.position = targetHuman.GetExt().becomePosition;
+                            if (targetHuman != Human.all[0])
+                            {
+                                Chat.SendYxModMsgServer(targetHuman.player.host, Chat.YxModMsgStr("hideandseekChangeFalse"), "1");
+                            }
+                            else
+                            {
+                                WutiChange.CleanUp();
+                            }
+                            human.GetExt().hideAndSeekScore += 1;
+                            targetHuman.GetExt().isSeek = true;
+                            targetHuman.GetExt().hideAndSeekScore = 0;
+                            Chat.TiShi($"玩家 {targetHuman.player.host.name} 成为了新的寻找者", TiShiMsgId.HongSeTiShi);
+                            if (HideAndSeekChange.firstBeiZhuaHuman == null)
+                            {
+                                HideAndSeekChange.firstBeiZhuaHuman = targetHuman;
+                                Chat.TiShi($"玩家 {targetHuman.player.host.name} 第一个被找到，成为下回合的寻找者", TiShiMsgId.HongSeTiShi);
+                            }
+                            if (!HideAndSeekChange.IsHasHide())
+                            {
+                                Chat.TiShi($"寻找者胜利，游戏结算！！！", TiShiMsgId.HongSeTiShi);
+                                HideAndSeekChange.Settlement();
+                            }
+                            else
+                            {
+                                List<Human> hideHumans = Human.all.Where(h => h.GetExt().isHideAndSeek && !h.GetExt().isSeek).ToList();
+                                string playerNames = string.Join("，", hideHumans.Select(h => h.player.host.name));
+                                Chat.TiShi($"剩余幸存者名单：{playerNames}");
+                            }
+                        }
+                        return;
+                    }
+                    if (componentInParent != null && componentInParent.GetExt().isHideAndSeek && !componentInParent.GetExt().isSeek && HideAndSeekChange.trueHideAndSeekFlag && !HideAndSeekChange.hideOrSeek)
+                    {
+                        Chat.TiShi($"寻找者 {human.player.host.name} 抓到了 {componentInParent.player.host.name}，获得1分", TiShiMsgId.HongSeTiShi);
+                        human.GetExt().hideAndSeekScore += 1;
+                        componentInParent.GetExt().isSeek = true;
+                        componentInParent.GetExt().hideAndSeekScore = 0;
+                        Chat.TiShi($"玩家 {componentInParent.player.host.name} 成为了新的寻找者", TiShiMsgId.HongSeTiShi);
+                        if (HideAndSeekChange.firstBeiZhuaHuman == null)
+                        {
+                            HideAndSeekChange.firstBeiZhuaHuman = componentInParent;
+                            Chat.TiShi($"玩家 {componentInParent.player.host.name} 第一个被找到，成为下回合的寻找者", TiShiMsgId.HongSeTiShi);
+                        }
+                        if (!HideAndSeekChange.IsHasHide())
+                        {
+                            Chat.TiShi($"寻找者胜利，游戏结算！！！", TiShiMsgId.HongSeTiShi);
+                            HideAndSeekChange.Settlement();
                         }
                         else
                         {

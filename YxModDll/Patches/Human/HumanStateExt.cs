@@ -244,10 +244,12 @@ namespace YxModDll.Patches
         public float autoHandSmoothedYawAngle;
         public int autoHandGroundManagerTick;
         public GroundManager autoHandGroundManager;
+
         public bool isHideAndSeek;
         public bool isSeek;
         public int hideAndSeekScore = 0;
         public bool isDoubleSeek = false;
+        public Vector3 becomePosition;
 
         private static string FormatServerAttributeValue(float value)
         {

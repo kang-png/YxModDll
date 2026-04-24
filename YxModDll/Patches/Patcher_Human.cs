@@ -368,6 +368,7 @@ namespace YxModDll.Patches
             YxMod.WebsFun(instance);
             YxMod.Flips(instance);
             YxMod.HideAndSeekFun(instance);
+            YxMod.HideAndSeekChangeFun(instance);
             YxMod.ShiTing_Fun(instance);
 
             //YxMod.BanShen_Fun(instance);

@@ -291,6 +291,32 @@ namespace YxModDll.Mod
                 return;
             }
 
+            if (nick == YxModMsgStr("hideandseekChange") && msg.Length != 0)
+            {
+                string[] split = msg.Split('|');
+                if (split.Length == 2)
+                {
+                    string[] positions = split[0].Split(',');
+                    string[] sizes = split[1].Split(',');
+                    float positionsX = float.Parse(positions[0]);
+                    float positionsY = float.Parse(positions[1]);
+                    float positionsZ = float.Parse(positions[2]);
+                    float sizeX = float.Parse(sizes[0]);
+                    float sizeY = float.Parse(sizes[1]);
+                    float sizeZ = float.Parse(sizes[2]);
+                    WutiChange.positions = new Vector3(positionsX, positionsY, positionsZ);
+                    WutiChange.size = new Vector3(sizeX, sizeY, sizeZ);
+                    WutiChange.isBecome = true;
+                    WutiChange.SetFreeRoamCam();
+                }
+                return;
+            }
+            if (nick == YxModMsgStr("hideandseekChangeFalse") && msg.Length != 0)
+            {
+                WutiChange.CleanUp();
+                return;
+            }
+
             return;
         }
 
@@ -686,7 +712,7 @@ namespace YxModDll.Mod
                 int result;
                 if (int.TryParse(msg, out result))
                 {
-                    TiShi($"玩家 {netHost.name} {(result == 1 ? "加入" : "退出")} 躲猫猫模式");
+                    TiShi($"玩家 {netHost.name} {(result == 1 ? "加入" : "退出")} {(HideAndSeekChange.hideAndSeekMod ? "幻化" : "")} 躲猫猫模式");
                     human.GetExt().isHideAndSeek = result == 1;
                     if (result == 1)
                     {
@@ -699,12 +725,25 @@ namespace YxModDll.Mod
                                 HideAndSeek.StartGame();
                             }
                         }
+                        if (HideAndSeekChange.hideAndSeekMod)
+                        {
+                            HideAndSeekChange.currentPlayerNum += 1;
+                            //Debug.Log($"HideAndSeekChange.currentPlayerNum：{HideAndSeekChange.currentPlayerNum},HideAndSeekChange.allPlayerNum{HideAndSeekChange.allPlayerNum}");
+                            if (HideAndSeekChange.hideAndSeekMod && (HideAndSeekChange.currentPlayerNum >= HideAndSeekChange.allPlayerNum))
+                            {
+                                HideAndSeekChange.StartGame();
+                            }
+                        }
                     }
                     else
                     {
                         if (HideAndSeek.hideAndSeekMod)
                         {
                             HideAndSeek.currentPlayerNum = 0;
+                        }
+                        if (HideAndSeekChange.hideAndSeekMod)
+                        {
+                            HideAndSeekChange.currentPlayerNum = 0;
                         }
                     }
                 }
