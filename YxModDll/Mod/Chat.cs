@@ -4196,7 +4196,7 @@ namespace YxModDll.Mod
                 {
                     msg = SetTxtXieTi(msg);
                 }
-                SendChatMessage(name + " " + msg, "");
+                SendChatMessage(name + " " + msg, "", true);
 
             }
             else
@@ -4329,14 +4329,14 @@ namespace YxModDll.Mod
         }
 
 
-        public static void SendChatMessage(string name, string msg)
+        public static void SendChatMessage(string name, string msg, bool isFaYan = false)
         {
             //string friendPersonaName = SteamFriends.GetFriendPersonaName(SteamUser.GetSteamID());
             string nameNew = name;
             if (YxMod.YxModServer || NetGame.isServer)
             {
                 string stage = ChatLevel.GetCurrentStageByTime(YxMod.startTime);
-                nameNew = $"{(msg != null ? stage : "")}{name}";
+                nameNew = $"{((msg != null && isFaYan) ? stage : "")}{name}";
             }
             NetChat.OnReceive(NetGame.instance.local.hostId, nameNew, msg);
             NetStream netStream = NetGame.BeginMessage(NetMsgId.Chat);
