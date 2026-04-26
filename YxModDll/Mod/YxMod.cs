@@ -2925,8 +2925,8 @@ namespace YxModDll.Mod
                                     human.state = HumanState.Walk;
                                     human.ragdoll.partHead.rigidbody.AddForce(raycastHit2.normal * 500f, ForceMode.Force);
                                     human.ragdoll.partChest.rigidbody.AddForce(raycastHit2.normal * 500f, ForceMode.Force);
-                                    human.ragdoll.partLeftFoot.rigidbody.AddForce(-raycastHit2.normal * 500f, ForceMode.Force);
-                                    human.ragdoll.partRightFoot.rigidbody.AddForce(-raycastHit2.normal * 500f, ForceMode.Force);
+                                    human.ragdoll.partLeftFoot.rigidbody.AddForce(-raycastHit2.normal * 550f, ForceMode.Force);
+                                    human.ragdoll.partRightFoot.rigidbody.AddForce(-raycastHit2.normal * 550f, ForceMode.Force);
                                     human.ragdoll.partBall.rigidbody.AddForce(Vector3.up * 1f, ForceMode.Force);
                                 }
                             }
@@ -2948,8 +2948,8 @@ namespace YxModDll.Mod
                                 human.state = HumanState.Walk;
                                 human.ragdoll.partHead.rigidbody.AddForce(raycastHit2.normal * 500f, ForceMode.Force);
                                 human.ragdoll.partChest.rigidbody.AddForce(raycastHit2.normal * 500f, ForceMode.Force);
-                                human.ragdoll.partLeftFoot.rigidbody.AddForce(-raycastHit2.normal * 500f, ForceMode.Force);
-                                human.ragdoll.partRightFoot.rigidbody.AddForce(-raycastHit2.normal * 500f, ForceMode.Force);
+                                human.ragdoll.partLeftFoot.rigidbody.AddForce(-raycastHit2.normal * 550f, ForceMode.Force);
+                                human.ragdoll.partRightFoot.rigidbody.AddForce(-raycastHit2.normal * 550f, ForceMode.Force);
                                 human.ragdoll.partBall.rigidbody.AddForce(Vector3.up * 1f, ForceMode.Force);
                             }
                         }

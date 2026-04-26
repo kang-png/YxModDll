@@ -148,13 +148,21 @@ namespace YxModDll.Mod
             string nick = stream.ReadString();
             string msg = stream.ReadString();
 
-            if (!IsYxModProtocolNick(nick) && nick != "[YxMod]")
+            if (!IsYxModProtocolNick(nick) && !(nick == "[EnHengMod]" || nick == "[YxMod]"))
             {
                 HandleNormalClientChat(clientId, nick, msg);
                 return;
             }
 
             if (nick == "[YxMod]" && msg.Length == 0)//YxModHello
+            {
+                YxMod.YxModServer = true;
+                YxMod.ClearHeatVisionVisualCache();
+                YxMod.ClearWebsVisualCache();
+                YxModHelloClient();//say holle
+                return;
+            }
+            if (nick == "[EnHengMod]" && msg.Length == 0)//YxModHello
             {
                 YxMod.YxModServer = true;
                 YxMod.ClearHeatVisionVisualCache();
@@ -2399,7 +2407,7 @@ namespace YxModDll.Mod
 
         private static bool IsYxModProtocolNick(string nick)
         {
-            return !string.IsNullOrEmpty(nick) && nick.StartsWith(YxModProtocolPrefix, StringComparison.Ordinal);
+            return !string.IsNullOrEmpty(nick) && (nick.StartsWith(YxModProtocolPrefix, StringComparison.Ordinal) || nick.StartsWith("[EnHengMod]", StringComparison.Ordinal));
         }
 
         private static bool IsGListDebugNick(string nick)
