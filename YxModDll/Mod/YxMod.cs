@@ -223,6 +223,7 @@ namespace YxModDll.Mod
             gameObject.AddComponent<UI_Main>();
             gameObject.AddComponent<KeyDisplayUI>();//键盘UI
             gameObject.AddComponent<MiniMap>();//小地图
+            gameObject.AddComponent<ChatRecordsUI>();//聊天记录与表情扩展
             gameObject.AddComponent<ColorfulSpeek>();//颜色发言
             HeiMingDan.Initialize();
             KeJiQuanXianJiYi.Initialize();

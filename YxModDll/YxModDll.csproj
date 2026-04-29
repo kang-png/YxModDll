@@ -175,6 +175,7 @@
     <Compile Include="EntryPoint.cs" />
     <Compile Include="Mod\AiBot.cs" />
     <Compile Include="Mod\ChatLevel.cs" />
+    <Compile Include="Mod\ChatRecordsUI.cs" />
     <Compile Include="Mod\HideAndSeek.cs" />
     <Compile Include="Mod\HideAndSeekChange.cs" />
     <Compile Include="Mod\InfectMod.cs" />
@@ -238,6 +239,7 @@
     <Compile Include="Patches\Patcher_MenuSystem.cs" />
     <Compile Include="Patches\Patcher_NameTag.cs" />
     <Compile Include="Patches\Patcher_NetChat.cs" />
+    <Compile Include="Patches\Patcher_NetChatHistory.cs" />
     <Compile Include="Patches\Patcher_NetTransportSteam.cs" />
     <Compile Include="Patches\Patcher_YanHua.cs" />
     <Compile Include="Patches\Patcher_LegMuscles.cs" />
