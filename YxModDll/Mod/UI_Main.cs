@@ -48,7 +48,7 @@ namespace YxModDll.Mod
 
         public static bool ShowShuBiao;
 
-        private static int mainUI_kuan = 990;
+        private static int mainUI_kuan = 1100;
         private static int mainUI_gao = 35;
         private static int mainUI_left = (Screen.width - mainUI_kuan) / 2;
         private static int mainUI_top = 0;
@@ -118,7 +118,7 @@ namespace YxModDll.Mod
         public UI_Windows wanjia = new UI_Windows(UI.TranslateButtonText("玩家控制(P)"), wanjiaUiRect);
         public UI_Windows wuti = new UI_Windows(UI.TranslateButtonText("物体控制(I)"), wutiUiRect);
         public UI_Windows huantu = new UI_Windows(UI.TranslateButtonText("换图(H)"), huantuUiRect);
-        public UI_Windows workshop = new UI_Windows(UI.TranslateButtonText("创意工坊(CapsLock)"), workshopUiRect);
+        public UI_Windows workshop = new UI_Windows(UI.TranslateButtonText("创意工坊(G)"), workshopUiRect);
         public UI_Windows shezhi = new UI_Windows(UI.TranslateButtonText("设置(O)"), shezhiUiRect);
 
         public UI_Windows chuansong = new UI_Windows(UI.TranslateButtonText("传送至(C)"), chuansongUiRect);
@@ -389,7 +389,7 @@ namespace YxModDll.Mod
                         ShowShuBiao = false;
                     }
                 }
-                if (Input.GetKeyDown(KeyCode.CapsLock) && !NetChat.typing)
+                if (Input.GetKeyDown(KeyCode.G) && !NetChat.typing)
                 {
                     ShowWorkShopUI = !ShowWorkShopUI;
                     if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowHuanTuUI || !ShowWorkShopUI)
@@ -702,7 +702,7 @@ namespace YxModDll.Mod
             UI.CreatAnNiu_AnXia("功能开关(K)", ref ShowGongNengUI);
             UI.CreatAnNiu_AnXia("物体控制(I)", ref ShowWuTiUI);
             UI.CreatAnNiu_AnXia("换图(H)", ref ShowHuanTuUI);
-            UI.CreatAnNiu_AnXia("创意工坊(CapsLock)", ref ShowWorkShopUI);
+            UI.CreatAnNiu_AnXia("创意工坊(G)", ref ShowWorkShopUI);
             UI.CreatAnNiu_AnXia("设置(O)", ref ShowSheZhiUI);
         }
 
