@@ -4840,10 +4840,34 @@ namespace YxModDll.Mod
         }
         public static void ShootRigidbody(Human human)//射击
         {
-            foreach (Rigidbody rigidbody in UnityEngine.Object.FindObjectsOfType(Type.GetTypeFromHandle(typeof(Rigidbody).TypeHandle)))
-            {
+            //foreach (Rigidbody rigidbody in UnityEngine.Object.FindObjectsOfType(Type.GetTypeFromHandle(typeof(Rigidbody).TypeHandle)))
+            //{
 
-                ShootRigidbody(human, rigidbody);
+            //    ShootRigidbody(human, rigidbody);
+            //}
+            Vector3 position = human.ragdoll.partLeftHand.transform.position;
+            Vector3 dir = human.ragdoll.partLeftHand.transform.position - human.ragdoll.partLeftArm.transform.position;
+            RaycastHit raycastHit;
+            if (Physics.Raycast(position, dir, out raycastHit, 300f, -1, QueryTriggerInteraction.Ignore))
+            {
+                if (raycastHit.rigidbody != null)
+                {
+                    Vector3 a = Quaternion.Euler(human.controls.targetPitchAngle, human.controls.targetYawAngle, 0f) * Vector3.forward;
+                    Human componentInParent = raycastHit.rigidbody.GetComponentInParent<Human>();
+                    if (componentInParent != null)
+                    {
+                        for (int k = 0; k < componentInParent.rigidbodies.Length; k++)
+                        {
+                            componentInParent.rigidbodies[k].AddForce(componentInParent.rigidbodies[k].mass * (dir.normalized * 30f + Vector3.up * 5f), ForceMode.Impulse);
+                        }
+                    }
+                    else
+                    {
+                        raycastHit.rigidbody.AddForce(raycastHit.rigidbody.mass * (dir.normalized * 10f + Vector3.up * 5f), ForceMode.Impulse);
+                    }
+                    human.ragdoll.partLeftArm.rigidbody.AddForce(-140f * a.normalized, ForceMode.Impulse);
+                    human.ragdoll.partChest.rigidbody.AddForce(-70f * a.normalized, ForceMode.Impulse);
+                }
             }
         }
 
