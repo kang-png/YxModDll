@@ -226,6 +226,8 @@ namespace YxModDll.Patches
         public float webStrength = 30000f;
         public bool eChanged;
         public bool ePressed;
+        public bool yChanged;
+        public bool yPressed;
 
         public bool flips;
         public bool canFlip;

@@ -4119,6 +4119,22 @@ namespace YxModDll.Mod
                 return;
             }
 
+            if (human.controls.unconscious && !human.GetExt().yChanged)
+            {
+                human.GetExt().yChanged = true;
+                human.GetExt().yPressed = true;
+            }
+            if (human.GetExt().yPressed)
+            {
+                human.GetExt().websManual = !human.GetExt().websManual;
+                human.GetExt().yPressed = false;
+                Chat.TiShi(human.player.host, $"蛛丝 {(human.GetExt().websManual ? "" : "取消")} 附着物体");
+            }
+            if (!human.controls.unconscious && human.GetExt().yChanged)
+            {
+                human.GetExt().yChanged = false;
+            }
+
             if (human.controls.shootingFirework && !human.GetExt().eChanged)
             {
                 human.GetExt().eChanged = true;
@@ -4129,6 +4145,14 @@ namespace YxModDll.Mod
                 if (human.GetExt().websManual && human.controls.shootingFirework)
                 {
                     // 待开发TODO
+                    if (human.controls.leftGrab)
+                    {
+                        CreateLeftWeb(human);
+                    }
+                    if (human.controls.rightGrab)
+                    {
+                        CreateRightWeb(human);
+                    }
                 }
                 else if (!human.GetExt().websManual && human.controls.shootingFirework)
                 {
@@ -4146,32 +4170,29 @@ namespace YxModDll.Mod
             {
                 // 待开发TODO
             }
-            else
+            if (human.controls.jump)
             {
-                if (human.controls.jump)
+                SpringJoint[] componentsInChildren2 = human.ragdoll.GetComponentsInChildren<SpringJoint>();
+                for (int i = 0; i < componentsInChildren2.Length; i++)
                 {
-                    SpringJoint[] componentsInChildren2 = human.ragdoll.GetComponentsInChildren<SpringJoint>();
-                    for (int i = 0; i < componentsInChildren2.Length; i++)
-                    {
-                        componentsInChildren2[i].maxDistance -= 0.1f;
-                    }
+                    componentsInChildren2[i].maxDistance -= 0.1f;
                 }
-                if (!human.controls.shootingFirework && human.ragdoll.GetComponentInChildren<SpringJoint>() != null)
-                {
-                    ReleaseLeftWebs(human);
-                    ReleaseRightWebs(human);
-                }
+            }
+            if (!human.controls.shootingFirework && human.ragdoll.GetComponentInChildren<SpringJoint>() != null)
+            {
+                ReleaseLeftWebs(human);
+                ReleaseRightWebs(human);
+            }
 
-                if (human.ragdoll.GetComponentInChildren<SpringJoint>() != null)
+            if (human.ragdoll.GetComponentInChildren<SpringJoint>() != null)
+            {
+                if (human.controls.unsmoothedWalkSpeed < 0.5f)
                 {
-                    if (human.controls.unsmoothedWalkSpeed < 0.5f)
-                    {
-                        human.state = HumanState.Idle;
-                    }
-                    else
-                    {
-                        human.state = HumanState.Walk;
-                    }
+                    human.state = HumanState.Idle;
+                }
+                else
+                {
+                    human.state = HumanState.Walk;
                 }
             }
             UpdateWebs(human);
@@ -4233,6 +4254,98 @@ namespace YxModDll.Mod
             {
                 bool leftHand = humanSegment == human.ragdoll.partLeftHand;
                 SyncWebsVisualState(human, leftHand, true, anchor);
+            }
+        }
+
+        public static void CreateLeftWeb(Human human)
+        {
+            Vector3 position = human.ragdoll.partLeftHand.transform.position;
+            Vector3 dir = human.ragdoll.partLeftHand.transform.position - human.ragdoll.partLeftArm.transform.position;
+            RaycastHit raycastHit;
+            if (Physics.Raycast(position, dir, out raycastHit, 300f, -1, QueryTriggerInteraction.Ignore))
+            {
+                if (raycastHit.rigidbody != null)
+                {
+                    LineRenderer lineRenderer = new GameObject
+                    {
+                        transform =
+                    {
+                        parent = human.ragdoll.partLeftHand.rigidbody.gameObject.transform
+                    },
+                        name = "Web"
+                    }.AddComponent<LineRenderer>();
+                    lineRenderer.startColor = Color.white;
+                    lineRenderer.endColor = Color.white;
+                    lineRenderer.startWidth = 0.05f;
+                    lineRenderer.endWidth = 0.05f;
+                    lineRenderer.material = new Material(Shader.Find("Sprites/Default"));
+                    lineRenderer.receiveShadows = true;
+                    lineRenderer.shadowCastingMode = ShadowCastingMode.On;
+                    lineRenderer.SetPosition(0, human.ragdoll.partLeftHand.transform.position);
+                    lineRenderer.SetPosition(1, raycastHit.point);
+                    SpringJoint springJoint = human.ragdoll.partLeftHand.rigidbody.gameObject.AddComponent<SpringJoint>();
+                    springJoint.maxDistance = Vector3.Distance(human.ragdoll.partLeftHand.transform.position, raycastHit.point);
+                    springJoint.minDistance = 0.5f;
+                    springJoint.autoConfigureConnectedAnchor = false;
+                    springJoint.connectedBody = raycastHit.rigidbody;
+                    springJoint.connectedAnchor = springJoint.connectedBody.transform.InverseTransformPoint(raycastHit.point);
+                    springJoint.spring = 1000f;
+                    springJoint.damper = 100f;
+                    springJoint.breakForce = human.GetExt().webStrength;
+                    human.GetExt().Webs.Add(lineRenderer, springJoint);
+                    Vector3 anchor;
+                    if (TryGetSpringJointWorldAnchor(springJoint, out anchor))
+                    {
+                        SyncWebsVisualState(human, true, true, anchor);
+                    }
+                    return;
+                }
+            }
+        }
+
+        public static void CreateRightWeb(Human human)
+        {
+            Vector3 position = human.ragdoll.partRightHand.transform.position;
+            Vector3 dir = human.ragdoll.partRightHand.transform.position - human.ragdoll.partRightArm.transform.position;
+            RaycastHit raycastHit;
+            if (Physics.Raycast(position, dir, out raycastHit, 300f, -1, QueryTriggerInteraction.Ignore))
+            {
+                if (raycastHit.rigidbody != null)
+                {
+                    LineRenderer lineRenderer = new GameObject
+                    {
+                        transform =
+                    {
+                        parent = human.ragdoll.partRightHand.rigidbody.gameObject.transform
+                    },
+                        name = "Web"
+                    }.AddComponent<LineRenderer>();
+                    lineRenderer.startColor = Color.white;
+                    lineRenderer.endColor = Color.white;
+                    lineRenderer.startWidth = 0.05f;
+                    lineRenderer.endWidth = 0.05f;
+                    lineRenderer.material = new Material(Shader.Find("Sprites/Default"));
+                    lineRenderer.receiveShadows = true;
+                    lineRenderer.shadowCastingMode = ShadowCastingMode.On;
+                    lineRenderer.SetPosition(0, human.ragdoll.partRightHand.transform.position);
+                    lineRenderer.SetPosition(1, raycastHit.point);
+                    SpringJoint springJoint = human.ragdoll.partRightHand.rigidbody.gameObject.AddComponent<SpringJoint>();
+                    springJoint.maxDistance = Vector3.Distance(human.ragdoll.partRightHand.transform.position, raycastHit.point);
+                    springJoint.minDistance = 0.5f;
+                    springJoint.autoConfigureConnectedAnchor = false;
+                    springJoint.connectedBody = raycastHit.rigidbody;
+                    springJoint.connectedAnchor = springJoint.connectedBody.transform.InverseTransformPoint(raycastHit.point);
+                    springJoint.spring = 1000f;
+                    springJoint.damper = 100f;
+                    springJoint.breakForce = human.GetExt().webStrength;
+                    human.GetExt().Webs.Add(lineRenderer, springJoint);
+                    Vector3 anchor;
+                    if (TryGetSpringJointWorldAnchor(springJoint, out anchor))
+                    {
+                        SyncWebsVisualState(human, false, true, anchor);
+                    }
+                    return;
+                }
             }
         }
 
