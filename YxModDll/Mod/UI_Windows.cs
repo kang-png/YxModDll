@@ -114,6 +114,9 @@ namespace YxModDll.Mod
                 case UiState.WuTiKongZhi:
                     UI_WuTi.CreatUI();
                     break;
+                case UiState.WorkShop:
+                    UI_WorkShop.CreatUI();
+                    break;
                 case UiState.SheZhi:
                     UI_SheZhi.CreatUI();
                     break;

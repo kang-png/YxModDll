@@ -118,6 +118,7 @@ namespace YxModDll.Mod
         public UI_Windows wanjia = new UI_Windows(UI.TranslateButtonText("玩家控制(P)"), wanjiaUiRect);
         public UI_Windows wuti = new UI_Windows(UI.TranslateButtonText("物体控制(I)"), wutiUiRect);
         public UI_Windows huantu = new UI_Windows(UI.TranslateButtonText("换图(H)"), huantuUiRect);
+        public UI_Windows workshop = new UI_Windows(UI.TranslateButtonText("创意工坊(CapsLock)"), workshopUiRect);
         public UI_Windows shezhi = new UI_Windows(UI.TranslateButtonText("设置(O)"), shezhiUiRect);
 
         public UI_Windows chuansong = new UI_Windows(UI.TranslateButtonText("传送至(C)"), chuansongUiRect);
@@ -133,6 +134,16 @@ namespace YxModDll.Mod
         public static int huantuUI_top = Screen.height - huantuUI_gao;
 
         public static Rect huantuUiRect = new Rect(huantuUI_left, huantuUI_top, huantuUI_kuan, huantuUI_gao);
+
+        //创意工坊窗体
+        public static bool ShowWorkShopUI;
+        public static bool ShowWorkShopUI2;
+        public static int workshopUI_kuan = 1280;
+        public static int workshopUI_gao = 720;
+        public static int workshopUI_left = (Screen.width - workshopUI_kuan) / 2;
+        public static int workshopUI_top = (Screen.height - workshopUI_gao) / 2;
+
+        public static Rect workshopUiRect = new Rect(workshopUI_left, workshopUI_top, workshopUI_kuan, workshopUI_gao);
 
         //背
         public static bool ShowBeiUI;
@@ -324,6 +335,7 @@ namespace YxModDll.Mod
                     ShowQianShouUI2 = ShowQianShouUI; ShowQianShouUI = false;
                     ShowBeiUI2 = ShowBeiUI; ShowBeiUI = false;
                     ShowHuanTuUI2 = ShowHuanTuUI; ShowHuanTuUI=false;
+                    ShowWorkShopUI2 = ShowWorkShopUI; ShowWorkShopUI = false;
                     ShowShadowFollowUI2 = ShowShadowFollowUI; ShowShadowFollowUI = false;
                     ShowShuBiao = false;
                 }
@@ -339,6 +351,7 @@ namespace YxModDll.Mod
                     ShowQianShouUI = ShowQianShouUI2;
                     ShowBeiUI = ShowBeiUI2;
                     ShowHuanTuUI = ShowHuanTuUI2;
+                    ShowWorkShopUI = ShowWorkShopUI2;
                     ShowShadowFollowUI = ShowShadowFollowUI2;
                     ShowShuBiao = true;
                 }
@@ -348,7 +361,7 @@ namespace YxModDll.Mod
 
             if (Input.GetKeyDown(KeyCode.Tab))
             {
-                if (ShowCaiDanUI || ShowGongNengUI || ShowWanJiaUI || ShowWuTiUI || ShowSheZhiUI || ShowChuanSongUI || ShowXuanFuUI || ShowQianShouUI || ShowBeiUI || ShowHuanTuUI || ShowShadowFollowUI)
+                if (ShowCaiDanUI || ShowGongNengUI || ShowWanJiaUI || ShowWuTiUI || ShowSheZhiUI || ShowChuanSongUI || ShowXuanFuUI || ShowQianShouUI || ShowBeiUI || ShowHuanTuUI || ShowWorkShopUI || ShowShadowFollowUI)
                 {
                     XianShiCaiDan(false);
                 }
@@ -363,7 +376,7 @@ namespace YxModDll.Mod
                 if (Input.GetKeyDown(KeyCode.P) && !NetChat.typing)
                 {
                     ShowWanJiaUI = !ShowWanJiaUI;
-                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI || !ShowHuanTuUI)
+                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowWorkShopUI || !ShowHuanTuUI)
                     {
                         ShowShuBiao = false;
                     }
@@ -371,7 +384,15 @@ namespace YxModDll.Mod
                 if (Input.GetKeyDown(KeyCode.H) && !NetChat.typing && !Human.Localplayer.hasGrabbed)
                 {
                     ShowHuanTuUI = !ShowHuanTuUI;
-                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI || !ShowHuanTuUI)
+                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowWorkShopUI || !ShowHuanTuUI)
+                    {
+                        ShowShuBiao = false;
+                    }
+                }
+                if (Input.GetKeyDown(KeyCode.CapsLock) && !NetChat.typing)
+                {
+                    ShowWorkShopUI = !ShowWorkShopUI;
+                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowHuanTuUI || !ShowWorkShopUI)
                     {
                         ShowShuBiao = false;
                     }
@@ -379,7 +400,7 @@ namespace YxModDll.Mod
                 if (Input.GetKeyDown(KeyCode.O) && !NetChat.typing)
                 {
                     ShowSheZhiUI = !ShowSheZhiUI;
-                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI || !ShowHuanTuUI)
+                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowWorkShopUI || !ShowHuanTuUI)
                     {
                         ShowShuBiao = false;
                     }
@@ -387,7 +408,7 @@ namespace YxModDll.Mod
                 if (Input.GetKeyDown(KeyCode.I) && !NetChat.typing)
                 {
                     ShowWuTiUI = !ShowWuTiUI;
-                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI || !ShowHuanTuUI)
+                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowWorkShopUI || !ShowHuanTuUI)
                     {
                         ShowShuBiao = false;
                     }
@@ -395,7 +416,7 @@ namespace YxModDll.Mod
                 if (Input.GetKeyDown(KeyCode.K) && !NetChat.typing)
                 {
                     ShowGongNengUI = !ShowGongNengUI;
-                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI || !ShowHuanTuUI)
+                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowWorkShopUI || !ShowHuanTuUI)
                     {
                         ShowShuBiao = false;
                     }
@@ -408,7 +429,7 @@ namespace YxModDll.Mod
                         ShowXuanFuUI = ShowQianShouUI = ShowBeiUI = false;
                         UI_ChuanSong.yuan_humanID = UI.GetLocalHumanListIndex(true);
                     }
-                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowHuanTuUI)
+                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowHuanTuUI && !ShowWorkShopUI)
                     {
                         ShowShuBiao = false;
                     }
@@ -421,7 +442,7 @@ namespace YxModDll.Mod
                         ShowChuanSongUI = ShowQianShouUI = false;
                         UI_XuanFu.yuan_humanID = UI.GetLocalHumanListIndex(true);
                     }
-                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowHuanTuUI)
+                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowHuanTuUI && !ShowWorkShopUI)
                     {
                         ShowShuBiao = false;
                     }
@@ -434,7 +455,7 @@ namespace YxModDll.Mod
                         ShowChuanSongUI = ShowXuanFuUI = false;
                         UI_QianShou.yuan_humanID = UI.GetLocalHumanListIndex(true);
                     }
-                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowHuanTuUI)
+                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowHuanTuUI && !ShowWorkShopUI)
                     {
                         ShowShuBiao = false;
                     }
@@ -443,7 +464,7 @@ namespace YxModDll.Mod
             if ((Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift)) && !NetChat.typing)
             {
                 //Debug.Log("按了shift");
-                if(!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowHuanTuUI && UI_SheZhi.shift_xianshishubiao)
+                if(!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowHuanTuUI && !ShowWorkShopUI && UI_SheZhi.shift_xianshishubiao)
                 {
                     //Debug.Log("显示鼠标");
                     ShowShuBiao = !ShowShuBiao;
@@ -496,6 +517,7 @@ namespace YxModDll.Mod
                 ShowQianShouUI = ShowQianShouUI2;
                 ShowBeiUI = ShowBeiUI2;
                 ShowHuanTuUI = ShowHuanTuUI2;
+                ShowWorkShopUI = ShowWorkShopUI2;
                 ShowShadowFollowUI = ShowShadowFollowUI2;
                 ShowShuBiao = true;
             }
@@ -512,6 +534,7 @@ namespace YxModDll.Mod
                 ShowQianShouUI2 = ShowQianShouUI; ShowQianShouUI = false;
                 ShowBeiUI2 = ShowBeiUI; ShowBeiUI = false;
                 ShowHuanTuUI2 = ShowHuanTuUI; ShowHuanTuUI = false;
+                ShowWorkShopUI2 = ShowWorkShopUI; ShowWorkShopUI = false;
                 ShowShadowFollowUI2 = ShowShadowFollowUI; ShowShadowFollowUI = false;
                 ShowShuBiao = false;
             }
@@ -608,6 +631,11 @@ namespace YxModDll.Mod
                     ShowUI = true; ShowShuBiao = true;
                     huantu.CreatWindowsUi(UiState.HuanTu);
                 }
+                if (ShowWorkShopUI)
+                {
+                    ShowUI = true; ShowShuBiao = true;
+                    workshop.CreatWindowsUi(UiState.WorkShop);
+                }
                 if (ShowShadowFollowUI)
                 {
                     ShowUI = true; ShowShuBiao = true;
@@ -621,7 +649,7 @@ namespace YxModDll.Mod
         private void mainUi()//创建主界面
         {
             // 判断是否有任意子菜单打开
-            bool hasAnySubMenuOpen = ShowCaiDanUI || ShowWanJiaUI || ShowGongNengUI || ShowWuTiUI || ShowSheZhiUI || ShowChuanSongUI || ShowXuanFuUI || ShowQianShouUI || ShowBeiUI || ShowHuanTuUI;
+            bool hasAnySubMenuOpen = ShowCaiDanUI || ShowWanJiaUI || ShowGongNengUI || ShowWuTiUI || ShowSheZhiUI || ShowChuanSongUI || ShowXuanFuUI || ShowQianShouUI || ShowBeiUI || ShowHuanTuUI || ShowWorkShopUI;
 
             // 判断鼠标是否在主界面区域内
             Vector2 mousePos = Event.current.mousePosition;
@@ -674,6 +702,7 @@ namespace YxModDll.Mod
             UI.CreatAnNiu_AnXia("功能开关(K)", ref ShowGongNengUI);
             UI.CreatAnNiu_AnXia("物体控制(I)", ref ShowWuTiUI);
             UI.CreatAnNiu_AnXia("换图(H)", ref ShowHuanTuUI);
+            UI.CreatAnNiu_AnXia("创意工坊(CapsLock)", ref ShowWorkShopUI);
             UI.CreatAnNiu_AnXia("设置(O)", ref ShowSheZhiUI);
         }
 
@@ -699,6 +728,7 @@ namespace YxModDll.Mod
                 ShowGongNengUI2 = ShowGongNengUI; ShowGongNengUI = false;
                 ShowWanJiaUI2 = ShowWanJiaUI; ShowWanJiaUI = false;
                 ShowWuTiUI2 = ShowWuTiUI; ShowWuTiUI = false;
+                ShowWorkShopUI2 = ShowWorkShopUI; ShowWorkShopUI = false;
                 //ShowYuLeUI2 = ShowYuLeUI; ShowYuLeUI = false;
                 ShowSheZhiUI2 = ShowSheZhiUI; ShowSheZhiUI = false;
                 ShowChuanSongUI2 = ShowChuanSongUI; ShowChuanSongUI = false;

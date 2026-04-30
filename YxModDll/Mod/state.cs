@@ -14,6 +14,7 @@
         QianShou,
         Bei,
         HuanTu,
+        WorkShop,
         ShadowFollow,
     }
     public enum TiShiMsgId
