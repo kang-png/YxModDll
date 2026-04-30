@@ -234,6 +234,12 @@ namespace YxModDll.Patches
         public bool jumpChanged;
         public bool jumpPressed;
 
+        public bool controlSword;
+        public Rigidbody useControlSword;
+        public bool leftCanUse;
+        public float currentHumanY = 0;
+        public bool isBeControl;
+
         public DateTime startTime = DateTime.Now; //玩家进入游戏的开始时间
 
         public bool autoHandEnabled;

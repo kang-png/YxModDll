@@ -1273,6 +1273,32 @@ namespace YxModDll.Mod
                 Chat.TiShi($"玩家 {netHost.name} {(enabled ? "教会" : "废除")}了 {GetTargetDisplayName(targets)} 空翻");
                 return;
             }
+            else if (nick == YxModMsgStr("controlSword") && msg.Length != 0)
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+                if (!isDev && !UI_GongNeng.yulexitong_KaiGuan)
+                {
+                    TiShi(netHost, $"娱乐系统已关闭");
+                    return;
+                }
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
+                {
+                    return;
+                }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().controlSword);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().controlSword = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "教会" : "废除")}了 {GetTargetDisplayName(targets)} 御剑飞行");
+                return;
+            }
             else if (nick == YxModMsgStr("heatVision") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -4075,6 +4101,120 @@ namespace YxModDll.Mod
                         //YxMod.SetHumanKaiGuan(human, NengLi.超级跳);
                         human.GetExt().chaojitiao = !human.GetExt().chaojitiao;
                         Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().chaojitiao ? "学会了" : "忘记了")} 超级跳");
+                        break;
+                    case "黑砖":
+                        if (!UI_GongNeng.liaotiankuangquanxian_KaiGuan)
+                        {
+                            TiShi(netHost, $"聊天框权限系统已关闭");
+                            break;
+                        }
+                        if (!human.GetExt().liaotiankuangquanxian)
+                        {
+                            TiShi(netHost, $"你没有聊天框权限");
+                            break;
+                        }
+                        if (!UI_GongNeng.yulexitong_KaiGuan)
+                        {
+                            TiShi(netHost, $"娱乐系统已关闭");
+                            break;
+                        }
+                        human.GetExt().heizhuan = !human.GetExt().heizhuan;
+                        Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().heizhuan ? "给了自己" : "忍痛")}  {(human.GetExt().heizhuan ? "一块黑砖" : "去医院，并无大碍")}");
+                        break;
+                    case "轻功":
+                        if (!UI_GongNeng.liaotiankuangquanxian_KaiGuan)
+                        {
+                            TiShi(netHost, $"聊天框权限系统已关闭");
+                            break;
+                        }
+                        if (!human.GetExt().liaotiankuangquanxian)
+                        {
+                            TiShi(netHost, $"你没有聊天框权限");
+                            break;
+                        }
+                        if (!UI_GongNeng.yulexitong_KaiGuan)
+                        {
+                            TiShi(netHost, $"娱乐系统已关闭");
+                            break;
+                        }
+                        human.GetExt().wallrun = !human.GetExt().wallrun;
+                        Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().wallrun ? "学会了" : "忘记了")} 轻功");
+                        break;
+                    case "电眼逼人":
+                        if (!UI_GongNeng.liaotiankuangquanxian_KaiGuan)
+                        {
+                            TiShi(netHost, $"聊天框权限系统已关闭");
+                            break;
+                        }
+                        if (!human.GetExt().liaotiankuangquanxian)
+                        {
+                            TiShi(netHost, $"你没有聊天框权限");
+                            break;
+                        }
+                        if (!UI_GongNeng.yulexitong_KaiGuan)
+                        {
+                            TiShi(netHost, $"娱乐系统已关闭");
+                            break;
+                        }
+                        human.GetExt().heatVision = !human.GetExt().heatVision;
+                        Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().heatVision ? "学会了" : "忘记了")} 电眼逼人");
+                        break;
+                    case "蜘蛛侠":
+                        if (!UI_GongNeng.liaotiankuangquanxian_KaiGuan)
+                        {
+                            TiShi(netHost, $"聊天框权限系统已关闭");
+                            break;
+                        }
+                        if (!human.GetExt().liaotiankuangquanxian)
+                        {
+                            TiShi(netHost, $"你没有聊天框权限");
+                            break;
+                        }
+                        if (!UI_GongNeng.yulexitong_KaiGuan)
+                        {
+                            TiShi(netHost, $"娱乐系统已关闭");
+                            break;
+                        }
+                        human.GetExt().webs = !human.GetExt().webs;
+                        Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().webs ? "变成蜘蛛侠" : "恢复常人")}");
+                        break;
+                    case "空翻":
+                        if (!UI_GongNeng.liaotiankuangquanxian_KaiGuan)
+                        {
+                            TiShi(netHost, $"聊天框权限系统已关闭");
+                            break;
+                        }
+                        if (!human.GetExt().liaotiankuangquanxian)
+                        {
+                            TiShi(netHost, $"你没有聊天框权限");
+                            break;
+                        }
+                        if (!UI_GongNeng.yulexitong_KaiGuan)
+                        {
+                            TiShi(netHost, $"娱乐系统已关闭");
+                            break;
+                        }
+                        human.GetExt().flips = !human.GetExt().flips;
+                        Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().flips ? "学会了" : "忘记了")} 空翻");
+                        break;
+                    case "御剑飞行":
+                        if (!UI_GongNeng.liaotiankuangquanxian_KaiGuan)
+                        {
+                            TiShi(netHost, $"聊天框权限系统已关闭");
+                            break;
+                        }
+                        if (!human.GetExt().liaotiankuangquanxian)
+                        {
+                            TiShi(netHost, $"你没有聊天框权限");
+                            break;
+                        }
+                        if (!UI_GongNeng.yulexitong_KaiGuan)
+                        {
+                            TiShi(netHost, $"娱乐系统已关闭");
+                            break;
+                        }
+                        human.GetExt().controlSword = !human.GetExt().controlSword;
+                        Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().controlSword ? "学会了" : "忘记了")} 御剑飞行");
                         break;
                     case "爱情公寓语录":
                     case "爱情公寓":

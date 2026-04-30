@@ -369,6 +369,7 @@ namespace YxModDll.Patches
             YxMod.Flips(instance);
             YxMod.HideAndSeekFun(instance);
             YxMod.HideAndSeekChangeFun(instance);
+            YxMod.ControlSwordFun(instance);
             YxMod.ShiTing_Fun(instance);
 
             //YxMod.BanShen_Fun(instance);
@@ -436,7 +437,10 @@ namespace YxModDll.Patches
                     switch (ext.numY)
                     {
                         case 0: // 普通晕倒
-                            instance.MakeUnconscious();
+                            if (!ext.controlSword)
+                            {
+                                instance.MakeUnconscious();
+                            }
                             break;
 
                         case 1: // 坐下

@@ -68,6 +68,7 @@ namespace YxModDll.Mod
         public static bool allzidongshenshou;
         public static bool allWebs;
         public static bool allFlips;
+        public static bool allControlSword;
 
         public static Human human;
         private static bool allshouhua;
@@ -751,6 +752,10 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu_AnXia("空翻", ref allFlips, false, Flips);
                     GUILayout.EndHorizontal();
 
+                    GUILayout.BeginHorizontal();
+                    UI.CreatAnNiu_AnXia("御剑飞行", ref allControlSword, false, ControlSword);
+                    GUILayout.EndHorizontal();
+
                     GUILayout.Space(5);
                     UI.CreatFenGeXian();//分割线
                     GUILayout.Space(5);
@@ -1051,6 +1056,10 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu_AnXia("电眼逼人", ref human.GetExt().heatVision, false, HeatVision);
                     UI.CreatAnNiu_AnXia("蜘蛛侠", ref human.GetExt().webs, false, Webs);
                     UI.CreatAnNiu_AnXia("空翻", ref human.GetExt().flips, false, Flips);
+                    GUILayout.EndHorizontal();
+
+                    GUILayout.BeginHorizontal();
+                    UI.CreatAnNiu_AnXia("御剑飞行", ref human.GetExt().controlSword, false, ControlSword);
                     GUILayout.EndHorizontal();
                 }
 
@@ -2103,6 +2112,34 @@ namespace YxModDll.Mod
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("flips"), GetSelectedTargetToken());
+            }
+        }
+
+        private static void ControlSword()
+        {
+            if (NetGame.isServer || NetGame.isLocal)
+            {
+                if (!UI_GongNeng.yulexitong_KaiGuan)
+                {
+                    UI_GongNeng.yulexitong_KaiGuan = true;
+                    UI_GongNeng.YuLeXiTong();
+                }
+                if (humanID == 0)
+                {
+                    for (int i = 0; i < Human.all.Count; i++)
+                    {
+                        Human.all[i].GetExt().controlSword = allControlSword;
+                    }
+                    Chat.TiShi($"所有玩家 都 {(allControlSword ? "学会" : "忘记")} 御剑飞行");
+                }
+                else
+                {
+                    Chat.TiShi($"玩家 {NetGame.instance.local.name} {(human.GetExt().controlSword ? "教会了" : "废除了")} {human.player.host.name} 御剑飞行");
+                }
+            }
+            else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
+            {
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("controlSword"), GetSelectedTargetToken());
             }
         }
 

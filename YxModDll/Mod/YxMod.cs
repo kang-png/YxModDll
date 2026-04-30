@@ -4604,6 +4604,226 @@ namespace YxModDll.Mod
             }
         }
 
+        public static void ControlSwordFun(Human human)
+        {
+            if (human == null) { return; }
+
+            if (!human.controls.leftGrab)
+            {
+                human.GetExt().leftCanUse = true;
+            }
+
+            if (human.GetExt().controlSword)
+            {
+                if (human.controls.leftGrab && human.GetExt().leftCanUse)
+                {
+                    if (human.GetExt().useControlSword != null)
+                    {
+                        Human componentInParentNow = human.GetExt().useControlSword.GetComponentInParent<Human>();
+                        if (componentInParentNow != null)
+                        {
+                            componentInParentNow.GetExt().heizhuan = false;
+                            if (componentInParentNow.rigidbodies[0].isKinematic)
+                            {
+                                for (int k = 0; k < componentInParentNow.rigidbodies.Length; k++)
+                                {
+                                    componentInParentNow.rigidbodies[k].isKinematic = false;
+                                }
+                            }
+                            componentInParentNow.GetExt().isBeControl = false;
+                        }
+                        else
+                        {
+                            human.GetExt().useControlSword.isKinematic = false;
+                        }
+                        if (human.rigidbodies[0].isKinematic)
+                        {
+                            for (int k = 0; k < human.rigidbodies.Length; k++)
+                            {
+                                human.rigidbodies[k].isKinematic = false;
+                            }
+                        }
+                        human.GetExt().useControlSword = null;
+                    }
+                    else
+                    {
+                        Vector3 position = human.ragdoll.partLeftHand.transform.position;
+                        RaycastHit raycastHit;
+                        if (Physics.Raycast(position, human.targetDirection, out raycastHit, 300f, -1, QueryTriggerInteraction.Ignore))
+                        {
+                            if (raycastHit.rigidbody != null)
+                            {
+                                Human componentInParentNow = raycastHit.rigidbody.GetComponentInParent<Human>();
+                                if (componentInParentNow != null)
+                                {
+                                    if (!Chat.IsDeveloper(human.player.skinUserId) && human.GetExt().jinzhibeikong)
+                                    {
+                                        Chat.TiShi(human.player.host, $"你禁止其他客机控制你,所以你也无法控制他人");
+                                        human.GetExt().leftCanUse = false;
+                                        return;
+                                    }
+                                    if (!Chat.IsDeveloper(human.player.skinUserId) && componentInParentNow.GetExt().jinzhibeikong)
+                                    {
+                                        Chat.TiShi(human.player.host, $"玩家 {componentInParentNow.name} 禁止其他客机控制他");
+                                        human.GetExt().leftCanUse = false;
+                                        return;
+                                    }
+                                }
+                                human.GetExt().useControlSword = raycastHit.rigidbody;
+                                human.GetExt().currentHumanY = human.transform.position.y;
+                                human.SetPosition(human.transform.position + Vector3.up);
+                            }
+                        }
+                    }
+                    human.GetExt().leftCanUse = false;
+                }
+            }
+            if (!human.GetExt().controlSword && human.GetExt().useControlSword != null)
+            {
+                Human componentInParentNow = human.GetExt().useControlSword.GetComponentInParent<Human>();
+                if (componentInParentNow != null)
+                {
+                    componentInParentNow.GetExt().heizhuan = false;
+                    if (componentInParentNow.rigidbodies[0].isKinematic)
+                    {
+                        for (int k = 0; k < componentInParentNow.rigidbodies.Length; k++)
+                        {
+                            componentInParentNow.rigidbodies[k].isKinematic = false;
+                        }
+                    }
+                    componentInParentNow.GetExt().isBeControl = false;
+                }
+                else
+                {
+                    human.GetExt().useControlSword.isKinematic = false;
+                }
+                if (human.rigidbodies[0].isKinematic)
+                {
+                    for (int k = 0; k < human.rigidbodies.Length; k++)
+                    {
+                        human.rigidbodies[k].isKinematic = false;
+                    }
+                }
+                human.GetExt().useControlSword = null;
+            }
+            if (human.GetExt().useControlSword != null)
+            {
+                Vector3 forward = human.ragdoll.partHead.transform.forward;
+                Vector3 direction = new Vector3(forward.x, 0, forward.z);
+                direction.Normalize();
+                Human componentInParent = human.GetExt().useControlSword.GetComponentInParent<Human>();
+                if (componentInParent != null && human != componentInParent)
+                {
+                    componentInParent.GetExt().heizhuan = true;
+                    componentInParent.GetExt().isBeControl = true;
+                    componentInParent.ragdoll.partHead.rigidbody.AddForce(direction * 1000f, ForceMode.Force);
+                    componentInParent.ragdoll.partLeftHand.rigidbody.AddForce(direction * 1000f, ForceMode.Force);
+                    componentInParent.ragdoll.partRightHand.rigidbody.AddForce(direction * 1000f, ForceMode.Force);
+                    componentInParent.ragdoll.partLeftFoot.rigidbody.AddForce(-direction * 1000f, ForceMode.Force);
+                    componentInParent.ragdoll.partRightFoot.rigidbody.AddForce(-direction * 1000f, ForceMode.Force);
+                    componentInParent.ragdoll.partHips.rigidbody.AddForce(-direction * 1000f, ForceMode.Force);
+                    Vector3 humanPosition = human.transform.position.SetY((componentInParent.transform.position.y < human.GetExt().currentHumanY) ? human.GetExt().currentHumanY : componentInParent.transform.position.y);
+
+                    if (!componentInParent.rigidbodies[0].isKinematic)
+                    {
+                        if (!human.rigidbodies[0].isKinematic)
+                        {
+                            for (int k = 0; k < human.rigidbodies.Length; k++)
+                            {
+                                human.rigidbodies[k].isKinematic = true;
+                            }
+                        }
+                        componentInParent.StartCoroutine(SetHumanIsKinematic(componentInParent));
+                    }
+                    if (componentInParent.rigidbodies[0].isKinematic)
+                    {
+                        if (human.rigidbodies[0].isKinematic)
+                        {
+                            for (int k = 0; k < human.rigidbodies.Length; k++)
+                            {
+                                human.rigidbodies[k].isKinematic = false;
+                            }
+                            human.SetPosition(human.transform.position + Vector3.up);
+                        }
+
+                        Vector3 curUp = componentInParent.ragdoll.partHead.transform.up;
+                        Vector3 curDirection = new Vector3(curUp.x, 0, curUp.z);
+                        curDirection.Normalize();
+
+                        float currentAngle = Mathf.Atan2(curDirection.x, curDirection.z) * Mathf.Rad2Deg;
+                        float targetAngle = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
+
+                        float delta = Mathf.DeltaAngle(currentAngle, targetAngle);
+
+                        componentInParent.transform.Rotate(0, delta, 0, Space.World);
+                        componentInParent.SetPosition(humanPosition);
+                    }
+
+                    if (human.transform.position.y < humanPosition.y)
+                    {
+                        human.SetPosition(humanPosition.SetY(humanPosition.y + 1f));
+                    }
+                }
+                else if (componentInParent == null)
+                {
+                    if (!human.GetExt().useControlSword.isKinematic)
+                    {
+                        human.GetExt().useControlSword.isKinematic = true;
+                    }
+                    Vector3 humanPosition = human.transform.position.SetY((human.GetExt().useControlSword.transform.position.y < human.GetExt().currentHumanY) ? human.GetExt().currentHumanY : human.GetExt().useControlSword.transform.position.y);
+                    human.GetExt().useControlSword.MovePosition(humanPosition);
+                    if (human.transform.position.y < humanPosition.y)
+                    {
+                        human.SetPosition(humanPosition.SetY(humanPosition.y + 1f));
+                    }
+                }
+                if (human.controls.unconscious)
+                {
+                    human.GetExt().currentHumanY -= 0.1f;
+                    if (componentInParent != null && human != componentInParent)
+                    {
+                        Vector3 humanPosition = human.transform.position.SetY(human.GetExt().currentHumanY);
+                        componentInParent.SetPosition(humanPosition);
+                    }
+                    else
+                    {
+                        human.GetExt().useControlSword.position = human.transform.position.SetY(human.GetExt().currentHumanY);
+                    }
+                }
+                if (human.controls.jump)
+                {
+                    human.GetExt().currentHumanY += 0.1f;
+                    if (componentInParent != null && human != componentInParent)
+                    {
+                        Vector3 humanPosition = human.transform.position.SetY((componentInParent.transform.position.y < human.GetExt().currentHumanY) ? human.GetExt().currentHumanY : componentInParent.transform.position.y);
+                        componentInParent.SetPosition(humanPosition);
+                    }
+                    else
+                    {
+                        human.GetExt().useControlSword.position = human.transform.position.SetY(human.GetExt().currentHumanY);
+                    }
+                }
+            }
+        }
+
+        private static IEnumerator SetHumanIsKinematic(Human human)
+        {
+            float timePassed = 0f;
+            while (timePassed <= 1f)
+            {
+                timePassed += Time.deltaTime;
+                yield return new WaitForFixedUpdate();
+            }
+            if (human.GetExt().isBeControl && !human.rigidbodies[0].isKinematic)
+            {
+                for (int k = 0; k < human.rigidbodies.Length; k++)
+                {
+                    human.rigidbodies[k].isKinematic = true;
+                }
+            }
+            yield break;
+        }
+
         private static bool jumpKeyPressedLastFrame = false;
 
 
