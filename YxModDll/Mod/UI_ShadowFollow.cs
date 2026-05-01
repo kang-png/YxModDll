@@ -191,18 +191,18 @@ namespace YxModDll.Mod
             float delayValue = float.TryParse(delayInput, out float dv) ? dv : 2f;
             GUILayout.BeginHorizontal();
             GUILayout.Label("延迟:", GUILayout.Width(40));
-            if (GUILayout.Button("-", GUILayout.Width(25)))
+            if (GUILayout.Button(ColorfulSpeek.colorshows("-"), UI.styleButton(), GUILayout.Width(25)))
             {
                 delayValue = Mathf.Max(0.1f, delayValue - 0.1f);
                 delayInput = delayValue.ToString("F1");
             }
             GUILayout.Label($"{delayValue:F1}秒", GUILayout.Width(50));
-            if (GUILayout.Button("+", GUILayout.Width(25)))
+            if (GUILayout.Button(ColorfulSpeek.colorshows("+"), UI.styleButton(), GUILayout.Width(25)))
             {
                 delayValue = Mathf.Min(10f, delayValue + 0.1f);
                 delayInput = delayValue.ToString("F1");
             }
-            if (GUILayout.Button("重置", GUILayout.Width(45)))
+            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("重置")), UI.styleButton(), GUILayout.Width(45)))
             {
                 delayValue = 2f;
                 delayInput = "2.0";

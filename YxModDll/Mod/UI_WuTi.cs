@@ -1,4 +1,4 @@
-﻿using HumanAPI;
+using HumanAPI;
 using Multiplayer;
 using System;
 using System.Collections.Generic;
@@ -106,20 +106,20 @@ namespace YxModDll.Mod
 
             GUILayout.BeginHorizontal();
 
-            if (GUILayout.Button("刷新物体列表", GUILayout.Height(30)))
+            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("刷新物体列表")), UI.styleButton(), GUILayout.Height(30)))
             {
                 RefreshMovableObjects();
             }
 
             GUI.color = Color.cyan;
-            if (GUILayout.Button("生成缩略图", GUILayout.Height(30)))
+            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("生成缩略图")), UI.styleButton(), GUILayout.Height(30)))
             {
                 GenerateAllThumbnails();
             }
             GUI.color = Color.white;
 
             GUI.color = Color.yellow;
-            if (GUILayout.Button("更新位置和排序", GUILayout.Height(30)))
+            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("更新位置和排序")), UI.styleButton(), GUILayout.Height(30)))
             {
                 UpdateObjectsPositionAndDistance();
                 SortObjectsByDistance();
@@ -639,7 +639,7 @@ namespace YxModDll.Mod
 
                 GUILayout.EndVertical();
 
-                if (GUILayout.Button(obj.showDetails ? "▼" : "▶", GUILayout.Width(25), GUILayout.Height(50)))
+                if (GUILayout.Button(ColorfulSpeek.colorshows(obj.showDetails ? "▼" : "▶"), UI.styleButton(), GUILayout.Width(25), GUILayout.Height(50)))
                 {
                     obj.showDetails = !obj.showDetails;
                 }
@@ -649,25 +649,25 @@ namespace YxModDll.Mod
                 GUILayout.BeginHorizontal();
 
                 GUI.color = Color.green;
-                if (GUILayout.Button("起飞", GUILayout.Width(60), GUILayout.Height(25)))
+                if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("起飞")), UI.styleButton(), GUILayout.Width(60), GUILayout.Height(25)))
                 {
                     MakeObjectFly(obj.rb);
                 }
 
                 GUI.color = Color.yellow;
-                if (GUILayout.Button("拉近", GUILayout.Width(60), GUILayout.Height(25)))
+                if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("拉近")), UI.styleButton(), GUILayout.Width(60), GUILayout.Height(25)))
                 {
                     PullObjectToPlayer(obj.rb);
                 }
 
                 GUI.color = Color.red;
-                if (GUILayout.Button("停止", GUILayout.Width(60), GUILayout.Height(25)))
+                if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("停止")), UI.styleButton(), GUILayout.Width(60), GUILayout.Height(25)))
                 {
                     StopObject(obj.rb);
                 }
 
                 GUI.color = Color.blue;
-                if (GUILayout.Button("复制", GUILayout.Width(60), GUILayout.Height(25)))
+                if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("复制")), UI.styleButton(), GUILayout.Width(60), GUILayout.Height(25)))
                 {
                     CopyObject(obj);
                 }
@@ -675,7 +675,7 @@ namespace YxModDll.Mod
                 if (obj.isCopy)
                 {
                     GUI.color = Color.red;
-                    if (GUILayout.Button("删除", GUILayout.Width(60), GUILayout.Height(25)))
+                    if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("删除")), UI.styleButton(), GUILayout.Width(60), GUILayout.Height(25)))
                     {
                         DeleteObject(obj);
                     }
@@ -684,7 +684,7 @@ namespace YxModDll.Mod
                 if (!obj.isCopy)
                 {
                     GUI.color = new Color(1f, 0.5f, 0f); // 橙色
-                    if (GUILayout.Button("复原", GUILayout.Width(60), GUILayout.Height(25)))
+                    if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("复原")), UI.styleButton(), GUILayout.Width(60), GUILayout.Height(25)))
                     {
                         RestoreObjectToOriginal(obj);
                     }
@@ -737,23 +737,23 @@ namespace YxModDll.Mod
 
                     GUILayout.BeginHorizontal();
 
-                    if (GUILayout.Button("重置速度"))
+                    if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("重置速度")), UI.styleButton()))
                     {
                         obj.rb.velocity = Vector3.zero;
                         obj.rb.angularVelocity = Vector3.zero;
                     }
 
-                    if (GUILayout.Button("冻结"))
+                    if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("冻结")), UI.styleButton()))
                     {
                         obj.rb.constraints = RigidbodyConstraints.FreezeAll;
                     }
 
-                    if (GUILayout.Button("解冻"))
+                    if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("解冻")), UI.styleButton()))
                     {
                         obj.rb.constraints = RigidbodyConstraints.None;
                     }
 
-                    if (GUILayout.Button("生成缩略图"))
+                    if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("生成缩略图")), UI.styleButton()))
                     {
                         DestroyThumbnail(obj.thumbnail);
                         obj.thumbnail = GenerateThumbnail(obj.rb.gameObject);

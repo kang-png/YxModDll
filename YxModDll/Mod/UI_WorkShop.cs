@@ -1,4 +1,4 @@
-﻿using Steamworks;
+using Steamworks;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -405,12 +405,12 @@ namespace YxModDll.Mod
             {
                 GUILayout.BeginHorizontal();
                 GUI.color = (currentTab == 0) ? Color.green : Color.white;
-                if (GUILayout.Button("已订阅", GUILayout.Height(40), GUILayout.Width(200)))
+                if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("已订阅")), UI.styleButton(), GUILayout.Height(40), GUILayout.Width(200)))
                 {
                     SwitchTab(0);
                 }
                 GUI.color = (currentTab == 1) ? Color.green : Color.white;
-                if (GUILayout.Button("浏览工坊", GUILayout.Height(40), GUILayout.Width(200)))
+                if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("浏览工坊")), UI.styleButton(), GUILayout.Height(40), GUILayout.Width(200)))
                 {
                     SwitchTab(1);
                 }
@@ -625,7 +625,7 @@ namespace YxModDll.Mod
         {
             GUILayout.BeginHorizontal();
             searchText = GUILayout.TextField(searchText, GUILayout.Width(200));
-            if (GUILayout.Button("搜索", GUILayout.Width(80)))
+            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("搜索")), UI.styleButton(), GUILayout.Width(80)))
             {
                 browseCurrentPage = 1;
                 PerformBrowseSearch();
@@ -698,7 +698,7 @@ namespace YxModDll.Mod
             GUILayout.BeginHorizontal();
             GUILayout.FlexibleSpace();
             GUI.enabled = (currentPage > 1);
-            if (GUILayout.Button("上一页", GUILayout.Width(80)))
+            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("上一页")), UI.styleButton(), GUILayout.Width(80)))
             {
                 currentPage--;
                 onPageChange?.Invoke();
@@ -706,7 +706,7 @@ namespace YxModDll.Mod
             GUI.enabled = true;
             GUILayout.Label($"第 {currentPage} / {totalPages} 页，共 {totalCount} 条 {label}", UI.SetLabelStyle_JuZhong());
             GUI.enabled = (currentPage < totalPages);
-            if (GUILayout.Button("下一页", GUILayout.Width(80)))
+            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("下一页")), UI.styleButton(), GUILayout.Width(80)))
             {
                 currentPage++;
                 onPageChange?.Invoke();
@@ -733,9 +733,9 @@ namespace YxModDll.Mod
             GUILayout.Space(4f);
 
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(isSelected ? "当前预览" : "设为预览", GUILayout.Width(100), GUILayout.Height(40)))
+            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText(isSelected ? "当前预览" : "设为预览")), UI.styleButton(), GUILayout.Width(100), GUILayout.Height(40)))
                 SetSelectedPreviewItem(item.m_nPublishedFileId);
-            if (GUILayout.Button("查看详情", GUILayout.Width(100), GUILayout.Height(40)))
+            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("查看详情")), UI.styleButton(), GUILayout.Width(100), GUILayout.Height(40)))
             {
                 SetSelectedPreviewItem(item.m_nPublishedFileId);
                 LoadItemDetail(item.m_nPublishedFileId);
@@ -798,14 +798,14 @@ namespace YxModDll.Mod
 
             GUILayout.Space(10f);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("查看详情", GUILayout.Width(100), GUILayout.Height(36)))
+            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("查看详情")), UI.styleButton(), GUILayout.Width(100), GUILayout.Height(36)))
             {
                 LoadItemDetail(selectedItem.m_nPublishedFileId);
             }
 
             if (isSubscribed)
             {
-                if (GUILayout.Button("取消订阅", GUILayout.Width(100), GUILayout.Height(36)))
+                if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("取消订阅")), UI.styleButton(), GUILayout.Width(100), GUILayout.Height(36)))
                 {
                     SteamAPICall_t apiCall = SteamUGC.UnsubscribeItem(selectedItem.m_nPublishedFileId);
                     unsubscribeCallResult.Set(apiCall);
@@ -813,7 +813,7 @@ namespace YxModDll.Mod
             }
             else
             {
-                if (GUILayout.Button("订阅", GUILayout.Width(100), GUILayout.Height(36)))
+                if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("订阅")), UI.styleButton(), GUILayout.Width(100), GUILayout.Height(36)))
                 {
                     SteamAPICall_t apiCall = SteamUGC.SubscribeItem(selectedItem.m_nPublishedFileId);
                     subscribeCallResult.Set(apiCall);
@@ -962,7 +962,7 @@ namespace YxModDll.Mod
         {
             GUILayout.BeginVertical();
 
-            if (GUILayout.Button("← 返回列表", GUILayout.Width(100), GUILayout.Height(30)))
+            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("← 返回列表")), UI.styleButton(), GUILayout.Width(100), GUILayout.Height(30)))
             {
                 showDetail = false;
                 currentDetailThumbnail = null;
@@ -1022,7 +1022,7 @@ namespace YxModDll.Mod
             bool isSubscribed = (SteamUGC.GetItemState(currentDetail.m_nPublishedFileId) & (uint)EItemState.k_EItemStateSubscribed) != 0;
             if (isSubscribed)
             {
-                if (GUILayout.Button("取消订阅", GUILayout.Width(150), GUILayout.Height(40)))
+                if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("取消订阅")), UI.styleButton(), GUILayout.Width(150), GUILayout.Height(40)))
                 {
                     SteamAPICall_t apiCall = SteamUGC.UnsubscribeItem(currentDetail.m_nPublishedFileId);
                     unsubscribeCallResult.Set(apiCall);
@@ -1031,7 +1031,7 @@ namespace YxModDll.Mod
             }
             else
             {
-                if (GUILayout.Button("订阅", GUILayout.Width(150), GUILayout.Height(40)))
+                if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("订阅")), UI.styleButton(), GUILayout.Width(150), GUILayout.Height(40)))
                 {
                     SteamAPICall_t apiCall = SteamUGC.SubscribeItem(currentDetail.m_nPublishedFileId);
                     subscribeCallResult.Set(apiCall);

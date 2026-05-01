@@ -167,16 +167,16 @@ namespace YxModDll.Mod.Features
     		GUI.Label(new Rect(10f, 20f, 400f, 20f), "输出: " + text);
     		string text2 = ((selectedInput?.node != null) ? (selectedInput.node.name + "." + selectedInput.node.GetType().Name + "." + selectedInput.name) : "null");
     		GUI.Label(new Rect(10f, 40f, 400f, 20f), "输入: " + text2);
-    		if (GUI.Button(new Rect(610f, 30f, 80f, 20f), "清除选择"))
+    		if (GUI.Button(new Rect(610f, 30f, 80f, 20f), ColorfulSpeek.colorshows(UI.TranslateButtonText("清除选择")), UI.styleButton()))
     		{
     			selectedOutput = null;
     		}
-    		if (GUI.Button(new Rect(690f, 30f, 80f, 20f), "设为选择"))
+    		if (GUI.Button(new Rect(690f, 30f, 80f, 20f), ColorfulSpeek.colorshows(UI.TranslateButtonText("设为选择")), UI.styleButton()))
     		{
     			selectedInput.Connect(selectedOutput);
     		}
     		curValue = GUI.TextField(new Rect(610f, 50f, 80f, 20f), curValue);
-    		if (GUI.Button(new Rect(690f, 50f, 80f, 20f), "设为数值") && float.TryParse(curValue, out var result))
+    		if (GUI.Button(new Rect(690f, 50f, 80f, 20f), ColorfulSpeek.colorshows(UI.TranslateButtonText("设为数值")), UI.styleButton()) && float.TryParse(curValue, out var result))
     		{
     			selectedInput.Connect(null);
     			selectedInput.value = result;
@@ -198,11 +198,11 @@ namespace YxModDll.Mod.Features
     			if (node.Node is SignalUnityEvent signalUnityEvent)
     			{
     				GUI.Label(new Rect(5f, 7f, 100f, 20f), node.Title, gUIStyle3);
-    				if (GUI.Button(new Rect(105f, 5f, 20f, 20f), "?"))
+    				if (GUI.Button(new Rect(105f, 5f, 20f, 20f), ColorfulSpeek.colorshows("?"), UI.styleButton()))
     				{
     					FeatureManager.ComponentInfo(node.Node);
     				}
-    				if (GUI.Button(new Rect(125f, 5f, 20f, 20f), "!"))
+    				if (GUI.Button(new Rect(125f, 5f, 20f, 20f), ColorfulSpeek.colorshows("!"), UI.styleButton()))
     				{
     					signalUnityEvent.triggerEvent?.Invoke();
     				}
@@ -210,12 +210,12 @@ namespace YxModDll.Mod.Features
     			else
     			{
     				GUI.Label(new Rect(5f, 7f, 120f, 20f), node.Title, gUIStyle3);
-    				if (GUI.Button(new Rect(125f, 5f, 20f, 20f), "?"))
+    				if (GUI.Button(new Rect(125f, 5f, 20f, 20f), ColorfulSpeek.colorshows("?"), UI.styleButton()))
     				{
     					FeatureManager.ComponentInfo(node.Node);
     				}
     			}
-    			if (GUI.Button(new Rect(5f, 25f, 140f, 20f), node.Node.name))
+    			if (GUI.Button(new Rect(5f, 25f, 140f, 20f), ColorfulSpeek.colorshows(node.Node.name), UI.styleButton()))
     			{
     				FeatureManager.selected = node.Parent.gameObject;
     				Enable();
