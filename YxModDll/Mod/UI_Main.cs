@@ -118,7 +118,7 @@ namespace YxModDll.Mod
         public UI_Windows wanjia = new UI_Windows(UI.TranslateButtonText("玩家控制(P)"), wanjiaUiRect);
         public UI_Windows wuti = new UI_Windows(UI.TranslateButtonText("物体控制(I)"), wutiUiRect);
         public UI_Windows huantu = new UI_Windows(UI.TranslateButtonText("换图(H)"), huantuUiRect);
-        public UI_Windows workshop = new UI_Windows(UI.TranslateButtonText("创意工坊(G)"), workshopUiRect);
+        public UI_Windows workshop = new UI_Windows(UI.TranslateButtonText("创意工坊"), workshopUiRect);
         public UI_Windows shezhi = new UI_Windows(UI.TranslateButtonText("设置(O)"), shezhiUiRect);
 
         public UI_Windows chuansong = new UI_Windows(UI.TranslateButtonText("传送至(C)"), chuansongUiRect);
@@ -128,10 +128,10 @@ namespace YxModDll.Mod
         //换图窗体
         public static bool ShowHuanTuUI;
         public static bool ShowHuanTuUI2;
-        public static int huantuUI_kuan = 680;
-        public static int huantuUI_gao = 520;
-        public static int huantuUI_left = 0;
-        public static int huantuUI_top = Screen.height - huantuUI_gao;
+        public static int huantuUI_kuan = 1280;
+        public static int huantuUI_gao = 720;
+        public static int huantuUI_left = (Screen.width - huantuUI_kuan) / 2;
+        public static int huantuUI_top = (Screen.height - huantuUI_gao) / 2;
 
         public static Rect huantuUiRect = new Rect(huantuUI_left, huantuUI_top, huantuUI_kuan, huantuUI_gao);
 
@@ -218,8 +218,65 @@ namespace YxModDll.Mod
             }
         }
 
+        private void RefreshHuanTuLayout()
+        {
+            int targetWidth = workshopUI_kuan;
+            int targetHeight = workshopUI_gao;
+
+            if (Mathf.Approximately(huantuUiRect.width, targetWidth) && Mathf.Approximately(huantuUiRect.height, targetHeight))
+            {
+                return;
+            }
+
+            int targetLeft = (Screen.width - targetWidth) / 2;
+            int targetTop = (Screen.height - targetHeight) / 2;
+
+            huantuUI_kuan = targetWidth;
+            huantuUI_gao = targetHeight;
+            huantuUI_left = targetLeft;
+            huantuUI_top = targetTop;
+            huantuUiRect = new Rect(huantuUI_left, huantuUI_top, huantuUI_kuan, huantuUI_gao);
+            huantu.SetRect(huantuUiRect);
+        }
+
+        private static void NormalizeMergedWorkshopWindowState()
+        {
+            if (!ShowWorkShopUI)
+            {
+                return;
+            }
+
+            UI_HuanTu.OpenWorkshopTab();
+            ShowHuanTuUI = true;
+            ShowWorkShopUI = false;
+            ShowWorkShopUI2 = false;
+        }
+
+        private static void ToggleMergedHuanTuWindow(bool openWorkshopTab)
+        {
+            bool wasSameTabOpen = ShowHuanTuUI && UI_HuanTu.IsWorkshopTabActive == openWorkshopTab;
+            if (openWorkshopTab)
+            {
+                UI_HuanTu.OpenWorkshopTab();
+            }
+            else
+            {
+                UI_HuanTu.OpenMapTab();
+            }
+
+            ShowHuanTuUI = !wasSameTabOpen;
+            ShowWorkShopUI = false;
+
+            if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowHuanTuUI && !ShowShadowFollowUI)
+            {
+                ShowShuBiao = false;
+            }
+        }
+
         private void RefreshDynamicLayout()
         {
+            RefreshHuanTuLayout();
+
             int dynamicCaiDanWidth = BaseCaiDanWidth + GetCaiDanLanguageExtraWidth();
             int dynamicWanJiaWidth = BaseWanjiaWidth + GetWanJiaLanguageExtraWidth();
             int dynamicGongNengLeft = caidanUI_left + dynamicCaiDanWidth + chuangtiUI_juli + dynamicWanJiaWidth + chuangtiUI_juli;
@@ -358,6 +415,8 @@ namespace YxModDll.Mod
                 ShowUI = !ShowUI;
             }
 
+            NormalizeMergedWorkshopWindowState();
+
 
             if (Input.GetKeyDown(KeyCode.Tab))
             {
@@ -383,19 +442,7 @@ namespace YxModDll.Mod
                 }
                 if (Input.GetKeyDown(KeyCode.H) && !NetChat.typing && !Human.Localplayer.hasGrabbed)
                 {
-                    ShowHuanTuUI = !ShowHuanTuUI;
-                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowWorkShopUI || !ShowHuanTuUI)
-                    {
-                        ShowShuBiao = false;
-                    }
-                }
-                if (Input.GetKeyDown(KeyCode.G) && !NetChat.typing)
-                {
-                    ShowWorkShopUI = !ShowWorkShopUI;
-                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowHuanTuUI || !ShowWorkShopUI)
-                    {
-                        ShowShuBiao = false;
-                    }
+                    ToggleMergedHuanTuWindow(false);
                 }
                 if (Input.GetKeyDown(KeyCode.O) && !NetChat.typing)
                 {
@@ -631,11 +678,6 @@ namespace YxModDll.Mod
                     ShowUI = true; ShowShuBiao = true;
                     huantu.CreatWindowsUi(UiState.HuanTu);
                 }
-                if (ShowWorkShopUI)
-                {
-                    ShowUI = true; ShowShuBiao = true;
-                    workshop.CreatWindowsUi(UiState.WorkShop);
-                }
                 if (ShowShadowFollowUI)
                 {
                     ShowUI = true; ShowShuBiao = true;
@@ -701,9 +743,20 @@ namespace YxModDll.Mod
             UI.CreatAnNiu_AnXia("玩家控制(P)", ref ShowWanJiaUI);
             UI.CreatAnNiu_AnXia("功能开关(K)", ref ShowGongNengUI);
             UI.CreatAnNiu_AnXia("物体控制(I)", ref ShowWuTiUI);
-            UI.CreatAnNiu_AnXia("换图(H)", ref ShowHuanTuUI);
-            UI.CreatAnNiu_AnXia("创意工坊(G)", ref ShowWorkShopUI);
+            DrawMergedHuanTuButton();
             UI.CreatAnNiu_AnXia("设置(O)", ref ShowSheZhiUI);
+        }
+
+        private void DrawMergedHuanTuButton()
+        {
+            GUILayout.BeginVertical();
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button(UI.TranslateButtonText("换图(H)"), UI.styleButton_Tab(ShowHuanTuUI)))
+            {
+                ToggleMergedHuanTuWindow(false);
+            }
+            GUILayout.FlexibleSpace();
+            GUILayout.EndVertical();
         }
 
 

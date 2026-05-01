@@ -13,6 +13,15 @@ namespace YxModDll.Mod
 {
     internal class UI_HuanTu
     {
+        private enum HuanTuTab
+        {
+            Map = 0,
+            Workshop,
+        }
+
+        public const int CompactWindowWidth = 1280;
+        public const int CompactWindowHeight = 720;
+
         private const int DefaultMapSizeLimitMb = 500;
         private const string MapSizeLimitPrefsKey = "YxMod_HuanTu_MapSizeLimitMb";
         private const string SelectedLevelsPrefsKey = "YxMod_HuanTu_SelectedLevels";
@@ -22,10 +31,12 @@ namespace YxModDll.Mod
         private const string NormalSizeColor = "#98FF98";
         private const string MissingMapColor = "#B0B0B0";
         private const float MapChangeCooldownSeconds = 10f;
+        private const float MapPreviewWidth = 160f;
+        private const float MapPreviewHeight = 90f;
 
-        private static float kuan = 260f;
-        private static float gao = 520f;
-        public static Rect windowRect = new Rect(0, Screen.height - gao, kuan, gao);
+        private static float kuan = CompactWindowWidth;
+        private static float gao = CompactWindowHeight;
+        public static Rect windowRect = new Rect((Screen.width - kuan) / 2f, (Screen.height - gao) / 2f, kuan, gao);
         private static Vector2 subscribedScrollPosition;
         private static Vector2 selectedScrollPosition;
         public static List<WorkshopLevelMetadata> subscribedLevels = new List<WorkshopLevelMetadata>();
@@ -50,6 +61,7 @@ namespace YxModDll.Mod
         private static string lastAutoChangeLevelKey;
         private static int lastAutoChangeCheckpoint = -1;
         private static float lastAutoChangeTriggerTime = -999f;
+        private static HuanTuTab currentTab = HuanTuTab.Map;
 
         private static GUIStyle MapRowLabelStyle
         {
@@ -71,6 +83,20 @@ namespace YxModDll.Mod
         }
 
         private static System.Random MapRandom => mapRandom ?? (mapRandom = new System.Random());
+
+        public static bool IsWorkshopTabActive => currentTab == HuanTuTab.Workshop;
+
+        public static bool UseExpandedWindowLayout => IsWorkshopTabActive;
+
+        public static void OpenMapTab()
+        {
+            currentTab = HuanTuTab.Map;
+        }
+
+        public static void OpenWorkshopTab()
+        {
+            currentTab = HuanTuTab.Workshop;
+        }
 
         public static int MapSizeLimitMb
         {
@@ -334,9 +360,59 @@ namespace YxModDll.Mod
 
         private static void DrawWindow()
         {
-            EnsureSelectedLevelsLoaded();
+            texture2D = null;
 
             GUILayout.BeginVertical();
+            if (DrawRootTabs())
+            {
+                GUILayout.EndVertical();
+                return;
+            }
+
+            GUILayout.Space(6f);
+
+            if (currentTab == HuanTuTab.Map)
+            {
+                DrawMapWindow();
+            }
+            else
+            {
+                UI_WorkShop.CreatUI();
+            }
+
+            GUILayout.EndVertical();
+        }
+
+        private static bool DrawRootTabs()
+        {
+            bool tabChanged = false;
+
+            GUILayout.BeginHorizontal();
+            if (DrawRootTabButton("换图", currentTab == HuanTuTab.Map))
+            {
+                OpenMapTab();
+                tabChanged = true;
+            }
+            if (DrawRootTabButton("创意工坊", currentTab == HuanTuTab.Workshop))
+            {
+                OpenWorkshopTab();
+                tabChanged = true;
+            }
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+
+            return tabChanged;
+        }
+
+        private static bool DrawRootTabButton(string text, bool active)
+        {
+            float width = GetTranslatedButtonWidth(text, 110f);
+            return GUILayout.Button(UI.TranslateButtonText(text), UI.styleButton_Tab(active), GUILayout.Width(width), GUILayout.Height(32f)) && !active;
+        }
+
+        private static void DrawMapWindow()
+        {
+            EnsureSelectedLevelsLoaded();
             GUILayout.Label($"<b>提示：</b>32位游戏建议地图尽量不要超过 <color={LargeSizeColor}>{MapSizeLimitMb}MB</color>。地图过大、玩家过多或高分辨率皮肤过多时都更容易爆内存。", UI.SetLabelStyle_JuZhong());
             //GUILayout.Label($"<b>提示：</b>换图会先回大厅，再等待 {MapChangeCooldownSeconds:0} 秒释放旧地图资源，然后才加载下一张图。", UI.SetLabelStyle_JuZhong());
             GUILayout.Space(4f);
@@ -361,7 +437,6 @@ namespace YxModDll.Mod
             DrawSelectedColumn();
 
             GUILayout.EndHorizontal();
-            GUILayout.EndVertical();
         }
 
         private static float GetTranslatedButtonWidth(string text, float minWidth)
@@ -445,12 +520,12 @@ namespace YxModDll.Mod
             bool alreadyAdded = selectedLevelIds.Contains(level.workshopId);
 
             GUILayout.BeginVertical(GUI.skin.box);
-            Rect hoverRect = GUILayoutUtility.GetRect(new GUIContent(BuildLevelLabel(level, sizeBytes)), MapRowLabelStyle, GUILayout.ExpandWidth(true));
-            GUI.Label(hoverRect, BuildLevelLabel(level, sizeBytes), MapRowLabelStyle);
-            if (hoverRect.Contains(Event.current.mousePosition))
-            {
-                texture2D = level.thumbnailTexture;
-            }
+            GUILayout.BeginHorizontal();
+            DrawLevelPreview(level.thumbnailTexture, "无预览");
+
+            GUILayout.BeginVertical(GUILayout.ExpandWidth(true), GUILayout.MinHeight(MapPreviewHeight));
+            GUILayout.Label(BuildLevelLabel(level, sizeBytes), MapRowLabelStyle, GUILayout.ExpandWidth(true));
+            GUILayout.Space(4f);
 
             GUILayout.BeginHorizontal();
             string actionName = NetGame.isClient ? "请求" : "换图";
@@ -467,6 +542,9 @@ namespace YxModDll.Mod
             GUI.enabled = true;
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
+
+            GUILayout.EndVertical();
+            GUILayout.EndHorizontal();
             GUILayout.EndVertical();
             GUILayout.Space(4f);
         }
@@ -478,15 +556,15 @@ namespace YxModDll.Mod
             bool isMissing = level == null;
 
             GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.BeginHorizontal();
+            DrawLevelPreview(isMissing ? null : level.thumbnailTexture, isMissing ? "地图缺失" : "无预览");
+
+            GUILayout.BeginVertical(GUILayout.ExpandWidth(true), GUILayout.MinHeight(MapPreviewHeight));
             string label = isMissing
                 ? $"<color={MissingMapColor}>#{index + 1} 已取消订阅 / 未读到此地图\nID: {workshopId}</color>"
                 : $"<b>#{index + 1}</b> {BuildLevelLabel(level, sizeBytes)}";
-            Rect hoverRect = GUILayoutUtility.GetRect(new GUIContent(label), MapRowLabelStyle, GUILayout.ExpandWidth(true));
-            GUI.Label(hoverRect, label, MapRowLabelStyle);
-            if (!isMissing && hoverRect.Contains(Event.current.mousePosition))
-            {
-                texture2D = level.thumbnailTexture;
-            }
+            GUILayout.Label(label, MapRowLabelStyle, GUILayout.ExpandWidth(true));
+            GUILayout.Space(4f);
 
             GUILayout.BeginHorizontal();
             if (!isMissing)
@@ -503,8 +581,23 @@ namespace YxModDll.Mod
             }
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
+
+            GUILayout.EndVertical();
+            GUILayout.EndHorizontal();
             GUILayout.EndVertical();
             GUILayout.Space(4f);
+        }
+
+        private static void DrawLevelPreview(Texture previewTexture, string fallbackText)
+        {
+            if (previewTexture != null)
+            {
+                GUILayout.Box(previewTexture, GUILayout.Width(MapPreviewWidth), GUILayout.Height(MapPreviewHeight));
+            }
+            else
+            {
+                GUILayout.Box(fallbackText, GUILayout.Width(MapPreviewWidth), GUILayout.Height(MapPreviewHeight));
+            }
         }
 
         private static void TriggerSequentialSelectedLevel()

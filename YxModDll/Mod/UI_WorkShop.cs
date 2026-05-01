@@ -18,6 +18,10 @@ namespace YxModDll.Mod
         private static GUIStyle darkBoxStyle;
         private static GUIStyle labelNameStyle;
         private static GUIStyle detailValueStyle;
+        private static GUIStyle previewPlaceholderStyle;
+
+        private const float ItemPreviewWidth = 160f;
+        private const float ItemPreviewHeight = 90f;
 
         private static int currentTab = 0;
 
@@ -76,6 +80,8 @@ namespace YxModDll.Mod
         private static CallResult<RemoteStorageUnsubscribePublishedFileResult_t> unsubscribeCallResult;
 
         private static Dictionary<PublishedFileId_t, string> previewUrlCache = new Dictionary<PublishedFileId_t, string>();
+        private static readonly Dictionary<PublishedFileId_t, Texture2D> previewTextureCache = new Dictionary<PublishedFileId_t, Texture2D>();
+        private static readonly HashSet<PublishedFileId_t> previewDownloadsInFlight = new HashSet<PublishedFileId_t>();
 
         private static Vector2 subscribedScrollPos;
         private static Vector2 browseScrollPos;
@@ -136,6 +142,10 @@ namespace YxModDll.Mod
             detailValueStyle.wordWrap = true;
             detailValueStyle.alignment = TextAnchor.UpperLeft;
             detailValueStyle.padding = new RectOffset(5, 5, 2, 2);
+
+            previewPlaceholderStyle = new GUIStyle(GUI.skin.box);
+            previewPlaceholderStyle.alignment = TextAnchor.MiddleCenter;
+            previewPlaceholderStyle.wordWrap = true;
         }
 
         public static void CreatUI()
@@ -462,10 +472,9 @@ namespace YxModDll.Mod
         {
             GUILayout.BeginVertical(GUI.skin.box);
             GUILayout.BeginHorizontal();
+            DrawItemPreview(item);
 
-            GUILayout.Label(" ", GUILayout.Width(30));
-
-            GUILayout.BeginVertical();
+            GUILayout.BeginVertical(GUILayout.ExpandWidth(true), GUILayout.MinHeight(ItemPreviewHeight));
             GUILayout.Label($"名称: {item.m_rgchTitle}", labelNameStyle);
             GUILayout.Label($"点赞: {item.m_unVotesUp}    点踩: {item.m_unVotesDown}", labelSmallLeft);
             float sizeMB = item.m_nFileSize / (1024f * 1024f);
@@ -475,13 +484,50 @@ namespace YxModDll.Mod
             GUI.color = isSubscribed ? Color.green : Color.white;
             GUILayout.Label($"状态: {(isSubscribed ? "已订阅" : "未订阅")}", labelSmallLeft);
             GUI.color = Color.white;
-            GUILayout.EndVertical();
+            GUILayout.Space(4f);
 
+            GUILayout.BeginHorizontal();
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("查看详情", GUILayout.Width(100), GUILayout.Height(40)))
                 LoadItemDetail(item.m_nPublishedFileId);
             GUILayout.EndHorizontal();
             GUILayout.EndVertical();
+            GUILayout.EndHorizontal();
+            GUILayout.EndVertical();
+        }
+
+        private static void DrawItemPreview(SteamUGCDetails_t item)
+        {
+            Texture2D previewTexture = GetOrRequestPreviewTexture(item.m_nPublishedFileId);
+            if (previewTexture != null)
+            {
+                GUILayout.Box(previewTexture, GUILayout.Width(ItemPreviewWidth), GUILayout.Height(ItemPreviewHeight));
+                return;
+            }
+
+            string placeholderText = previewUrlCache.ContainsKey(item.m_nPublishedFileId) ? "加载预览..." : "无预览";
+            GUILayout.Box(placeholderText, previewPlaceholderStyle, GUILayout.Width(ItemPreviewWidth), GUILayout.Height(ItemPreviewHeight));
+        }
+
+        private static Texture2D GetOrRequestPreviewTexture(PublishedFileId_t fileId)
+        {
+            if (previewTextureCache.TryGetValue(fileId, out Texture2D cachedTexture) && cachedTexture != null)
+            {
+                return cachedTexture;
+            }
+
+            if (!previewUrlCache.TryGetValue(fileId, out string previewUrl) || string.IsNullOrEmpty(previewUrl))
+            {
+                return null;
+            }
+
+            if (coroutineRunner != null && !previewDownloadsInFlight.Contains(fileId))
+            {
+                previewDownloadsInFlight.Add(fileId);
+                coroutineRunner.StartCoroutine(DownloadListThumbnailCoroutine(previewUrl, fileId));
+            }
+
+            return null;
         }
 
         private static void LoadItemDetail(PublishedFileId_t fileId)
@@ -504,19 +550,54 @@ namespace YxModDll.Mod
             if (SteamUGC.GetQueryUGCResult(result.m_handle, 0, out SteamUGCDetails_t details))
             {
                 currentDetail = details;
-                if (currentDetailThumbnail != null)
-                    UnityEngine.Object.Destroy(currentDetailThumbnail);
                 currentDetailThumbnail = null;
 
                 if (SteamUGC.GetQueryUGCPreviewURL(result.m_handle, 0, out string url, 1024))
                 {
                     string fullUrl = AppendImageParams(url);
                     previewUrlCache[details.m_nPublishedFileId] = fullUrl;
-                    coroutineRunner.StartCoroutine(DownloadThumbnailCoroutine(fullUrl, details.m_nPublishedFileId));
+                    if (previewTextureCache.TryGetValue(details.m_nPublishedFileId, out Texture2D cachedTexture) && cachedTexture != null)
+                    {
+                        currentDetailThumbnail = cachedTexture;
+                    }
+                    else
+                    {
+                        coroutineRunner.StartCoroutine(DownloadThumbnailCoroutine(fullUrl, details.m_nPublishedFileId));
+                    }
                 }
                 showDetail = true;
             }
             SteamUGC.ReleaseQueryUGCRequest(result.m_handle);
+        }
+
+        private static IEnumerator DownloadListThumbnailCoroutine(string url, PublishedFileId_t fileId)
+        {
+            using (UnityWebRequest request = UnityWebRequest.Get(url))
+            {
+                request.downloadHandler = new DownloadHandlerTexture(true);
+                yield return request.Send();
+
+                previewDownloadsInFlight.Remove(fileId);
+
+                if (request.isNetworkError || request.isHttpError)
+                {
+                    Debug.LogError($"下载工坊列表缩略图失败: {request.error} - URL: {url}");
+                    yield break;
+                }
+
+                Texture2D texture = ((DownloadHandlerTexture)request.downloadHandler).texture;
+                if (texture == null)
+                {
+                    yield break;
+                }
+
+                if (previewTextureCache.TryGetValue(fileId, out Texture2D oldTexture) && oldTexture != null && oldTexture != texture)
+                {
+                    UnityEngine.Object.Destroy(oldTexture);
+                }
+
+                previewTextureCache[fileId] = texture;
+            }
         }
 
         private static IEnumerator DownloadThumbnailCoroutine(string url, PublishedFileId_t fileId)
@@ -533,9 +614,18 @@ namespace YxModDll.Mod
                 }
 
                 Texture2D texture = ((DownloadHandlerTexture)request.downloadHandler).texture;
-                if (texture != null && currentDetail.m_nPublishedFileId == fileId)
+                if (texture != null)
                 {
-                    currentDetailThumbnail = texture;
+                    if (previewTextureCache.TryGetValue(fileId, out Texture2D oldTexture) && oldTexture != null && oldTexture != texture)
+                    {
+                        UnityEngine.Object.Destroy(oldTexture);
+                    }
+
+                    previewTextureCache[fileId] = texture;
+                    if (currentDetail.m_nPublishedFileId == fileId)
+                    {
+                        currentDetailThumbnail = texture;
+                    }
                 }
             }
         }
@@ -547,8 +637,6 @@ namespace YxModDll.Mod
             if (GUILayout.Button("← 返回列表", GUILayout.Width(100), GUILayout.Height(30)))
             {
                 showDetail = false;
-                if (currentDetailThumbnail != null)
-                    UnityEngine.Object.Destroy(currentDetailThumbnail);
                 currentDetailThumbnail = null;
                 if (currentTab == 0)
                     RefreshCurrentSubscribedPage();

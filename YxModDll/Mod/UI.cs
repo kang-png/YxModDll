@@ -1291,6 +1291,7 @@ namespace YxModDll.Mod
             ["继续"] = new() { ["English"] = "Continue", ["Korean"] = "계속" },
             ["邀请链接"] = new() { ["English"] = "InviteURL", ["Korean"] = "초대링크" },
             ["换图"] = new() { ["English"] = "Map", ["Korean"] = "맵변경" },
+            ["创意工坊"] = new() { ["English"] = "Workshop", ["Korean"] = "창작마당" },
             ["开房设置>>"] = new() { ["English"] = "Room>>", ["Korean"] = "방설정>>" },
             ["聊天设置>>"] = new() { ["English"] = "Chat>>", ["Korean"] = "채팅설정>>" },
             ["UI显示设置>>"] = new() { ["English"] = "UI>>", ["Korean"] = "UI설정>>" },
