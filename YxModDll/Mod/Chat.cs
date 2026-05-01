@@ -2651,10 +2651,10 @@ namespace YxModDll.Mod
         // 预编译并复用正则，减少每次调用时的正则分配与编译开销
         private static readonly Regex _regexItalic = new Regex(@"</?i>", RegexOptions.Compiled | RegexOptions.CultureInvariant);
         private static readonly Regex _regexBold = new Regex(@"</?b>", RegexOptions.Compiled | RegexOptions.CultureInvariant);
-        private static readonly Regex _regexSize = new Regex(@"<size=\d+?>|</size>", RegexOptions.Compiled | RegexOptions.CultureInvariant);
-        private static readonly Regex _regexColorTag = new Regex(@"<color=#[\da-fA-F]+?>|</color>", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+        private static readonly Regex _regexSize = new Regex(@"<size\s*=\s*[^>]+>|</size>", RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        private static readonly Regex _regexColorTag = new Regex(@"<color\s*=\s*[^>]+>|</color>", RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
-        private static string QuDiaoDaiMa(string daimaStr, string name)
+        internal static string QuDiaoDaiMa(string daimaStr, string name)
         {
             if (string.IsNullOrEmpty(daimaStr))
             {
