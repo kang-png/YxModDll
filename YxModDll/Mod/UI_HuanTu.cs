@@ -520,10 +520,6 @@ namespace YxModDll.Mod
             bool alreadyAdded = selectedLevelIds.Contains(level.workshopId);
 
             GUILayout.BeginVertical(GUI.skin.box);
-            GUILayout.BeginHorizontal();
-            DrawLevelPreview(level.thumbnailTexture, "无预览");
-
-            GUILayout.BeginVertical(GUILayout.ExpandWidth(true), GUILayout.MinHeight(MapPreviewHeight));
             GUILayout.Label(BuildLevelLabel(level, sizeBytes), MapRowLabelStyle, GUILayout.ExpandWidth(true));
             GUILayout.Space(4f);
 
@@ -542,9 +538,6 @@ namespace YxModDll.Mod
             GUI.enabled = true;
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
-
-            GUILayout.EndVertical();
-            GUILayout.EndHorizontal();
             GUILayout.EndVertical();
             GUILayout.Space(4f);
         }
@@ -556,10 +549,6 @@ namespace YxModDll.Mod
             bool isMissing = level == null;
 
             GUILayout.BeginVertical(GUI.skin.box);
-            GUILayout.BeginHorizontal();
-            DrawLevelPreview(isMissing ? null : level.thumbnailTexture, isMissing ? "地图缺失" : "无预览");
-
-            GUILayout.BeginVertical(GUILayout.ExpandWidth(true), GUILayout.MinHeight(MapPreviewHeight));
             string label = isMissing
                 ? $"<color={MissingMapColor}>#{index + 1} 已取消订阅 / 未读到此地图\nID: {workshopId}</color>"
                 : $"<b>#{index + 1}</b> {BuildLevelLabel(level, sizeBytes)}";
@@ -581,23 +570,8 @@ namespace YxModDll.Mod
             }
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
-
-            GUILayout.EndVertical();
-            GUILayout.EndHorizontal();
             GUILayout.EndVertical();
             GUILayout.Space(4f);
-        }
-
-        private static void DrawLevelPreview(Texture previewTexture, string fallbackText)
-        {
-            if (previewTexture != null)
-            {
-                GUILayout.Box(previewTexture, GUILayout.Width(MapPreviewWidth), GUILayout.Height(MapPreviewHeight));
-            }
-            else
-            {
-                GUILayout.Box(fallbackText, GUILayout.Width(MapPreviewWidth), GUILayout.Height(MapPreviewHeight));
-            }
         }
 
         private static void TriggerSequentialSelectedLevel()

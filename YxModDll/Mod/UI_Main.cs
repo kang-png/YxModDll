@@ -169,6 +169,20 @@ namespace YxModDll.Mod
         private const int BaseWanjiaWidth = 560;
         private const int BaseWutiWidth = 400;
         private const int BaseChuanSongWidth = 230;
+        private const int MainUiHomeButtonWidth = 64;
+        private const int MainUiOuterPadding = 15;
+        private const int MainUiTitlePadding = 20;
+        private const int MainUiButtonSpacing = 6;
+        private const int MainUiSafetyPadding = 16;
+        private static readonly string[] MainUiTabLabels =
+        {
+            "菜单(Tab)",
+            "玩家控制(P)",
+            "功能开关(K)",
+            "物体控制(I)",
+            "换图(H)",
+            "设置(O)"
+        };
 
         private static int GetWanJiaLanguageExtraWidth()
         {
@@ -216,6 +230,48 @@ namespace YxModDll.Mod
                 default:
                     return 30;
             }
+        }
+
+        private static float GetControlWidth(GUIStyle style, string text)
+        {
+            if (style == null)
+            {
+                style = GUI.skin.button;
+            }
+
+            return style.CalcSize(new GUIContent(text)).x + style.margin.horizontal;
+        }
+
+        private int CalculateMainUiWidth(int caidanWidth, int minimumWanjiaWidth)
+        {
+            int minimumPanelWidth = caidanWidth + minimumWanjiaWidth + BaseGongNengWidth + chuangtiUI_juli * 2;
+
+            GUIStyle tabStyle = UI.styleButton_Tab(false) ?? GUI.skin.button;
+            GUIStyle titleStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 20,
+                fontStyle = FontStyle.Bold
+            };
+
+            float contentWidth = MainUiOuterPadding + MainUiHomeButtonWidth + MainUiSafetyPadding;
+            contentWidth += GetControlWidth(titleStyle, $"YxMod {YxMod.BanBenHao:0.0}") + MainUiTitlePadding;
+
+            for (int i = 0; i < MainUiTabLabels.Length; i++)
+            {
+                contentWidth += GetControlWidth(tabStyle, UI.TranslateButtonText(MainUiTabLabels[i]));
+
+                if (i < MainUiTabLabels.Length - 1)
+                {
+                    contentWidth += MainUiButtonSpacing;
+                }
+            }
+
+            return Mathf.CeilToInt(Mathf.Max(minimumPanelWidth, contentWidth));
+        }
+
+        private static int GetCenteredLeft(int width)
+        {
+            return Mathf.Max((Screen.width - width) / 2, 0);
         }
 
         private void RefreshHuanTuLayout()
@@ -278,18 +334,26 @@ namespace YxModDll.Mod
             RefreshHuanTuLayout();
 
             int dynamicCaiDanWidth = BaseCaiDanWidth + GetCaiDanLanguageExtraWidth();
-            int dynamicWanJiaWidth = BaseWanjiaWidth + GetWanJiaLanguageExtraWidth();
-            int dynamicGongNengLeft = caidanUI_left + dynamicCaiDanWidth + chuangtiUI_juli + dynamicWanJiaWidth + chuangtiUI_juli;
+            int minimumWanJiaWidth = BaseWanjiaWidth + GetWanJiaLanguageExtraWidth();
+            int dynamicMainWidth = CalculateMainUiWidth(dynamicCaiDanWidth, minimumWanJiaWidth);
+            int dynamicMainLeft = GetCenteredLeft(dynamicMainWidth);
+            int dynamicWanJiaWidth = dynamicMainWidth - dynamicCaiDanWidth - BaseGongNengWidth - chuangtiUI_juli * 2;
+            int dynamicCaiDanLeft = dynamicMainLeft;
+            int dynamicWanJiaLeft = dynamicCaiDanLeft + dynamicCaiDanWidth + chuangtiUI_juli;
+            int dynamicGongNengLeft = dynamicMainLeft + dynamicMainWidth - BaseGongNengWidth;
             int dynamicWutiLeft = dynamicGongNengLeft;
-            int dynamicWanJiaLeft = caidanUI_left + dynamicCaiDanWidth + chuangtiUI_juli;
             int dynamicSheZhiLeft = dynamicWanJiaLeft;
             int dynamicChuanSongLeft = dynamicWanJiaLeft;
             int dynamicXuanFuLeft = dynamicWanJiaLeft;
             int dynamicQianShouLeft = dynamicChuanSongLeft + BaseChuanSongWidth + chuangtiUI_juli;
             int dynamicBeiLeft = dynamicQianShouLeft;
+            int dynamicShadowFollowLeft = dynamicXuanFuLeft + BaseChuanSongWidth + chuangtiUI_juli;
 
             bool unchanged =
+                mainUI_kuan == dynamicMainWidth &&
+                mainUI_left == dynamicMainLeft &&
                 caidanUI_kuan == dynamicCaiDanWidth &&
+                caidanUI_left == dynamicCaiDanLeft &&
                 wanjiaUI_kuan == dynamicWanJiaWidth &&
                 gongnengUI_left == dynamicGongNengLeft &&
                 wutiUI_left == dynamicWutiLeft &&
@@ -298,13 +362,17 @@ namespace YxModDll.Mod
                 chuansongUI_left == dynamicChuanSongLeft &&
                 xuanfuUI_left == dynamicXuanFuLeft &&
                 qianshouUI_left == dynamicQianShouLeft &&
-                beiUI_left == dynamicBeiLeft;
+                beiUI_left == dynamicBeiLeft &&
+                shadowFollowUI_left == dynamicShadowFollowLeft;
 
             if (unchanged)
             {
                 return;
             }
 
+            mainUI_kuan = dynamicMainWidth;
+            mainUI_left = dynamicMainLeft;
+            zhuangtaiUI_kuan = dynamicMainWidth;
             caidanUI_kuan = dynamicCaiDanWidth;
             wanjiaUI_kuan = dynamicWanJiaWidth;
             shezhiUI_kuan = dynamicWanJiaWidth;
@@ -315,6 +383,7 @@ namespace YxModDll.Mod
             qianshouUI_kuan = BaseChuanSongWidth;
             beiUI_kuan = BaseChuanSongWidth;
 
+            caidanUI_left = dynamicCaiDanLeft;
             gongnengUI_left = dynamicGongNengLeft;
             wutiUI_left = dynamicWutiLeft;
             wanjiaUI_left = dynamicWanJiaLeft;
@@ -323,7 +392,9 @@ namespace YxModDll.Mod
             xuanfuUI_left = dynamicXuanFuLeft;
             qianshouUI_left = dynamicQianShouLeft;
             beiUI_left = dynamicBeiLeft;
+            shadowFollowUI_left = dynamicShadowFollowLeft;
 
+            mainUiRect = new Rect(mainUI_left, mainUI_top, mainUI_kuan, mainUI_gao);
             caidanUiRect = new Rect(caidanUI_left, caidanUI_top, caidanUI_kuan, caidanUI_gao);
             gongnengUiRect = new Rect(gongnengUI_left, gongnengUI_top, gongnengUI_kuan, gongnengUI_gao);
             wanjiaUiRect = new Rect(wanjiaUI_left, wanjiaUI_top, wanjiaUI_kuan, wanjiaUI_gao);
@@ -333,6 +404,7 @@ namespace YxModDll.Mod
             xuanfuUiRect = new Rect(xuanfuUI_left, xuanfuUI_top, xuanfuUI_kuan, xuanfuUI_gao);
             qianshouUiRect = new Rect(qianshouUI_left, qianshouUI_top, qianshouUI_kuan, qianshouUI_gao);
             beiUiRect = new Rect(beiUI_left, beiUI_top, beiUI_kuan, beiUI_gao);
+            shadowFollowUiRect = new Rect(shadowFollowUI_left, shadowFollowUI_top, shadowFollowUI_kuan, shadowFollowUI_gao);
 
             caidan.SetRect(caidanUiRect);
             gongneng.SetRect(gongnengUiRect);
@@ -343,6 +415,7 @@ namespace YxModDll.Mod
             xuanfu.SetRect(xuanfuUiRect);
             qianshou.SetRect(qianshouUiRect);
             bei.SetRect(beiUiRect);
+            shadowFollow.SetRect(shadowFollowUiRect);
         }
 
         void Awake()
@@ -416,6 +489,7 @@ namespace YxModDll.Mod
             }
 
             NormalizeMergedWorkshopWindowState();
+            UI_WorkShop.UpdateVisibility(ShowWorkShopUI || (ShowHuanTuUI && UI_HuanTu.IsWorkshopTabActive));
 
 
             if (Input.GetKeyDown(KeyCode.Tab))
