@@ -62,7 +62,14 @@ namespace YxModDll.Mod
 
         public static bool huicheliaotian;
         public static bool pingbiyansedaima;
-    
+        private static readonly string[] chatTranslationLanguageNames = { "中文", "英语", "日语", "韩语", "俄语", "西语" };
+        private static readonly string[] chatTranslationLanguageCodes = { "zh", "en", "jp", "kor", "ru", "spa" };
+        private static readonly string[] chatTranslationSendModeNames = { "原文+译文", "仅译文", "仅原文" };
+
+        public static bool ChatBilingualDisplayEnabled;
+        public static bool ChatAutoTranslateOutgoingEnabled;
+        public static int ChatTranslationLanguageIndex;
+        public static int ChatTranslateSendMode;
 
 
         public static bool MingZiSheZhi;
@@ -490,6 +497,33 @@ namespace YxModDll.Mod
                         GUILayout.Label(faYanPreviewStr, UI.SetLabelStyle_JuZhong());
                         //GUILayout.Label(Chat.SetDaXiaoYanSe("佩玉鸣鸾罢歌舞，妈妈带我吃红薯", FaYanDaXiaoID, FaYanYanSeID, false), UI.SetLabelStyle_JuZhong());
                     }
+                    GUILayout.Space(5);
+                    UI.CreatFenGeXian();//分割线
+                    GUILayout.Space(5);
+                    UI.CreatAnNiu_AnXia("聊天双语显示", ref ChatBilingualDisplayEnabled, false, SetChatBilingualDisplayEnabled, "开启后，收到的正常聊天会在聊天框追加一行译文");
+                    UI.CreatAnNiu_AnXia("发送消息自动翻译", ref ChatAutoTranslateOutgoingEnabled, false, SetChatAutoTranslateOutgoingEnabled, "发送普通聊天时按目标语言自动补发译文");
+
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label("翻译目标语言", UI.SetLabelStyle_JuZhong(), GUILayout.Width(120));
+                    int translationLanguageIndex = GUILayout.SelectionGrid(ChatTranslationLanguageIndex, chatTranslationLanguageNames, 3, UI.styleSelectionGrid());
+                    if (translationLanguageIndex != ChatTranslationLanguageIndex)
+                    {
+                        ChatTranslationLanguageIndex = translationLanguageIndex;
+                        SetChatTranslationLanguageIndex();
+                    }
+                    GUILayout.EndHorizontal();
+
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label("翻译发送方式", UI.SetLabelStyle_JuZhong(), GUILayout.Width(120));
+                    int translateSendMode = GUILayout.SelectionGrid(ChatTranslateSendMode, chatTranslationSendModeNames, 3, UI.styleSelectionGrid());
+                    if (translateSendMode != ChatTranslateSendMode)
+                    {
+                        ChatTranslateSendMode = translateSendMode;
+                        SetChatTranslateSendMode();
+                    }
+                    GUILayout.EndHorizontal();
+
+                    GUILayout.Label($"当前目标语言：{GetChatTranslationTargetLabel()}，发送方式：{chatTranslationSendModeNames[Mathf.Clamp(ChatTranslateSendMode, 0, chatTranslationSendModeNames.Length - 1)]}", UI.SetLabelStyle_JuZhong());
                     GUILayout.Space(5);
                     UI.CreatFenGeXian();//分割线
                     GUILayout.Space(5);
@@ -1385,6 +1419,10 @@ namespace YxModDll.Mod
 
             huicheliaotian = PlayerPrefs.GetInt("huicheliaotian", 1) > 0;
             pingbiyansedaima = PlayerPrefs.GetInt("pingbiyansedaima", 0) > 0;
+            ChatBilingualDisplayEnabled = PlayerPrefs.GetInt("chatBilingualDisplayEnabled", 1) > 0;
+            ChatAutoTranslateOutgoingEnabled = PlayerPrefs.GetInt("chatAutoTranslateOutgoingEnabled", 0) > 0;
+            ChatTranslationLanguageIndex = NormalizeChatTranslationLanguageIndex(PlayerPrefs.GetInt("chatTranslationLanguageIndex", 1));
+            ChatTranslateSendMode = NormalizeChatTranslateSendMode(PlayerPrefs.GetInt("chatTranslateSendMode", 0));
 
             MingZiSheZhi = SteamScopedPrefs.GetInt("MingZiSheZhi", 1) > 0;
             MingZiStr = SteamScopedPrefs.GetString("MingZiStr", SteamFriends.GetPersonaName());     /////读取  名字
@@ -2127,6 +2165,50 @@ namespace YxModDll.Mod
         public static void PingBiYanSeDaiMa()
         {
             PlayerPrefs.SetInt("pingbiyansedaima", pingbiyansedaima ? 1 : 0);
+        }
+
+        public static int NormalizeChatTranslationLanguageIndex(int index)
+        {
+            return Mathf.Clamp(index, 0, chatTranslationLanguageCodes.Length - 1);
+        }
+
+        public static int NormalizeChatTranslateSendMode(int mode)
+        {
+            return Mathf.Clamp(mode, 0, chatTranslationSendModeNames.Length - 1);
+        }
+
+        public static string GetChatTranslationTargetCode()
+        {
+            ChatTranslationLanguageIndex = NormalizeChatTranslationLanguageIndex(ChatTranslationLanguageIndex);
+            return chatTranslationLanguageCodes[ChatTranslationLanguageIndex];
+        }
+
+        public static string GetChatTranslationTargetLabel()
+        {
+            ChatTranslationLanguageIndex = NormalizeChatTranslationLanguageIndex(ChatTranslationLanguageIndex);
+            return chatTranslationLanguageNames[ChatTranslationLanguageIndex];
+        }
+
+        public static void SetChatBilingualDisplayEnabled()
+        {
+            PlayerPrefs.SetInt("chatBilingualDisplayEnabled", ChatBilingualDisplayEnabled ? 1 : 0);
+        }
+
+        public static void SetChatAutoTranslateOutgoingEnabled()
+        {
+            PlayerPrefs.SetInt("chatAutoTranslateOutgoingEnabled", ChatAutoTranslateOutgoingEnabled ? 1 : 0);
+        }
+
+        public static void SetChatTranslationLanguageIndex()
+        {
+            ChatTranslationLanguageIndex = NormalizeChatTranslationLanguageIndex(ChatTranslationLanguageIndex);
+            PlayerPrefs.SetInt("chatTranslationLanguageIndex", ChatTranslationLanguageIndex);
+        }
+
+        public static void SetChatTranslateSendMode()
+        {
+            ChatTranslateSendMode = NormalizeChatTranslateSendMode(ChatTranslateSendMode);
+            PlayerPrefs.SetInt("chatTranslateSendMode", ChatTranslateSendMode);
         }
 
         public static void SetMingZiSheZhi()

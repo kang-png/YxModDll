@@ -1,5 +1,6 @@
 using Multiplayer;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -10,6 +11,53 @@ using UnityEngine.UI;
 
 namespace YxModDll.Mod
 {
+    internal enum ChatRecordEntryKind
+    {
+        Unknown = 0,
+        PlayerChat,
+        Tip,
+        Translation,
+    }
+
+    internal static class ChatRecordContext
+    {
+        private static readonly Queue<ChatRecordEntryKind> pendingChatEntries = new Queue<ChatRecordEntryKind>();
+        private static readonly Queue<ChatRecordEntryKind> pendingPrintedEntries = new Queue<ChatRecordEntryKind>();
+        private static readonly object contextSyncRoot = new object();
+
+        public static void MarkNextChatLine(ChatRecordEntryKind kind)
+        {
+            lock (contextSyncRoot)
+            {
+                pendingChatEntries.Enqueue(kind);
+            }
+        }
+
+        public static void MarkNextPrintedLine(ChatRecordEntryKind kind)
+        {
+            lock (contextSyncRoot)
+            {
+                pendingPrintedEntries.Enqueue(kind);
+            }
+        }
+
+        public static ChatRecordEntryKind ConsumeNextChatLine()
+        {
+            lock (contextSyncRoot)
+            {
+                return pendingChatEntries.Count > 0 ? pendingChatEntries.Dequeue() : ChatRecordEntryKind.Unknown;
+            }
+        }
+
+        public static ChatRecordEntryKind ConsumeNextPrintedLine()
+        {
+            lock (contextSyncRoot)
+            {
+                return pendingPrintedEntries.Count > 0 ? pendingPrintedEntries.Dequeue() : ChatRecordEntryKind.Unknown;
+            }
+        }
+    }
+
     public static class ChatRecordManager
     {
         private const int MaxRecentEntries = 200;
@@ -32,6 +80,12 @@ namespace YxModDll.Mod
 
         public static void RecordChatLine(string nick, string msg)
         {
+            ChatRecordEntryKind kind = ChatRecordContext.ConsumeNextChatLine();
+            if (!ShouldRecordChatLine(kind, nick, msg))
+            {
+                return;
+            }
+
             string line = BuildChatLine(nick, msg);
             if (string.IsNullOrEmpty(line))
             {
@@ -43,6 +97,12 @@ namespace YxModDll.Mod
 
         public static void RecordPrintedLine(string text)
         {
+            ChatRecordEntryKind kind = ChatRecordContext.ConsumeNextPrintedLine();
+            if (!ShouldRecordPrintedLine(kind, text))
+            {
+                return;
+            }
+
             string cleanText = Sanitize(text);
             if (string.IsNullOrEmpty(cleanText))
             {
@@ -134,6 +194,33 @@ namespace YxModDll.Mod
             }
 
             return cleanNick + " : " + cleanMsg;
+        }
+
+        private static bool ShouldRecordChatLine(ChatRecordEntryKind kind, string nick, string msg)
+        {
+            if (kind == ChatRecordEntryKind.Tip || kind == ChatRecordEntryKind.Translation)
+            {
+                return false;
+            }
+
+            if (kind == ChatRecordEntryKind.PlayerChat)
+            {
+                return !ChatTranslationService.IsTranslatedMessage(msg) && !ChatTranslationService.IsTranslatedMessage(nick);
+            }
+
+            return !string.IsNullOrWhiteSpace(msg)
+                && !ChatTranslationService.IsTranslatedMessage(msg)
+                && !ChatTranslationService.IsTranslatedMessage(nick);
+        }
+
+        private static bool ShouldRecordPrintedLine(ChatRecordEntryKind kind, string text)
+        {
+            if (kind == ChatRecordEntryKind.PlayerChat)
+            {
+                return !ChatTranslationService.IsTranslatedMessage(text);
+            }
+
+            return false;
         }
 
         private static string Sanitize(string value)
@@ -296,14 +383,396 @@ namespace YxModDll.Mod
         }
     }
 
-    public class ChatRecordsUI : MonoBehaviour
+    internal static class ChatTranslationService
     {
-        private static readonly Vector3[] worldCorners = new Vector3[4];
         private static readonly Regex MgtvTransResultRegex = new Regex("\"trans_result\"\\s*:\\s*\\[(.*?)\\]", RegexOptions.Compiled | RegexOptions.Singleline);
         private static readonly Regex JsonStringRegex = new Regex("\"((?:\\\\.|[^\"])*)\"", RegexOptions.Compiled);
         private static readonly Regex MyMemoryTranslatedTextRegex = new Regex("\"translatedText\"\\s*:\\s*\"((?:\\\\.|[^\"])*)\"", RegexOptions.Compiled);
-        private const int TranslatedLineCount = 6;
+        private static readonly Dictionary<string, string> translationCache = new Dictionary<string, string>();
+        private static readonly Queue<IncomingChatRequest> pendingIncomingChats = new Queue<IncomingChatRequest>();
+        private static readonly Queue<OutgoingChatRequest> pendingOutgoingChats = new Queue<OutgoingChatRequest>();
+        private const string TranslationPrefix = "【译-";
+        private static bool isProcessingIncomingChats;
+        private static bool isProcessingOutgoingChats;
 
+        private readonly struct IncomingChatRequest
+        {
+            public IncomingChatRequest(string nick, string msg, string sourceText, string targetLanguageCode, string targetLanguageLabel)
+            {
+                Nick = nick;
+                Msg = msg;
+                SourceText = sourceText;
+                TargetLanguageCode = targetLanguageCode;
+                TargetLanguageLabel = targetLanguageLabel;
+            }
+
+            public string Nick { get; }
+            public string Msg { get; }
+            public string SourceText { get; }
+            public string TargetLanguageCode { get; }
+            public string TargetLanguageLabel { get; }
+        }
+
+        private readonly struct OutgoingChatRequest
+        {
+            public OutgoingChatRequest(string msg, bool formatMsg, int sendMode, string targetLanguageCode, string targetLanguageLabel)
+            {
+                Msg = msg;
+                FormatMsg = formatMsg;
+                SendMode = sendMode;
+                TargetLanguageCode = targetLanguageCode;
+                TargetLanguageLabel = targetLanguageLabel;
+            }
+
+            public string Msg { get; }
+            public bool FormatMsg { get; }
+            public int SendMode { get; }
+            public string TargetLanguageCode { get; }
+            public string TargetLanguageLabel { get; }
+        }
+
+        public static bool IsTranslatedMessage(string text)
+        {
+            return !string.IsNullOrWhiteSpace(text) && text.Contains(TranslationPrefix);
+        }
+
+        public static bool ShouldTranslateText(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return false;
+            }
+
+            string trimmed = SanitizeForDisplay(text).Trim();
+            if (string.IsNullOrWhiteSpace(trimmed) || trimmed.StartsWith("/", StringComparison.Ordinal) || IsTranslatedMessage(text))
+            {
+                return false;
+            }
+
+            switch (trimmed)
+            {
+                case "q":
+                case "Q":
+                case "up":
+                case "ifg":
+                    return false;
+            }
+
+            return true;
+        }
+
+        public static void QueueIncomingTranslation(string nick, string msg)
+        {
+            string sourceText = GetIncomingSourceText(nick, msg);
+            if (!UI_SheZhi.ChatBilingualDisplayEnabled || !ShouldTranslateText(sourceText))
+            {
+                return;
+            }
+
+            pendingIncomingChats.Enqueue(new IncomingChatRequest(
+                nick,
+                msg,
+                sourceText,
+                UI_SheZhi.GetChatTranslationTargetCode(),
+                UI_SheZhi.GetChatTranslationTargetLabel()));
+            if (isProcessingIncomingChats)
+            {
+                return;
+            }
+
+            if (!ChatRecordsUI.TryRunCoroutine(ProcessIncomingChatQueue()))
+            {
+                pendingIncomingChats.Clear();
+                Debug.LogWarning("[YxMod][ChatTranslate] 未找到聊天翻译协程宿主，已跳过聊天双语显示");
+            }
+        }
+
+        public static void QueueOutgoingTranslation(string msg, bool formatMsg)
+        {
+            if (!UI_SheZhi.ChatAutoTranslateOutgoingEnabled || !ShouldTranslateText(msg))
+            {
+                return;
+            }
+
+            pendingOutgoingChats.Enqueue(new OutgoingChatRequest(
+                msg,
+                formatMsg,
+                UI_SheZhi.NormalizeChatTranslateSendMode(UI_SheZhi.ChatTranslateSendMode),
+                UI_SheZhi.GetChatTranslationTargetCode(),
+                UI_SheZhi.GetChatTranslationTargetLabel()));
+            if (isProcessingOutgoingChats)
+            {
+                return;
+            }
+
+            if (!ChatRecordsUI.TryRunCoroutine(ProcessOutgoingChatQueue()))
+            {
+                pendingOutgoingChats.Clear();
+                Debug.LogWarning("[YxMod][ChatTranslate] 未找到聊天翻译协程宿主，已跳过发送翻译");
+            }
+        }
+
+        private static IEnumerator ProcessIncomingChatQueue()
+        {
+            isProcessingIncomingChats = true;
+
+            while (pendingIncomingChats.Count > 0)
+            {
+                IncomingChatRequest request = pendingIncomingChats.Dequeue();
+                string translated = null;
+
+                if (UI_SheZhi.ChatBilingualDisplayEnabled && ShouldTranslateText(request.SourceText))
+                {
+                    yield return TranslateTextCoroutine(request.SourceText, request.TargetLanguageCode, value => translated = value);
+                }
+
+                if (string.IsNullOrWhiteSpace(translated) || IsSameText(request.SourceText, translated))
+                {
+                    continue;
+                }
+
+                string translatedLine = BuildIncomingTranslatedLine(request.TargetLanguageLabel, request.Nick, request.Msg, translated);
+                if (string.IsNullOrWhiteSpace(translatedLine))
+                {
+                    continue;
+                }
+
+                ChatRecordContext.MarkNextPrintedLine(ChatRecordEntryKind.Translation);
+                NetChat.Print("<color=#8ED1FF>" + translatedLine + "</color>");
+            }
+
+            isProcessingIncomingChats = false;
+        }
+
+        private static IEnumerator ProcessOutgoingChatQueue()
+        {
+            isProcessingOutgoingChats = true;
+
+            while (pendingOutgoingChats.Count > 0)
+            {
+                OutgoingChatRequest request = pendingOutgoingChats.Dequeue();
+                string translated = null;
+
+                if (ShouldTranslateText(request.Msg))
+                {
+                    yield return TranslateTextCoroutine(request.Msg, request.TargetLanguageCode, value => translated = value);
+                }
+
+                if (string.IsNullOrWhiteSpace(translated) || IsSameText(request.Msg, translated))
+                {
+                    if (request.SendMode == 1)
+                    {
+                        Chat.SendSingleLine(request.Msg, request.FormatMsg, ChatRecordEntryKind.PlayerChat, true);
+                    }
+
+                    continue;
+                }
+
+                string translatedMessage = BuildOutgoingTranslatedMessage(request.TargetLanguageLabel, translated);
+                if (string.IsNullOrWhiteSpace(translatedMessage))
+                {
+                    continue;
+                }
+
+                Chat.SendSingleLine(translatedMessage, request.FormatMsg, ChatRecordEntryKind.Translation, false);
+            }
+
+            isProcessingOutgoingChats = false;
+        }
+
+        private static IEnumerator TranslateTextCoroutine(string text, string targetCode, Action<string> onDone)
+        {
+            string cacheKey = targetCode + "\n" + text;
+            if (translationCache.TryGetValue(cacheKey, out string cached))
+            {
+                onDone?.Invoke(cached);
+                yield break;
+            }
+
+            string translated = null;
+
+            WWWForm form = new WWWForm();
+            form.AddField("text", text);
+            form.AddField("from", "auto");
+            form.AddField("to", targetCode);
+
+            using (UnityWebRequest request = UnityWebRequest.Post("https://tools.mgtv100.com/external/v1/baidu_translate", form))
+            {
+                request.timeout = 10;
+                yield return request.SendWebRequest();
+
+#if UNITY_2020_1_OR_NEWER
+                bool requestOk = request.result == UnityWebRequest.Result.Success;
+#else
+                bool requestOk = !request.isNetworkError && !request.isHttpError;
+#endif
+
+                if (requestOk)
+                {
+                    translated = ParseMgtvTranslation(request.downloadHandler.text);
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(translated))
+            {
+                string fallbackPair = BuildMyMemoryLangPair(targetCode);
+                if (!string.IsNullOrEmpty(fallbackPair))
+                {
+                    string url = "https://api.mymemory.translated.net/get?q=" +
+                                 UnityWebRequest.EscapeURL(text) +
+                                 "&langpair=" + UnityWebRequest.EscapeURL(fallbackPair);
+
+                    using (UnityWebRequest request = UnityWebRequest.Get(url))
+                    {
+                        request.timeout = 10;
+                        yield return request.SendWebRequest();
+
+#if UNITY_2020_1_OR_NEWER
+                        bool requestOk = request.result == UnityWebRequest.Result.Success;
+#else
+                        bool requestOk = !request.isNetworkError && !request.isHttpError;
+#endif
+
+                        if (requestOk)
+                        {
+                            translated = ParseMyMemoryTranslatedText(request.downloadHandler.text);
+                        }
+                    }
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(translated))
+            {
+                translated = translated.Trim();
+                translationCache[cacheKey] = translated;
+            }
+
+            onDone?.Invoke(translated);
+        }
+
+        private static string BuildMyMemoryLangPair(string targetCode)
+        {
+            return targetCode switch
+            {
+                "zh" => "en|zh-CN",
+                "en" => "zh-CN|en",
+                "jp" => "zh-CN|ja",
+                "kor" => "zh-CN|ko",
+                "ru" => "zh-CN|ru",
+                "spa" => "zh-CN|es",
+                _ => "zh-CN|en",
+            };
+        }
+
+        private static string GetIncomingSourceText(string nick, string msg)
+        {
+            return !string.IsNullOrWhiteSpace(msg) ? msg : nick;
+        }
+
+        private static bool IsSameText(string sourceText, string translatedText)
+        {
+            string normalizedSource = SanitizeForDisplay(sourceText).Trim();
+            string normalizedTranslated = SanitizeForDisplay(translatedText).Trim();
+            return string.Equals(normalizedSource, normalizedTranslated, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string BuildIncomingTranslatedLine(string targetLanguageLabel, string nick, string msg, string translatedText)
+        {
+            string translated = SanitizeForDisplay(translatedText);
+            if (string.IsNullOrWhiteSpace(translated))
+            {
+                return null;
+            }
+
+            string prefix = BuildTranslationPrefix(targetLanguageLabel);
+            if (!string.IsNullOrWhiteSpace(msg))
+            {
+                string cleanNick = SanitizeForDisplay(nick);
+                return string.IsNullOrWhiteSpace(cleanNick) ? prefix + translated : prefix + cleanNick + ": " + translated;
+            }
+
+            return prefix + translated;
+        }
+
+        private static string BuildOutgoingTranslatedMessage(string targetLanguageLabel, string translatedText)
+        {
+            string translated = SanitizeForDisplay(translatedText);
+            return string.IsNullOrWhiteSpace(translated) ? null : BuildTranslationPrefix(targetLanguageLabel) + translated;
+        }
+
+        private static string BuildTranslationPrefix(string targetLanguageLabel)
+        {
+            return TranslationPrefix + targetLanguageLabel + "】";
+        }
+
+        private static string ParseMgtvTranslation(string json)
+        {
+            if (string.IsNullOrEmpty(json))
+            {
+                return null;
+            }
+
+            Match arrayMatch = MgtvTransResultRegex.Match(json);
+            if (!arrayMatch.Success)
+            {
+                return null;
+            }
+
+            MatchCollection itemMatches = JsonStringRegex.Matches(arrayMatch.Groups[1].Value);
+            if (itemMatches.Count == 0)
+            {
+                return null;
+            }
+
+            List<string> lines = new List<string>(itemMatches.Count);
+            for (int i = 0; i < itemMatches.Count; i++)
+            {
+                string line = DecodeJsonString(itemMatches[i].Groups[1].Value);
+                if (!string.IsNullOrWhiteSpace(line))
+                {
+                    lines.Add(line.Trim());
+                }
+            }
+
+            return lines.Count == 0 ? null : string.Join("\n", lines.ToArray());
+        }
+
+        private static string ParseMyMemoryTranslatedText(string json)
+        {
+            if (string.IsNullOrEmpty(json))
+            {
+                return null;
+            }
+
+            Match match = MyMemoryTranslatedTextRegex.Match(json);
+            return match.Success ? DecodeJsonString(match.Groups[1].Value)?.Trim() : null;
+        }
+
+        private static string DecodeJsonString(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return string.Empty;
+            }
+
+            string decoded = Regex.Unescape(value);
+            return decoded.Replace("\\/", "/");
+        }
+
+        private static string SanitizeForDisplay(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return string.Empty;
+            }
+
+            return Regex.Replace(text, "<.*?>", string.Empty).Replace('\r', ' ').Replace('\n', ' ').Trim();
+        }
+    }
+
+    public class ChatRecordsUI : MonoBehaviour
+    {
+        private static readonly Vector3[] worldCorners = new Vector3[4];
         private const float ButtonHeight = 32f;
         private const float RecordButtonWidth = 58f;
         private const float TranslateButtonWidth = 58f;
@@ -311,18 +780,13 @@ namespace YxModDll.Mod
         private const float PanelGap = 10f;
         private const float HistoryPanelWidth = 560f;
         private const float HistoryPanelHeight = 340f;
-        private const float TranslationPanelWidth = 560f;
-        private const float TranslationPanelHeight = 220f;
+
+        private static ChatRecordsUI instance;
 
         private bool showHistoryPanel;
-        private bool showTranslationPanel;
         private Vector2 historyScroll;
-        private Vector2 translationScroll;
-        private bool isTranslating;
         private string translationStatus;
         private float translationStatusUntil;
-        private string translatedRecentText;
-        private string translatedRecentTitle;
 
         private GUIStyle panelStyle;
         private GUIStyle buttonStyle;
@@ -331,12 +795,27 @@ namespace YxModDll.Mod
         private GUIStyle pathStyle;
         private GUIStyle statusStyle;
 
+        private void Awake()
+        {
+            instance = this;
+        }
+
+        internal static bool TryRunCoroutine(IEnumerator routine)
+        {
+            if (instance == null || routine == null)
+            {
+                return false;
+            }
+
+            instance.StartCoroutine(routine);
+            return true;
+        }
+
         private void OnGUI()
         {
             if (!TryGetInputRect(out Rect inputRect))
             {
                 showHistoryPanel = false;
-                showTranslationPanel = false;
                 return;
             }
 
@@ -348,22 +827,21 @@ namespace YxModDll.Mod
                 DrawHistoryPanel(inputRect);
             }
 
-            if (showTranslationPanel)
-            {
-                DrawTranslationPanel(inputRect);
-            }
-
             DrawStatus(inputRect);
         }
 
         private void OnDisable()
         {
             showHistoryPanel = false;
-            showTranslationPanel = false;
         }
 
         private void OnDestroy()
         {
+            if (instance == this)
+            {
+                instance = null;
+            }
+
             ChatRecordManager.Shutdown();
         }
 
@@ -469,12 +947,13 @@ namespace YxModDll.Mod
                 ReactivateInputField();
             }
 
-            using (new GUIEnabledScope(!isTranslating))
+            string translateLabel = UI_SheZhi.ChatBilingualDisplayEnabled ? "翻译开" : "翻译关";
+            if (GUI.Button(translateButtonRect, translateLabel, buttonStyle))
             {
-                if (GUI.Button(translateButtonRect, isTranslating ? "翻译中" : "翻译", buttonStyle))
-                {
-                    StartTranslateRecentHistory();
-                }
+                UI_SheZhi.ChatBilingualDisplayEnabled = !UI_SheZhi.ChatBilingualDisplayEnabled;
+                UI_SheZhi.SetChatBilingualDisplayEnabled();
+                SetStatus(UI_SheZhi.ChatBilingualDisplayEnabled ? "聊天双语显示已开启" : "聊天双语显示已关闭");
+                ReactivateInputField();
             }
         }
 
@@ -499,30 +978,6 @@ namespace YxModDll.Mod
 
             historyScroll = GUI.BeginScrollView(viewRect, historyScroll, scrollContentRect);
             GUI.TextArea(new Rect(0f, 0f, contentWidth, contentHeight), historyText, textAreaStyle);
-            GUI.EndScrollView();
-        }
-
-        private void DrawTranslationPanel(Rect inputRect)
-        {
-            Rect panelRect = BuildTranslationPanelRect(inputRect);
-            GUI.Box(panelRect, GUIContent.none, panelStyle);
-
-            float innerX = panelRect.x + 10f;
-            float innerY = panelRect.y + 10f;
-            float innerWidth = panelRect.width - 20f;
-            float innerHeight = panelRect.height - 20f;
-
-            string title = string.IsNullOrEmpty(translatedRecentTitle) ? "最近聊天英译" : translatedRecentTitle;
-            string translatedText = string.IsNullOrEmpty(translatedRecentText) ? "还没有翻译结果。" : translatedRecentText;
-
-            GUI.Label(new Rect(innerX, innerY, innerWidth, 22f), title, headerStyle);
-            Rect viewRect = new Rect(innerX, innerY + 28f, innerWidth, innerHeight - 28f);
-            float contentWidth = viewRect.width - 18f;
-            float contentHeight = Mathf.Max(viewRect.height - 4f, textAreaStyle.CalcHeight(new GUIContent(translatedText), contentWidth) + 8f);
-            Rect scrollContentRect = new Rect(0f, 0f, contentWidth, contentHeight);
-
-            translationScroll = GUI.BeginScrollView(viewRect, translationScroll, scrollContentRect);
-            GUI.TextArea(new Rect(0f, 0f, contentWidth, contentHeight), translatedText, textAreaStyle);
             GUI.EndScrollView();
         }
 
@@ -551,86 +1006,6 @@ namespace YxModDll.Mod
             return new Rect(x, y, HistoryPanelWidth, HistoryPanelHeight);
         }
 
-        private Rect BuildTranslationPanelRect(Rect inputRect)
-        {
-            Rect historyRect = BuildHistoryPanelRect(inputRect);
-            float x = Screen.width - TranslationPanelWidth - PanelGap;
-            float y = historyRect.y - TranslationPanelHeight - PanelGap;
-            if (y < PanelGap)
-            {
-                y = historyRect.yMax + PanelGap;
-            }
-
-            y = Mathf.Clamp(y, PanelGap, Screen.height - TranslationPanelHeight - PanelGap);
-            return new Rect(x, y, TranslationPanelWidth, TranslationPanelHeight);
-        }
-
-        private void StartTranslateRecentHistory()
-        {
-            string[] recentEntries = ChatRecordManager.GetRecentEntries(TranslatedLineCount);
-            if (recentEntries.Length == 0)
-            {
-                SetStatus("没有可翻译的聊天记录");
-                ReactivateInputField();
-                return;
-            }
-
-            showTranslationPanel = true;
-            translatedRecentTitle = "最近" + recentEntries.Length + "条英译";
-            translatedRecentText = "正在翻译...";
-            StartCoroutine(TranslateRecentHistoryCoroutine(recentEntries));
-        }
-
-        private System.Collections.IEnumerator TranslateRecentHistoryCoroutine(string[] recentEntries)
-        {
-            isTranslating = true;
-            SetStatus("正在翻译...");
-
-            string translatedText = null;
-            string originalText = string.Join("\n", recentEntries);
-
-            WWWForm form = new WWWForm();
-            form.AddField("text", originalText);
-            form.AddField("from", "auto");
-            form.AddField("to", "en");
-
-            using (UnityWebRequest request = UnityWebRequest.Post("https://tools.mgtv100.com/external/v1/baidu_translate", form))
-            {
-                request.timeout = 10;
-                yield return request.SendWebRequest();
-
-#if UNITY_2020_1_OR_NEWER
-                bool requestOk = request.result == UnityWebRequest.Result.Success;
-#else
-                bool requestOk = !request.isNetworkError && !request.isHttpError;
-#endif
-
-                if (requestOk)
-                {
-                    translatedText = ParseMgtvTranslation(request.downloadHandler.text);
-                }
-            }
-
-            if (string.IsNullOrEmpty(translatedText))
-            {
-                yield return StartCoroutine(TranslateRecentEntriesViaMyMemoryFallback(recentEntries, result => translatedText = result));
-            }
-
-            isTranslating = false;
-
-            if (string.IsNullOrEmpty(translatedText))
-            {
-                SetStatus("翻译失败");
-                ReactivateInputField();
-                yield break;
-            }
-
-            translatedRecentTitle = "最近" + recentEntries.Length + "条英译";
-            translatedRecentText = translatedText.Trim();
-            SetStatus("已翻译最近聊天");
-            ReactivateInputField();
-        }
-
         private static void ReactivateInputField()
         {
             if (NetChat.instance == null || NetChat.instance.input == null)
@@ -641,142 +1016,10 @@ namespace YxModDll.Mod
             NetChat.instance.input.ActivateInputField();
         }
 
-        private static string ParseMgtvTranslation(string json)
-        {
-            if (string.IsNullOrEmpty(json))
-            {
-                return null;
-            }
-
-            Match arrayMatch = MgtvTransResultRegex.Match(json);
-            if (!arrayMatch.Success)
-            {
-                return null;
-            }
-
-            MatchCollection itemMatches = JsonStringRegex.Matches(arrayMatch.Groups[1].Value);
-            if (itemMatches.Count == 0)
-            {
-                return null;
-            }
-
-            List<string> lines = new List<string>(itemMatches.Count);
-            for (int i = 0; i < itemMatches.Count; i++)
-            {
-                string line = DecodeJsonString(itemMatches[i].Groups[1].Value);
-                if (!string.IsNullOrEmpty(line))
-                {
-                    lines.Add(line.Trim());
-                }
-            }
-
-            return lines.Count == 0 ? null : string.Join("\n", lines.ToArray());
-        }
-
-        private System.Collections.IEnumerator TranslateRecentEntriesViaMyMemoryFallback(string[] recentEntries, Action<string> onDone)
-        {
-            List<string> translatedLines = new List<string>(recentEntries.Length);
-            for (int i = 0; i < recentEntries.Length; i++)
-            {
-                string url = "https://api.mymemory.translated.net/get?q=" +
-                             UnityWebRequest.EscapeURL(recentEntries[i]) +
-                             "&langpair=" + UnityWebRequest.EscapeURL("zh-CN|en");
-
-                using (UnityWebRequest request = UnityWebRequest.Get(url))
-                {
-                    request.timeout = 10;
-                    yield return request.SendWebRequest();
-
-#if UNITY_2020_1_OR_NEWER
-                    bool requestOk = request.result == UnityWebRequest.Result.Success;
-#else
-                    bool requestOk = !request.isNetworkError && !request.isHttpError;
-#endif
-
-                    if (!requestOk)
-                    {
-                        continue;
-                    }
-
-                    string translated = null;
-                    translated = ParseMyMemoryTranslatedText(request.downloadHandler.text);
-
-                    if (!string.IsNullOrEmpty(translated))
-                    {
-                        translatedLines.Add(translated.Trim());
-                    }
-                }
-            }
-
-            onDone?.Invoke(translatedLines.Count == 0 ? null : string.Join("\n", translatedLines.ToArray()));
-        }
-
         private void SetStatus(string message)
         {
             translationStatus = message;
             translationStatusUntil = Time.unscaledTime + 3f;
-        }
-
-        private static string ParseMyMemoryTranslatedText(string json)
-        {
-            if (string.IsNullOrEmpty(json))
-            {
-                return null;
-            }
-
-            Match match = MyMemoryTranslatedTextRegex.Match(json);
-            return match.Success ? DecodeJsonString(match.Groups[1].Value)?.Trim() : null;
-        }
-
-        private static string DecodeJsonString(string value)
-        {
-            if (string.IsNullOrEmpty(value))
-            {
-                return string.Empty;
-            }
-
-            string decoded = Regex.Unescape(value);
-            return decoded.Replace("\\/", "/");
-        }
-
-        [Serializable]
-        private class MgtvTranslateResponse
-        {
-            public MgtvTranslateData data;
-        }
-
-        [Serializable]
-        private class MgtvTranslateData
-        {
-            public string[] trans_result;
-        }
-
-        [Serializable]
-        private class MyMemoryTranslateResponse
-        {
-            public MyMemoryResponseData responseData;
-        }
-
-        [Serializable]
-        private class MyMemoryResponseData
-        {
-            public string translatedText;
-        }
-
-        private readonly struct GUIEnabledScope : IDisposable
-        {
-            private readonly bool oldState;
-
-            public GUIEnabledScope(bool enabled)
-            {
-                oldState = GUI.enabled;
-                GUI.enabled = enabled;
-            }
-
-            public void Dispose()
-            {
-                GUI.enabled = oldState;
-            }
         }
     }
 }

@@ -2486,12 +2486,9 @@ namespace YxModDll.Mod
             {
                 nick = QuDiaoDaiMa(nick, "");
             }
+            ChatRecordContext.MarkNextChatLine(ChatRecordEntryKind.PlayerChat);
             NetChat.OnReceive(clientId, nick, msg);
-
-            string debugName = GetDebugRealName(clientId, nick);
-            string cleanMsg = QuDiaoDaiMa($"{nick} : {msg}", "").Replace(debugName, "");
-            string time = DateTime.Now.ToString("HH:mm:ss");
-            Debug.Log($"[{time}] [消息]{clientId}.{debugName} : {cleanMsg}");
+            ChatTranslationService.QueueIncomingTranslation(nick, msg);
         }
 
         private static void HandleNormalServerChat(uint clientId, string nick, string msg, NetHost client, NetHost netHost, Human human, bool isDev, NetStream stream)
@@ -2530,7 +2527,9 @@ namespace YxModDll.Mod
                 nickNew = $"{(msg != null ? stage : "")}{nickNew}";
             }
 
+            ChatRecordContext.MarkNextChatLine(ChatRecordEntryKind.PlayerChat);
             NetChat.OnReceive(clientId, nickNew, msg);
+            ChatTranslationService.QueueIncomingTranslation(nickNew, msg);
 
             streamNew.Write(nickNew);
             streamNew.Write(msg);
@@ -2542,11 +2541,6 @@ namespace YxModDll.Mod
                     NetGame.instance.SendReliable(NetGame.instance.readyclients[i], streamNew);
                 }
             }
-
-            string debugName = netHost.name;
-            string cleanMsg = QuDiaoDaiMa($"{nick} : {msg}", "").Replace(debugName, "");
-            string time = DateTime.Now.ToString("HH:mm:ss");
-            Debug.Log($"[{time}] [消息]{clientId}.{debugName} : {cleanMsg}");
 
             if (msg.Length == 0)
             {
@@ -4282,28 +4276,80 @@ namespace YxModDll.Mod
         {
             if (NetGame.isNetStarted)
             {
-                if (!UI_SheZhi.MingZiSheZhi && !UI_SheZhi.FaYanSheZhi)
-                //if (!GeRenLiaoTian_MingZi && !GeRenLiaoTian_XiaoXi)
+                bool shouldAutoTranslate = UI_SheZhi.ChatAutoTranslateOutgoingEnabled && ChatTranslationService.ShouldTranslateText(msg);
+                bool shouldSendOriginal = !shouldAutoTranslate || UI_SheZhi.ChatTranslateSendMode != 1;
+                bool shouldSendTranslation = shouldAutoTranslate && UI_SheZhi.ChatTranslateSendMode != 2;
+
+                if (shouldSendOriginal)
                 {
-                    NetGame.instance.SendChatMessage(msg);
-                }
-                else
-                {
-                    Chat.FaYan(msg, formatMsg);
+                    SendSingleLine(msg, formatMsg, ChatRecordEntryKind.PlayerChat, true);
                 }
 
-                if (NetGame.isServer)
+                if (shouldSendTranslation)
                 {
-                    //Debug.Log(msg);
-                    MsgSetGongNeng(msg, NetGame.instance.server, NetGame.instance.server.players[0].human);
+                    ChatTranslationService.QueueOutgoingTranslation(msg, formatMsg);
                 }
-
-                string msg1 = QuDiaoDaiMa(msg, "");
-                string time = DateTime.Now.ToString("HH:mm:ss");
-                Debug.Log($"[{time}] [消息]我 : {msg1}");
             }
         }
-        public static void FaYan(string msg, bool formatMsg = true)
+
+        internal static void SendSingleLine(string msg, bool formatMsg, ChatRecordEntryKind recordKind, bool runServerCommandCheck)
+        {
+            if (!UI_SheZhi.MingZiSheZhi && !UI_SheZhi.FaYanSheZhi)
+            {
+                SendPlainChatMessage(msg, recordKind);
+            }
+            else
+            {
+                FaYan(msg, formatMsg, recordKind);
+            }
+
+            if (runServerCommandCheck && NetGame.isServer)
+            {
+                MsgSetGongNeng(msg, NetGame.instance.server, NetGame.instance.server.players[0].human);
+            }
+        }
+
+        internal static void SendPlainChatMessage(string msg, ChatRecordEntryKind recordKind = ChatRecordEntryKind.PlayerChat)
+        {
+            string friendPersonaName = SteamFriends.GetFriendPersonaName(SteamUser.GetSteamID());
+            string displayName = friendPersonaName;
+            if (YxMod.YxModServer)
+            {
+                string stage = ChatLevel.GetCurrentStageByTime(YxMod.startTime);
+                displayName = $"{(msg != null ? stage : "")}{displayName}";
+            }
+
+            ChatRecordContext.MarkNextChatLine(recordKind);
+            NetChat.OnReceive(NetGame.instance.local.hostId, displayName, msg);
+
+            NetStream netStream = NetGame.BeginMessage(NetMsgId.Chat);
+            try
+            {
+                netStream.WriteNetId(NetGame.instance.local.hostId);
+                netStream.Write(friendPersonaName);
+                netStream.Write(msg);
+                if (NetGame.isServer)
+                {
+                    for (int i = 0; i < NetGame.instance.readyclients.Count; i++)
+                    {
+                        NetGame.instance.SendReliable(NetGame.instance.readyclients[i], netStream);
+                    }
+                }
+                else if (NetGame.instance.server != null && NetGame.instance.server.isReady)
+                {
+                    NetGame.instance.SendReliableToServer(netStream);
+                }
+            }
+            finally
+            {
+                if (netStream != null)
+                {
+                    netStream = netStream.Release();
+                }
+            }
+        }
+
+        private static void FaYan(string msg, bool formatMsg, ChatRecordEntryKind recordKind)
         {
             string name = "";
             if (UI_SheZhi.MingZiSheZhi)
@@ -4344,12 +4390,12 @@ namespace YxModDll.Mod
                 {
                     msg = SetTxtXieTi(msg);
                 }
-                SendChatMessage(name + " " + msg, "", true);
+                SendChatMessage(name + " " + msg, "", true, recordKind);
 
             }
             else
             {
-                SendChatMessage(name, msg);
+                SendChatMessage(name, msg, false, recordKind);
             }
 
         }
@@ -4376,12 +4422,12 @@ namespace YxModDll.Mod
                         {
                             neirong = SetTxtXieTi(neirong);
                         }
-                        SendChatMessageToClient(netHost, $"{neirong}");
+                        SendChatMessageToClient(netHost, $"{neirong}", ChatRecordEntryKind.Tip);
                     }
                     break;
                 case TiShiMsgId.Null:
                     neirong = SetTxtSize(neirong, 16);
-                    SendChatMessageToClient(netHost, $"{neirong}");
+                    SendChatMessageToClient(netHost, $"{neirong}", ChatRecordEntryKind.Tip);
                     break;
             }
         }
@@ -4408,7 +4454,7 @@ namespace YxModDll.Mod
                         {
                             neirong = SetTxtXieTi(neirong);
                         }
-                        SendChatMessage(neirong, "");
+                        SendChatMessage(neirong, "", false, ChatRecordEntryKind.Tip);
                     }
                     break;
                 case TiShiMsgId.GongNengBianGeng:
@@ -4424,7 +4470,7 @@ namespace YxModDll.Mod
                         {
                             neirong = SetTxtXieTi(neirong);
                         }
-                        SendChatMessage(neirong, "");
+                        SendChatMessage(neirong, "", false, ChatRecordEntryKind.Tip);
                     }
                     break;
                 case TiShiMsgId.XiTongTiShi:
@@ -4440,52 +4486,54 @@ namespace YxModDll.Mod
                         {
                             neirong = SetTxtXieTi(neirong);
                         }
-                        SendChatMessage(neirong, "");
+                        SendChatMessage(neirong, "", false, ChatRecordEntryKind.Tip);
                     }
                     break;
                 case TiShiMsgId.Null:
                     neirong = SetTxtSize(neirong, 16);
-                    SendChatMessage(neirong, "");
+                    SendChatMessage(neirong, "", false, ChatRecordEntryKind.Tip);
                     break;
                 case TiShiMsgId.JinPaiTiShi:
                     neirong = SetTxtYanSe(neirong, JinPai_YanSe);
                     neirong = SetTxtSize(neirong, 16);
-                    SendChatMessage(neirong, "");
+                    SendChatMessage(neirong, "", false, ChatRecordEntryKind.Tip);
                     break;
                 case TiShiMsgId.YinPaiTiShi:
                     neirong = SetTxtYanSe(neirong, YinPai_YanSe);
                     neirong = SetTxtSize(neirong, 16);
-                    SendChatMessage(neirong, "");
+                    SendChatMessage(neirong, "", false, ChatRecordEntryKind.Tip);
                     break;
                 case TiShiMsgId.TongPaiTiShi:
                     neirong = SetTxtYanSe(neirong, TongPai_YanSe);
                     neirong = SetTxtSize(neirong, 16);
-                    SendChatMessage(neirong, "");
+                    SendChatMessage(neirong, "", false, ChatRecordEntryKind.Tip);
                     break;
                 case TiShiMsgId.HongSeTiShi:
                     neirong = SetTxtYanSe(neirong, "#FF0000");
                     neirong = SetTxtSize(neirong, 16);
-                    SendChatMessage(neirong, "");
+                    SendChatMessage(neirong, "", false, ChatRecordEntryKind.Tip);
                     break;
                 case TiShiMsgId.AiTiShi:
                     neirong = SetTxtYanSe(neirong, "#4757E8");
                     neirong = SetTxtSize(neirong, 14);
-                    SendChatMessage(neirong, "");
+                    SendChatMessage(neirong, "", false, ChatRecordEntryKind.Tip);
                     break;
 
             }
         }
 
 
-        public static void SendChatMessage(string name, string msg, bool isFaYan = false)
+        private static void SendChatMessage(string name, string msg, bool isFaYan = false, ChatRecordEntryKind recordKind = ChatRecordEntryKind.PlayerChat)
         {
             //string friendPersonaName = SteamFriends.GetFriendPersonaName(SteamUser.GetSteamID());
+            string friendPersonaName = SteamFriends.GetFriendPersonaName(SteamUser.GetSteamID());
             string nameNew = name;
             if (YxMod.YxModServer || NetGame.isServer)
             {
                 string stage = ChatLevel.GetCurrentStageByTime(YxMod.startTime);
                 nameNew = $"{((msg != null && isFaYan) ? stage : "")}{name}";
             }
+            ChatRecordContext.MarkNextChatLine(recordKind);
             NetChat.OnReceive(NetGame.instance.local.hostId, nameNew, msg);
             NetStream netStream = NetGame.BeginMessage(NetMsgId.Chat);
             try
@@ -4516,7 +4564,7 @@ namespace YxModDll.Mod
             }
         }
 
-        public static void SendChatMessageToClient(NetHost netHost, string name)//服务端 向 netHost 发送消息
+        private static void SendChatMessageToClient(NetHost netHost, string name, ChatRecordEntryKind recordKind = ChatRecordEntryKind.Tip)//服务端 向 netHost 发送消息
         {
             if (netHost == null)
             {
@@ -4527,6 +4575,7 @@ namespace YxModDll.Mod
 
             if (netHost == NetGame.instance.local)//包括服务端和客户端
             {
+                ChatRecordContext.MarkNextPrintedLine(recordKind);
                 NetChat.Print(name);
                 return;
             }

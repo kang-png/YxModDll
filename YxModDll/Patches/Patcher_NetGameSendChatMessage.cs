@@ -22,39 +22,7 @@ namespace YxModDll.Patches
             {
                 return false;
             }
-            string friendPersonaName = SteamFriends.GetFriendPersonaName(SteamUser.GetSteamID());
-            string friendPersonaName1 = friendPersonaName;
-            if (YxMod.YxModServer)
-            {
-                string stage = ChatLevel.GetCurrentStageByTime(YxMod.startTime);
-                friendPersonaName1 = $"{(msg != null ? stage : "")}{friendPersonaName1}";
-            }
-            NetChat.OnReceive(NetGame.instance.local.hostId, friendPersonaName1, msg);
-            NetStream netStream = NetGame.BeginMessage(NetMsgId.Chat);
-            try
-            {
-                netStream.WriteNetId(NetGame.instance.local.hostId);
-                netStream.Write(friendPersonaName);
-                netStream.Write(msg);
-                if (NetGame.isServer || NetGame.isServer)
-                {
-                    for (int i = 0; i < NetGame.instance.readyclients.Count; i++)
-                    {
-                        NetGame.instance.SendReliable(NetGame.instance.readyclients[i], netStream);
-                    }
-                }
-                else if (NetGame.instance.server != null && NetGame.instance.server.isReady)
-                {
-                    NetGame.instance.SendReliableToServer(netStream);
-                }
-            }
-            finally
-            {
-                if (netStream != null)
-                {
-                    netStream = netStream.Release();
-                }
-            }
+            Chat.SendPlainChatMessage(msg, ChatRecordEntryKind.PlayerChat);
             return false;
         }
     }
