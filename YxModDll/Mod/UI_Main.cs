@@ -113,17 +113,17 @@ namespace YxModDll.Mod
         public static Rect xuanfuUiRect = new Rect(xuanfuUI_left, xuanfuUI_top, xuanfuUI_kuan, xuanfuUI_gao);
         public static Rect qianshouUiRect = new Rect(qianshouUI_left, qianshouUI_top, qianshouUI_kuan, qianshouUI_gao);
 
-        public UI_Windows caidan = new UI_Windows(UI.TranslateButtonText("菜单(Tab)"), caidanUiRect);
-        public UI_Windows gongneng = new UI_Windows(UI.TranslateButtonText("功能开关(K)"), gongnengUiRect);
-        public UI_Windows wanjia = new UI_Windows(UI.TranslateButtonText("玩家控制(P)"), wanjiaUiRect);
-        public UI_Windows wuti = new UI_Windows(UI.TranslateButtonText("物体控制(I)"), wutiUiRect);
-        public UI_Windows huantu = new UI_Windows(UI.TranslateButtonText("换图(H)"), huantuUiRect);
-        public UI_Windows workshop = new UI_Windows(UI.TranslateButtonText("创意工坊"), workshopUiRect);
-        public UI_Windows shezhi = new UI_Windows(UI.TranslateButtonText("设置(O)"), shezhiUiRect);
+        public UI_Windows caidan = new UI_Windows("菜单(Tab)", caidanUiRect);
+        public UI_Windows gongneng = new UI_Windows("功能开关(K)", gongnengUiRect);
+        public UI_Windows wanjia = new UI_Windows("玩家控制(P)", wanjiaUiRect);
+        public UI_Windows wuti = new UI_Windows("物体控制(I)", wutiUiRect);
+        public UI_Windows huantu = new UI_Windows("换图(H)", huantuUiRect);
+        public UI_Windows workshop = new UI_Windows("创意工坊", workshopUiRect);
+        public UI_Windows shezhi = new UI_Windows("设置(O)", shezhiUiRect);
 
-        public UI_Windows chuansong = new UI_Windows(UI.TranslateButtonText("传送至(C)"), chuansongUiRect);
-        public UI_Windows xuanfu = new UI_Windows(UI.TranslateButtonText("悬浮于(X)"), xuanfuUiRect);
-        public UI_Windows qianshou = new UI_Windows(UI.TranslateButtonText("牵手(Z)"), qianshouUiRect);
+        public UI_Windows chuansong = new UI_Windows("传送至(C)", chuansongUiRect);
+        public UI_Windows xuanfu = new UI_Windows("悬浮于(X)", xuanfuUiRect);
+        public UI_Windows qianshou = new UI_Windows("牵手(Z)", qianshouUiRect);
 
         //换图窗体
         public static bool ShowHuanTuUI;
@@ -153,7 +153,7 @@ namespace YxModDll.Mod
         public static int beiUI_left = chuansongUI_left + chuansongUI_kuan + chuangtiUI_juli;//caidanUI_left - chuansongUI_kuan - chuangtiUI_juli;
         public static int beiUI_top = chuansongUI_top + chuansongUI_gao + chuangtiUI_juli;
         public static Rect beiUiRect = new Rect(beiUI_left, beiUI_top, beiUI_kuan, beiUI_gao);
-        public UI_Windows bei = new UI_Windows(UI.TranslateButtonText("被..背"), beiUiRect);
+        public UI_Windows bei = new UI_Windows("被..背", beiUiRect);
 
         // 影子跟随UI
         public static int shadowFollowUI_kuan = 220;
@@ -322,11 +322,62 @@ namespace YxModDll.Mod
 
             ShowHuanTuUI = !wasSameTabOpen;
             ShowWorkShopUI = false;
+            HideMouseWhenNoWindowOpen();
+        }
 
-            if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowHuanTuUI && !ShowShadowFollowUI)
+        private static bool HasAnyManagedWindowOpen()
+        {
+            return ShowCaiDanUI || ShowGongNengUI || ShowWanJiaUI || ShowWuTiUI || ShowSheZhiUI || ShowChuanSongUI || ShowXuanFuUI || ShowQianShouUI || ShowBeiUI || ShowHuanTuUI || ShowWorkShopUI || ShowShadowFollowUI;
+        }
+
+        private static void HideMouseWhenNoWindowOpen()
+        {
+            if (!HasAnyManagedWindowOpen())
             {
                 ShowShuBiao = false;
             }
+        }
+
+        private static void ToggleSimpleWindow(ref bool windowFlag)
+        {
+            windowFlag = !windowFlag;
+            HideMouseWhenNoWindowOpen();
+        }
+
+        private static void ToggleChuanSongWindow()
+        {
+            ShowChuanSongUI = !ShowChuanSongUI;
+            if (ShowChuanSongUI)
+            {
+                ShowXuanFuUI = ShowQianShouUI = ShowBeiUI = false;
+                UI_ChuanSong.yuan_humanID = UI.GetLocalHumanListIndex(true);
+            }
+
+            HideMouseWhenNoWindowOpen();
+        }
+
+        private static void ToggleXuanFuWindow()
+        {
+            ShowXuanFuUI = !ShowXuanFuUI;
+            if (ShowXuanFuUI)
+            {
+                ShowChuanSongUI = ShowQianShouUI = false;
+                UI_XuanFu.yuan_humanID = UI.GetLocalHumanListIndex(true);
+            }
+
+            HideMouseWhenNoWindowOpen();
+        }
+
+        private static void ToggleQianShouWindow()
+        {
+            ShowQianShouUI = !ShowQianShouUI;
+            if (ShowQianShouUI)
+            {
+                ShowChuanSongUI = ShowXuanFuUI = false;
+                UI_QianShou.yuan_humanID = UI.GetLocalHumanListIndex(true);
+            }
+
+            HideMouseWhenNoWindowOpen();
         }
 
         private void RefreshDynamicLayout()
@@ -492,9 +543,9 @@ namespace YxModDll.Mod
             UI_WorkShop.UpdateVisibility(ShowWorkShopUI || (ShowHuanTuUI && UI_HuanTu.IsWorkshopTabActive));
 
 
-            if (Input.GetKeyDown(KeyCode.Tab))
+            if (HotKey.Is(HotKey.CaiDan) && !NetChat.typing)
             {
-                if (ShowCaiDanUI || ShowGongNengUI || ShowWanJiaUI || ShowWuTiUI || ShowSheZhiUI || ShowChuanSongUI || ShowXuanFuUI || ShowQianShouUI || ShowBeiUI || ShowHuanTuUI || ShowWorkShopUI || ShowShadowFollowUI)
+                if (HasAnyManagedWindowOpen())
                 {
                     XianShiCaiDan(false);
                 }
@@ -502,90 +553,46 @@ namespace YxModDll.Mod
                 {
                     XianShiCaiDan();
                 }
-                //ShowCaiDanUI = !ShowCaiDanUI;
             }
             if (ShowUI)
             {
-                if (Input.GetKeyDown(KeyCode.P) && !NetChat.typing)
+                if (HotKey.Is(HotKey.WanJiaKongZhi) && !NetChat.typing)
                 {
-                    ShowWanJiaUI = !ShowWanJiaUI;
-                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowWorkShopUI || !ShowHuanTuUI)
-                    {
-                        ShowShuBiao = false;
-                    }
+                    ToggleSimpleWindow(ref ShowWanJiaUI);
                 }
-                if (Input.GetKeyDown(KeyCode.H) && !NetChat.typing && !Human.Localplayer.hasGrabbed)
+                if (HotKey.Is(HotKey.HuanTu) && !NetChat.typing && !Human.Localplayer.hasGrabbed)
                 {
                     ToggleMergedHuanTuWindow(false);
                 }
-                if (Input.GetKeyDown(KeyCode.O) && !NetChat.typing)
+                if (HotKey.Is(HotKey.SheZhi) && !NetChat.typing)
                 {
-                    ShowSheZhiUI = !ShowSheZhiUI;
-                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowWorkShopUI || !ShowHuanTuUI)
-                    {
-                        ShowShuBiao = false;
-                    }
+                    ToggleSimpleWindow(ref ShowSheZhiUI);
                 }
-                if (Input.GetKeyDown(KeyCode.I) && !NetChat.typing)
+                if (HotKey.Is(HotKey.WuTiKongZhi) && !NetChat.typing)
                 {
-                    ShowWuTiUI = !ShowWuTiUI;
-                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowWorkShopUI || !ShowHuanTuUI)
-                    {
-                        ShowShuBiao = false;
-                    }
+                    ToggleSimpleWindow(ref ShowWuTiUI);
                 }
-                if (Input.GetKeyDown(KeyCode.K) && !NetChat.typing)
+                if (HotKey.Is(HotKey.GongNengKaiGuan) && !NetChat.typing)
                 {
-                    ShowGongNengUI = !ShowGongNengUI;
-                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowWorkShopUI || !ShowHuanTuUI)
-                    {
-                        ShowShuBiao = false;
-                    }
+                    ToggleSimpleWindow(ref ShowGongNengUI);
                 }
-                if (Input.GetKeyDown(KeyCode.C) && !NetChat.typing)
+                if (HotKey.Is(HotKey.ChuanSongChuangKou) && !NetChat.typing)
                 {
-                    ShowChuanSongUI = !ShowChuanSongUI;
-                    if (ShowChuanSongUI)
-                    {
-                        ShowXuanFuUI = ShowQianShouUI = ShowBeiUI = false;
-                        UI_ChuanSong.yuan_humanID = UI.GetLocalHumanListIndex(true);
-                    }
-                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowHuanTuUI && !ShowWorkShopUI)
-                    {
-                        ShowShuBiao = false;
-                    }
+                    ToggleChuanSongWindow();
                 }
-                if (Input.GetKeyDown(KeyCode.X) && !NetChat.typing)
+                if (HotKey.Is(HotKey.XuanFuChuangKou) && !NetChat.typing)
                 {
-                    ShowXuanFuUI = !ShowXuanFuUI;
-                    if (ShowXuanFuUI)
-                    {
-                        ShowChuanSongUI = ShowQianShouUI = false;
-                        UI_XuanFu.yuan_humanID = UI.GetLocalHumanListIndex(true);
-                    }
-                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowHuanTuUI && !ShowWorkShopUI)
-                    {
-                        ShowShuBiao = false;
-                    }
+                    ToggleXuanFuWindow();
                 }
-                if (Input.GetKeyDown(KeyCode.Z) && !NetChat.typing)
+                if (HotKey.Is(HotKey.QianShouChuangKou) && !NetChat.typing)
                 {
-                    ShowQianShouUI = !ShowQianShouUI;
-                    if (ShowQianShouUI)
-                    {
-                        ShowChuanSongUI = ShowXuanFuUI = false;
-                        UI_QianShou.yuan_humanID = UI.GetLocalHumanListIndex(true);
-                    }
-                    if (!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowHuanTuUI && !ShowWorkShopUI)
-                    {
-                        ShowShuBiao = false;
-                    }
+                    ToggleQianShouWindow();
                 }
             }
             if ((Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift)) && !NetChat.typing)
             {
                 //Debug.Log("按了shift");
-                if(!ShowCaiDanUI && !ShowGongNengUI && !ShowWanJiaUI && !ShowWuTiUI && !ShowSheZhiUI && !ShowChuanSongUI && !ShowXuanFuUI && !ShowQianShouUI && !ShowBeiUI && !ShowHuanTuUI && !ShowWorkShopUI && UI_SheZhi.shift_xianshishubiao)
+                if(!HasAnyManagedWindowOpen() && UI_SheZhi.shift_xianshishubiao)
                 {
                     //Debug.Log("显示鼠标");
                     ShowShuBiao = !ShowShuBiao;

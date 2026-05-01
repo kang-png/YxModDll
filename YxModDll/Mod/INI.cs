@@ -22,6 +22,7 @@ namespace YxModDll.Mod
 ## LeftShift/RightShift/LeftControl/RightControl/LeftAlt/RightAlt/LeftWindows/RightWindows
 ## Space/Enter/Backspace/Tab/Escape/CapsLock/Insert/Delete/Home/End/PageUp/PageDown/UpArrow/DownArrow/LeftArrow/RightArrow
 ## Mouse0（鼠标左键）/ Mouse1（鼠标右键）/ Mouse2（鼠标中键）/ Mouse3 ~ Mouse6（鼠标侧键）
+## 如需禁用某个功能的快捷键，可写成 None
 ##————————————————————————————————————————————
 
 ##以下是配置信息

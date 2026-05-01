@@ -501,7 +501,7 @@ namespace YxModDll.Mod
                             keyStrings.Add(keystring);
                         }
                     }
-                    combinedKeys = string.Join(" | ", keyStrings);
+                    combinedKeys = keyStrings.Count > 0 ? string.Join(" | ", keyStrings) : "无快捷键";
                 }
                 else
                 {
@@ -889,27 +889,121 @@ namespace YxModDll.Mod
         // 正在翻译的记录（防止重复请求）
         private static HashSet<Tuple<string, string>> pendingTranslations = new();
 
+        private static bool TryGetDynamicHotkeyLabelInfo(string originalText, out string baseText, out List<KuaiJieJian_Type> keycodes, out int shuzi)
+        {
+            baseText = null;
+            keycodes = null;
+            shuzi = 0;
+
+            switch (originalText)
+            {
+                case "菜单(Tab)":
+                    baseText = "菜单";
+                    keycodes = HotKey.CaiDan;
+                    return true;
+                case "玩家控制(P)":
+                    baseText = "玩家控制";
+                    keycodes = HotKey.WanJiaKongZhi;
+                    return true;
+                case "功能开关(K)":
+                    baseText = "功能开关";
+                    keycodes = HotKey.GongNengKaiGuan;
+                    return true;
+                case "物体控制(I)":
+                    baseText = "物体控制";
+                    keycodes = HotKey.WuTiKongZhi;
+                    return true;
+                case "换图(H)":
+                    baseText = "换图";
+                    keycodes = HotKey.HuanTu;
+                    return true;
+                case "设置(O)":
+                    baseText = "设置";
+                    keycodes = HotKey.SheZhi;
+                    return true;
+                case "传送至(C)":
+                    baseText = "传送至";
+                    keycodes = HotKey.ChuanSongChuangKou;
+                    return true;
+                case "悬浮于(X)":
+                    baseText = "悬浮于";
+                    keycodes = HotKey.XuanFuChuangKou;
+                    return true;
+                case "牵手(Z)":
+                    baseText = "牵手";
+                    keycodes = HotKey.QianShouChuangKou;
+                    return true;
+                case "载点(Ctrl+F)":
+                    baseText = "载点";
+                    keycodes = HotKey.ZaiRuZiJi;
+                    return true;
+                case "上一关(PgUp)":
+                    baseText = "上一关";
+                    keycodes = HotKey.ShangYiGuan;
+                    return true;
+                case "下一关(PgDn)":
+                    baseText = "下一关";
+                    keycodes = HotKey.XiaYiGuan;
+                    return true;
+                case "重置物品(F3)":
+                    baseText = "重置物品";
+                    keycodes = HotKey.ChongZhiWuPin;
+                    return true;
+                case "召集(F2)":
+                    baseText = "召集";
+                    keycodes = HotKey.JiHe;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static bool TryBuildDynamicHotkeyLabel(string originalText, string targetLang, out string translatedText)
+        {
+            translatedText = null;
+
+            if (!TryGetDynamicHotkeyLabelInfo(originalText, out string baseText, out List<KuaiJieJian_Type> keycodes, out int shuzi))
+            {
+                return false;
+            }
+
+            string translatedBaseText = TranslateTextInternal(baseText, targetLang);
+            string hotkeyText = HotKey.GetKeyName(keycodes, shuzi);
+
+            translatedText = hotkeyText == "无快捷键"
+                ? translatedBaseText
+                : $"{translatedBaseText}({hotkeyText})";
+
+            return true;
+        }
+
+        private static string TranslateTextInternal(string originalText, string targetLang)
+        {
+            if (targetLang == "Chinese Simplified")
+            {
+                return originalText;
+            }
+
+            if (buttonTranslations.TryGetValue(originalText, out var langDict) &&
+                langDict.TryGetValue(targetLang, out var result))
+            {
+                return result;
+            }
+
+            return originalText;
+        }
+
         // 调用方只用这个：返回已知翻译，没翻译就先返回原文，后台自动补全
         public static string TranslateButtonText(string originalText)
         {
             string targetLang = LocalizationManager.CurrentLanguage;
-            //UnityEngine.Debug.Log($"当前语言: {targetLang}");
-            if (targetLang == "Chinese Simplified")
-                return originalText;
-            // 查缓存
-            if (buttonTranslations.TryGetValue(originalText, out var langDict))
+
+            if (TryBuildDynamicHotkeyLabel(originalText, targetLang, out string dynamicLabel))
             {
-                if (langDict.TryGetValue(targetLang, out var result))
-                {
-                    return result;
-                }
+                return dynamicLabel;
             }
 
-            // 没翻译，触发后台翻译（不等待）
-            //StartTranslationAsync(originalText, targetLang);
-
-            // 返回原文（下次再回来会看到翻译结果）
-            return originalText;
+            return TranslateTextInternal(originalText, targetLang);
         }
 
         public static string GetCurrentLanguageCode()
@@ -1038,23 +1132,31 @@ namespace YxModDll.Mod
 
         static Dictionary<string, Dictionary<string, string>> buttonTranslations = new()
         {
+            ["上一关"] = new() { ["English"] = "Prev", ["Korean"] = "이전" },
             ["上一关(PgUp)"] = new() { ["English"] = "Prev(PgUp)", ["Korean"] = "이전(PgUp)" },
+            ["下一关"] = new() { ["English"] = "Next", ["Korean"] = "다음" },
             ["下一关(PgDn)"] = new() { ["English"] = "Next(PgDn)", ["Korean"] = "다음(PgDn)" },
+            ["传送至"] = new() { ["English"] = "TP To", ["Korean"] = "순간이동" },
             ["传送至(C)"] = new() { ["English"] = "TP To(C)", ["Korean"] = "순간이동(C)" },
             ["分身+1"] = new() { ["English"] = "Clone+1", ["Korean"] = "분신+1" },
             ["分身-1"] = new() { ["English"] = "Clone-1", ["Korean"] = "분신-1" },
+            ["召集"] = new() { ["English"] = "Call", ["Korean"] = "소집" },
             ["召集(F2)"] = new() { ["English"] = "Call(F2)", ["Korean"] = "소집(F2)" },
             ["平滑+1"] = new() { ["English"] = "Smooth+1", ["Korean"] = "평활+1" },
             ["平滑-1"] = new() { ["English"] = "Smooth-1", ["Korean"] = "평활-1" },
+            ["悬浮于"] = new() { ["English"] = "Float", ["Korean"] = "공중부양" },
             ["悬浮于(X)"] = new() { ["English"] = "Float(X)", ["Korean"] = "공중부양(X)" },
+            ["牵手"] = new() { ["English"] = "Hold", ["Korean"] = "손잡기" },
             ["牵手(Z)"] = new() { ["English"] = "Hold(Z)", ["Korean"] = "손잡기(Z)" },
             ["离开游戏"] = new() { ["English"] = "Exit", ["Korean"] = "나가기" },
             ["设置>>"] = new() { ["English"] = "Settings", ["Korean"] = "설정>>" },
+            ["载点"] = new() { ["English"] = "LoadPt", ["Korean"] = "로드점" },
             ["载点(Ctrl+F)"] = new() { ["English"] = "LoadPt(Ctrl+F)", ["Korean"] = "로드점(Ctrl+F)" },
             ["返回大厅"] = new() { ["English"] = "Lobby", ["Korean"] = "로비" },
             ["邀请好友"] = new() { ["English"] = "Invite", ["Korean"] = "친구초대" },
             ["重新开始"] = new() { ["English"] = "Restart", ["Korean"] = "재시작" },
             ["重置动画"] = new() { ["English"] = "ResetAnim", ["Korean"] = "애니리셋" },
+            ["重置物品"] = new() { ["English"] = "ResetItems", ["Korean"] = "아이템리셋" },
             ["重置物品(F3)"] = new() { ["English"] = "ResetItems(F3)", ["Korean"] = "아이템리셋(F3)" },
             ["全局灯"] = new() { ["English"] = "GlobalLight", ["Korean"] = "전체조명" },
             ["头灯"] = new() { ["English"] = "Headlight", ["Korean"] = "헤드등" },
@@ -1125,12 +1227,21 @@ namespace YxModDll.Mod
             ["牵手系统"] = new() { ["English"] = "HandHold", ["Korean"] = "손잡기시스템" },
             ["闪现系统"] = new() { ["English"] = "Blink", ["Korean"] = "점멸시스템" },
             ["飞天系统"] = new() { ["English"] = "Fly", ["Korean"] = "비행시스템" },
+            ["功能开关"] = new() { ["English"] = "Switch", ["Korean"] = "기능" },
             ["功能开关(K)"] = new() { ["English"] = "Switch(K)", ["Korean"] = "기능(K)" },
+            ["换图"] = new() { ["English"] = "Map", ["Korean"] = "맵" },
             ["换图(H)"] = new() { ["English"] = "Map(H)", ["Korean"] = "맵(H)" },
+            ["物体控制"] = new() { ["English"] = "Obj", ["Korean"] = "물체" },
             ["物体控制(I)"] = new() { ["English"] = "Obj(I)", ["Korean"] = "물체(I)" },
+            ["玩家控制"] = new() { ["English"] = "Plyr", ["Korean"] = "플레이어" },
             ["玩家控制(P)"] = new() { ["English"] = "Plyr(P)", ["Korean"] = "플레이어(P)" },
+            ["菜单"] = new() { ["English"] = "Menu", ["Korean"] = "메뉴" },
             ["菜单(Tab)"] = new() { ["English"] = "Menu(Tab)", ["Korean"] = "메뉴(Tab)" },
+            ["设置"] = new() { ["English"] = "Options", ["Korean"] = "옵션" },
             ["设置(O)"] = new() { ["English"] = "Options(O)", ["Korean"] = "옵션(O)" },
+            ["传送界面"] = new() { ["English"] = "TP UI", ["Korean"] = "순간이동창" },
+            ["悬浮界面"] = new() { ["English"] = "Float UI", ["Korean"] = "공중부양창" },
+            ["牵手界面"] = new() { ["English"] = "Hold UI", ["Korean"] = "손잡기창" },
             ["Q定点"] = new() { ["English"] = "Qpoint", ["Korean"] = "Q지점" },
             ["SE定点"] = new() { ["English"] = "SEpoint", ["Korean"] = "SE지점" },
             ["一直显示名字"] = new() { ["English"] = "AlwaysShowName", ["Korean"] = "이름항상표시" },

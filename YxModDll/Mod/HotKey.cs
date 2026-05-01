@@ -9,6 +9,18 @@ namespace YxModDll.Mod
 {
     internal class HotKey : MonoBehaviour
     {
+        private static bool initialized;
+
+        public static List<KuaiJieJian_Type> CaiDan;
+        public static List<KuaiJieJian_Type> WanJiaKongZhi;
+        public static List<KuaiJieJian_Type> GongNengKaiGuan;
+        public static List<KuaiJieJian_Type> WuTiKongZhi;
+        public static List<KuaiJieJian_Type> HuanTu;
+        public static List<KuaiJieJian_Type> SheZhi;
+        public static List<KuaiJieJian_Type> ChuanSongChuangKou;
+        public static List<KuaiJieJian_Type> XuanFuChuangKou;
+        public static List<KuaiJieJian_Type> QianShouChuangKou;
+
         public static List<KuaiJieJian_Type> CunDian;
         public static List<KuaiJieJian_Type> UP;
         public static List<KuaiJieJian_Type> IFG;
@@ -40,7 +52,7 @@ namespace YxModDll.Mod
 
         private void Start()
         {
-            DuQuKuaiJieJian();
+            EnsureLoaded();
         }
 
         private static List<KuaiJieJian_Type> KJ(params object[] keys)
@@ -60,8 +72,29 @@ namespace YxModDll.Mod
             return list;
             //使用示例：ZaiRuZiJi = INI.GetKuaiJieJianList("载入自己", KJ((KeyCode.LeftControl, KeyCode.F), (KeyCode.RightControl, KeyCode.F)));
         }
+        public static void EnsureLoaded()
+        {
+            if (initialized)
+            {
+                return;
+            }
+
+            DuQuKuaiJieJian();
+        }
+
         private static void DuQuKuaiJieJian()
         {
+            initialized = true;
+            CaiDan = INI.GetKuaiJieJianList("菜单", new KuaiJieJian_Type(KeyCode.Tab));
+            WanJiaKongZhi = INI.GetKuaiJieJianList("玩家控制", new KuaiJieJian_Type(KeyCode.P));
+            GongNengKaiGuan = INI.GetKuaiJieJianList("功能开关", new KuaiJieJian_Type(KeyCode.K));
+            WuTiKongZhi = INI.GetKuaiJieJianList("物体控制", new KuaiJieJian_Type(KeyCode.I));
+            HuanTu = INI.GetKuaiJieJianList("换图", new KuaiJieJian_Type(KeyCode.H));
+            SheZhi = INI.GetKuaiJieJianList("设置", new KuaiJieJian_Type(KeyCode.O));
+            ChuanSongChuangKou = INI.GetKuaiJieJianList("传送界面", new KuaiJieJian_Type(KeyCode.C));
+            XuanFuChuangKou = INI.GetKuaiJieJianList("悬浮界面", new KuaiJieJian_Type(KeyCode.X));
+            QianShouChuangKou = INI.GetKuaiJieJianList("牵手界面", new KuaiJieJian_Type(KeyCode.Z));
+
             CunDian = INI.GetKuaiJieJianList("存点", new KuaiJieJian_Type(KeyCode.Q));
             UP = INI.GetKuaiJieJianList("UP", KJ(KeyCode.Mouse2, KeyCode.Mouse3));
             IFG = INI.GetKuaiJieJianList("IFG", KJ(KeyCode.B, KeyCode.Mouse4));
@@ -91,6 +124,7 @@ namespace YxModDll.Mod
         }
         public static ShuZi_Type Is1(List<KuaiJieJian_Type> kuaijiejianList)
         {
+            EnsureLoaded();
             foreach (var kuaijiejian in kuaijiejianList)
             {
                 bool fuzhujian = false;
@@ -115,6 +149,7 @@ namespace YxModDll.Mod
 
         public static ShuZi_Type Is2(List<KuaiJieJian_Type> kuaijiejianList)
         {
+            EnsureLoaded();
             foreach (var kuaijiejian in kuaijiejianList)
             {
                 bool fuzhujian = false;
@@ -178,6 +213,7 @@ namespace YxModDll.Mod
         }
         public static bool Is(List<KuaiJieJian_Type> list)
         {
+            EnsureLoaded();
             if (list == null) return false;
             foreach (var kjj in list)
             {
@@ -194,6 +230,7 @@ namespace YxModDll.Mod
         }
         public static string GetKeyName(List<KuaiJieJian_Type> keycodes, int shuzi = 0)
         {
+            EnsureLoaded();
             if (keycodes == null || keycodes.Count == 0)
                 return "无快捷键";
 
@@ -203,10 +240,10 @@ namespace YxModDll.Mod
             {
                 if (keycode.keyCode1 == KeyCode.None) continue;
 
-                string keystring = keycode.keyCode1.ToString();
+                string keystring = FormatKeyCodeName(keycode.keyCode1);
 
                 if (keycode.keyCode2 != KeyCode.None)
-                    keystring += $" + {keycode.keyCode2}";
+                    keystring += $" + {FormatKeyCodeName(keycode.keyCode2)}";
 
                 if (shuzi == 1)
                     keystring += " + Num";
@@ -216,7 +253,49 @@ namespace YxModDll.Mod
                 keyStrings.Add(keystring);
             }
 
+            if (keyStrings.Count == 0)
+                return "无快捷键";
+
             return string.Join(" | ", keyStrings);
+        }
+
+        private static string FormatKeyCodeName(KeyCode keyCode)
+        {
+            return keyCode switch
+            {
+                KeyCode.LeftControl => "Ctrl",
+                KeyCode.RightControl => "RightCtrl",
+                KeyCode.LeftShift => "Shift",
+                KeyCode.RightShift => "RightShift",
+                KeyCode.LeftAlt => "Alt",
+                KeyCode.RightAlt => "RightAlt",
+                KeyCode.PageUp => "PgUp",
+                KeyCode.PageDown => "PgDn",
+                KeyCode.Mouse0 => "LMB",
+                KeyCode.Mouse1 => "RMB",
+                KeyCode.Mouse2 => "MMB",
+                KeyCode.Keypad0 => "Num0",
+                KeyCode.Keypad1 => "Num1",
+                KeyCode.Keypad2 => "Num2",
+                KeyCode.Keypad3 => "Num3",
+                KeyCode.Keypad4 => "Num4",
+                KeyCode.Keypad5 => "Num5",
+                KeyCode.Keypad6 => "Num6",
+                KeyCode.Keypad7 => "Num7",
+                KeyCode.Keypad8 => "Num8",
+                KeyCode.Keypad9 => "Num9",
+                KeyCode.Alpha0 => "0",
+                KeyCode.Alpha1 => "1",
+                KeyCode.Alpha2 => "2",
+                KeyCode.Alpha3 => "3",
+                KeyCode.Alpha4 => "4",
+                KeyCode.Alpha5 => "5",
+                KeyCode.Alpha6 => "6",
+                KeyCode.Alpha7 => "7",
+                KeyCode.Alpha8 => "8",
+                KeyCode.Alpha9 => "9",
+                _ => keyCode.ToString()
+            };
         }
 
 
@@ -240,6 +319,15 @@ namespace YxModDll.Mod
 
                 //using (UI.ScrollView(ref scrollPosition, GUILayout.ExpandWidth(true)))
                 //{
+                UI.CreateHotKey("菜单", ref CaiDan);
+                UI.CreateHotKey("玩家控制", ref WanJiaKongZhi);
+                UI.CreateHotKey("功能开关", ref GongNengKaiGuan);
+                UI.CreateHotKey("物体控制", ref WuTiKongZhi);
+                UI.CreateHotKey("换图", ref HuanTu);
+                UI.CreateHotKey("设置", ref SheZhi);
+                UI.CreateHotKey("传送界面", ref ChuanSongChuangKou);
+                UI.CreateHotKey("悬浮界面", ref XuanFuChuangKou);
+                UI.CreateHotKey("牵手界面", ref QianShouChuangKou);
                 UI.CreateHotKey("存点", ref CunDian);
                 UI.CreateHotKey("创建房间", ref ChuangJianFangJian);
                 UI.CreateHotKey("UP", ref UP);

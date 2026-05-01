@@ -146,7 +146,7 @@ namespace YxModDll.Mod
         {
             GUILayout.BeginVertical();
             GUILayout.FlexibleSpace();
-            GUILayout.Label($"<b><size=20>{biaoti}</size></b>");
+            GUILayout.Label($"<b><size=20>{UI.TranslateButtonText(biaoti)}</size></b>");
             GUILayout.FlexibleSpace();
             GUILayout.EndVertical();
         }
