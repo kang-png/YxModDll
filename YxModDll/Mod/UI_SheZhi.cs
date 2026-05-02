@@ -1398,7 +1398,7 @@ namespace YxModDll.Mod
 
             huicheliaotian = PlayerPrefs.GetInt("huicheliaotian", 1) > 0;
             pingbiyansedaima = PlayerPrefs.GetInt("pingbiyansedaima", 0) > 0;
-            ChatBilingualDisplayEnabled = PlayerPrefs.GetInt("chatBilingualDisplayEnabled", 1) > 0;
+            ChatBilingualDisplayEnabled = PlayerPrefs.GetInt("chatBilingualDisplayEnabled", 0) > 0;
             ChatAutoTranslateOutgoingEnabled = PlayerPrefs.GetInt("chatAutoTranslateOutgoingEnabled", 0) > 0;
             ChatReceiveTranslationLanguageIndex = NormalizeChatTranslationLanguageIndex(PlayerPrefs.GetInt("chatReceiveTranslationLanguageIndex", 1));
             ChatOutgoingTranslationLanguageIndex = NormalizeChatTranslationLanguageIndex(PlayerPrefs.GetInt("chatOutgoingTranslationLanguageIndex", 0));

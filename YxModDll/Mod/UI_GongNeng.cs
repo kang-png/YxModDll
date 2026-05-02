@@ -106,7 +106,7 @@ namespace YxModDll.Mod
             chaojitiao_KaiGuan = PlayerPrefs.GetInt("chaojitiao_KaiGuan", 1) > 0;
             Y_KaiGuan = PlayerPrefs.GetInt("Y_KaiGuan", 1) > 0;
             cundangdian_KaiGuan = PlayerPrefs.GetInt("cundangdian_KaiGuan", 1) > 0;
-            guoguantishi_KaiGuan = PlayerPrefs.GetInt("guoguantishi_KaiGuan", 0) > 0;
+            guoguantishi_KaiGuan = PlayerPrefs.GetInt("guoguantishi_KaiGuan", 1) > 0;
             aiBot_KaiGuan = PlayerPrefs.GetInt("aiBot_KaiGuan", 0) > 0;
         }
 
