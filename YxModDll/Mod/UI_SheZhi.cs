@@ -43,7 +43,7 @@ namespace YxModDll.Mod
         public static string shezhiIdName = "定点设置";
 
 
-        private static string[] shezhiNames = { "定点设置", "开房设置", "聊天设置", "快捷键设置", "UI显示设置", "游戏设置", "YxMod设置", "客机权限记忆", "黑名单设置", "踢出列表", "躲猫猫模式", "幻化躲猫猫", "感染者模式", "聊天等级/AiBot" };
+        private static string[] shezhiNames = { "定点设置", "开房设置", "聊天设置", "快捷键设置", "UI/YxMod设置", "游戏设置", "客机权限记忆", "黑名单设置", "踢出列表", "娱乐模式", "扩展功能" };
         private static string[] daxiaoNames = { "固定", "渐变", "跳跃", "随机" };
         private static string[] yanseNames = { "固定", "渐变", "跳跃", "随机" };
 
@@ -230,6 +230,11 @@ namespace YxModDll.Mod
             UI.CreatUiBox(xianglist, UI_Windows.gongnengquTexture2);
             GUILayout.BeginArea(xianglist);
             xiang_scrollPosition = GUILayout.BeginScrollView(xiang_scrollPosition, GUILayout.ExpandWidth(true)); //开始滚动视图区域
+
+            if (shezhiID < 0 || shezhiID >= shezhiNames.Length)
+            {
+                shezhiID = 0;
+            }
 
             // 添加：对 shezhiNames 做颜色处理
             string[] colorfulNames = new string[shezhiNames.Length];
@@ -581,7 +586,7 @@ namespace YxModDll.Mod
                 case "快捷键设置":
                     HotKey.Draw();
                     break;
-                case "UI显示设置":
+                case "UI/YxMod设置":
                     UI.CreatAnNiu_AnXia("一直显示名字", ref xianshimingzi, false,XianShiMingZi);
                     //UI.CreatAnNiu_AnXia("头显聊天内容", ref touxianliaotian, false);
                     //if (touxianliaotian)
@@ -603,6 +608,14 @@ namespace YxModDll.Mod
                     {
                         UI.CreatShuZhi("菜单渐变", ref CaiDanColorType, 0, 363, 1, SetCaiDanColorType);
                     }
+
+                    DrawSettingsDivider();
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("YxMod设置")), UI.SetLabelStyle_JuZhong());
+                    UI.CreatAnNiu_AnXia("按Shift键显示鼠标", ref shift_xianshishubiao, false, Shift_XianShiShuBiao);
+                    UI.CreatAnNiu_AnXia("显示鼠标时人物不可控", ref noKong_xianshishubiao, false, NoKong_XianShiShuBiao);
+                    UI.CreatAnNiu_AnXia("房主时默认打开客机权限", ref morenkejiquanxian, false, MoRenKeJiQuanXian, "开启后，所有人默认拥有房主权限。为避免混乱，建议关闭");
+                    UI.CreatAnNiu_AnXia("房主时不受客机玩家控制", ref fangzhububeikong, false, FangZhuBuBeiKong);
+                    UI.CreatAnNiu_AnXia("客机时禁止其他客机控制我", ref jinzhibeikong, false, JinZhiBeiKong, "开启后，其他客机无法控制你，连自己也不行。如需控制自己，请关闭此选项");
                     break;
                 case "游戏设置":
                     //去除启动画面
@@ -626,7 +639,8 @@ namespace YxModDll.Mod
                         $"将过大的贴图缩放到设置的尺寸上限（当前 {GetSkinMaxTextureSize()}），可明显降低内存占用并减少 32 位游戏的溢出风险");
                     if (skinCheckEnabled)
                     {
-                        UI.CreatAnNiu($"贴图尺寸上限: {GetSkinMaxTextureSize()}（点击切换 512 / 1024）", false, ToggleSkinMaxTextureSize,
+                        string skinSizeButtonText = $"{UI.TranslateButtonText("贴图尺寸上限")}: {GetSkinMaxTextureSize()}（{UI.TranslateButtonText("点击切换")} 512 / 1024）";
+                        UI.CreatAnNiu(skinSizeButtonText, false, ToggleSkinMaxTextureSize,
                             "切换贴图缩放的尺寸上限。512 更省内存，1024 画质更高。地图预览磁盘缓存也会按这个尺寸分别保存");
                         UI.CreatAnNiu("清理地图预览缩略图缓存", false, ClearWorkshopThumbnailCache,
                             "删除本地保存的地图预览缩略图缓存文件。切换尺寸后想立刻重建缓存时可手动清理");
@@ -667,7 +681,7 @@ namespace YxModDll.Mod
                     GUILayout.Space(5);
                     GUILayout.Label($"提示：人类为32位程序，最多只能使用2GB内存，内存满后必然崩溃。建议地图大小不要超过{UI_HuanTu.MapSizeLimitMb}MB。每位玩家的皮肤大约包含2-4张2048分辨率的图片，加载后会占用约44-88MB内存。", UI.SetLabelStyle_JuZhong());
                     break;
-                case "YxMod设置":
+                case "其他设置":
                     //呼出YxMod界面时人物不动
                     //显示鼠标方式:按一下Alt      长按Alt
                     //鼠标显示时人物不动
@@ -685,6 +699,15 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu_AnXia("房主时不受客机玩家控制", ref fangzhububeikong, false, FangZhuBuBeiKong);
                     UI.CreatAnNiu_AnXia("客机时禁止其他客机控制我", ref jinzhibeikong, false, JinZhiBeiKong, "开启后，其他客机无法控制你，连自己也不行。如需控制自己，请关闭此选项");
                 
+                    break;
+                case "名单管理":
+                    DrawListManagementSettings();
+                    break;
+                case "娱乐模式":
+                    DrawEntertainmentModeSettings();
+                    break;
+                case "扩展功能":
+                    DrawExtensionFeatureSettings();
                     break;
                 case "客机权限记忆":
                     GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("客机权限记忆")), UI.SetLabelStyle_JuZhong());
@@ -1105,6 +1128,458 @@ namespace YxModDll.Mod
 
             GUILayout.EndScrollView();
             GUILayout.EndArea();
+        }
+
+        private static void DrawSettingsDivider()
+        {
+            GUILayout.Space(8);
+            UI.CreatFenGeXian();
+            GUILayout.Space(8);
+        }
+
+        private static void DrawListManagementSettings()
+        {
+            GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("名单管理")), UI.SetLabelStyle_JuZhong());
+            DrawSettingsDivider();
+            DrawKeJiQuanXianJiYiSettings();
+            DrawSettingsDivider();
+            DrawHeiMingDanSettings();
+            DrawSettingsDivider();
+            DrawKickedListSettings();
+        }
+
+        private static void DrawEntertainmentModeSettings()
+        {
+            GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("娱乐模式")), UI.SetLabelStyle_JuZhong());
+            DrawSettingsDivider();
+            DrawHideAndSeekSettings();
+            DrawSettingsDivider();
+            DrawHideAndSeekChangeSettings();
+            DrawSettingsDivider();
+            DrawInfectModeSettings();
+        }
+
+        private static void DrawExtensionFeatureSettings()
+        {
+            GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("扩展功能")), UI.SetLabelStyle_JuZhong());
+
+            GUILayout.BeginVertical();
+            GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("聊天等级")), UI.SetLabelStyle_JuZhong());
+            UI.CreatAnNiu_AnXia("启用聊天等级", ref ChatLevelEnabled, false, SetChatLevelEnabled, "关闭后不再给玩家名前面加 [练气] 这类等级前缀");
+
+            if (ChatLevelEnabled)
+            {
+                string[] chatLevelPresetNames = ChatLevel.GetPresetNames();
+                string[] chatLevelPresetNamesColored = new string[chatLevelPresetNames.Length];
+                for (int chatLevelPresetNameIndex = 0; chatLevelPresetNameIndex < chatLevelPresetNames.Length; chatLevelPresetNameIndex++)
+                {
+                    chatLevelPresetNamesColored[chatLevelPresetNameIndex] = ColorfulSpeek.colorshows(UI.TranslateButtonText(chatLevelPresetNames[chatLevelPresetNameIndex]));
+                }
+
+                int chatLevelPresetId = GUILayout.SelectionGrid(ChatLevelPresetIndex, chatLevelPresetNamesColored, 3, UI.styleSelectionGrid());
+                if (ChatLevelPresetIndex != chatLevelPresetId)
+                {
+                    ChatLevelPresetIndex = ChatLevel.NormalizePresetIndex(chatLevelPresetId);
+                    SetChatLevelPresetIndex();
+                }
+
+                if (ChatLevelPresetIndex == ChatLevel.CustomPresetIndex)
+                {
+                    UI.CreatWenBenKuang("自定义等级", ref ChatLevelCustomStages, 1000, 420, SetChatLevelCustomStages);
+                    GUILayout.Label("格式：等级名#颜色|等级名#颜色，例如 萌新#A9A9A9|高手#00FF00", UI.SetLabelStyle_JuZhong());
+                }
+
+                GUILayout.Label($"{UI.TranslateButtonText("预览")}: {ChatLevel.GetPreviewText()}", UI.SetLabelStyle_JuZhong());
+            }
+
+            DrawSettingsDivider();
+
+            GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("AiBot设置")), UI.SetLabelStyle_JuZhong());
+            UI.CreatAnNiu_AnXia("AI机器人", ref UI_GongNeng.aiBot_KaiGuan, false, UI_GongNeng.AiBot);
+
+            if (YxMod.aiBot == null)
+            {
+                GUILayout.Label(UI.TranslateButtonText("AiBot 未初始化"), UI.SetLabelStyle_JuZhong());
+                GUILayout.Space(10);
+                GUILayout.EndVertical();
+                return;
+            }
+
+            GUILayout.Label($"{UI.TranslateButtonText("当前AiBot")}: {YxMod.aiBot.GetCurrentBotName()}", GUILayout.Width(180));
+
+            GUILayout.Space(10);
+            GUILayout.EndVertical();
+            var allBots = YxMod.aiBot.GetAllBotNames();
+
+            GUILayout.Label($"{UI.TranslateButtonText("切换AiBot")}:", UI.SetLabelStyle_JuZhong());
+
+            int buttonsPerRow = 3;
+            for (int i1 = 0; i1 < allBots.Count; i1 += buttonsPerRow)
+            {
+                GUILayout.BeginHorizontal();
+
+                for (int j = i1; j < Mathf.Min(i1 + buttonsPerRow, allBots.Count); j++)
+                {
+                    string botName = allBots[j];
+
+                    bool isCurrent = (botName == YxMod.aiBot.GetCurrentBotName());
+                    if (isCurrent)
+                    {
+                        GUI.backgroundColor = Color.green;
+                    }
+
+                    if (GUILayout.Button(botName, UI.styleButton(), GUILayout.Width(100), GUILayout.Height(30)))
+                    {
+                        if (YxMod.aiBot.SwitchAiBot(botName))
+                        {
+                            Chat.TiShi($"AiBot 已切换到 {YxMod.aiBot.GetCurrentBotName()}");
+                        }
+                    }
+
+                    GUI.backgroundColor = Color.white;
+                }
+
+                GUILayout.EndHorizontal();
+            }
+
+            GUILayout.Space(10);
+        }
+
+        private static void DrawHideAndSeekSettings()
+        {
+            GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("躲猫猫模式")), UI.SetLabelStyle_JuZhong());
+
+            GUILayout.BeginVertical();
+            GUILayout.Label($"{UI.TranslateButtonText("当前猎人出生点")}: {HideAndSeek.seekPosition}", GUILayout.Width(220));
+            if (GUILayout.Button(UI.TranslateButtonText("设置猎人出生点"), UI.styleButton(), GUILayout.Width(220)))
+            {
+                HideAndSeek.SetSeekPosition();
+                Chat.TiShi($"成功设置猎人出生点为 {HideAndSeek.seekPosition}");
+            }
+            GUILayout.Space(10);
+            GUILayout.EndVertical();
+
+            GUILayout.BeginVertical();
+
+            GUILayout.Label($"{UI.TranslateButtonText("当前状态")}: {UI.TranslateButtonText(HideAndSeek.hideAndSeekMod ? "开启" : "关闭")}", GUILayout.Width(160));
+
+            string hideAndSeekToggleText = HideAndSeek.hideAndSeekMod ? "关闭" : "开启";
+            if (GUILayout.Button(UI.TranslateButtonText(hideAndSeekToggleText), UI.styleButton(), GUILayout.Width(90)))
+            {
+                HideAndSeek.hideAndSeekMod = !HideAndSeek.hideAndSeekMod;
+                hideAndSeekStateChanged = true;
+            }
+
+            if (hideAndSeekStateChanged)
+            {
+                OnHideAndSeekModStateChanged(HideAndSeek.hideAndSeekMod);
+                hideAndSeekStateChanged = false;
+            }
+
+            GUILayout.Space(10);
+            GUILayout.EndVertical();
+        }
+
+        private static void DrawHideAndSeekChangeSettings()
+        {
+            GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("幻化躲猫猫")), UI.SetLabelStyle_JuZhong());
+
+            GUILayout.BeginVertical();
+            GUILayout.Label($"{UI.TranslateButtonText("当前猎人出生点")}: {HideAndSeekChange.seekPosition}", GUILayout.Width(220));
+            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("设置猎人出生点")), UI.styleButton(), GUILayout.Width(220)))
+            {
+                HideAndSeekChange.SetSeekPosition();
+                Chat.TiShi($"成功设置猎人出生点为 {HideAndSeekChange.seekPosition}");
+            }
+            GUILayout.Space(10);
+            GUILayout.EndVertical();
+
+            GUILayout.BeginVertical();
+
+            GUILayout.Label($"{UI.TranslateButtonText("当前状态")}: {UI.TranslateButtonText(HideAndSeekChange.hideAndSeekMod ? "开启" : "关闭")}", GUILayout.Width(160));
+
+            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText(HideAndSeekChange.hideAndSeekMod ? "关闭" : "开启")), UI.styleButton(), GUILayout.Width(90)))
+            {
+                HideAndSeekChange.hideAndSeekMod = !HideAndSeekChange.hideAndSeekMod;
+                hideAndSeekChangeStateChanged = true;
+            }
+
+            if (hideAndSeekChangeStateChanged)
+            {
+                OnHideAndSeekChangeModStateChanged(HideAndSeekChange.hideAndSeekMod);
+                hideAndSeekChangeStateChanged = false;
+            }
+
+            GUILayout.Space(10);
+            GUILayout.EndVertical();
+        }
+
+        private static void DrawInfectModeSettings()
+        {
+            GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("感染者模式")), UI.SetLabelStyle_JuZhong());
+
+            GUILayout.BeginVertical();
+
+            var infect = YxMod.EnsureInfectMod();
+            GUILayout.Label($"{UI.TranslateButtonText("当前状态")}: {UI.TranslateButtonText(infect != null && infect.state != InfectState.None ? "开启" : "关闭")}", GUILayout.Width(160));
+
+            string infectToggleText = infect != null && infect.state != InfectState.None ? "关闭" : "开启";
+            if (GUILayout.Button(UI.TranslateButtonText(infectToggleText), UI.styleButton(), GUILayout.Width(90)))
+            {
+                infect = YxMod.EnsureInfectMod();
+                if (infect == null)
+                {
+                    GUILayout.EndVertical();
+                    return;
+                }
+
+                if (infect.state == InfectState.None)
+                {
+                    infect.PreStartInfect();
+                }
+                else
+                {
+                    infect.StopInfect();
+                }
+            }
+
+            GUILayout.Space(10);
+            GUILayout.EndVertical();
+        }
+
+        private static void DrawKeJiQuanXianJiYiSettings()
+        {
+            GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("客机权限记忆")), UI.SetLabelStyle_JuZhong());
+
+            RefreshKeJiQuanXianJiYiList();
+
+            GUILayout.Label($"当前已记忆 {kejiquanxianJiyiList.Count} 个 SteamID", UI.SetLabelStyle_JuZhong());
+            GUILayout.Label("这里管理的是“按 SteamID 自动恢复客机权限”的名单。", UI.SetLabelStyle_JuZhong());
+
+            GUILayout.Space(5);
+            UI.CreatFenGeXian();
+            GUILayout.Space(5);
+
+            GUILayout.Label(UI.TranslateButtonText("添加SteamID"), UI.SetLabelStyle_JuZhong());
+            UI.CreatWenBenKuang(null, ref newKeJiQuanXianJiYiSteamID, 100, 280, null);
+            GUILayout.Space(3);
+            UI.CreatAnNiu("添加并记忆", false, () =>
+            {
+                string steamId = NormalizeSteamId(newKeJiQuanXianJiYiSteamID);
+                if (KeJiQuanXianJiYi.AddPlayer(steamId))
+                {
+                    if (TryGetOnlinePlayerName(steamId, out var onlineName))
+                    {
+                        RememberPlayerName(steamId, onlineName);
+                    }
+
+                    RefreshKeJiQuanXianJiYiList();
+                    newKeJiQuanXianJiYiSteamID = string.Empty;
+
+                    bool applied = KeJiQuanXianJiYi.SetOnlinePlayerPermission(steamId, true);
+                    Chat.TiShi(applied ? $"已记忆 {GetPlayerDisplayLabel(steamId)}，并已对当前在线同 SteamID 玩家打开客机权限" : $"已记忆 {GetPlayerDisplayLabel(steamId)}");
+                }
+                else
+                {
+                    Chat.TiShi(KeJiQuanXianJiYi.Contains(steamId) ? "该 SteamID 已在客机权限记忆列表中" : "添加失败：SteamID 无效或为空");
+                }
+            });
+            GUILayout.Space(3);
+            UI.CreatAnNiu("查看个人资料", false, () =>
+            {
+                KeJiQuanXianJiYi.OpenSteamProfile(newKeJiQuanXianJiYiSteamID);
+            });
+
+            GUILayout.Space(5);
+            UI.CreatFenGeXian();
+            GUILayout.Space(5);
+
+            using (UI.ScrollView(ref kejiquanxianJiyiScrollPosition, GUILayout.Height(220)))
+            {
+                if (kejiquanxianJiyiList.Count == 0)
+                {
+                    GUILayout.Label("当前没有已记忆的 SteamID", UI.SetLabelStyle_JuZhong());
+                }
+                else
+                {
+                    foreach (var sid in kejiquanxianJiyiList.ToArray())
+                    {
+                        GUILayout.Label(GetPlayerDisplayLabel(sid), UI.SetLabelStyle_JuZhong());
+                        GUILayout.BeginHorizontal();
+                        UI.CreatAnNiu("查看", false, () => KeJiQuanXianJiYi.OpenSteamProfile(sid));
+                        GUILayout.Space(6);
+                        UI.CreatAnNiu("移除", false, () =>
+                        {
+                            if (KeJiQuanXianJiYi.RemovePlayer(sid))
+                            {
+                                RefreshKeJiQuanXianJiYiList();
+                                bool removedOnline = KeJiQuanXianJiYi.SetOnlinePlayerPermission(sid, false);
+                                Chat.TiShi(removedOnline ? $"已移除 {GetPlayerDisplayLabel(sid)}，并已关闭当前在线同 SteamID 玩家客机权限" : $"已移除 {GetPlayerDisplayLabel(sid)}");
+                            }
+                        });
+                        GUILayout.EndHorizontal();
+                        GUILayout.Space(4);
+                    }
+                }
+            }
+
+            GUILayout.Space(8);
+            UI.CreatFenGeXian();
+            GUILayout.Space(8);
+
+            UI.CreatAnNiu("清空全部记忆", false, () =>
+            {
+                string[] allIds = kejiquanxianJiyiList.ToArray();
+                if (KeJiQuanXianJiYi.ClearAll())
+                {
+                    for (int i = 0; i < allIds.Length; i++)
+                    {
+                        KeJiQuanXianJiYi.SetOnlinePlayerPermission(allIds[i], false);
+                    }
+
+                    RefreshKeJiQuanXianJiYiList();
+                    Chat.TiShi("已清空全部客机权限记忆");
+                }
+            });
+
+            GUILayout.Label(KeJiQuanXianJiYi.GetSteamIDHelpText(), UI.SetLabelStyle_JuZhong());
+        }
+
+        private static void DrawHeiMingDanSettings()
+        {
+            GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("黑名单设置")), UI.SetLabelStyle_JuZhong());
+
+            RefreshHeiMingDanList();
+
+            GUILayout.Label($"当前黑名单共有 {heimingdanList.Count} 个 SteamID", UI.SetLabelStyle_JuZhong());
+
+            UI.CreatAnNiu_AnXia("启用黑名单", ref heimingdanEnabled, false, () =>
+            {
+                HeiMingDan.SetEnabled(heimingdanEnabled);
+            });
+
+            GUILayout.Space(5);
+            UI.CreatFenGeXian();
+            GUILayout.Space(5);
+
+            GUILayout.Label(UI.TranslateButtonText("添加SteamID"), UI.SetLabelStyle_JuZhong());
+            UI.CreatWenBenKuang(null, ref newHeimingdanSteamID, 100, 280, null);
+            GUILayout.Space(3);
+            UI.CreatAnNiu("添加", false, () =>
+            {
+                string steamId = NormalizeSteamId(newHeimingdanSteamID);
+                if (HeiMingDan.AddPlayer(steamId))
+                {
+                    if (TryGetOnlinePlayerName(steamId, out var onlineName))
+                    {
+                        RememberPlayerName(steamId, onlineName);
+                    }
+
+                    RefreshHeiMingDanList();
+                    newHeimingdanSteamID = string.Empty;
+                    Chat.TiShi($"已将 {GetPlayerDisplayLabel(steamId)} 加入黑名单");
+                }
+                else
+                {
+                    Chat.TiShi("加入黑名单失败：SteamID 无效、为空或已存在");
+                }
+            });
+            GUILayout.Space(3);
+            UI.CreatAnNiu("查看个人资料", false, () =>
+            {
+                HeiMingDan.OpenSteamProfile(newHeimingdanSteamID);
+            });
+
+            GUILayout.Space(5);
+            UI.CreatFenGeXian();
+            GUILayout.Space(5);
+
+            using (UI.ScrollView(ref heimingdanScrollPosition, GUILayout.Height(220)))
+            {
+                if (heimingdanList.Count == 0)
+                {
+                    GUILayout.Label("当前黑名单为空", UI.SetLabelStyle_JuZhong());
+                }
+                else
+                {
+                    foreach (var sid in heimingdanList.ToArray())
+                    {
+                        GUILayout.Label(GetPlayerDisplayLabel(sid), UI.SetLabelStyle_JuZhong());
+                        GUILayout.BeginHorizontal();
+                        UI.CreatAnNiu("查看", false, () => HeiMingDan.OpenSteamProfile(sid));
+                        GUILayout.Space(6);
+                        UI.CreatAnNiu("移除", false, () =>
+                        {
+                            if (HeiMingDan.RemovePlayer(sid))
+                            {
+                                RefreshHeiMingDanList();
+                                Chat.TiShi($"已将 {GetPlayerDisplayLabel(sid)} 移出黑名单");
+                            }
+                        });
+                        GUILayout.EndHorizontal();
+                        GUILayout.Space(4);
+                    }
+                }
+            }
+
+            GUILayout.Space(8);
+            UI.CreatFenGeXian();
+            GUILayout.Space(8);
+
+            GUILayout.Label(HeiMingDan.GetSteamIDHelpText(), UI.SetLabelStyle_JuZhong());
+        }
+
+        private static void DrawKickedListSettings()
+        {
+            GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("踢出列表")), UI.SetLabelStyle_JuZhong());
+
+            List<string> kickedSteamIds = GetKickedSteamIdList();
+
+            GUILayout.Label($"当前踢出列表共有 {kickedSteamIds.Count} 个 SteamID", UI.SetLabelStyle_JuZhong());
+            GUILayout.Label("这里管理的是房间的 kickedUsers 记录。", UI.SetLabelStyle_JuZhong());
+
+            GUILayout.Space(5);
+            UI.CreatFenGeXian();
+            GUILayout.Space(5);
+
+            using (UI.ScrollView(ref kickedScrollPosition, GUILayout.Height(260)))
+            {
+                if (kickedSteamIds.Count == 0)
+                {
+                    GUILayout.Label("当前没有踢出记录", UI.SetLabelStyle_JuZhong());
+                }
+                else
+                {
+                    foreach (var sid in kickedSteamIds)
+                    {
+                        GUILayout.Label(GetPlayerDisplayLabel(sid), UI.SetLabelStyle_JuZhong());
+                        GUILayout.BeginHorizontal();
+                        UI.CreatAnNiu("查看", false, () => HeiMingDan.OpenSteamProfile(sid));
+                        GUILayout.Space(6);
+                        UI.CreatAnNiu("移除", false, () =>
+                        {
+                            if (RemoveKickedSteamId(sid))
+                            {
+                                Chat.TiShi($"已从踢出列表移除 {GetPlayerDisplayLabel(sid)}");
+                            }
+                        });
+                        GUILayout.EndHorizontal();
+                        GUILayout.Space(4);
+                    }
+                }
+            }
+
+            GUILayout.Space(8);
+            UI.CreatFenGeXian();
+            GUILayout.Space(8);
+
+            UI.CreatAnNiu("清空全部踢出记录", false, () =>
+            {
+                NetGame.kickedUsers.Clear();
+                Chat.TiShi("已清空全部踢出记录");
+            });
+
+            GUILayout.Label("提示：踢出列表是本局运行时记录，主要用于查看和手动移除 kickedUsers 中的 SteamID。", UI.SetLabelStyle_JuZhong());
         }
 
         private static void OnHideAndSeekModStateChanged(bool hideAndSeekMod)
