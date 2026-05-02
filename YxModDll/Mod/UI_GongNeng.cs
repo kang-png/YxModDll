@@ -78,9 +78,6 @@ namespace YxModDll.Mod
             GUILayout.BeginHorizontal();
             UI.CreatAnNiu_AnXia("过关提示", ref guoguantishi_KaiGuan, false, GuoGuanTiShi);
             GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal();
-            UI.CreatAnNiu_AnXia("AI机器人", ref aiBot_KaiGuan, false, AiBot);
-            GUILayout.EndHorizontal();
             GUILayout.FlexibleSpace();
         }
 

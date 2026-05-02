@@ -43,7 +43,7 @@ namespace YxModDll.Mod
         public static string shezhiIdName = "定点设置";
 
 
-        private static string[] shezhiNames = { "定点设置", "开房设置", "聊天设置", "快捷键设置", "UI显示设置", "游戏设置", "YxMod设置", "客机权限记忆", "黑名单设置", "踢出列表", "躲猫猫模式", "幻化躲猫猫", "感染者模式", "AiBot设置" };
+        private static string[] shezhiNames = { "定点设置", "开房设置", "聊天设置", "快捷键设置", "UI显示设置", "游戏设置", "YxMod设置", "客机权限记忆", "黑名单设置", "踢出列表", "躲猫猫模式", "幻化躲猫猫", "感染者模式", "聊天等级/AiBot" };
         private static string[] daxiaoNames = { "固定", "渐变", "跳跃", "随机" };
         private static string[] yanseNames = { "固定", "渐变", "跳跃", "随机" };
 
@@ -71,6 +71,9 @@ namespace YxModDll.Mod
         public static int ChatReceiveTranslationLanguageIndex;
         public static int ChatOutgoingTranslationLanguageIndex;
         public static int ChatTranslateSendMode;
+        public static bool ChatLevelEnabled;
+        public static int ChatLevelPresetIndex;
+        public static string ChatLevelCustomStages;
 
 
         public static bool MingZiSheZhi;
@@ -1012,10 +1015,52 @@ namespace YxModDll.Mod
                     GUILayout.Space(10);
                     GUILayout.EndVertical();
                     break;
-                case "AiBot设置":
-                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("AiBot设置")), UI.SetLabelStyle_JuZhong());
+                case "聊天等级/AiBot":
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("聊天等级/AiBot")), UI.SetLabelStyle_JuZhong());
 
                     GUILayout.BeginVertical();
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("聊天等级")), UI.SetLabelStyle_JuZhong());
+                    UI.CreatAnNiu_AnXia("启用聊天等级", ref ChatLevelEnabled, false, SetChatLevelEnabled, "关闭后不再给玩家名前面加 [练气] 这类等级前缀");
+
+                    if (ChatLevelEnabled)
+                    {
+                        string[] chatLevelPresetNames = ChatLevel.GetPresetNames();
+                        string[] chatLevelPresetNamesColored = new string[chatLevelPresetNames.Length];
+                        for (int chatLevelPresetNameIndex = 0; chatLevelPresetNameIndex < chatLevelPresetNames.Length; chatLevelPresetNameIndex++)
+                        {
+                            chatLevelPresetNamesColored[chatLevelPresetNameIndex] = ColorfulSpeek.colorshows(UI.TranslateButtonText(chatLevelPresetNames[chatLevelPresetNameIndex]));
+                        }
+
+                        int chatLevelPresetId = GUILayout.SelectionGrid(ChatLevelPresetIndex, chatLevelPresetNamesColored, 3, UI.styleSelectionGrid());
+                        if (ChatLevelPresetIndex != chatLevelPresetId)
+                        {
+                            ChatLevelPresetIndex = ChatLevel.NormalizePresetIndex(chatLevelPresetId);
+                            SetChatLevelPresetIndex();
+                        }
+
+                        if (ChatLevelPresetIndex == ChatLevel.CustomPresetIndex)
+                        {
+                            UI.CreatWenBenKuang("自定义等级", ref ChatLevelCustomStages, 1000, 420, SetChatLevelCustomStages);
+                            GUILayout.Label("格式：等级名#颜色|等级名#颜色，例如 萌新#A9A9A9|高手#00FF00", UI.SetLabelStyle_JuZhong());
+                        }
+
+                        GUILayout.Label($"{UI.TranslateButtonText("预览")}: {ChatLevel.GetPreviewText()}", UI.SetLabelStyle_JuZhong());
+                    }
+
+                    GUILayout.Space(10);
+                    UI.CreatFenGeXian();
+                    GUILayout.Space(10);
+
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("AiBot设置")), UI.SetLabelStyle_JuZhong());
+                    UI.CreatAnNiu_AnXia("AI机器人", ref UI_GongNeng.aiBot_KaiGuan, false, UI_GongNeng.AiBot);
+
+                    if (YxMod.aiBot == null)
+                    {
+                        GUILayout.Label(UI.TranslateButtonText("AiBot 未初始化"), UI.SetLabelStyle_JuZhong());
+                        GUILayout.Space(10);
+                        GUILayout.EndVertical();
+                        break;
+                    }
 
                     GUILayout.Label($"{UI.TranslateButtonText("当前AiBot")}: {YxMod.aiBot.GetCurrentBotName()}", GUILayout.Width(180));
 
@@ -1398,6 +1443,10 @@ namespace YxModDll.Mod
 
             huicheliaotian = PlayerPrefs.GetInt("huicheliaotian", 1) > 0;
             pingbiyansedaima = PlayerPrefs.GetInt("pingbiyansedaima", 0) > 0;
+            ChatLevelEnabled = PlayerPrefs.GetInt("chatLevelEnabled", 0) > 0;
+            ChatLevelPresetIndex = ChatLevel.NormalizePresetIndex(PlayerPrefs.GetInt("chatLevelPresetIndex", 0));
+            ChatLevelCustomStages = PlayerPrefs.GetString("chatLevelCustomStages", ChatLevel.DefaultCustomStages);
+            ChatLevel.ApplySettings(ChatLevelEnabled, ChatLevelPresetIndex, ChatLevelCustomStages);
             ChatBilingualDisplayEnabled = PlayerPrefs.GetInt("chatBilingualDisplayEnabled", 0) > 0;
             ChatAutoTranslateOutgoingEnabled = PlayerPrefs.GetInt("chatAutoTranslateOutgoingEnabled", 0) > 0;
             ChatReceiveTranslationLanguageIndex = NormalizeChatTranslationLanguageIndex(PlayerPrefs.GetInt("chatReceiveTranslationLanguageIndex", 1));
@@ -2145,6 +2194,36 @@ namespace YxModDll.Mod
         public static void PingBiYanSeDaiMa()
         {
             PlayerPrefs.SetInt("pingbiyansedaima", pingbiyansedaima ? 1 : 0);
+        }
+
+        public static void SetChatLevelEnabled()
+        {
+            SaveChatLevelSettings();
+            Chat.TiShi($"聊天等级已 {(ChatLevelEnabled ? "打开" : "关闭")}", TiShiMsgId.XiTongTiShi);
+        }
+
+        public static void SetChatLevelPresetIndex()
+        {
+            SaveChatLevelSettings();
+        }
+
+        public static void SetChatLevelCustomStages()
+        {
+            SaveChatLevelSettings();
+        }
+
+        private static void SaveChatLevelSettings()
+        {
+            ChatLevelPresetIndex = ChatLevel.NormalizePresetIndex(ChatLevelPresetIndex);
+            if (string.IsNullOrWhiteSpace(ChatLevelCustomStages))
+            {
+                ChatLevelCustomStages = ChatLevel.DefaultCustomStages;
+            }
+
+            PlayerPrefs.SetInt("chatLevelEnabled", ChatLevelEnabled ? 1 : 0);
+            PlayerPrefs.SetInt("chatLevelPresetIndex", ChatLevelPresetIndex);
+            PlayerPrefs.SetString("chatLevelCustomStages", ChatLevelCustomStages);
+            ChatLevel.ApplySettings(ChatLevelEnabled, ChatLevelPresetIndex, ChatLevelCustomStages);
         }
 
         public static int NormalizeChatTranslationLanguageIndex(int index)

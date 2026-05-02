@@ -2524,7 +2524,10 @@ namespace YxModDll.Mod
             if (currentHuman != null)
             {
                 string stage = ChatLevel.GetCurrentStage(currentHuman);
-                nickNew = $"{(msg != null ? stage : "")}{nickNew}";
+                if (!string.IsNullOrEmpty(stage))
+                {
+                    nickNew = $"{stage}{nickNew}";
+                }
             }
 
             ChatRecordContext.MarkNextChatLine(ChatRecordEntryKind.PlayerChat);
