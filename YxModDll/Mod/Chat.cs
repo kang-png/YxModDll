@@ -859,6 +859,11 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"客机权限系统已关闭");
                     return;
                 }
+                if (!isDev && !human.GetExt().kejiquanxian)
+                {
+                    TiShi(netHost, $"你没有客机权限");
+                    return;
+                }
                 if (!isDev && !UI_GongNeng.chuansongxitong_KaiGuan)
                 {
                     TiShi(netHost, $"传送系统已关闭");
@@ -880,6 +885,11 @@ namespace YxModDll.Mod
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
                 {
                     TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+                if (!isDev && !human.GetExt().kejiquanxian)
+                {
+                    TiShi(netHost, $"你没有客机权限");
                     return;
                 }
                 if (!UI_GongNeng.guajianxitong_KaiGuan)
@@ -998,6 +1008,11 @@ namespace YxModDll.Mod
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
                 {
                     TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+                if (!isDev && !human.GetExt().kejiquanxian)
+                {
+                    TiShi(netHost, $"你没有客机权限");
                     return;
                 }
                 if (!UI_GongNeng.guajianxitong_KaiGuan)
