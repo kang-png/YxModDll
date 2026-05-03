@@ -1183,8 +1183,8 @@ namespace YxModDll.Mod
             GUILayout.Label(TrColored("这里分别设置你收到消息时要翻译成什么语言，以及你发出去的消息要翻译成什么语言。"), translateTipStyle);
             GUILayout.Space(8f);
 
-            UI.CreatAnNiu_AnXia("接收聊天自动翻译", ref UI_SheZhi.ChatBilingualDisplayEnabled, false, UI_SheZhi.SetChatBilingualDisplayEnabled, "开启后，收到的正常聊天会在聊天框追加一行译文");
-            UI.CreatAnNiu_AnXia("发送消息自动翻译", ref UI_SheZhi.ChatAutoTranslateOutgoingEnabled, false, UI_SheZhi.SetChatAutoTranslateOutgoingEnabled, "发送普通聊天时按发送目标语言自动补发译文");
+            UI.CreatAnNiu_AnXia("接收聊天自动翻译", ref UI_SheZhi.ChatBilingualDisplayEnabled, false, UI_SheZhi.SetChatBilingualDisplayEnabled, UI.Tip.ChatReceiveTranslate);
+            UI.CreatAnNiu_AnXia("发送消息自动翻译", ref UI_SheZhi.ChatAutoTranslateOutgoingEnabled, false, UI_SheZhi.SetChatAutoTranslateOutgoingEnabled, UI.Tip.ChatSendTranslate);
 
             GUILayout.Space(10f);
             DrawLanguageGrid(

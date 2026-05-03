@@ -387,7 +387,7 @@ namespace YxModDll.Mod
         {
             if (!SteamAPI.IsSteamRunning())
             {
-                GUILayout.Label("Steam 未运行，创意工坊功能不可用");
+                GUILayout.Label(UI.TranslateButtonText("Steam 未运行，创意工坊功能不可用"));
                 return;
             }
 
@@ -405,12 +405,12 @@ namespace YxModDll.Mod
             {
                 GUILayout.BeginHorizontal();
                 GUI.color = (currentTab == 0) ? Color.green : Color.white;
-                if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("已订阅")), UI.styleButton(), GUILayout.Height(40), GUILayout.Width(200)))
+                if (UI.Button("已订阅", GUILayout.Height(40), GUILayout.Width(200)))
                 {
                     SwitchTab(0);
                 }
                 GUI.color = (currentTab == 1) ? Color.green : Color.white;
-                if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("浏览工坊")), UI.styleButton(), GUILayout.Height(40), GUILayout.Width(200)))
+                if (UI.Button("浏览工坊", GUILayout.Height(40), GUILayout.Width(200)))
                 {
                     SwitchTab(1);
                 }
@@ -518,13 +518,13 @@ namespace YxModDll.Mod
         {
             if (isLoadingSubscribed || isRefreshingSubscribedPage)
             {
-                GUILayout.Label("加载中...", UI.SetLabelStyle_JuZhong());
+                GUILayout.Label(UI.TranslateButtonText("加载中..."), UI.SetLabelStyle_JuZhong());
                 return;
             }
 
             if (subscribedIds.Count == 0)
             {
-                GUILayout.Label("你还没有订阅任何创意工坊物品", UI.SetLabelStyle_JuZhong());
+                GUILayout.Label(UI.TranslateButtonText("你还没有订阅任何创意工坊物品"), UI.SetLabelStyle_JuZhong());
                 return;
             }
 
@@ -625,13 +625,13 @@ namespace YxModDll.Mod
         {
             GUILayout.BeginHorizontal();
             searchText = GUILayout.TextField(searchText, GUILayout.Width(200));
-            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("搜索")), UI.styleButton(), GUILayout.Width(80)))
+            if (UI.Button("搜索", GUILayout.Width(80)))
             {
                 browseCurrentPage = 1;
                 PerformBrowseSearch();
             }
             GUILayout.Space(10);
-            GUILayout.Label("趋势天数:", GUILayout.Width(60));
+            GUILayout.Label(UI.TranslateButtonText("趋势天数") + ":", GUILayout.Width(80));
             string trendStr = GUILayout.TextField(trendDays.ToString(), GUILayout.Width(40));
             if (int.TryParse(trendStr, out int newDays))
             {
@@ -642,7 +642,7 @@ namespace YxModDll.Mod
                 }
             }
             GUILayout.Space(20);
-            int newSortIndex = GUILayout.SelectionGrid(selectedSortIndex, sortOptions, 4, GUILayout.Width(700));
+            int newSortIndex = GUILayout.SelectionGrid(selectedSortIndex, UI.TranslateButtonTexts(sortOptions, true), 4, UI.styleSelectionGrid(), GUILayout.Width(700));
             if (newSortIndex != selectedSortIndex)
             {
                 selectedSortIndex = newSortIndex;
@@ -654,13 +654,13 @@ namespace YxModDll.Mod
 
             if (isLoadingBrowse || isSearching)
             {
-                GUILayout.Label("搜索中...", UI.SetLabelStyle_JuZhong());
+                GUILayout.Label(UI.TranslateButtonText("搜索中..."), UI.SetLabelStyle_JuZhong());
                 return;
             }
 
             if (browseResults.Count == 0 && !isLoadingBrowse)
             {
-                GUILayout.Label("未找到符合条件的物品", UI.SetLabelStyle_JuZhong());
+                GUILayout.Label(UI.TranslateButtonText("未找到符合条件的物品"), UI.SetLabelStyle_JuZhong());
                 return;
             }
 
@@ -698,7 +698,7 @@ namespace YxModDll.Mod
             GUILayout.BeginHorizontal();
             GUILayout.FlexibleSpace();
             GUI.enabled = (currentPage > 1);
-            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("上一页")), UI.styleButton(), GUILayout.Width(80)))
+            if (UI.Button("上一页", GUILayout.Width(80)))
             {
                 currentPage--;
                 onPageChange?.Invoke();
@@ -706,7 +706,7 @@ namespace YxModDll.Mod
             GUI.enabled = true;
             GUILayout.Label($"第 {currentPage} / {totalPages} 页，共 {totalCount} 条 {label}", UI.SetLabelStyle_JuZhong());
             GUI.enabled = (currentPage < totalPages);
-            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("下一页")), UI.styleButton(), GUILayout.Width(80)))
+            if (UI.Button("下一页", GUILayout.Width(80)))
             {
                 currentPage++;
                 onPageChange?.Invoke();
@@ -733,9 +733,9 @@ namespace YxModDll.Mod
             GUILayout.Space(4f);
 
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText(isSelected ? "当前预览" : "设为预览")), UI.styleButton(), GUILayout.Width(100), GUILayout.Height(40)))
+            if (UI.Button(isSelected ? "当前预览" : "设为预览", GUILayout.Width(100), GUILayout.Height(40)))
                 SetSelectedPreviewItem(item.m_nPublishedFileId);
-            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("查看详情")), UI.styleButton(), GUILayout.Width(100), GUILayout.Height(40)))
+            if (UI.Button("查看详情", GUILayout.Width(100), GUILayout.Height(40)))
             {
                 SetSelectedPreviewItem(item.m_nPublishedFileId);
                 LoadItemDetail(item.m_nPublishedFileId);
@@ -748,12 +748,12 @@ namespace YxModDll.Mod
         private static void DisplayFocusedPreviewPanel(List<SteamUGCDetails_t> items)
         {
             GUILayout.BeginVertical(darkBoxStyle, GUILayout.Width(PreviewPanelWidth), GUILayout.ExpandHeight(true));
-            GUILayout.Label("右下角单图预览", labelNameStyle);
+            GUILayout.Label(UI.TranslateButtonText("右下角单图预览"), labelNameStyle);
 
             if (!TryGetSelectedPreviewItem(items, out SteamUGCDetails_t selectedItem))
             {
                 GUILayout.FlexibleSpace();
-                GUILayout.Box("当前页暂无可预览物品", previewPlaceholderStyle, GUILayout.Width(FocusedPreviewWidth), GUILayout.Height(FocusedPreviewHeight));
+                GUILayout.Box(UI.TranslateButtonText("当前页暂无可预览物品"), previewPlaceholderStyle, GUILayout.Width(FocusedPreviewWidth), GUILayout.Height(FocusedPreviewHeight));
                 GUILayout.FlexibleSpace();
                 GUILayout.EndVertical();
                 return;
@@ -788,7 +788,7 @@ namespace YxModDll.Mod
             }
             else
             {
-                string placeholderText = previewUrlCache.ContainsKey(selectedItem.m_nPublishedFileId) ? "加载预览..." : "无预览";
+                string placeholderText = UI.TranslateButtonText(previewUrlCache.ContainsKey(selectedItem.m_nPublishedFileId) ? "加载预览..." : "无预览");
                 GUILayout.BeginHorizontal();
                 GUILayout.FlexibleSpace();
                 GUILayout.Box(placeholderText, previewPlaceholderStyle, GUILayout.Width(FocusedPreviewWidth), GUILayout.Height(FocusedPreviewHeight));
@@ -798,14 +798,14 @@ namespace YxModDll.Mod
 
             GUILayout.Space(10f);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("查看详情")), UI.styleButton(), GUILayout.Width(100), GUILayout.Height(36)))
+            if (UI.Button("查看详情", GUILayout.Width(100), GUILayout.Height(36)))
             {
                 LoadItemDetail(selectedItem.m_nPublishedFileId);
             }
 
             if (isSubscribed)
             {
-                if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("取消订阅")), UI.styleButton(), GUILayout.Width(100), GUILayout.Height(36)))
+                if (UI.Button("取消订阅", GUILayout.Width(100), GUILayout.Height(36)))
                 {
                     SteamAPICall_t apiCall = SteamUGC.UnsubscribeItem(selectedItem.m_nPublishedFileId);
                     unsubscribeCallResult.Set(apiCall);
@@ -813,7 +813,7 @@ namespace YxModDll.Mod
             }
             else
             {
-                if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("订阅")), UI.styleButton(), GUILayout.Width(100), GUILayout.Height(36)))
+                if (UI.Button("订阅", GUILayout.Width(100), GUILayout.Height(36)))
                 {
                     SteamAPICall_t apiCall = SteamUGC.SubscribeItem(selectedItem.m_nPublishedFileId);
                     subscribeCallResult.Set(apiCall);
@@ -962,7 +962,7 @@ namespace YxModDll.Mod
         {
             GUILayout.BeginVertical();
 
-            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("← 返回列表")), UI.styleButton(), GUILayout.Width(100), GUILayout.Height(30)))
+            if (UI.Button("← 返回列表", GUILayout.Width(100), GUILayout.Height(30)))
             {
                 showDetail = false;
                 currentDetailThumbnail = null;
@@ -1022,7 +1022,7 @@ namespace YxModDll.Mod
             bool isSubscribed = (SteamUGC.GetItemState(currentDetail.m_nPublishedFileId) & (uint)EItemState.k_EItemStateSubscribed) != 0;
             if (isSubscribed)
             {
-                if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("取消订阅")), UI.styleButton(), GUILayout.Width(150), GUILayout.Height(40)))
+                if (UI.Button("取消订阅", GUILayout.Width(150), GUILayout.Height(40)))
                 {
                     SteamAPICall_t apiCall = SteamUGC.UnsubscribeItem(currentDetail.m_nPublishedFileId);
                     unsubscribeCallResult.Set(apiCall);
@@ -1031,7 +1031,7 @@ namespace YxModDll.Mod
             }
             else
             {
-                if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("订阅")), UI.styleButton(), GUILayout.Width(150), GUILayout.Height(40)))
+                if (UI.Button("订阅", GUILayout.Width(150), GUILayout.Height(40)))
                 {
                     SteamAPICall_t apiCall = SteamUGC.SubscribeItem(currentDetail.m_nPublishedFileId);
                     subscribeCallResult.Set(apiCall);

@@ -202,7 +202,7 @@ namespace YxModDll.Mod
                 delayValue = Mathf.Min(10f, delayValue + 0.1f);
                 delayInput = delayValue.ToString("F1");
             }
-            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("重置")), UI.styleButton(), GUILayout.Width(45)))
+            if (UI.Button("重置", GUILayout.Width(45)))
             {
                 delayValue = 2f;
                 delayInput = "2.0";

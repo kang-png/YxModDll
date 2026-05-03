@@ -741,7 +741,7 @@ namespace YxModDll.Mod
                     GUILayout.EndHorizontal();
 
                     GUILayout.BeginHorizontal();
-                    UI.CreatAnNiu_AnXia("自动伸手", ref allzidongshenshou, false, ZiDongShenShou, "主机版自动伸手，独立于菜单里的简易自动伸手");
+                    UI.CreatAnNiu_AnXia("自动伸手", ref allzidongshenshou, false, ZiDongShenShou, UI.Tip.HostAutoReach);
                     UI.CreatAnNiu_AnXia("超级闪现", ref allchaojishanxian, false, ChaoJiShanXian);
                     UI.CreatAnNiu_AnXia("轻功", ref allwallrun, false, WallRun);
                     GUILayout.EndHorizontal();
@@ -777,17 +777,17 @@ namespace YxModDll.Mod
 
                         GUILayout.Label(ColorfulSpeek.colorshows("预设"));
                         GUILayout.BeginHorizontal();
-                        UI.CreatAnNiu("三人交错", false, () => ApplyPhotoPreset(0, 0.6f, -2f, 0.4f, 0.8f, 3, 0, 0f), "适合 3 列交错合影。");
-                        UI.CreatAnNiu("三人直线", false, () => ApplyPhotoPreset(1, 0.6f, -2f, 0.4f, 0.8f, 3, 0, 0f), "适合 3 列直线排队。");
+                        UI.CreatAnNiu("三人交错", false, () => ApplyPhotoPreset(0, 0.6f, -2f, 0.4f, 0.8f, 3, 0, 0f), UI.Tip.PhotoThreeAlt);
+                        UI.CreatAnNiu("三人直线", false, () => ApplyPhotoPreset(1, 0.6f, -2f, 0.4f, 0.8f, 3, 0, 0f), UI.Tip.PhotoThreeLine);
                         GUILayout.EndHorizontal();
 
                         GUILayout.BeginHorizontal();
-                        UI.CreatAnNiu("五人宽排", false, () => ApplyPhotoPreset(0, 0.8f, -2f, 0.3f, 0.9f, 5, 0, 0f), "更宽的交错队形，适合大合照。");
-                        UI.CreatAnNiu("台阶合影", false, () => ApplyPhotoPreset(0, 0.6f, -2f, 0.6f, 0.8f, 3, 0, 0f), "抬高每排高度，做出阶梯感。");
+                        UI.CreatAnNiu("五人宽排", false, () => ApplyPhotoPreset(0, 0.8f, -2f, 0.3f, 0.9f, 5, 0, 0f), UI.Tip.PhotoFiveWide);
+                        UI.CreatAnNiu("台阶合影", false, () => ApplyPhotoPreset(0, 0.6f, -2f, 0.6f, 0.8f, 3, 0, 0f), UI.Tip.PhotoStep);
                         GUILayout.EndHorizontal();
 
                         GUILayout.BeginHorizontal();
-                        UI.CreatAnNiu("环形围拍", false, () => ApplyPhotoPreset(2, 0.2f, -2f, 0f, 1f, 4, 0, 0f), "切换为环形站位。");
+                        UI.CreatAnNiu("环形围拍", false, () => ApplyPhotoPreset(2, 0.2f, -2f, 0f, 1f, 4, 0, 0f), UI.Tip.PhotoCircle);
                         GUILayout.EndHorizontal();
                     }
 
@@ -802,7 +802,7 @@ namespace YxModDll.Mod
 
                         photoFormationActive = true;
                         ArrangeAllHumansFacing(ResolvePhotoLeader(), true);
-                    }, "按拍照参数把所有玩家围绕参照人自动站位。");
+                    }, UI.Tip.HostPhotoLineup);
                     UI.CreatAnNiu("取消悬浮", false, () =>
                     {
                         DisablePhotoFormation();
@@ -824,7 +824,7 @@ namespace YxModDll.Mod
                         Physics.gravity = new Vector3(0f, gravityY, 0f);
                     }, yuan: -9.81f);
 
-                    UI.CreatAnNiu_AnXia("修改速度", ref FeatureManager.modifySpeed, false, null, "点按钮切换开关");
+                    UI.CreatAnNiu_AnXia("修改速度", ref FeatureManager.modifySpeed, false, null, UI.Tip.Toggle);
                     if (FeatureManager.modifySpeed)
                     {
                         float tempSpeed = 1f;
@@ -942,7 +942,7 @@ namespace YxModDll.Mod
                 GUILayout.BeginHorizontal();
                 if (NetGame.isServer || NetGame.isLocal || (NetGame.isClient && KeJiZiJi())) //是自己
                 {
-                    UI.CreatAnNiu_AnXia("物品挂件", ref human.GetExt().wutiguajian, false, WuTiGuaJian2,"左手抓住物体，按M键设置为挂件，点击按钮取消");
+                    UI.CreatAnNiu_AnXia("物品挂件", ref human.GetExt().wutiguajian, false, WuTiGuaJian2, UI.Tip.ItemPendant);
                     
                 }
                 GUILayout.EndHorizontal();
@@ -1047,7 +1047,7 @@ namespace YxModDll.Mod
                     GUILayout.EndHorizontal();
 
                     GUILayout.BeginHorizontal();
-                    UI.CreatAnNiu_AnXia("自动伸手", ref human.GetExt().autoHandEnabled, false, ZiDongShenShou, "主机版自动伸手，独立于菜单里的简易自动伸手");
+                    UI.CreatAnNiu_AnXia("自动伸手", ref human.GetExt().autoHandEnabled, false, ZiDongShenShou, UI.Tip.HostAutoReach);
                     UI.CreatAnNiu_AnXia("超级闪现", ref human.GetExt().chaojishanxian, false, ChaoJiShanXian);
                     UI.CreatAnNiu_AnXia("轻功", ref human.GetExt().wallrun, false, WallRun);
                     GUILayout.EndHorizontal();
@@ -1083,7 +1083,7 @@ namespace YxModDll.Mod
                     GUILayout.Space(5);
                     GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("客户端属性>>")));
 
-                    UI.CreatAnNiu_AnXia("修改手长", ref FeatureManager.modifyHand, false, null, "点按钮切换开关");
+                    UI.CreatAnNiu_AnXia("修改手长", ref FeatureManager.modifyHand, false, null, UI.Tip.Toggle);
                     if (FeatureManager.modifyHand)
                     {
                         // 普通手长

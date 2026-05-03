@@ -269,12 +269,12 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu_AnXia("SE定点", ref se, false, SE);
                     UI.CreatAnNiu_AnXia("发Q定点", ref faq, false, () => {
                         PlayerPrefs.SetInt("faqdingdian", faq ? 1 : 0);
-                    }, "网络不佳时若常误触读点，建议开启此功能，通过发送 Q 指令实现定点。");
+                    }, UI.Tip.SendWaypointCommand);
                     GUILayout.EndHorizontal();
                     GUILayout.BeginHorizontal();
-                    UI.CreatAnNiu_AnXia("回溯", ref huisu, false, HuiSu, "保留定点时的姿势");
-                    UI.CreatAnNiu_AnXia("惯性", ref guanxing, false, GuanXing, "保留定点时的速度");
-                    UI.CreatAnNiu_AnXia("保速", ref baoLiuDangQianSuDu, false, BaoSu, "保留读点时的速度");
+                    UI.CreatAnNiu_AnXia("回溯", ref huisu, false, HuiSu, UI.Tip.KeepWaypointPose);
+                    UI.CreatAnNiu_AnXia("惯性", ref guanxing, false, GuanXing, UI.Tip.KeepWaypointVelocity);
+                    UI.CreatAnNiu_AnXia("保速", ref baoLiuDangQianSuDu, false, BaoSu, UI.Tip.KeepLoadVelocity);
                     GUILayout.EndHorizontal();
                     GUILayout.Space(5);
                     UI.CreatFenGeXian();//分割线
@@ -323,7 +323,7 @@ namespace YxModDll.Mod
                     }
 
 
-                    UI.CreatAnNiu_AnXia("名字设置>>", ref MingZiSheZhi, false, SetMingZiSheZhi,"点按钮切换开关");
+                    UI.CreatAnNiu_AnXia("名字设置>>", ref MingZiSheZhi, false, SetMingZiSheZhi, UI.Tip.Toggle);
                     if (MingZiSheZhi)
                     {
                         UI.CreatAnNiu_AnXia("自定义代码", ref MingZiZiDingYi, false, SetMingZiZiDingYi);
@@ -423,7 +423,7 @@ namespace YxModDll.Mod
                     GUILayout.Space(5);
                     UI.CreatFenGeXian();//分割线
                     GUILayout.Space(5);
-                    UI.CreatAnNiu_AnXia("发言设置>>", ref FaYanSheZhi, false, SetFaYanSheZhi, "点按钮切换开关");
+                    UI.CreatAnNiu_AnXia("发言设置>>", ref FaYanSheZhi, false, SetFaYanSheZhi, UI.Tip.Toggle);
                     if (FaYanSheZhi)
                     {
                         GUILayout.BeginHorizontal();
@@ -595,7 +595,7 @@ namespace YxModDll.Mod
                     //}
                     //UI.CreatAnNiu_AnXia("头显控制按钮", ref touxiankongzhianniu, false);
                     UI.CreatAnNiu_AnXia("显示FPS", ref FPSCounter.showFPS , false,XianShiFPS);
-                    UI.CreatAnNiu_AnXia("显示速度计", ref SpeedometerUI.showSpeedometer, false, XianShiSuDuJi, "显示本地玩家的真实速度、峰值速度、加速度、水平速度和垂直速度");
+                    UI.CreatAnNiu_AnXia("显示速度计", ref SpeedometerUI.showSpeedometer, false, XianShiSuDuJi, UI.Tip.Speedometer);
 
                     //UI.CreatAnNiu_AnXia("显示关卡进度", ref guanqiajindu, false);
                     UI.CreatAnNiu_AnXia("显示小地图", ref MiniMap.instance.SetMiniMap, false,XianShiXiaoDiTu);
@@ -613,9 +613,9 @@ namespace YxModDll.Mod
                     GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("YxMod设置")), UI.SetLabelStyle_JuZhong());
                     UI.CreatAnNiu_AnXia("按Shift键显示鼠标", ref shift_xianshishubiao, false, Shift_XianShiShuBiao);
                     UI.CreatAnNiu_AnXia("显示鼠标时人物不可控", ref noKong_xianshishubiao, false, NoKong_XianShiShuBiao);
-                    UI.CreatAnNiu_AnXia("房主时默认打开客机权限", ref morenkejiquanxian, false, MoRenKeJiQuanXian, "开启后，所有人默认拥有房主权限。为避免混乱，建议关闭");
+                    UI.CreatAnNiu_AnXia("房主时默认打开客机权限", ref morenkejiquanxian, false, MoRenKeJiQuanXian, UI.Tip.HostDefaultGuestPermission);
                     UI.CreatAnNiu_AnXia("房主时不受客机玩家控制", ref fangzhububeikong, false, FangZhuBuBeiKong);
-                    UI.CreatAnNiu_AnXia("客机时禁止其他客机控制我", ref jinzhibeikong, false, JinZhiBeiKong, "开启后，其他客机无法控制你，连自己也不行。如需控制自己，请关闭此选项");
+                    UI.CreatAnNiu_AnXia("客机时禁止其他客机控制我", ref jinzhibeikong, false, JinZhiBeiKong, UI.Tip.BlockGuestControl);
                     break;
                 case "游戏设置":
                     //去除启动画面
@@ -636,14 +636,14 @@ namespace YxModDll.Mod
                         //UI.CreatAnNiu_AnXia("按照“YxMod - 好友 - 公开 - 私密”排序", ref danyepaixu, false);
                     }
                     UI.CreatAnNiu_AnXia("降低贴图分辨率", ref skinCheckEnabled, false, SaveSkinCheckSetting,
-                        $"将过大的贴图缩放到设置的尺寸上限（当前 {GetSkinMaxTextureSize()}），可明显降低内存占用并减少 32 位游戏的溢出风险");
+                        UI.TextureDownscaleTip(GetSkinMaxTextureSize()));
                     if (skinCheckEnabled)
                     {
                         string skinSizeButtonText = $"{UI.TranslateButtonText("贴图尺寸上限")}: {GetSkinMaxTextureSize()}（{UI.TranslateButtonText("点击切换")} 512 / 1024）";
                         UI.CreatAnNiu(skinSizeButtonText, false, ToggleSkinMaxTextureSize,
-                            "切换贴图缩放的尺寸上限。512 更省内存，1024 画质更高。地图预览磁盘缓存也会按这个尺寸分别保存");
+                            UI.Tip.TextureLimit);
                         UI.CreatAnNiu("清理地图预览缩略图缓存", false, ClearWorkshopThumbnailCache,
-                            "删除本地保存的地图预览缩略图缓存文件。切换尺寸后想立刻重建缓存时可手动清理");
+                            UI.Tip.ClearMapThumbCache);
                     }
 
                     UI.CreatAnNiu_AnXia("修改贴图格式", ref skinUseRGB24Format, false, () =>
@@ -666,8 +666,8 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu_AnXia("分身时分屏显示", ref splitScreenEnabled, false, () =>
                     {
                         PlayerPrefs.SetInt("splitScreenEnabled", splitScreenEnabled ? 1 : 0);
-                    }, "控制分身是否分屏显示");
-                    UI.CreatAnNiu_AnXia("显示目标距离", ref FeatureManager.xrayPlayers, false, null, "显示玩家距离、存档点距离");
+                    }, UI.Tip.CloneSplitScreen);
+                    UI.CreatAnNiu_AnXia("显示目标距离", ref FeatureManager.xrayPlayers, false, null, UI.Tip.TargetDistance);
                     UI.CreatShuZhi("玩家视距", ref playerCamDistance, 100f, 20000f, 100f, () =>
                     {
                         FeatureManager.MainCamera.farClipPlane = UI_SheZhi.playerCamDistance;
@@ -695,9 +695,9 @@ namespace YxModDll.Mod
 
                     UI.CreatAnNiu_AnXia("按Shift键显示鼠标", ref shift_xianshishubiao, false, Shift_XianShiShuBiao);
                     UI.CreatAnNiu_AnXia("显示鼠标时人物不可控", ref noKong_xianshishubiao, false, NoKong_XianShiShuBiao);
-                    UI.CreatAnNiu_AnXia("房主时默认打开客机权限", ref morenkejiquanxian, false, MoRenKeJiQuanXian, "开启后，所有人默认拥有房主权限。为避免混乱，建议关闭");
+                    UI.CreatAnNiu_AnXia("房主时默认打开客机权限", ref morenkejiquanxian, false, MoRenKeJiQuanXian, UI.Tip.HostDefaultGuestPermission);
                     UI.CreatAnNiu_AnXia("房主时不受客机玩家控制", ref fangzhububeikong, false, FangZhuBuBeiKong);
-                    UI.CreatAnNiu_AnXia("客机时禁止其他客机控制我", ref jinzhibeikong, false, JinZhiBeiKong, "开启后，其他客机无法控制你，连自己也不行。如需控制自己，请关闭此选项");
+                    UI.CreatAnNiu_AnXia("客机时禁止其他客机控制我", ref jinzhibeikong, false, JinZhiBeiKong, UI.Tip.BlockGuestControl);
                 
                     break;
                 case "名单管理":
@@ -943,7 +943,7 @@ namespace YxModDll.Mod
 
                     GUILayout.BeginVertical();
                     GUILayout.Label($"{UI.TranslateButtonText("当前猎人出生点")}: {HideAndSeek.seekPosition}", GUILayout.Width(220));
-                    if (GUILayout.Button(UI.TranslateButtonText("设置猎人出生点"), UI.styleButton(), GUILayout.Width(220)))
+                    if (UI.Button("设置猎人出生点", GUILayout.Width(220)))
                     {
                         HideAndSeek.SetSeekPosition();
                         Chat.TiShi($"成功设置猎人出生点为 {HideAndSeek.seekPosition}");
@@ -956,7 +956,7 @@ namespace YxModDll.Mod
                     GUILayout.Label($"{UI.TranslateButtonText("当前状态")}: {UI.TranslateButtonText(HideAndSeek.hideAndSeekMod ? "开启" : "关闭")}", GUILayout.Width(160));
 
                     string hideAndSeekToggleText = HideAndSeek.hideAndSeekMod ? "关闭" : "开启";
-                    if (GUILayout.Button(UI.TranslateButtonText(hideAndSeekToggleText), UI.styleButton(), GUILayout.Width(90)))
+                    if (UI.Button(hideAndSeekToggleText, GUILayout.Width(90)))
                     {
                         // 点击按钮切换状态
                         HideAndSeek.hideAndSeekMod = !HideAndSeek.hideAndSeekMod;
@@ -978,7 +978,7 @@ namespace YxModDll.Mod
 
                     GUILayout.BeginVertical();
                     GUILayout.Label($"当前猎人出生点: {HideAndSeekChange.seekPosition}", GUILayout.Width(200));
-                    if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("设置猎人出生点")), UI.styleButton(), GUILayout.Width(200)))
+                    if (UI.Button("设置猎人出生点", GUILayout.Width(200)))
                     {
                         HideAndSeekChange.SetSeekPosition();
                         Chat.TiShi($"成功设置猎人出生点为 {HideAndSeekChange.seekPosition}");
@@ -990,7 +990,7 @@ namespace YxModDll.Mod
 
                     GUILayout.Label($"当前状态: {(HideAndSeekChange.hideAndSeekMod ? "开启" : "关闭")}", GUILayout.Width(120));
 
-                    if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText(HideAndSeekChange.hideAndSeekMod ? "关闭" : "开启")), UI.styleButton(), GUILayout.Width(80)))
+                    if (UI.Button(HideAndSeekChange.hideAndSeekMod ? "关闭" : "开启", GUILayout.Width(80)))
                     {
                         // 点击按钮切换状态
                         HideAndSeekChange.hideAndSeekMod = !HideAndSeekChange.hideAndSeekMod;
@@ -1016,7 +1016,7 @@ namespace YxModDll.Mod
                     GUILayout.Label($"{UI.TranslateButtonText("当前状态")}: {UI.TranslateButtonText(infect != null && infect.state != InfectState.None ? "开启" : "关闭")}", GUILayout.Width(160));
 
                     string infectToggleText = infect != null && infect.state != InfectState.None ? "关闭" : "开启";
-                    if (GUILayout.Button(UI.TranslateButtonText(infectToggleText), UI.styleButton(), GUILayout.Width(90)))
+                    if (UI.Button(infectToggleText, GUILayout.Width(90)))
                     {
                         infect = YxMod.EnsureInfectMod();
                         if (infect == null)
@@ -1043,7 +1043,7 @@ namespace YxModDll.Mod
 
                     GUILayout.BeginVertical();
                     GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("聊天等级")), UI.SetLabelStyle_JuZhong());
-                    UI.CreatAnNiu_AnXia("启用聊天等级", ref ChatLevelEnabled, false, SetChatLevelEnabled, "关闭后不再给玩家名前面加 [练气] 这类等级前缀");
+                    UI.CreatAnNiu_AnXia("启用聊天等级", ref ChatLevelEnabled, false, SetChatLevelEnabled, UI.Tip.ChatLevelPrefix);
 
                     if (ChatLevelEnabled)
                     {
@@ -1165,7 +1165,7 @@ namespace YxModDll.Mod
 
             GUILayout.BeginVertical();
             GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("聊天等级")), UI.SetLabelStyle_JuZhong());
-            UI.CreatAnNiu_AnXia("启用聊天等级", ref ChatLevelEnabled, false, SetChatLevelEnabled, "关闭后不再给玩家名前面加 [练气] 这类等级前缀");
+            UI.CreatAnNiu_AnXia("启用聊天等级", ref ChatLevelEnabled, false, SetChatLevelEnabled, UI.Tip.ChatLevelPrefix);
 
             if (ChatLevelEnabled)
             {
@@ -1251,7 +1251,7 @@ namespace YxModDll.Mod
 
             GUILayout.BeginVertical();
             GUILayout.Label($"{UI.TranslateButtonText("当前猎人出生点")}: {HideAndSeek.seekPosition}", GUILayout.Width(220));
-            if (GUILayout.Button(UI.TranslateButtonText("设置猎人出生点"), UI.styleButton(), GUILayout.Width(220)))
+            if (UI.Button("设置猎人出生点", GUILayout.Width(220)))
             {
                 HideAndSeek.SetSeekPosition();
                 Chat.TiShi($"成功设置猎人出生点为 {HideAndSeek.seekPosition}");
@@ -1264,7 +1264,7 @@ namespace YxModDll.Mod
             GUILayout.Label($"{UI.TranslateButtonText("当前状态")}: {UI.TranslateButtonText(HideAndSeek.hideAndSeekMod ? "开启" : "关闭")}", GUILayout.Width(160));
 
             string hideAndSeekToggleText = HideAndSeek.hideAndSeekMod ? "关闭" : "开启";
-            if (GUILayout.Button(UI.TranslateButtonText(hideAndSeekToggleText), UI.styleButton(), GUILayout.Width(90)))
+            if (UI.Button(hideAndSeekToggleText, GUILayout.Width(90)))
             {
                 HideAndSeek.hideAndSeekMod = !HideAndSeek.hideAndSeekMod;
                 hideAndSeekStateChanged = true;
@@ -1286,7 +1286,7 @@ namespace YxModDll.Mod
 
             GUILayout.BeginVertical();
             GUILayout.Label($"{UI.TranslateButtonText("当前猎人出生点")}: {HideAndSeekChange.seekPosition}", GUILayout.Width(220));
-            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText("设置猎人出生点")), UI.styleButton(), GUILayout.Width(220)))
+            if (UI.Button("设置猎人出生点", GUILayout.Width(220)))
             {
                 HideAndSeekChange.SetSeekPosition();
                 Chat.TiShi($"成功设置猎人出生点为 {HideAndSeekChange.seekPosition}");
@@ -1298,7 +1298,7 @@ namespace YxModDll.Mod
 
             GUILayout.Label($"{UI.TranslateButtonText("当前状态")}: {UI.TranslateButtonText(HideAndSeekChange.hideAndSeekMod ? "开启" : "关闭")}", GUILayout.Width(160));
 
-            if (GUILayout.Button(ColorfulSpeek.colorshows(UI.TranslateButtonText(HideAndSeekChange.hideAndSeekMod ? "关闭" : "开启")), UI.styleButton(), GUILayout.Width(90)))
+            if (UI.Button(HideAndSeekChange.hideAndSeekMod ? "关闭" : "开启", GUILayout.Width(90)))
             {
                 HideAndSeekChange.hideAndSeekMod = !HideAndSeekChange.hideAndSeekMod;
                 hideAndSeekChangeStateChanged = true;
@@ -1324,7 +1324,7 @@ namespace YxModDll.Mod
             GUILayout.Label($"{UI.TranslateButtonText("当前状态")}: {UI.TranslateButtonText(infect != null && infect.state != InfectState.None ? "开启" : "关闭")}", GUILayout.Width(160));
 
             string infectToggleText = infect != null && infect.state != InfectState.None ? "关闭" : "开启";
-            if (GUILayout.Button(UI.TranslateButtonText(infectToggleText), UI.styleButton(), GUILayout.Width(90)))
+            if (UI.Button(infectToggleText, GUILayout.Width(90)))
             {
                 infect = YxMod.EnsureInfectMod();
                 if (infect == null)

@@ -118,12 +118,12 @@ namespace YxModDll.Mod
                     {
                         if (canAddClone)
                         {
-                            UI.CreatAnNiu("换肤", false, () => ChangeSkinByClone(preset), "通过分身换肤，并只保留当前这一套皮肤");
+                            UI.CreatAnNiu("换肤", false, () => ChangeSkinByClone(preset), UI.Tip.SkinByClone);
                         }
                         else
                         {
                             GUI.enabled = false;
-                            UI.CreatAnNiu("换肤", false, null, "该皮肤没有可用路径，不能换肤");
+                            UI.CreatAnNiu("换肤", false, null, UI.Tip.SkinNoPath);
                             GUI.enabled = true;
                         }
                     }

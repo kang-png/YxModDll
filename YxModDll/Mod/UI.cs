@@ -24,7 +24,58 @@ namespace YxModDll.Mod
         public static float buttonHeight;
         public static string currentTooltip = null;
         public static Vector2 currentTooltipPos;
+        private const string NoHotkeyText = "无快捷键";
+        private const char TextIdPrefix = '$';
+        private const char TextIdArgSeparator = '|';
+        private const char TranslationCacheSeparator = '\u001f';
         private static readonly GUIContent _tempContent = new GUIContent();
+
+        public static class Tip
+        {
+            public const string Toggle = "$tip.toggle";
+            public const string AutoReachFall = "$tip.auto_reach.fall";
+            public const string AutoClimb = "$tip.auto_climb";
+            public const string AutoBhop = "$tip.auto_bhop";
+            public const string FakeCullConflict = "$tip.fake_cull.conflict";
+            public const string Triggers = "$tip.triggers";
+            public const string ZoneVisuals = "$tip.zone_visuals";
+            public const string DecryptNearby = "$tip.decrypt.nearby";
+            public const string FindDifferentNearby = "$tip.find_different.nearby";
+            public const string ItemControl = "$tip.item_control";
+            public const string GuestPermission = "$tip.guest_permission";
+            public const string ChatPermission = "$tip.chat_permission";
+            public const string ChatReceiveTranslate = "$tip.chat.receive_translate";
+            public const string ChatSendTranslate = "$tip.chat.send_translate";
+            public const string ChatLevelPrefix = "$tip.chat.level_prefix";
+            public const string KeepWaypointPose = "$tip.waypoint.keep_pose";
+            public const string KeepWaypointVelocity = "$tip.waypoint.keep_velocity";
+            public const string KeepLoadVelocity = "$tip.waypoint.keep_load_velocity";
+            public const string SendWaypointCommand = "$tip.waypoint.send_command";
+            public const string Speedometer = "$tip.speedometer";
+            public const string HostDefaultGuestPermission = "$tip.host.default_guest_permission";
+            public const string BlockGuestControl = "$tip.guest.block_control";
+            public const string TextureDownscale = "$tip.texture.downscale";
+            public const string TextureLimit = "$tip.texture.limit";
+            public const string ClearMapThumbCache = "$tip.map_thumb.clear_cache";
+            public const string SkinByClone = "$tip.skin.by_clone";
+            public const string SkinNoPath = "$tip.skin.no_path";
+            public const string HostMapPermission = "$tip.map.host_permission";
+            public const string AutoMapAtEnd = "$tip.map.auto_at_end";
+            public const string SequentialMap = "$tip.map.sequential";
+            public const string RandomMapUnderSize = "$tip.map.random_under_size";
+            public const string ClearMapList = "$tip.map.clear_list";
+            public const string RefreshSubscribedMaps = "$tip.map.refresh_subscribed";
+            public const string CloneSplitScreen = "$tip.clone.split_screen";
+            public const string TargetDistance = "$tip.target_distance";
+            public const string HostPhotoLineup = "$tip.photo.lineup";
+            public const string PhotoThreeAlt = "$tip.photo.three_alt";
+            public const string PhotoThreeLine = "$tip.photo.three_line";
+            public const string PhotoFiveWide = "$tip.photo.five_wide";
+            public const string PhotoStep = "$tip.photo.step";
+            public const string PhotoCircle = "$tip.photo.circle";
+            public const string HostAutoReach = "$tip.host.auto_reach";
+            public const string ItemPendant = "$tip.item_pendant";
+        }
 
         private static GUIStyle _styleSelectionGrid;
         private static GUIStyle _styleButtonTabTrue;
@@ -483,30 +534,7 @@ namespace YxModDll.Mod
                     GUILayout.Label(GetColoredName(name));
                 }
 
-                string combinedKeys;
-                if (keycodes != null && keycodes.Count > 0)
-                {
-                    List<string> keyStrings = new List<string>();
-                    foreach (var keycode in keycodes)
-                    {
-                        if (keycode.keyCode1 != KeyCode.None)
-                        {
-                            string keystring = keycode.keyCode1.ToString();
-                            if (keycode.keyCode2 != KeyCode.None)
-                                keystring += $" + {keycode.keyCode2}";
-
-                            if (shuzi == 1) keystring += " + Num";
-                            else if (shuzi == 2) keystring += " + Num + Num";
-
-                            keyStrings.Add(keystring);
-                        }
-                    }
-                    combinedKeys = keyStrings.Count > 0 ? string.Join(" | ", keyStrings) : "无快捷键";
-                }
-                else
-                {
-                    combinedKeys = "无快捷键";
-                }
+                string combinedKeys = GetHotkeyDisplayText(keycodes, shuzi);
 
                 GUILayout.Label(GetColoredName(combinedKeys));
 
@@ -533,6 +561,13 @@ namespace YxModDll.Mod
             return colored;
         }
         internal static readonly Dictionary<string, GUIContent> contentCache = new();
+        private static readonly Dictionary<string, string> translationCache = new Dictionary<string, string>();
+        private static string cachedLanguageName;
+        private static string cachedLanguageCode;
+        private static int cachedTextureDownscaleLimit = -1;
+        private static string cachedTextureDownscaleTip;
+        private static int cachedRandomMapSizeMb = -1;
+        private static string cachedRandomMapUnderSizeTip;
 
         private static GUIContent GetContent(string text)
         {
@@ -542,6 +577,39 @@ namespace YxModDll.Mod
                 contentCache[text] = content;
             }
             return content;
+        }
+
+        private static string GetHotkeyDisplayText(List<KuaiJieJian_Type> keycodes, int shuzi)
+        {
+            string hotkeyText = HotKey.GetKeyName(keycodes, shuzi);
+            return hotkeyText == NoHotkeyText ? TranslateButtonText(NoHotkeyText) : hotkeyText;
+        }
+
+        public static string TextureDownscaleTip(int currentLimit)
+        {
+            if (cachedTextureDownscaleLimit != currentLimit || cachedTextureDownscaleTip == null)
+            {
+                cachedTextureDownscaleLimit = currentLimit;
+                cachedTextureDownscaleTip = MakeTextId(Tip.TextureDownscale, currentLimit.ToString());
+            }
+
+            return cachedTextureDownscaleTip;
+        }
+
+        public static string RandomMapUnderSizeTip(int mapSizeMb)
+        {
+            if (cachedRandomMapSizeMb != mapSizeMb || cachedRandomMapUnderSizeTip == null)
+            {
+                cachedRandomMapSizeMb = mapSizeMb;
+                cachedRandomMapUnderSizeTip = MakeTextId(Tip.RandomMapUnderSize, mapSizeMb.ToString());
+            }
+
+            return cachedRandomMapUnderSizeTip;
+        }
+
+        private static string MakeTextId(string id, string arg)
+        {
+            return $"{id}{TextIdArgSeparator}{arg}";
         }
 
         // 浮点版
@@ -759,7 +827,7 @@ namespace YxModDll.Mod
 
             if (!string.IsNullOrEmpty(tooltip) && buttonRect.Contains(Event.current.mousePosition))
             {
-                currentTooltip = tooltip;
+                currentTooltip = TranslateButtonText(tooltip);
             }
 
             if (chuizhijuzhong)
@@ -803,6 +871,39 @@ namespace YxModDll.Mod
             }
 
             buttonHeight = GetButtonHeight(styleButton(), coloredName) + 6;
+        }
+
+        public static bool Button(string name, params GUILayoutOption[] options)
+        {
+            return Button(name, styleButton(), options);
+        }
+
+        public static bool Button(string name, GUIStyle style, params GUILayoutOption[] options)
+        {
+            string translatedName = TranslateButtonText(name);
+            return GUILayout.Button(GetColoredName(translatedName), style ?? styleButton(), options);
+        }
+
+        public static bool TabButton(string name, bool tab, params GUILayoutOption[] options)
+        {
+            return Button(name, styleButton_Tab(tab), options);
+        }
+
+        public static string[] TranslateButtonTexts(string[] names, bool colored = false)
+        {
+            if (names == null)
+            {
+                return new string[0];
+            }
+
+            string[] result = new string[names.Length];
+            for (int i = 0; i < names.Length; i++)
+            {
+                string translated = TranslateButtonText(names[i]);
+                result[i] = colored ? GetColoredName(translated) : translated;
+            }
+
+            return result;
         }
 
         // Tab按钮
@@ -970,7 +1071,7 @@ namespace YxModDll.Mod
             string translatedBaseText = TranslateTextInternal(baseText, targetLang);
             string hotkeyText = HotKey.GetKeyName(keycodes, shuzi);
 
-            translatedText = hotkeyText == "无快捷键"
+            translatedText = hotkeyText == NoHotkeyText
                 ? translatedBaseText
                 : $"{translatedBaseText}({hotkeyText})";
 
@@ -979,6 +1080,21 @@ namespace YxModDll.Mod
 
         private static string TranslateTextInternal(string originalText, string targetLang)
         {
+            if (IsTextId(originalText))
+            {
+                string cacheKey = MakeTranslationCacheKey(originalText, targetLang);
+                if (translationCache.TryGetValue(cacheKey, out string cached))
+                {
+                    return cached;
+                }
+
+                if (TryTranslateTextId(originalText, targetLang, out string idResult))
+                {
+                    translationCache[cacheKey] = idResult;
+                    return idResult;
+                }
+            }
+
             if (targetLang == "Chinese Simplified")
             {
                 return originalText;
@@ -993,12 +1109,69 @@ namespace YxModDll.Mod
             return originalText;
         }
 
+        private static bool IsTextId(string text)
+        {
+            return text.Length > 0 && text[0] == TextIdPrefix;
+        }
+
+        private static string MakeTranslationCacheKey(string text, string targetLang)
+        {
+            return $"{targetLang ?? string.Empty}{TranslationCacheSeparator}{text}";
+        }
+
+        private static bool TryTranslateTextId(string text, string targetLang, out string translatedText)
+        {
+            translatedText = null;
+            if (!IsTextId(text))
+            {
+                return false;
+            }
+
+            string id = text;
+            string arg = null;
+            int argStart = text.IndexOf(TextIdArgSeparator);
+            if (argStart >= 0)
+            {
+                id = text.Substring(0, argStart);
+                arg = text.Substring(argStart + 1);
+            }
+
+            if (!string.IsNullOrEmpty(targetLang) &&
+                targetLang != "Chinese Simplified" &&
+                idTranslations.TryGetValue(id, out var langDict) &&
+                langDict.TryGetValue(targetLang, out var result))
+            {
+                translatedText = FormatTextIdResult(result, arg);
+                return true;
+            }
+
+            if (idChineseText.TryGetValue(id, out string fallback))
+            {
+                translatedText = FormatTextIdResult(fallback, arg);
+                return true;
+            }
+
+            translatedText = text;
+            return true;
+        }
+
+        private static string FormatTextIdResult(string text, string arg)
+        {
+            return arg == null ? text : string.Format(text, arg);
+        }
+
         // 调用方只用这个：返回已知翻译，没翻译就先返回原文，后台自动补全
         public static string TranslateButtonText(string originalText)
         {
+            if (string.IsNullOrEmpty(originalText))
+            {
+                return originalText;
+            }
+
             string targetLang = LocalizationManager.CurrentLanguage;
 
-            if (TryBuildDynamicHotkeyLabel(originalText, targetLang, out string dynamicLabel))
+            if (originalText.IndexOf('(') >= 0 &&
+                TryBuildDynamicHotkeyLabel(originalText, targetLang, out string dynamicLabel))
             {
                 return dynamicLabel;
             }
@@ -1014,7 +1187,14 @@ namespace YxModDll.Mod
                 return "en";
             }
 
-            return LanguageNameToCode(targetLang);
+            if (targetLang == cachedLanguageName)
+            {
+                return cachedLanguageCode;
+            }
+
+            cachedLanguageName = targetLang;
+            cachedLanguageCode = LanguageNameToCode(targetLang);
+            return cachedLanguageCode;
         }
 
         private static string LanguageNameToCode(string name)
@@ -1075,6 +1255,7 @@ namespace YxModDll.Mod
                     buttonTranslations[originalText] = new Dictionary<string, string>();
 
                 buttonTranslations[originalText][targetLang] = translated;
+                translationCache.Remove(MakeTranslationCacheKey(originalText, targetLang));
                 SaveCacheToFile(); // ✅ 保存到本地
             }
         }
@@ -1130,6 +1311,101 @@ namespace YxModDll.Mod
         }
 
 
+        private static readonly Dictionary<string, string> idChineseText = new()
+        {
+            [Tip.Toggle] = "点按钮切换开关",
+            [Tip.AutoReachFall] = "下落状态自动伸手",
+            [Tip.AutoClimb] = "举起双手,贴着墙面站好（双手碰到墙），用快捷键 Ctrl+N 触发",
+            [Tip.AutoBhop] = "速度大于3时，判断转向，自动转最佳角度",
+            [Tip.FakeCullConflict] = "不要和触发器显示一起开",
+            [Tip.Triggers] = "会显示检测区域、按钮、拉杆等交互物体。不建议一直开着，会占用较多内存，只有换图时才能释放。",
+            [Tip.ZoneVisuals] = "包括检查点、过关点、死亡点",
+            [Tip.DecryptNearby] = "自动显示5米内的密码",
+            [Tip.FindDifferentNearby] = "自动显示8米内的不同处",
+            [Tip.ItemControl] = "右键瞄准物品，按住右键+J控制物品，滚轮调整距离",
+            [Tip.GuestPermission] = "建议开启，以便手动赋予个别玩家房主级权限。配合使用时，建议关闭 YxMod 设置中的“房主时默认打开客机权限”选项",
+            [Tip.ChatPermission] = "建议开启，开启后玩家只能控制自己，仅可使用传送、挂件等功能",
+            [Tip.ChatReceiveTranslate] = "开启后，收到的正常聊天会在聊天框追加一行译文",
+            [Tip.ChatSendTranslate] = "发送普通聊天时按发送目标语言自动补发译文",
+            [Tip.ChatLevelPrefix] = "关闭后不再给玩家名前面加 [练气] 这类等级前缀",
+            [Tip.KeepWaypointPose] = "保留定点时的姿势",
+            [Tip.KeepWaypointVelocity] = "保留定点时的速度",
+            [Tip.KeepLoadVelocity] = "保留读点时的速度",
+            [Tip.SendWaypointCommand] = "网络不佳时若常误触读点，建议开启此功能，通过发送 Q 指令实现定点。",
+            [Tip.Speedometer] = "显示本地玩家的真实速度、峰值速度、加速度、水平速度和垂直速度",
+            [Tip.HostDefaultGuestPermission] = "开启后，所有人默认拥有房主权限。为避免混乱，建议关闭",
+            [Tip.BlockGuestControl] = "开启后，其他客机无法控制你，连自己也不行。如需控制自己，请关闭此选项",
+            [Tip.TextureDownscale] = "将过大的贴图缩放到设置的尺寸上限（当前 {0}），可明显降低内存占用并减少 32 位游戏的溢出风险",
+            [Tip.TextureLimit] = "切换贴图缩放的尺寸上限。512 更省内存，1024 画质更高。地图预览磁盘缓存也会按这个尺寸分别保存",
+            [Tip.ClearMapThumbCache] = "删除本地保存的地图预览缩略图缓存文件。切换尺寸后想立刻重建缓存时可手动清理",
+            [Tip.SkinByClone] = "通过分身换肤，并只保留当前这一套皮肤",
+            [Tip.SkinNoPath] = "该皮肤没有可用路径，不能换肤",
+            [Tip.HostMapPermission] = "房主选项。关闭后，客机无法请求单张 / 顺序 / 随机换图",
+            [Tip.AutoMapAtEnd] = "房主选项。到达最后一关时，自动按右侧换图列表顺序切到下一张地图。只有一关的地图不会触发",
+            [Tip.SequentialMap] = "按主机右侧换图列表的顺序切到下一张图，成功后会自动从列表移除",
+            [Tip.RandomMapUnderSize] = "从主机已订阅的地图里随机选择一张不超过 {0}MB 的地图",
+            [Tip.ClearMapList] = "清空右侧自定义换图列表",
+            [Tip.RefreshSubscribedMaps] = "重新读取当前已订阅的 Workshop 地图列表",
+            [Tip.CloneSplitScreen] = "控制分身是否分屏显示",
+            [Tip.TargetDistance] = "显示玩家距离、存档点距离",
+            [Tip.HostPhotoLineup] = "按拍照参数把所有玩家围绕参照人自动站位。",
+            [Tip.PhotoThreeAlt] = "适合 3 列交错合影。",
+            [Tip.PhotoThreeLine] = "适合 3 列直线排队。",
+            [Tip.PhotoFiveWide] = "更宽的交错队形，适合大合照。",
+            [Tip.PhotoStep] = "抬高每排高度，做出阶梯感。",
+            [Tip.PhotoCircle] = "切换为环形站位。",
+            [Tip.HostAutoReach] = "主机版自动伸手，独立于菜单里的简易自动伸手",
+            [Tip.ItemPendant] = "左手抓住物体，按M键设置为挂件，点击按钮取消",
+        };
+
+        private static readonly Dictionary<string, Dictionary<string, string>> idTranslations = new()
+        {
+            [Tip.Toggle] = new() { ["English"] = "Click to toggle.", ["Japanese"] = "クリックで切り替えます。", ["Korean"] = "클릭해서 전환합니다.", ["Russian"] = "Нажмите для переключения.", ["Spanish"] = "Haz clic para activar o desactivar." },
+            [Tip.AutoReachFall] = new() { ["English"] = "Automatically reaches out while falling.", ["Japanese"] = "落下中に自動で手を伸ばします。", ["Korean"] = "낙하 중 자동으로 손을 뻗습니다.", ["Russian"] = "Автоматически вытягивает руки при падении.", ["Spanish"] = "Extiende las manos automaticamente al caer." },
+            [Tip.AutoClimb] = new() { ["English"] = "Raise both hands, stand against the wall, then press Ctrl+N.", ["Japanese"] = "両手を上げて壁に触れた状態で立ち、Ctrl+Nで起動します。", ["Korean"] = "양손을 들고 벽에 붙은 뒤 Ctrl+N으로 실행합니다.", ["Russian"] = "Поднимите обе руки, встаньте у стены и нажмите Ctrl+N.", ["Spanish"] = "Levanta ambas manos, ponte contra la pared y pulsa Ctrl+N." },
+            [Tip.AutoBhop] = new() { ["English"] = "Above speed 3, adjusts turning to the best angle.", ["Japanese"] = "速度3以上で向きを判定し、最適な角度へ自動調整します。", ["Korean"] = "속도 3 이상일 때 방향을 판단해 최적 각도로 조정합니다.", ["Russian"] = "При скорости выше 3 подбирает оптимальный угол поворота.", ["Spanish"] = "Con velocidad superior a 3, ajusta el giro al mejor angulo." },
+            [Tip.FakeCullConflict] = new() { ["English"] = "Do not use together with Triggers.", ["Japanese"] = "トリガー表示と同時に使わないでください。", ["Korean"] = "트리거 표시와 함께 켜지 마세요.", ["Russian"] = "Не включайте вместе с показом триггеров.", ["Spanish"] = "No lo uses junto con Mostrar disparadores." },
+            [Tip.Triggers] = new() { ["English"] = "Shows trigger zones, buttons, levers, and similar objects. Uses extra memory; leave it off unless needed.", ["Japanese"] = "判定範囲、ボタン、レバーなどを表示します。メモリを使うため、必要な時だけ有効にしてください。", ["Korean"] = "감지 구역, 버튼, 레버 등을 표시합니다. 메모리를 더 쓰므로 필요할 때만 켜세요.", ["Russian"] = "Показывает зоны, кнопки, рычаги и другие интерактивные объекты. Расходует больше памяти.", ["Spanish"] = "Muestra zonas, botones, palancas y otros objetos interactivos. Usa mas memoria; activalo solo cuando haga falta." },
+            [Tip.ZoneVisuals] = new() { ["English"] = "Includes checkpoints, finish zones, and death zones.", ["Japanese"] = "チェックポイント、ゴール、死亡エリアを含みます。", ["Korean"] = "체크포인트, 클리어 지점, 사망 구역을 포함합니다.", ["Russian"] = "Включает чекпоинты, финишные зоны и зоны смерти.", ["Spanish"] = "Incluye puntos de control, zonas de final y zonas de muerte." },
+            [Tip.DecryptNearby] = new() { ["English"] = "Shows passwords within 5 meters.", ["Japanese"] = "5m以内のパスワードを表示します。", ["Korean"] = "5m 안의 비밀번호를 표시합니다.", ["Russian"] = "Показывает пароли в радиусе 5 м.", ["Spanish"] = "Muestra contrasenas a menos de 5 m." },
+            [Tip.FindDifferentNearby] = new() { ["English"] = "Shows differences within 8 meters.", ["Japanese"] = "8m以内の違いを表示します。", ["Korean"] = "8m 안의 다른 부분을 표시합니다.", ["Russian"] = "Показывает отличия в радиусе 8 м.", ["Spanish"] = "Muestra diferencias a menos de 8 m." },
+            [Tip.ItemControl] = new() { ["English"] = "Aim at an item with RMB, hold RMB+J to control it, and use the wheel to adjust distance.", ["Japanese"] = "右クリックで物体を狙い、右クリック+J長押しで操作、ホイールで距離調整します。", ["Korean"] = "우클릭으로 물체를 조준하고 우클릭+J로 제어, 휠로 거리를 조정합니다.", ["Russian"] = "Наведитесь ПКМ, удерживайте ПКМ+J для управления, колесом меняйте дистанцию.", ["Spanish"] = "Apunta al objeto con clic derecho, manten clic derecho+J para controlarlo y usa la rueda para la distancia." },
+            [Tip.GuestPermission] = new() { ["English"] = "Recommended when you want to grant host-level permissions to selected players. Turn off the default guest-permission option in YxMod settings.", ["Japanese"] = "個別プレイヤーにホスト級権限を付与する場合に推奨。YxMod設定の既定ゲスト権限はオフ推奨です。", ["Korean"] = "일부 플레이어에게 호스트급 권한을 줄 때 권장합니다. YxMod 설정의 기본 게스트 권한은 끄는 것이 좋습니다.", ["Russian"] = "Рекомендуется для ручной выдачи прав хоста отдельным игрокам. Отключите права гостей по умолчанию в настройках YxMod.", ["Spanish"] = "Recomendado para dar permisos de anfitrion a jugadores concretos. Desactiva los permisos de invitado por defecto en YxMod." },
+            [Tip.ChatPermission] = new() { ["English"] = "Recommended. Players can only control themselves and use limited features such as teleport and attachments.", ["Japanese"] = "推奨。プレイヤーは自分だけを操作し、テレポートや飾りなど一部機能のみ使えます。", ["Korean"] = "권장합니다. 플레이어는 자기 자신만 제어하고 순간이동, 장식 같은 일부 기능만 사용할 수 있습니다.", ["Russian"] = "Рекомендуется. Игроки смогут управлять только собой и использовать ограниченные функции.", ["Spanish"] = "Recomendado. Los jugadores solo se controlan a si mismos y usan funciones limitadas." },
+            [Tip.ChatReceiveTranslate] = new() { ["English"] = "When enabled, normal received chat adds a translated line.", ["Japanese"] = "有効にすると、受信チャットに翻訳行を追加します。", ["Korean"] = "켜면 받은 일반 채팅에 번역 줄을 추가합니다.", ["Russian"] = "Если включено, к входящему чату добавляется перевод.", ["Spanish"] = "Al activarlo, se añade una linea traducida al chat recibido." },
+            [Tip.ChatSendTranslate] = new() { ["English"] = "When sending normal chat, also send a translation in the target language.", ["Japanese"] = "通常チャット送信時、対象言語の翻訳も送信します。", ["Korean"] = "일반 채팅을 보낼 때 대상 언어 번역도 보냅니다.", ["Russian"] = "При отправке обычного чата также отправляется перевод.", ["Spanish"] = "Al enviar chat normal, tambien envia una traduccion." },
+            [Tip.ChatLevelPrefix] = new() { ["English"] = "When off, level prefixes such as [Qi Refining] are not added before player names.", ["Korean"] = "끄면 플레이어 이름 앞에 [연기] 같은 등급 접두사를 붙이지 않습니다." },
+            [Tip.KeepWaypointPose] = new() { ["English"] = "Keep the pose saved with the waypoint.", ["Japanese"] = "定点保存時のポーズを保持します。", ["Korean"] = "지점 저장 당시의 자세를 유지합니다.", ["Russian"] = "Сохраняет позу из точки.", ["Spanish"] = "Mantiene la postura guardada con el punto." },
+            [Tip.KeepWaypointVelocity] = new() { ["English"] = "Keep the velocity saved with the waypoint.", ["Japanese"] = "定点保存時の速度を保持します。", ["Korean"] = "지점 저장 당시의 속도를 유지합니다.", ["Russian"] = "Сохраняет скорость из точки.", ["Spanish"] = "Mantiene la velocidad guardada con el punto." },
+            [Tip.KeepLoadVelocity] = new() { ["English"] = "Keep current velocity when loading the waypoint.", ["Japanese"] = "定点読込時の現在速度を保持します。", ["Korean"] = "지점을 불러올 때 현재 속도를 유지합니다.", ["Russian"] = "Сохраняет текущую скорость при загрузке точки.", ["Spanish"] = "Mantiene la velocidad actual al cargar el punto." },
+            [Tip.SendWaypointCommand] = new() { ["English"] = "Use this if lag often causes accidental loads. It sets waypoints by sending a Q command.", ["Korean"] = "네트워크가 불안정해 실수로 지점을 불러올 때 사용합니다. Q 명령을 보내 지점을 설정합니다." },
+            [Tip.Speedometer] = new() { ["English"] = "Shows local speed, peak speed, acceleration, horizontal speed, and vertical speed.", ["Japanese"] = "ローカルプレイヤーの実速度、最高速度、加速度、水平/垂直速度を表示します。", ["Korean"] = "로컬 플레이어의 실제 속도, 최고 속도, 가속도, 수평/수직 속도를 표시합니다.", ["Russian"] = "Показывает скорость, пик, ускорение, горизонтальную и вертикальную скорость локального игрока.", ["Spanish"] = "Muestra velocidad real, pico, aceleracion, velocidad horizontal y vertical del jugador local." },
+            [Tip.HostDefaultGuestPermission] = new() { ["English"] = "Gives everyone host-level permission by default. Leave this off unless you really need it.", ["Japanese"] = "全員に既定でホスト級権限を付与します。混乱防止のため通常はオフ推奨です。", ["Korean"] = "모든 사람에게 기본으로 호스트급 권한을 줍니다. 혼란을 피하려면 끄는 것이 좋습니다.", ["Russian"] = "По умолчанию дает всем права хоста. Обычно лучше оставить выключенным.", ["Spanish"] = "Da permisos de anfitrion a todos por defecto. Mejor dejarlo apagado salvo necesidad." },
+            [Tip.BlockGuestControl] = new() { ["English"] = "Prevents other guests from controlling you. It also blocks self-control through guest controls.", ["Japanese"] = "他のゲストからの操作を防ぎます。ゲスト操作経由では自分の操作もブロックされます。", ["Korean"] = "다른 게스트가 나를 제어하지 못하게 합니다. 게스트 제어를 통한 자기 제어도 막힙니다.", ["Russian"] = "Запрещает другим гостям управлять вами, а также блокирует самоуправление через гостевые права.", ["Spanish"] = "Impide que otros invitados te controlen; tambien bloquea tu propio control por permisos de invitado." },
+            [Tip.TextureDownscale] = new() { ["English"] = "Downscale oversized textures to the selected limit (currently {0}) to reduce memory use and lower 32-bit overflow risk.", ["Japanese"] = "大きすぎるテクスチャを設定上限（現在 {0}）まで縮小し、メモリ使用量と32ビット環境でのオーバーフローリスクを抑えます。", ["Korean"] = "큰 텍스처를 설정한 한도(현재 {0})로 줄여 메모리 사용량과 32비트 환경의 오버플로 위험을 낮춥니다.", ["Russian"] = "Уменьшает слишком большие текстуры до выбранного лимита (сейчас {0}), снижая расход памяти и риск переполнения в 32-битной игре.", ["Spanish"] = "Reduce las texturas demasiado grandes al limite elegido (actualmente {0}) para bajar el uso de memoria y el riesgo en 32 bits." },
+            [Tip.TextureLimit] = new() { ["English"] = "Switch the texture downscale limit. 512 saves more memory; 1024 keeps better quality. Map preview cache is stored separately per size.", ["Japanese"] = "テクスチャ縮小上限を切り替えます。512は省メモリ、1024は高画質です。マッププレビューのキャッシュもサイズ別に保存されます。", ["Korean"] = "텍스처 축소 한도를 전환합니다. 512는 메모리 절약, 1024는 품질 우선입니다. 맵 미리보기 캐시는 크기별로 따로 저장됩니다.", ["Russian"] = "Переключает лимит сжатия текстур. 512 экономит память, 1024 дает выше качество. Кэш превью хранится отдельно по размеру.", ["Spanish"] = "Cambia el limite de reduccion. 512 ahorra memoria; 1024 conserva mas calidad. La cache de vistas previas se guarda por tamano." },
+            [Tip.ClearMapThumbCache] = new() { ["English"] = "Deletes cached map preview thumbnails. Clear this after changing size if you want thumbnails rebuilt immediately.", ["Japanese"] = "保存済みのマッププレビューサムネイルを削除します。サイズ変更後すぐ再生成したい時に使います。", ["Korean"] = "저장된 맵 미리보기 썸네일 캐시를 삭제합니다. 크기 변경 후 바로 다시 만들고 싶을 때 사용하세요.", ["Russian"] = "Удаляет кэш миниатюр карт. Очистите после смены размера, если хотите пересобрать превью сразу.", ["Spanish"] = "Borra la cache local de miniaturas. Usalo tras cambiar el tamano si quieres reconstruirlas de inmediato." },
+            [Tip.SkinByClone] = new() { ["English"] = "Changes skin through a clone and keeps only the current skin set.", ["Japanese"] = "分身経由でスキンを変更し、現在のセットだけを残します。", ["Korean"] = "분신을 통해 스킨을 바꾸고 현재 스킨 세트만 남깁니다.", ["Russian"] = "Меняет скин через клона и оставляет только текущий набор.", ["Spanish"] = "Cambia la skin mediante un clon y conserva solo el conjunto actual." },
+            [Tip.SkinNoPath] = new() { ["English"] = "This skin has no usable path and cannot be applied.", ["Japanese"] = "このスキンには有効なパスがないため適用できません。", ["Korean"] = "이 스킨에는 사용할 수 있는 경로가 없어 적용할 수 없습니다.", ["Russian"] = "У этого скина нет доступного пути, применить нельзя.", ["Spanish"] = "Esta skin no tiene una ruta utilizable y no se puede aplicar." },
+            [Tip.HostMapPermission] = new() { ["English"] = "Host option. When off, guests cannot request single, sequential, or random map changes.", ["Japanese"] = "ホスト用設定。オフにするとゲストは単体/順番/ランダム換図を要求できません。", ["Korean"] = "호스트 옵션입니다. 끄면 게스트가 단일/순차/랜덤 맵 변경을 요청할 수 없습니다.", ["Russian"] = "Опция хоста. Если выключено, гости не могут запрашивать смену карт.", ["Spanish"] = "Opcion del anfitrion. Desactivada, los invitados no pueden pedir cambios de mapa." },
+            [Tip.AutoMapAtEnd] = new() { ["English"] = "Host option. At the final level, switches to the next map in the right-side list. Single-level maps do not trigger it.", ["Japanese"] = "ホスト用設定。最終ステージ到達時、右側リスト順に次のマップへ切替。1ステージのみのマップでは発動しません。", ["Korean"] = "호스트 옵션입니다. 마지막 스테이지에 도달하면 오른쪽 목록 순서대로 다음 맵으로 전환합니다. 단일 스테이지 맵은 제외됩니다.", ["Russian"] = "Опция хоста. На последнем уровне переключает на следующую карту из правого списка. Карты с одним уровнем не срабатывают.", ["Spanish"] = "Opcion del anfitrion. Al llegar al ultimo nivel cambia al siguiente mapa de la lista derecha. No se activa en mapas de un solo nivel." },
+            [Tip.SequentialMap] = new() { ["English"] = "Switches to the next map in the host's right-side list, then removes it after success.", ["Japanese"] = "ホスト右側リストの順番で次のマップへ切替し、成功後にリストから削除します。", ["Korean"] = "호스트 오른쪽 목록 순서대로 다음 맵으로 바꾸고, 성공하면 목록에서 제거합니다.", ["Russian"] = "Переключает на следующую карту из правого списка хоста и удаляет ее после успеха.", ["Spanish"] = "Cambia al siguiente mapa de la lista derecha del anfitrion y lo quita al completarse." },
+            [Tip.RandomMapUnderSize] = new() { ["English"] = "Randomly choose one host-subscribed map under {0}MB.", ["Japanese"] = "ホストが購読済みのマップから {0}MB 以下のものをランダムに選びます。", ["Korean"] = "호스트가 구독한 맵 중 {0}MB 이하인 맵을 무작위로 선택합니다.", ["Russian"] = "Случайно выбирает карту хоста размером до {0}MB.", ["Spanish"] = "Elige al azar un mapa suscrito por el anfitrion que no supere {0}MB." },
+            [Tip.ClearMapList] = new() { ["English"] = "Clears the custom map list on the right.", ["Japanese"] = "右側のカスタム換図リストを空にします。", ["Korean"] = "오른쪽 사용자 지정 맵 목록을 비웁니다.", ["Russian"] = "Очищает пользовательский список карт справа.", ["Spanish"] = "Vacia la lista personalizada de mapas de la derecha." },
+            [Tip.RefreshSubscribedMaps] = new() { ["English"] = "Reloads the currently subscribed Workshop map list.", ["Korean"] = "현재 구독한 Workshop 맵 목록을 다시 읽습니다." },
+            [Tip.CloneSplitScreen] = new() { ["English"] = "Controls whether clone view uses split screen.", ["Japanese"] = "分身表示を分割画面にするかを切り替えます。", ["Korean"] = "분신 화면을 분할 표시할지 설정합니다.", ["Russian"] = "Управляет разделением экрана для клонов.", ["Spanish"] = "Controla si los clones usan pantalla dividida." },
+            [Tip.TargetDistance] = new() { ["English"] = "Shows player distance and checkpoint distance.", ["Japanese"] = "プレイヤー距離とチェックポイント距離を表示します。", ["Korean"] = "플레이어 거리와 체크포인트 거리를 표시합니다.", ["Russian"] = "Показывает расстояние до игроков и чекпоинтов.", ["Spanish"] = "Muestra distancia a jugadores y puntos de control." },
+            [Tip.HostPhotoLineup] = new() { ["English"] = "Places all players around the reference player using the photo settings.", ["Japanese"] = "撮影設定に従って、参照プレイヤーの周囲に全員を自動配置します。", ["Korean"] = "사진 설정에 따라 기준 플레이어 주변에 모든 플레이어를 자동 배치합니다.", ["Russian"] = "Расставляет игроков вокруг выбранного игрока по настройкам фото.", ["Spanish"] = "Coloca a todos alrededor del jugador de referencia segun los ajustes de foto." },
+            [Tip.PhotoThreeAlt] = new() { ["English"] = "Good for a staggered three-column photo.", ["Japanese"] = "3列の交互配置写真に向いています。", ["Korean"] = "3열 교차 단체 사진에 적합합니다.", ["Russian"] = "Подходит для фото в три смещенные колонки.", ["Spanish"] = "Adecuado para una foto en tres columnas alternas." },
+            [Tip.PhotoThreeLine] = new() { ["English"] = "Good for a straight three-column lineup.", ["Japanese"] = "3列の直線整列に向いています。", ["Korean"] = "3열 직선 배치에 적합합니다.", ["Russian"] = "Подходит для прямой расстановки в три колонки.", ["Spanish"] = "Adecuado para una alineacion recta de tres columnas." },
+            [Tip.PhotoFiveWide] = new() { ["English"] = "A wider staggered layout for larger group photos.", ["Japanese"] = "大人数の集合写真向けの広めの交互配置です。", ["Korean"] = "큰 단체 사진에 맞는 더 넓은 교차 배치입니다.", ["Russian"] = "Более широкая смещенная схема для больших групп.", ["Spanish"] = "Distribucion alterna mas ancha para fotos de grupo grandes." },
+            [Tip.PhotoStep] = new() { ["English"] = "Raises each row to create a stepped layout.", ["Korean"] = "각 줄 높이를 올려 계단식 배치를 만듭니다." },
+            [Tip.PhotoCircle] = new() { ["English"] = "Switches to a circular lineup.", ["Japanese"] = "円形配置に切り替えます。", ["Korean"] = "원형 배치로 전환합니다.", ["Russian"] = "Переключает на круговую расстановку.", ["Spanish"] = "Cambia a una formacion circular." },
+            [Tip.HostAutoReach] = new() { ["English"] = "Host-side auto reach, separate from the simple menu version.", ["Korean"] = "메뉴의 간단 자동 손뻗기와 별개인 호스트 버전입니다." },
+            [Tip.ItemPendant] = new() { ["English"] = "Grab an item with the left hand, press M to set it as an attachment, then click the button to cancel.", ["Korean"] = "왼손으로 물체를 잡고 M을 눌러 장식으로 설정하며, 버튼을 누르면 취소합니다." },
+        };
+
+
         static Dictionary<string, Dictionary<string, string>> buttonTranslations = new()
         {
             ["记录"] = new() { ["English"] = "Record", ["Japanese"] = "記録", ["Korean"] = "기록", ["Russian"] = "Запись", ["Spanish"] = "Registro" },
@@ -1157,6 +1433,7 @@ namespace YxModDll.Mod
             ["例：你自己说 English，房间主要说中文，就把接收目标语言设为 English，发送目标语言设为 中文。"] = new() { ["English"] = "Example: if you use English and the room mainly uses Chinese, set receive to English and send to 中文.", ["Japanese"] = "例：自分は English、部屋は主に中文なら、受信を English、送信を中文にします。", ["Korean"] = "예: 나는 English를 쓰고 방은 中文 위주면, 수신은 English, 발신은 中文으로 설정합니다.", ["Russian"] = "Пример: если вы пишете English, а комната в основном 中文, поставьте входящие English, отправку 中文.", ["Spanish"] = "Ejemplo: si usas English y la sala usa 中文, recepción English y envío 中文." },
             ["窗口可拖动：按住上方标题栏拖动。"] = new() { ["English"] = "Drag the window by holding the title bar.", ["Japanese"] = "上のタイトルバーを押したままドラッグできます。", ["Korean"] = "위 제목 표시줄을 잡고 창을 드래그할 수 있습니다.", ["Russian"] = "Окно можно перетаскивать за верхнюю панель.", ["Spanish"] = "Arrastra la ventana desde la barra superior." },
             ["当前会话还没有聊天记录。"] = new() { ["English"] = "No chat records in this session yet.", ["Japanese"] = "このセッションにはまだチャット記録がありません。", ["Korean"] = "현재 세션에 채팅 기록이 없습니다.", ["Russian"] = "В этой сессии пока нет записей чата.", ["Spanish"] = "Aún no hay registros de chat en esta sesión." },
+            ["无快捷键"] = new() { ["English"] = "Unassigned", ["Japanese"] = "未設定", ["Korean"] = "미설정", ["Russian"] = "Не назначено", ["Spanish"] = "Sin asignar" },
             ["上一关"] = new() { ["English"] = "Prev", ["Korean"] = "이전" },
             ["上一关(PgUp)"] = new() { ["English"] = "Prev(PgUp)", ["Korean"] = "이전(PgUp)" },
             ["下一关"] = new() { ["English"] = "Next", ["Korean"] = "다음" },
@@ -1464,6 +1741,7 @@ namespace YxModDll.Mod
             ["清空列表"] = new() { ["English"] = "Clear List", ["Korean"] = "목록 비우기" },
             ["允许客机换图"] = new() { ["English"] = "ClientMap", ["Korean"] = "클라맵허용" },
             ["地图结束自动换图"] = new() { ["English"] = "AutoMapEnd", ["Korean"] = "종료자동맵" },
+            ["订阅地图"] = new() { ["English"] = "Subscribed Maps", ["Korean"] = "구독 맵" },
             ["顺序换图"] = new() { ["English"] = "SeqMap", ["Korean"] = "순차맵" },
             ["随机换图"] = new() { ["English"] = "RandMap", ["Korean"] = "랜덤맵" },
             ["顺序请求"] = new() { ["English"] = "SeqReq", ["Korean"] = "순차요청" },
@@ -1479,6 +1757,46 @@ namespace YxModDll.Mod
             ["换图列表"] = new() { ["English"] = "Map List", ["Korean"] = "맵 목록" },
             ["个"] = new() { ["English"] = "", ["Korean"] = "개" },
             ["左边点“添加”后，这里会变成你的常用换图列表。"] = new() { ["English"] = "Click Add on the left to build your favorite map list here.", ["Korean"] = "왼쪽에서 추가를 누르면 여기에 자주 쓰는 맵 목록이 생깁니다." },
+            ["当前没有读到订阅地图，点上面的刷新试试。"] = new() { ["English"] = "No subscribed maps were found. Try Refresh above.", ["Korean"] = "구독 맵을 찾지 못했습니다. 위의 갱신을 눌러보세요." },
+            ["已订阅"] = new() { ["English"] = "Subscribed", ["Korean"] = "구독됨" },
+            ["浏览工坊"] = new() { ["English"] = "Browse Workshop", ["Korean"] = "창작마당 탐색" },
+            ["搜索"] = new() { ["English"] = "Search", ["Korean"] = "검색" },
+            ["上一页"] = new() { ["English"] = "Prev", ["Korean"] = "이전" },
+            ["下一页"] = new() { ["English"] = "Next", ["Korean"] = "다음" },
+            ["当前预览"] = new() { ["English"] = "Previewing", ["Korean"] = "미리보기 중" },
+            ["设为预览"] = new() { ["English"] = "Preview", ["Korean"] = "미리보기" },
+            ["查看详情"] = new() { ["English"] = "Details", ["Korean"] = "상세보기" },
+            ["取消订阅"] = new() { ["English"] = "Unsubscribe", ["Korean"] = "구독 취소" },
+            ["订阅"] = new() { ["English"] = "Subscribe", ["Korean"] = "구독" },
+            ["← 返回列表"] = new() { ["English"] = "← Back", ["Korean"] = "← 목록" },
+            ["趋势天数"] = new() { ["English"] = "Trend Days", ["Korean"] = "추세 일수" },
+            ["右下角单图预览"] = new() { ["English"] = "Preview", ["Korean"] = "미리보기" },
+            ["当前页暂无可预览物品"] = new() { ["English"] = "No previewable item on this page.", ["Korean"] = "현재 페이지에 미리볼 항목이 없습니다." },
+            ["加载预览..."] = new() { ["English"] = "Loading preview...", ["Korean"] = "미리보기 로딩..." },
+            ["无预览"] = new() { ["English"] = "No preview", ["Korean"] = "미리보기 없음" },
+            ["加载中..."] = new() { ["English"] = "Loading...", ["Korean"] = "로딩 중..." },
+            ["搜索中..."] = new() { ["English"] = "Searching...", ["Korean"] = "검색 중..." },
+            ["未找到符合条件的物品"] = new() { ["English"] = "No matching items found.", ["Korean"] = "조건에 맞는 항목이 없습니다." },
+            ["你还没有订阅任何创意工坊物品"] = new() { ["English"] = "You have not subscribed to any Workshop items.", ["Korean"] = "구독한 창작마당 항목이 없습니다." },
+            ["Steam 未运行，创意工坊功能不可用"] = new() { ["English"] = "Steam is not running. Workshop is unavailable.", ["Korean"] = "Steam이 실행 중이 아니어서 창작마당을 사용할 수 없습니다." },
+            ["按投票排序"] = new() { ["English"] = "Vote Rank", ["Korean"] = "투표순" },
+            ["按发布日期"] = new() { ["English"] = "Published", ["Korean"] = "게시일" },
+            ["按趋势排序"] = new() { ["English"] = "Trend", ["Korean"] = "추세순" },
+            ["好友收藏的"] = new() { ["English"] = "Friends Fav", ["Korean"] = "친구 즐겨찾기" },
+            ["好友创建的"] = new() { ["English"] = "Friends Made", ["Korean"] = "친구 제작" },
+            ["按举报量"] = new() { ["English"] = "Reports", ["Korean"] = "신고순" },
+            ["关注的用户创建"] = new() { ["English"] = "Followed Users", ["Korean"] = "팔로우 유저" },
+            ["未评分的"] = new() { ["English"] = "Not Rated", ["Korean"] = "미평가" },
+            ["按总投票升序"] = new() { ["English"] = "Votes Asc", ["Korean"] = "총투표 오름차순" },
+            ["按点赞数"] = new() { ["English"] = "Upvotes", ["Korean"] = "좋아요순" },
+            ["按文本相关性"] = new() { ["English"] = "Text Match", ["Korean"] = "텍스트 관련도" },
+            ["按总订阅数"] = new() { ["English"] = "Subscriptions", ["Korean"] = "구독수" },
+            ["按游玩趋势"] = new() { ["English"] = "Play Trend", ["Korean"] = "플레이 추세" },
+            ["按总游玩时间"] = new() { ["English"] = "Playtime", ["Korean"] = "총 플레이시간" },
+            ["按平均游玩趋势"] = new() { ["English"] = "Avg Play Trend", ["Korean"] = "평균 플레이 추세" },
+            ["按历史平均游玩"] = new() { ["English"] = "Lifetime Avg", ["Korean"] = "역대 평균 플레이" },
+            ["按游玩会话趋势"] = new() { ["English"] = "Session Trend", ["Korean"] = "세션 추세" },
+            ["按历史会话数"] = new() { ["English"] = "Lifetime Sessions", ["Korean"] = "역대 세션수" },
             ["当前状态"] = new() { ["English"] = "Status", ["Korean"] = "현재 상태" },
             ["开启"] = new() { ["English"] = "On", ["Korean"] = "켜짐" },
             ["关闭"] = new() { ["English"] = "Off", ["Korean"] = "꺼짐" },
@@ -1505,6 +1823,17 @@ namespace YxModDll.Mod
             ["电眼逼人"] = new() { ["English"] = "LaserEyes", ["Korean"] = "레이저눈" },
             ["蜘蛛侠"] = new() { ["English"] = "Spider", ["Korean"] = "스파이더" },
             ["地鼠"] = new() { ["English"] = "Mole", ["Korean"] = "두더지" },
+            ["刷新物体列表"] = new() { ["English"] = "Refresh Objects", ["Korean"] = "물체 목록 갱신" },
+            ["生成缩略图"] = new() { ["English"] = "Make Thumbnail", ["Korean"] = "썸네일 생성" },
+            ["更新位置和排序"] = new() { ["English"] = "Update & Sort", ["Korean"] = "위치/정렬 갱신" },
+            ["起飞"] = new() { ["English"] = "Fly", ["Korean"] = "이륙" },
+            ["拉近"] = new() { ["English"] = "Pull", ["Korean"] = "당기기" },
+            ["停止"] = new() { ["English"] = "Stop", ["Korean"] = "정지" },
+            ["复制"] = new() { ["English"] = "Copy", ["Korean"] = "복사" },
+            ["删除"] = new() { ["English"] = "Delete", ["Korean"] = "삭제" },
+            ["复原"] = new() { ["English"] = "Restore", ["Korean"] = "복원" },
+            ["重置速度"] = new() { ["English"] = "Reset Speed", ["Korean"] = "속도 초기화" },
+            ["解冻"] = new() { ["English"] = "Unfreeze", ["Korean"] = "해제" },
         };
         private static readonly string translationCachePath = Path.Combine(Application.persistentDataPath, "button_translations.bin");
 

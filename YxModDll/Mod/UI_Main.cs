@@ -832,7 +832,7 @@ namespace YxModDll.Mod
         {
             GUILayout.BeginVertical();
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button(UI.TranslateButtonText("换图(H)"), UI.styleButton_Tab(ShowHuanTuUI)))
+            if (UI.TabButton("换图(H)", ShowHuanTuUI))
             {
                 ToggleMergedHuanTuWindow(false);
             }

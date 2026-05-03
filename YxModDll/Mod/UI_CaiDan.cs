@@ -171,13 +171,13 @@ namespace YxModDll.Mod
                 GUILayout.EndHorizontal();
                 gaodu += UI.buttonHeight;
 
-                UI.CreatAnNiu_AnXia("自动伸手", ref FeatureManager.autoReach, false, null, "下落状态自动伸手");
+                UI.CreatAnNiu_AnXia("自动伸手", ref FeatureManager.autoReach, false, null, UI.Tip.AutoReachFall);
                 gaodu += UI.buttonHeight;
 
-                UI.CreatAnNiu_AnXia("自动爬墙", ref FeatureManager.autoClimb, false, FeatureManager.TryInitAutoClimb, "举起双手,贴着墙面站好（双手碰到墙），用快捷键 Ctrl+N 触发");
+                UI.CreatAnNiu_AnXia("自动爬墙", ref FeatureManager.autoClimb, false, FeatureManager.TryInitAutoClimb, UI.Tip.AutoClimb);
                 gaodu += UI.buttonHeight;
 
-                UI.CreatAnNiu_AnXia("自动海豚跳", ref FeatureManager.autoBhop, false, null, "速度大于3时，判断转向，自动转最佳角度");
+                UI.CreatAnNiu_AnXia("自动海豚跳", ref FeatureManager.autoBhop, false, null, UI.Tip.AutoBhop);
                 gaodu += UI.buttonHeight;
 
                 GUILayout.BeginHorizontal();
@@ -186,22 +186,22 @@ namespace YxModDll.Mod
                 GUILayout.EndHorizontal();
                 gaodu += UI.buttonHeight;
 
-                UI.CreatAnNiu_AnXia("真假剔除", ref ZhenJiaTiChu, false, ZhenJiaTiChu_Mod, "不要和触发器显示一起开");
+                UI.CreatAnNiu_AnXia("真假剔除", ref ZhenJiaTiChu, false, ZhenJiaTiChu_Mod, UI.Tip.FakeCullConflict);
                 gaodu += UI.buttonHeight;
 
-                UI.CreatAnNiu_AnXia("触发器显示", ref FeatureManager.showAirWall, false, FeatureManager.instance.RenderAirWalls, "会显示检测区域、按钮、拉杆等交互物体。不建议一直开着，会占用较多内存，只有换图时才能释放。");
+                UI.CreatAnNiu_AnXia("触发器显示", ref FeatureManager.showAirWall, false, FeatureManager.instance.RenderAirWalls, UI.Tip.Triggers);
                 gaodu += UI.buttonHeight;
 
-                UI.CreatAnNiu_AnXia("存档点显示", ref FeatureManager.showZoneVisuals, false, FeatureManager.instance.RenderZoneVisuals, "包括检查点、过关点、死亡点");
+                UI.CreatAnNiu_AnXia("存档点显示", ref FeatureManager.showZoneVisuals, false, FeatureManager.instance.RenderZoneVisuals, UI.Tip.ZoneVisuals);
                 gaodu += UI.buttonHeight;
 
-                UI.CreatAnNiu_AnXia("解密模式", ref JieMi_ZhaoBuTong.IsDecrypt, false, null, "自动显示5米内的密码");
+                UI.CreatAnNiu_AnXia("解密模式", ref JieMi_ZhaoBuTong.IsDecrypt, false, null, UI.Tip.DecryptNearby);
                 gaodu += UI.buttonHeight;
 
-                UI.CreatAnNiu_AnXia("找不同模式", ref JieMi_ZhaoBuTong.FindDifferent, false, null, "自动显示8米内的不同处");
+                UI.CreatAnNiu_AnXia("找不同模式", ref JieMi_ZhaoBuTong.FindDifferent, false, null, UI.Tip.FindDifferentNearby);
                 gaodu += UI.buttonHeight;
 
-                UI.CreatAnNiu_AnXia("物品控制", ref WuPinKongZhi, false, OnWuPinKongZhi_CaiDan, "右键瞄准物品，按住右键+J控制物品，滚轮调整距离");
+                UI.CreatAnNiu_AnXia("物品控制", ref WuPinKongZhi, false, OnWuPinKongZhi_CaiDan, UI.Tip.ItemControl);
                 gaodu += UI.buttonHeight;
 
                 UI.CreatAnNiu_AnXia("解锁成就", ref JieSuoChengJiu, false, JieSuoChengJiu_CaiDan);

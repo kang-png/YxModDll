@@ -407,7 +407,7 @@ namespace YxModDll.Mod
         private static bool DrawRootTabButton(string text, bool active)
         {
             float width = GetTranslatedButtonWidth(text, 110f);
-            return GUILayout.Button(UI.TranslateButtonText(text), UI.styleButton_Tab(active), GUILayout.Width(width), GUILayout.Height(32f)) && !active;
+            return UI.TabButton(text, active, GUILayout.Width(width), GUILayout.Height(32f)) && !active;
         }
 
         private static void DrawMapWindow()
@@ -420,8 +420,8 @@ namespace YxModDll.Mod
             GUILayout.BeginHorizontal(GUI.skin.box);
             bool canEditHostOptions = !NetGame.isClient || NetGame.isLocal || NetGame.isServer;
             GUI.enabled = canEditHostOptions;
-            UI.CreatAnNiu_AnXia("允许客机换图", ref allowClientMapChange, false, OnAllowClientMapChangeChanged, "房主选项。关闭后，客机无法请求单张 / 顺序 / 随机换图");
-            UI.CreatAnNiu_AnXia("地图结束自动换图", ref autoChangeAtMapEnd, false, OnAutoChangeAtMapEndChanged, "房主选项。到达最后一关时，自动按右侧换图列表顺序切到下一张地图。只有一关的地图不会触发");
+            UI.CreatAnNiu_AnXia("允许客机换图", ref allowClientMapChange, false, OnAllowClientMapChangeChanged, UI.Tip.HostMapPermission);
+            UI.CreatAnNiu_AnXia("地图结束自动换图", ref autoChangeAtMapEnd, false, OnAutoChangeAtMapEndChanged, UI.Tip.AutoMapAtEnd);
             GUI.enabled = true;
             GUILayout.EndHorizontal();
             if (NetGame.isClient && !NetGame.isLocal && !NetGame.isServer)
@@ -450,20 +450,20 @@ namespace YxModDll.Mod
         {
             float columnWidth = (UI_Main.huantuUI_kuan - 18f) * 0.5f;
             GUILayout.BeginVertical(GUILayout.Width(columnWidth));
-            GUILayout.Label(ColorfulSpeek.colorshows($"订阅地图：{subscribedLevels.Count}个"), UI.SetLabelStyle_JuZhong());
+            GUILayout.Label(ColorfulSpeek.colorshows($"{UI.TranslateButtonText("订阅地图")}：{subscribedLevels.Count}{UI.TranslateButtonText("个")}"), UI.SetLabelStyle_JuZhong());
 
             GUILayout.BeginHorizontal();
             UI.CreatAnNiu("刷新订阅", false, () =>
             {
                 RefreshSubscriptions();
                 Chat.TiShi(NetGame.instance.local, $"已刷新订阅地图，共 {subscribedLevels.Count} 张");
-            }, "重新读取当前已订阅的 Workshop 地图列表");
+            }, UI.Tip.RefreshSubscribedMaps);
             GUILayout.EndHorizontal();
 
             subscribedScrollPosition = GUILayout.BeginScrollView(subscribedScrollPosition, GUILayout.Height(UI_Main.huantuUI_gao - 180));
             if (subscribedLevels.Count == 0)
             {
-                GUILayout.Label("当前没有读到订阅地图，点上面的刷新试试。", UI.SetLabelStyle_JuZhong());
+                GUILayout.Label(UI.TranslateButtonText("当前没有读到订阅地图，点上面的刷新试试。"), UI.SetLabelStyle_JuZhong());
             }
             else
             {
@@ -485,12 +485,12 @@ namespace YxModDll.Mod
             GUILayout.BeginHorizontal();
             string sequentialText = NetGame.isClient ? "顺序请求" : "顺序换图";
             string randomText = NetGame.isClient ? "随机请求" : "随机换图";
-            UI.CreatAnNiu(sequentialText, false, TriggerSequentialSelectedLevel, "按主机右侧换图列表的顺序切到下一张图，成功后会自动从列表移除");
-            UI.CreatAnNiu(randomText, false, TriggerRandomSubscribedLevel, $"从主机已订阅的地图里随机选择一张不超过 {MapSizeLimitMb}MB 的地图");
+            UI.CreatAnNiu(sequentialText, false, TriggerSequentialSelectedLevel, UI.Tip.SequentialMap);
+            UI.CreatAnNiu(randomText, false, TriggerRandomSubscribedLevel, UI.RandomMapUnderSizeTip(MapSizeLimitMb));
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
-            UI.CreatAnNiu("清空列表", false, ClearSelectedList, "清空右侧自定义换图列表");
+            UI.CreatAnNiu("清空列表", false, ClearSelectedList, UI.Tip.ClearMapList);
             GUILayout.EndHorizontal();
 
             selectedScrollPosition = GUILayout.BeginScrollView(selectedScrollPosition, GUILayout.Height(UI_Main.huantuUI_gao - 180));
@@ -525,13 +525,13 @@ namespace YxModDll.Mod
 
             GUILayout.BeginHorizontal();
             string actionName = NetGame.isClient ? "请求" : "换图";
-            if (GUILayout.Button(UI.TranslateButtonText(actionName), UI.styleButton(), GUILayout.Width(GetTranslatedButtonWidth(actionName, 70f))))
+            if (UI.Button(actionName, GUILayout.Width(GetTranslatedButtonWidth(actionName, 70f))))
             {
                 TriggerLevelAction(level);
             }
             GUI.enabled = !alreadyAdded;
             string addButtonText = alreadyAdded ? "已添加" : "添加";
-            if (GUILayout.Button(UI.TranslateButtonText(addButtonText), UI.styleButton(), GUILayout.Width(GetTranslatedButtonWidth(addButtonText, 70f))))
+            if (UI.Button(addButtonText, GUILayout.Width(GetTranslatedButtonWidth(addButtonText, 70f))))
             {
                 AddToSelectedList(level);
             }
@@ -559,12 +559,12 @@ namespace YxModDll.Mod
             if (!isMissing)
             {
                 string actionName = NetGame.isClient ? "请求换图" : "换图";
-                if (GUILayout.Button(UI.TranslateButtonText(actionName), UI.styleButton(), GUILayout.Width(GetTranslatedButtonWidth(actionName, 90f))))
+                if (UI.Button(actionName, GUILayout.Width(GetTranslatedButtonWidth(actionName, 90f))))
                 {
                     TriggerLevelAction(level);
                 }
             }
-            if (GUILayout.Button(UI.TranslateButtonText("移除"), UI.styleButton(), GUILayout.Width(GetTranslatedButtonWidth("移除", 70f))))
+            if (UI.Button("移除", GUILayout.Width(GetTranslatedButtonWidth("移除", 70f))))
             {
                 RemoveFromSelectedList(workshopId);
             }
