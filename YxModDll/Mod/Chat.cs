@@ -2515,13 +2515,13 @@ namespace YxModDll.Mod
                 {
                     if (nick.Length != 0)
                     {
-                        string text = QuDiaoDaiMa(nick, netHost.name);
+                        string text = GetServerChatCommandText(nick, msg, netHost.name);
                         isZhaFang = PanDuanZhaFang(text, human);
                     }
                 }
                 else
                 {
-                    string text2 = QuDiaoDaiMa(msg, "");
+                    string text2 = GetServerChatCommandText(nick, msg, string.Empty);
                     isZhaFang = PanDuanZhaFang(text2, human);
                 }
             }
@@ -2545,6 +2545,8 @@ namespace YxModDll.Mod
                 }
             }
 
+            nickNew = StripChatNameMarkers(nickNew);
+
             ChatRecordContext.MarkNextChatLine(ChatRecordEntryKind.PlayerChat);
             NetChat.OnReceive(clientId, nickNew, msg);
             ChatTranslationService.QueueIncomingTranslation(nickNew, msg);
@@ -2564,13 +2566,13 @@ namespace YxModDll.Mod
             {
                 if (nick.Length != 0)
                 {
-                    string text = QuDiaoDaiMa(nick, netHost.name);
+                    string text = GetServerChatCommandText(nick, msg, netHost.name);
                     MsgSetGongNeng(text, netHost, human);
                 }
             }
             else
             {
-                string text = QuDiaoDaiMa(msg, netHost.name);
+                string text = GetServerChatCommandText(nick, msg, netHost.name);
                 MsgSetGongNeng(text, netHost, human);
             }
         }
@@ -2671,6 +2673,69 @@ namespace YxModDll.Mod
         private static readonly Regex _regexBold = new Regex(@"</?b>", RegexOptions.Compiled | RegexOptions.CultureInvariant);
         private static readonly Regex _regexSize = new Regex(@"<size\s*=\s*[^>]+>|</size>", RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
         private static readonly Regex _regexColorTag = new Regex(@"<color\s*=\s*[^>]+>|</color>", RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        private const string ChatNameMarkerStart = "<b></b><i></i>";
+        private const string ChatNameMarkerEnd = "<i></i><b></b>";
+
+        private static string MarkChatNameBoundary(string name)
+        {
+            return ChatNameMarkerStart + (name ?? string.Empty) + ChatNameMarkerEnd;
+        }
+
+        private static bool TryExtractMarkedChatText(string text, out string chatText)
+        {
+            chatText = string.Empty;
+            if (string.IsNullOrEmpty(text))
+            {
+                return false;
+            }
+
+            int startIndex = text.IndexOf(ChatNameMarkerStart, StringComparison.Ordinal);
+            if (startIndex < 0)
+            {
+                return false;
+            }
+
+            int contentStart = startIndex + ChatNameMarkerStart.Length;
+            int endIndex = text.IndexOf(ChatNameMarkerEnd, contentStart, StringComparison.Ordinal);
+            if (endIndex < 0)
+            {
+                return false;
+            }
+
+            chatText = text.Substring(endIndex + ChatNameMarkerEnd.Length);
+            return true;
+        }
+
+        private static string StripChatNameMarkers(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return text;
+            }
+
+            if (text.IndexOf(ChatNameMarkerStart, StringComparison.Ordinal) < 0
+                && text.IndexOf(ChatNameMarkerEnd, StringComparison.Ordinal) < 0)
+            {
+                return text;
+            }
+
+            return text.Replace(ChatNameMarkerStart, string.Empty).Replace(ChatNameMarkerEnd, string.Empty);
+        }
+
+        private static string GetServerChatCommandText(string nick, string msg, string name)
+        {
+            if (!string.IsNullOrEmpty(msg))
+            {
+                return QuDiaoDaiMa(msg, name);
+            }
+
+            if (TryExtractMarkedChatText(nick, out string markedChatText))
+            {
+                return QuDiaoDaiMa(markedChatText, string.Empty);
+            }
+
+            return QuDiaoDaiMa(nick, name);
+        }
 
         internal static string QuDiaoDaiMa(string daimaStr, string name)
         {
@@ -4408,7 +4473,7 @@ namespace YxModDll.Mod
                 {
                     msg = SetTxtXieTi(msg);
                 }
-                SendChatMessage(name + " " + msg, "", true, recordKind);
+                SendChatMessage(MarkChatNameBoundary(name) + " " + msg, "", true, recordKind);
 
             }
             else
@@ -4551,15 +4616,16 @@ namespace YxModDll.Mod
                 string stage = ChatLevel.GetCurrentStageByTime(YxMod.startTime);
                 nameNew = $"{((msg != null && isFaYan) ? stage : "")}{name}";
             }
+            string displayName = StripChatNameMarkers(nameNew);
             ChatRecordContext.MarkNextChatLine(recordKind);
-            NetChat.OnReceive(NetGame.instance.local.hostId, nameNew, msg);
+            NetChat.OnReceive(NetGame.instance.local.hostId, displayName, msg);
             NetStream netStream = NetGame.BeginMessage(NetMsgId.Chat);
             try
             {
                 netStream.WriteNetId(NetGame.instance.local.hostId);
                 if (NetGame.isServer)
                 {
-                    netStream.Write(nameNew);
+                    netStream.Write(displayName);
                     netStream.Write(msg);
                     for (int i = 0; i < NetGame.instance.readyclients.Count; i++)
                     {

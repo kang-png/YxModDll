@@ -10,7 +10,7 @@ namespace YxModDll.Patches
         [HarmonyPostfix]
         public static void Postfix(uint clientId, string nick, string msg)
         {
-            ChatRecordManager.RecordChatLine(nick, msg);
+            ChatRecordManager.RecordChatLine(clientId, nick, msg);
         }
     }
 

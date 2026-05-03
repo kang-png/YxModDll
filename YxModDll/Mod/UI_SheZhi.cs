@@ -1808,7 +1808,7 @@ namespace YxModDll.Mod
             return false;
         }
 
-        private static bool TryGetCachedPlayerName(string steamId, out string playerName)
+        public static bool TryGetCachedPlayerName(string steamId, out string playerName)
         {
             steamId = NormalizeSteamId(steamId);
             if (!string.IsNullOrEmpty(steamId) && playerNameCache.TryGetValue(steamId, out playerName))

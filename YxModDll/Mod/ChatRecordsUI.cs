@@ -80,13 +80,18 @@ namespace YxModDll.Mod
 
         public static void RecordChatLine(string nick, string msg)
         {
+            RecordChatLine(0, nick, msg);
+        }
+
+        public static void RecordChatLine(uint clientId, string nick, string msg)
+        {
             ChatRecordEntryKind kind = ChatRecordContext.ConsumeNextChatLine();
             if (!ShouldRecordChatLine(kind, nick, msg))
             {
                 return;
             }
 
-            string line = BuildChatLine(nick, msg);
+            string line = BuildChatLine(nick, msg, ResolvePlayerInfo(clientId));
             if (string.IsNullOrEmpty(line))
             {
                 return;
@@ -178,22 +183,23 @@ namespace YxModDll.Mod
             }
         }
 
-        private static string BuildChatLine(string nick, string msg)
+        private static string BuildChatLine(string nick, string msg, ChatRecordPlayerInfo playerInfo)
         {
             string cleanNick = Sanitize(nick);
             string cleanMsg = Sanitize(msg);
+            string prefix = playerInfo.BuildPrefix();
 
             if (string.IsNullOrEmpty(cleanNick))
             {
-                return cleanMsg;
+                return prefix + cleanMsg;
             }
 
             if (string.IsNullOrEmpty(cleanMsg))
             {
-                return cleanNick;
+                return prefix + cleanNick;
             }
 
-            return cleanNick + " : " + cleanMsg;
+            return prefix + cleanNick + " : " + cleanMsg;
         }
 
         private static bool ShouldRecordChatLine(ChatRecordEntryKind kind, string nick, string msg)
@@ -233,6 +239,244 @@ namespace YxModDll.Mod
             string cleanValue = RichTextRegex.Replace(value, string.Empty);
             cleanValue = cleanValue.Replace('\r', ' ').Replace('\n', ' ').Trim();
             return cleanValue;
+        }
+
+        private static ChatRecordPlayerInfo ResolvePlayerInfo(uint clientId)
+        {
+            NetPlayer player = FindPlayerByClientId(clientId);
+            NetHost host = player != null ? player.host : null;
+            if (host == null)
+            {
+                host = FindHostByClientId(clientId);
+            }
+
+            if (player == null)
+            {
+                player = FindFirstPlayer(host);
+            }
+
+            if (player == null)
+            {
+                return ChatRecordPlayerInfo.Empty;
+            }
+
+            int playerIndex = player.human != null ? UI.GetHumanListIndex(player.human, true) : -1;
+            string playerName = ResolvePlayerName(host, player);
+            return new ChatRecordPlayerInfo(playerName, playerIndex);
+        }
+
+        private static NetPlayer FindPlayerByClientId(uint clientId)
+        {
+            if (clientId == 0 || NetGame.instance == null)
+            {
+                return null;
+            }
+
+            NetPlayer player = FindPlayerByClientId(NetGame.instance.players, clientId);
+            if (player != null)
+            {
+                return player;
+            }
+
+            if (Human.all != null)
+            {
+                for (int i = 0; i < Human.all.Count; i++)
+                {
+                    Human human = Human.all[i];
+                    if (human == null || human.player == null || !PlayerMatchesClientId(human.player, clientId))
+                    {
+                        continue;
+                    }
+
+                    return human.player;
+                }
+            }
+
+            return null;
+        }
+
+        private static NetPlayer FindPlayerByClientId(IList<NetPlayer> players, uint clientId)
+        {
+            if (players == null)
+            {
+                return null;
+            }
+
+            NetPlayer fallback = null;
+            for (int i = 0; i < players.Count; i++)
+            {
+                NetPlayer player = players[i];
+                if (player == null || !PlayerMatchesClientId(player, clientId))
+                {
+                    continue;
+                }
+
+                if (player.human != null)
+                {
+                    return player;
+                }
+
+                if (fallback == null)
+                {
+                    fallback = player;
+                }
+            }
+
+            return fallback;
+        }
+
+        private static bool PlayerMatchesClientId(NetPlayer player, uint clientId)
+        {
+            if (player == null)
+            {
+                return false;
+            }
+
+            if (player.netId == clientId)
+            {
+                return true;
+            }
+
+            return player.host != null && player.host.hostId == clientId;
+        }
+
+        private static string ResolvePlayerName(NetHost host, NetPlayer player)
+        {
+            if (player == null)
+            {
+                return string.Empty;
+            }
+
+            string steamId = player.skinUserId;
+            string playerName = NormalizePlayerName(host != null ? host.name : null);
+            if (!string.IsNullOrEmpty(playerName))
+            {
+                UI_SheZhi.RememberPlayerName(steamId, playerName);
+                return playerName;
+            }
+
+            if (UI_SheZhi.TryGetCachedPlayerName(steamId, out playerName))
+            {
+                return NormalizePlayerName(playerName);
+            }
+
+            return string.Empty;
+        }
+
+        private static string NormalizePlayerName(string playerName)
+        {
+            if (string.IsNullOrWhiteSpace(playerName))
+            {
+                return string.Empty;
+            }
+
+            return playerName.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        }
+
+        private static NetHost FindHostByClientId(uint clientId)
+        {
+            if (clientId == 0 || NetGame.instance == null)
+            {
+                return null;
+            }
+
+            NetHost host = NetGame.instance.FindReadyHost(clientId);
+            if (host != null)
+            {
+                return host;
+            }
+
+            host = NetGame.instance.FindAnyHost(clientId);
+            if (host != null)
+            {
+                return host;
+            }
+
+            if (NetGame.instance.local != null && NetGame.instance.local.hostId == clientId)
+            {
+                return NetGame.instance.local;
+            }
+
+            if (NetGame.instance.server != null && NetGame.instance.server.hostId == clientId)
+            {
+                return NetGame.instance.server;
+            }
+
+            return null;
+        }
+
+        private static NetPlayer FindFirstPlayer(NetHost host)
+        {
+            if (host == null || host.players == null)
+            {
+                return null;
+            }
+
+            NetPlayer fallback = null;
+            for (int i = 0; i < host.players.Count; i++)
+            {
+                NetPlayer player = host.players[i];
+                if (player == null)
+                {
+                    continue;
+                }
+
+                if (fallback == null)
+                {
+                    fallback = player;
+                }
+
+                if (player.human != null)
+                {
+                    return player;
+                }
+            }
+
+            return fallback;
+        }
+
+        private readonly struct ChatRecordPlayerInfo
+        {
+            public static readonly ChatRecordPlayerInfo Empty = new ChatRecordPlayerInfo(null, -1);
+
+            public ChatRecordPlayerInfo(string playerName, int playerIndex)
+            {
+                PlayerName = playerName;
+                PlayerIndex = playerIndex;
+            }
+
+            private string PlayerName { get; }
+            private int PlayerIndex { get; }
+
+            public string BuildPrefix()
+            {
+                bool hasPlayerName = !string.IsNullOrWhiteSpace(PlayerName);
+                bool hasPlayerIndex = PlayerIndex >= 0;
+                if (!hasPlayerName && !hasPlayerIndex)
+                {
+                    return string.Empty;
+                }
+
+                StringBuilder builder = new StringBuilder(40);
+                builder.Append("[");
+                if (hasPlayerName)
+                {
+                    builder.Append(PlayerName.Trim());
+                }
+
+                if (hasPlayerIndex)
+                {
+                    if (hasPlayerName)
+                    {
+                        builder.Append("/");
+                    }
+
+                    builder.Append(PlayerIndex);
+                }
+
+                builder.Append("] ");
+                return builder.ToString();
+            }
         }
 
         private static void RecordInternal(string content)
@@ -808,6 +1052,7 @@ namespace YxModDll.Mod
         private bool showTranslatePanel;
         private Vector2 historyScroll;
         private Vector2 translateScroll;
+        private bool historyScrollToBottomPending;
         private string translationStatus;
         private float translationStatusUntil;
         private Rect historyPanelRect;
@@ -1070,6 +1315,7 @@ namespace YxModDll.Mod
                 {
                     showTranslatePanel = false;
                     translatePanelDragging = false;
+                    historyScrollToBottomPending = true;
                     if (!historyPanelRectInitialized)
                     {
                         historyPanelRect = BuildHistoryPanelRect(inputRect);
@@ -1142,6 +1388,11 @@ namespace YxModDll.Mod
             float contentWidth = viewRect.width - 18f;
             float contentHeight = Mathf.Max(viewRect.height - 4f, textAreaStyle.CalcHeight(new GUIContent(historyText), contentWidth) + 8f);
             Rect scrollContentRect = new Rect(0f, 0f, contentWidth, contentHeight);
+            if (historyScrollToBottomPending)
+            {
+                historyScroll.y = Mathf.Max(0f, contentHeight - viewRect.height);
+                historyScrollToBottomPending = false;
+            }
 
             historyScroll = GUI.BeginScrollView(viewRect, historyScroll, scrollContentRect);
             GUI.TextArea(new Rect(0f, 0f, contentWidth, contentHeight), historyText, textAreaStyle);
