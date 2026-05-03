@@ -1397,6 +1397,11 @@ namespace YxModDll.Mod
                         //黑名单
                         if (!Chat.Isblacklist(SteamUser.GetSteamID().m_SteamID.ToString()))
                         {
+                            string actorSteamId = SteamUser.GetSteamID().m_SteamID.ToString();
+                            string targetName = human0.player.host.name;
+                            string targetSteamId = human0.player.skinUserId;
+                            Chat.SendSingleLine($"我({actorSteamId}) 踢了 {targetName}({targetSteamId})", false, ChatRecordEntryKind.PlayerChat, false);
+
                             NetHost host = new NetHost(new CSteamID(result3), string.Empty);
                             for (uint num3 = 0u; num3 < 12; num3++)
                             {
