@@ -1236,14 +1236,14 @@ namespace YxModDll.Mod
 
             pathStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 11,
+                fontSize = 13,
                 wordWrap = true,
                 normal = { textColor = new Color32(230, 230, 230, 255) }
             };
 
             textAreaStyle = new GUIStyle(GUI.skin.textArea)
             {
-                fontSize = 13,
+                fontSize = 16,
                 wordWrap = true,
                 richText = false
             };

@@ -17,6 +17,7 @@ namespace YxModDll.Mod
         private static GUIStyle labelSmallLeft;
         private static GUIStyle darkBoxStyle;
         private static GUIStyle labelNameStyle;
+        private static GUIStyle detailLabelStyle;
         private static GUIStyle detailValueStyle;
         private static GUIStyle previewPlaceholderStyle;
         private static Texture2D darkBoxBackgroundTexture;
@@ -125,7 +126,7 @@ namespace YxModDll.Mod
             }
 
             labelSmallLeft = new GUIStyle(GUI.skin.label);
-            labelSmallLeft.fontSize = 12;
+            labelSmallLeft.fontSize = 15;
             labelSmallLeft.alignment = TextAnchor.UpperLeft;
             labelSmallLeft.normal.textColor = GUI.skin.label.normal.textColor;
 
@@ -140,7 +141,13 @@ namespace YxModDll.Mod
             labelNameStyle.fontSize = 18;
             labelNameStyle.fontStyle = FontStyle.Bold;
 
+            detailLabelStyle = new GUIStyle(GUI.skin.label);
+            detailLabelStyle.fontSize = 15;
+            detailLabelStyle.alignment = TextAnchor.UpperLeft;
+            detailLabelStyle.normal.textColor = GUI.skin.label.normal.textColor;
+
             detailValueStyle = new GUIStyle(GUI.skin.label);
+            detailValueStyle.fontSize = 15;
             detailValueStyle.wordWrap = true;
             detailValueStyle.alignment = TextAnchor.UpperLeft;
             detailValueStyle.padding = new RectOffset(5, 5, 2, 2);
@@ -1050,7 +1057,7 @@ namespace YxModDll.Mod
         {
             GUILayout.BeginHorizontal();
             GUI.backgroundColor = new Color(0.8f, 0.8f, 0.8f);
-            GUILayout.Label(label, GUILayout.Width(180), GUILayout.Height(25));
+            GUILayout.Label(label, detailLabelStyle, GUILayout.Width(180), GUILayout.Height(28));
             GUI.backgroundColor = Color.white;
             GUILayout.Label(value, detailValueStyle, GUILayout.ExpandHeight(true));
             GUILayout.FlexibleSpace();
