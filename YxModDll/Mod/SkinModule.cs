@@ -1,6 +1,9 @@
 using HumanAPI;
 using Multiplayer;
 using System;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using UnityEngine;
 
 namespace YxModDll.Mod
@@ -17,6 +20,7 @@ namespace YxModDll.Mod
         private Vector2 _skinListScrollPos;
         private const float SkinItemThumbSize = 90f;
         private const float SkinListHeight = 420f;
+        private const string TempSkinFolderRootName = "YxModTempSkins";
 
         private void Awake()
         {
@@ -34,6 +38,16 @@ namespace YxModDll.Mod
             {
                 Debug.Log("[YxMod SkinModule] " + message);
             }
+        }
+
+        public static bool CanLocalChangeSkin()
+        {
+            if (NetGame.isServer || NetGame.isLocal)
+            {
+                return true;
+            }
+
+            return NetGame.isClient && YxMod.YxModServer && YxMod.KeJiQuanXian;
         }
 
         public void RefreshSkins()
@@ -145,6 +159,12 @@ namespace YxModDll.Mod
         /// </summary>
         public void ChangeSkinByClone(RagdollPresetMetadata preset)
         {
+            if (!CanLocalChangeSkin())
+            {
+                LocalTip("你没有客机权限，不能换肤");
+                return;
+            }
+
             if (preset == null)
             {
                 LocalTip("皮肤数据无效");
@@ -165,23 +185,199 @@ namespace YxModDll.Mod
 
             try
             {
-                PresetRepository.skinPaths[0] = preset.folder;
-                PresetRepository.skinPaths[1] = preset.folder;
+                string oldSkinPath0 = PresetRepository.skinPaths[0];
+                string oldSkinPath1 = PresetRepository.skinPaths[1];
+                string skinFolder = PrepareSkinFolderForClone(preset.folder);
+
+                PresetRepository.skinPaths[0] = skinFolder;
+                PresetRepository.skinPaths[1] = skinFolder;
 
                 int currentCount = NetGame.instance.local.players.Count;
-                while (currentCount > 0)
+                try
                 {
-                    NetGame.instance.RemoveLocalPlayer(NetGame.instance.local.players[currentCount - 1]);
-                    currentCount--;
+                    while (currentCount > 0)
+                    {
+                        NetGame.instance.RemoveLocalPlayer(NetGame.instance.local.players[currentCount - 1]);
+                        currentCount--;
+                    }
+
+                    NetGame.instance.AddLocalPlayer();
+                }
+                finally
+                {
+                    PresetRepository.skinPaths[0] = oldSkinPath0;
+                    PresetRepository.skinPaths[1] = oldSkinPath1;
                 }
 
-                NetGame.instance.AddLocalPlayer();
                 LocalTip($"已换肤: {(string.IsNullOrEmpty(preset.title) ? preset.folder : preset.title)}");
             }
             catch (Exception ex)
             {
                 LocalTip("换肤失败: " + ex.Message);
             }
+        }
+
+        private static string PrepareSkinFolderForClone(string sourceFolder)
+        {
+            if (!UI_SheZhi.skinCheckEnabled)
+            {
+                return sourceFolder;
+            }
+
+            int maxSize = UI_SheZhi.GetSkinMaxTextureSize();
+            if (maxSize <= 0 || !Directory.Exists(sourceFolder))
+            {
+                return sourceFolder;
+            }
+
+            string cacheRoot = Path.Combine(Application.temporaryCachePath, TempSkinFolderRootName);
+            Directory.CreateDirectory(cacheRoot);
+
+            string targetFolder = Path.Combine(cacheRoot, BuildTempSkinFolderKey(sourceFolder, maxSize));
+            if (Directory.Exists(targetFolder))
+            {
+                Directory.Delete(targetFolder, true);
+            }
+            Directory.CreateDirectory(targetFolder);
+
+            CopySkinFolderWithDownscaledTextures(sourceFolder, targetFolder, maxSize);
+            return targetFolder;
+        }
+
+        private static string BuildTempSkinFolderKey(string sourceFolder, int maxSize)
+        {
+            string sourceKey = Path.GetFullPath(sourceFolder) + "|" + maxSize + "|" + GetDirectoryLastWriteTicks(sourceFolder);
+            using (SHA1 sha1 = SHA1.Create())
+            {
+                byte[] hash = sha1.ComputeHash(Encoding.UTF8.GetBytes(sourceKey));
+                StringBuilder builder = new StringBuilder(hash.Length * 2);
+                for (int i = 0; i < hash.Length; i++)
+                {
+                    builder.Append(hash[i].ToString("x2"));
+                }
+                return builder.ToString();
+            }
+        }
+
+        private static long GetDirectoryLastWriteTicks(string folder)
+        {
+            long ticks = Directory.GetLastWriteTimeUtc(folder).Ticks;
+            string[] files = Directory.GetFiles(folder, "*", SearchOption.AllDirectories);
+            for (int i = 0; i < files.Length; i++)
+            {
+                long fileTicks = File.GetLastWriteTimeUtc(files[i]).Ticks;
+                if (fileTicks > ticks)
+                {
+                    ticks = fileTicks;
+                }
+            }
+            return ticks;
+        }
+
+        private static void CopySkinFolderWithDownscaledTextures(string sourceFolder, string targetFolder, int maxSize)
+        {
+            string[] directories = Directory.GetDirectories(sourceFolder, "*", SearchOption.AllDirectories);
+            for (int i = 0; i < directories.Length; i++)
+            {
+                string relativeDirectory = GetRelativePath(sourceFolder, directories[i]);
+                Directory.CreateDirectory(Path.Combine(targetFolder, relativeDirectory));
+            }
+
+            string[] files = Directory.GetFiles(sourceFolder, "*", SearchOption.AllDirectories);
+            for (int i = 0; i < files.Length; i++)
+            {
+                string sourceFile = files[i];
+                string relativeFile = GetRelativePath(sourceFolder, sourceFile);
+                string targetFile = Path.Combine(targetFolder, relativeFile);
+                Directory.CreateDirectory(Path.GetDirectoryName(targetFile));
+
+                if (IsPngFile(sourceFile) && TryWriteDownscaledPng(sourceFile, targetFile, maxSize))
+                {
+                    continue;
+                }
+
+                File.Copy(sourceFile, targetFile, true);
+            }
+        }
+
+        private static bool TryWriteDownscaledPng(string sourceFile, string targetFile, int maxSize)
+        {
+            byte[] bytes = File.ReadAllBytes(sourceFile);
+            Texture2D sourceTexture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            Texture2D resizedTexture = null;
+            RenderTexture rt = null;
+            RenderTexture previousActive = RenderTexture.active;
+
+            try
+            {
+                if (!sourceTexture.LoadImage(bytes))
+                {
+                    return false;
+                }
+
+                int max = Mathf.Max(sourceTexture.width, sourceTexture.height);
+                if (max <= maxSize)
+                {
+                    return false;
+                }
+
+                float scale = (float)maxSize / max;
+                int newW = Mathf.Max(1, Mathf.RoundToInt(sourceTexture.width * scale));
+                int newH = Mathf.Max(1, Mathf.RoundToInt(sourceTexture.height * scale));
+
+                rt = RenderTexture.GetTemporary(newW, newH, 0);
+                Graphics.Blit(sourceTexture, rt);
+                RenderTexture.active = rt;
+
+                resizedTexture = new Texture2D(newW, newH, TextureFormat.RGBA32, false);
+                resizedTexture.ReadPixels(new Rect(0, 0, newW, newH), 0, 0);
+                resizedTexture.Apply(false);
+
+                File.WriteAllBytes(targetFile, resizedTexture.EncodeToPNG());
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[YxMod SkinModule] 临时皮肤贴图压缩失败: " + sourceFile + " " + ex.Message);
+                return false;
+            }
+            finally
+            {
+                RenderTexture.active = previousActive;
+                if (rt != null)
+                {
+                    RenderTexture.ReleaseTemporary(rt);
+                }
+                if (sourceTexture != null)
+                {
+                    UnityEngine.Object.Destroy(sourceTexture);
+                }
+                if (resizedTexture != null)
+                {
+                    UnityEngine.Object.Destroy(resizedTexture);
+                }
+            }
+        }
+
+        private static bool IsPngFile(string path)
+        {
+            return string.Equals(Path.GetExtension(path), ".png", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string GetRelativePath(string root, string path)
+        {
+            Uri rootUri = new Uri(AppendDirectorySeparatorChar(Path.GetFullPath(root)));
+            Uri pathUri = new Uri(Path.GetFullPath(path));
+            return Uri.UnescapeDataString(rootUri.MakeRelativeUri(pathUri).ToString()).Replace('/', Path.DirectorySeparatorChar);
+        }
+
+        private static string AppendDirectorySeparatorChar(string path)
+        {
+            if (!path.EndsWith(Path.DirectorySeparatorChar.ToString()) && !path.EndsWith(Path.AltDirectorySeparatorChar.ToString()))
+            {
+                return path + Path.DirectorySeparatorChar;
+            }
+            return path;
         }
     }
 }

@@ -765,6 +765,11 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"客机权限系统已关闭");
                     return;
                 }
+                if (!isDev && !human.GetExt().kejiquanxian)
+                {
+                    TiShi(netHost, $"你没有客机权限，不能踢人");
+                    return;
+                }
                 List<NetHost> targetHosts = ResolveHostsByTargetToken(msg);
                 foreach (NetHost targetHost in targetHosts)
                 {

@@ -908,7 +908,7 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu("加好友", false, JiaHaoYou);
                     UI.CreatAnNiu("拉黑", false, JiaRuHeiMingDan);
                 }
-                if ((NetGame.isServer && humanID != 1) || (NetGame.isClient && !KeJiZiJi() && humanID != 1)) //不是自己/房主/
+                if ((NetGame.isServer && humanID != 1) || (NetGame.isClient && YxMod.YxModServer && YxMod.KeJiQuanXian && !KeJiZiJi() && humanID != 1)) //不是自己/房主/
                 {
                     UI.CreatAnNiu("踢出房间", false, TiChuFangJian);
                 }
@@ -1121,7 +1121,7 @@ namespace YxModDll.Mod
                     }, "如果本地无皮肤数据，会向服务器请求一次");
                     GUILayout.EndHorizontal();
 
-                    if (NetGame.isServer || NetGame.isLocal || (NetGame.isClient && KeJiZiJi()))
+                    if (SkinModule.CanLocalChangeSkin())
                     {
                         GUILayout.BeginHorizontal();
                         UI.CreatAnNiu("刷新皮肤", false, () =>
@@ -1386,9 +1386,14 @@ namespace YxModDll.Mod
                     {
                         Chat.SendYxModMsgClient(Chat.YxModMsgStr("kick"), GetTargetToken(human0));
                     }
+                    else if (tishi)
+                    {
+                        Chat.TiShi(NetGame.instance.local, "你没有客机权限，不能踢人");
+                    }
                 }
                 else
                 {
+                    /*
                     //客机强踢人
                     //Debug.Log("开始尝试强踢");
                     ulong result3 = 0uL;
@@ -1433,6 +1438,11 @@ namespace YxModDll.Mod
                     else
                     {
                         //Debug.Log($"强踢失败! {human.player.host.name} skinUserId = {human.player.skinUserId}");
+                    }
+                    */
+                    if (tishi)
+                    {
+                        Chat.TiShi(NetGame.instance.local, "房主未安装 YxMod，不能使用客机踢人");
                     }
                 }
             }
