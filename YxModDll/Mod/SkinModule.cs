@@ -109,8 +109,6 @@ namespace YxModDll.Mod
         private void DrawSkinItem(Human human, RagdollPresetMetadata preset, int index)
         {
             string title = string.IsNullOrEmpty(preset.title) ? $"皮肤 {index + 1}" : preset.title;
-            bool canAddClone = !string.IsNullOrEmpty(preset.folder);
-
             using (UI.Horizontal())
             {
                 Texture previewTexture = preset.thumbnailTexture;
@@ -130,14 +128,14 @@ namespace YxModDll.Mod
 
                     using (UI.Horizontal())
                     {
-                        if (canAddClone)
+                        if (CanChangeSkinForTarget(human, preset))
                         {
-                            UI.CreatAnNiu("换肤", false, () => ChangeSkinByClone(preset), UI.Tip.SkinByClone);
+                            UI.CreatAnNiu("换肤", false, () => ChangeSkin(human, preset), GetSkinButtonTip(human));
                         }
                         else
                         {
                             GUI.enabled = false;
-                            UI.CreatAnNiu("换肤", false, null, UI.Tip.SkinNoPath);
+                            UI.CreatAnNiu("换肤", false, null, GetDisabledSkinTip(human, preset));
                             GUI.enabled = true;
                         }
                     }
@@ -152,6 +150,30 @@ namespace YxModDll.Mod
             GUILayout.Space(4);
             UI.CreatFenGeXian();
             GUILayout.Space(4);
+        }
+
+        public void ChangeSkin(Human human, RagdollPresetMetadata preset)
+        {
+            NetPlayer targetPlayer = human?.player;
+            if (targetPlayer == null)
+            {
+                LocalTip("目标玩家未加载");
+                return;
+            }
+
+            if (targetPlayer.isLocalPlayer)
+            {
+                ChangeSkinByClone(preset);
+                return;
+            }
+
+            if (NetGame.isServer && !NetGame.isLocal)
+            {
+                ChangeRemoteSkinFromServer(targetPlayer, preset);
+                return;
+            }
+
+            LocalTip("只有房主可以给其他玩家换肤");
         }
 
         /// <summary>
@@ -215,6 +237,126 @@ namespace YxModDll.Mod
             {
                 LocalTip("换肤失败: " + ex.Message);
             }
+        }
+
+        private static void ChangeRemoteSkinFromServer(NetPlayer targetPlayer, RagdollPresetMetadata preset)
+        {
+            if (NetGame.instance == null || NetGame.instance.local == null)
+            {
+                LocalTip("游戏未正确初始化");
+                return;
+            }
+            if (targetPlayer == null)
+            {
+                LocalTip("目标玩家未加载");
+                return;
+            }
+            if (targetPlayer.isLocalPlayer)
+            {
+                LocalTip("本地玩家换肤请使用当前换肤流程");
+                return;
+            }
+            if (preset == null)
+            {
+                LocalTip("皮肤数据无效");
+                return;
+            }
+
+            byte[] skinBytes = preset.GetSerialized();
+            if (skinBytes == null || skinBytes.Length == 0)
+            {
+                LocalTip("皮肤序列化数据为空");
+                return;
+            }
+
+            NetStream netStream = NetGame.BeginMessage(NetMsgId.SendSkin);
+            try
+            {
+                targetPlayer.skin = preset;
+                targetPlayer.ApplyPreset(preset, bake: false);
+
+                netStream.WriteNetId(targetPlayer.localCoopIndex);
+                netStream.Write(targetPlayer.skinUserId);
+                netStream.WriteArray(skinBytes, 32);
+
+                int sentCount = 0;
+                for (int i = 0; i < NetGame.instance.readyclients.Count; i++)
+                {
+                    NetHost netHost = NetGame.instance.readyclients[i];
+                    if (netHost == null || netHost == NetGame.instance.local || netHost.connection == null)
+                    {
+                        continue;
+                    }
+
+                    NetGame.instance.SendReliable(netHost, netStream);
+                    sentCount++;
+                }
+
+                string targetName = targetPlayer.host == null || string.IsNullOrEmpty(targetPlayer.host.name)
+                    ? "目标玩家"
+                    : targetPlayer.host.name;
+                string skinName = string.IsNullOrEmpty(preset.title) ? "所选皮肤" : preset.title;
+                LocalTip($"已给 {targetName} 换肤: {skinName}");
+                Debug.Log($"[YxMod SkinModule] 主机已给远端玩家换肤。target={targetName}, skinUserId={targetPlayer.skinUserId}, localCoopIndex={targetPlayer.localCoopIndex}, bytes={skinBytes.Length}, clients={sentCount}");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError("[YxMod SkinModule] 主机给远端玩家换肤失败: " + ex);
+                LocalTip("皮肤改变失败");
+            }
+            finally
+            {
+                if (netStream != null)
+                {
+                    netStream = netStream.Release();
+                }
+            }
+        }
+
+        private static bool CanChangeSkinForTarget(Human human, RagdollPresetMetadata preset)
+        {
+            NetPlayer targetPlayer = human?.player;
+            if (targetPlayer == null || preset == null)
+            {
+                return false;
+            }
+
+            if (targetPlayer.isLocalPlayer)
+            {
+                return CanLocalChangeSkin() && !string.IsNullOrEmpty(preset.folder);
+            }
+
+            return NetGame.isServer && !NetGame.isLocal;
+        }
+
+        private static string GetSkinButtonTip(Human human)
+        {
+            NetPlayer targetPlayer = human?.player;
+            if (targetPlayer != null && !targetPlayer.isLocalPlayer && NetGame.isServer && !NetGame.isLocal)
+            {
+                return "房主给目标玩家换肤，会同步给房间内其他玩家";
+            }
+
+            return UI.Tip.SkinByClone;
+        }
+
+        private static string GetDisabledSkinTip(Human human, RagdollPresetMetadata preset)
+        {
+            NetPlayer targetPlayer = human?.player;
+            if (targetPlayer == null)
+            {
+                return "目标玩家未加载";
+            }
+            if (targetPlayer.isLocalPlayer && (preset == null || string.IsNullOrEmpty(preset.folder)))
+            {
+                return UI.Tip.SkinNoPath;
+            }
+            if (!targetPlayer.isLocalPlayer)
+            {
+                return "只有房主可以给其他玩家换肤";
+            }
+
+            return "当前不能换肤";
         }
 
         private static string PrepareSkinFolderForClone(string sourceFolder)
