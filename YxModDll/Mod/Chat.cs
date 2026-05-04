@@ -338,6 +338,7 @@ namespace YxModDll.Mod
                 "76561198970275369",  // ุ
                 "76561198871290026", // 嗯哼
                 "76561198334410332", // plcc
+                "76561198718778529", // 小号
             };
         public static bool IsDeveloper(string steamId)
         {
