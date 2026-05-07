@@ -402,8 +402,9 @@ namespace YxModDll.Mod
             float currentDrag = hasCurrentDrag ? targetHuman.rigidbodies[0].drag : ext.defaultDrag;
             if (!ext.serverDragEnabled && (string.IsNullOrEmpty(ext.serverDragInput) || ext.serverDragInput == FormatServerAttributeValue(ext.defaultDrag)))
             {
-                ext.defaultDrag = currentDrag;
-                ext.serverDragInput = FormatServerAttributeValue(currentDrag);
+                ext.defaultDrag = HumanStateExt.GameplayDefaultDrag;
+                ext.serverDragValue = ext.defaultDrag;
+                ext.serverDragInput = FormatServerAttributeValue(ext.defaultDrag);
             }
             else if (string.IsNullOrEmpty(ext.serverDragInput))
             {
@@ -488,13 +489,9 @@ namespace YxModDll.Mod
                     if (value <= 0f)
                     {
                         ext.serverDragEnabled = false;
+                        ext.defaultDrag = HumanStateExt.GameplayDefaultDrag;
                         ext.serverDragValue = ext.defaultDrag;
-                        ext.accessor.overridenDrag = false;
-                        targetHuman.ResetDrag();
-                        if (targetHuman.rigidbodies != null && targetHuman.rigidbodies.Length > 0 && targetHuman.rigidbodies[0] != null)
-                        {
-                            ext.defaultDrag = targetHuman.rigidbodies[0].drag;
-                        }
+                        HumanStateExt.RestoreGameplayDrag(targetHuman);
                         ext.serverDragInput = FormatServerAttributeValue(ext.defaultDrag);
                     }
                     else
@@ -555,13 +552,9 @@ namespace YxModDll.Mod
                     return ext.serverWeightInput;
                 case "drag":
                     ext.serverDragEnabled = false;
+                    ext.defaultDrag = HumanStateExt.GameplayDefaultDrag;
                     ext.serverDragValue = ext.defaultDrag;
-                    ext.accessor.overridenDrag = false;
-                    targetHuman.ResetDrag();
-                    if (targetHuman.rigidbodies != null && targetHuman.rigidbodies.Length > 0 && targetHuman.rigidbodies[0] != null)
-                    {
-                        ext.defaultDrag = targetHuman.rigidbodies[0].drag;
-                    }
+                    HumanStateExt.RestoreGameplayDrag(targetHuman);
                     ext.serverDragInput = FormatServerAttributeValue(ext.defaultDrag);
                     return ext.serverDragInput;
                 case "mass":

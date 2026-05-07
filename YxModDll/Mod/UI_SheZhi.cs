@@ -1899,7 +1899,7 @@ namespace YxModDll.Mod
                         rigidbodies2[j].useGravity = true;
                         //igidbodies2[j].drag = 0f;
                     }
-                    human.ResetDrag();
+                    HumanStateExt.RestoreGameplayDrag(human);
                 }
 
                 return;
@@ -1919,7 +1919,7 @@ namespace YxModDll.Mod
                         rigidbodies2[j].useGravity = true;
                         //rigidbodies2[j].drag = 0f;
                     }
-                    human.ResetDrag();
+                    HumanStateExt.RestoreGameplayDrag(human);
 
                     //if (App.state != AppSate.ServerLoadLobby)
                     //{

@@ -76,7 +76,10 @@ namespace YxModDll.Patches
 
         public float defaultHandLiftForce = 500f;
         public float defaultWeight = 1020.24f;
-        public float defaultDrag = 0f;
+        internal const float GameplayDefaultDrag = 0.05f;
+        internal const float NonGameplayDefaultDrag = 0.1f;
+
+        public float defaultDrag = GameplayDefaultDrag;
         public float defaultMass = 104f;
 
         public string serverHandForceInput;
@@ -264,6 +267,31 @@ namespace YxModDll.Patches
             return value.ToString("0.##", CultureInfo.InvariantCulture);
         }
 
+        internal static void RestoreGameplayDrag(Human human)
+        {
+            if (human == null)
+            {
+                return;
+            }
+
+            HumanStateExt ext = HumanStateExtHelper.GetExt(human);
+            if (ext.serverDragEnabled)
+            {
+                human.SetDrag(ext.serverDragValue, true);
+                ext.accessor.overridenDrag = true;
+                return;
+            }
+
+            float drag = Game.instance != null && Game.instance.state != GameState.PlayingLevel
+                ? NonGameplayDefaultDrag
+                : GameplayDefaultDrag;
+
+            ext.defaultDrag = GameplayDefaultDrag;
+            ext.serverDragValue = GameplayDefaultDrag;
+            ext.accessor.overridenDrag = false;
+            human.SetDrag(drag, external: false);
+        }
+
         private void InitializeServerAttributeDefaults()
         {
             if (human?.motionControl2?.hands != null)
@@ -275,10 +303,7 @@ namespace YxModDll.Patches
             {
                 defaultWeight = human.weight;
                 defaultMass = human.mass;
-                if (human.rigidbodies != null && human.rigidbodies.Length > 0 && human.rigidbodies[0] != null)
-                {
-                    defaultDrag = human.rigidbodies[0].drag;
-                }
+                defaultDrag = GameplayDefaultDrag;
             }
 
             serverHandForceValue = defaultHandLiftForce;

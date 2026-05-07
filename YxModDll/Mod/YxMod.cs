@@ -2218,7 +2218,7 @@ namespace YxModDll.Mod
                     }
                     human.GetExt().feitian = false;
                     human.GetExt().Fly = false;
-                    human.ResetDrag();
+                    HumanStateExt.RestoreGameplayDrag(human);
                     enThrowing(human, true);
                 }
                 return;
@@ -2303,7 +2303,7 @@ namespace YxModDll.Mod
                             {
                                 human.rigidbodies[k].useGravity = true;
                             }
-                            human.ResetDrag();
+                            HumanStateExt.RestoreGameplayDrag(human);
                         }
                         return;
                     }
@@ -2398,7 +2398,7 @@ namespace YxModDll.Mod
                 rigidbodies[i].useGravity = true;
             }
             human.GetExt().Fly = false;
-            human.ResetDrag();
+            HumanStateExt.RestoreGameplayDrag(human);
             enThrowing(human, true);
         }
         public static void enShan(Human human, bool shan)
@@ -2441,8 +2441,7 @@ namespace YxModDll.Mod
                 }
                 return;
             }
-            human.GetExt().accessor.overridenDrag = false;
-            human.ResetDrag();
+            HumanStateExt.RestoreGameplayDrag(human);
         }
         public static void ChaoRen_Fun(Human human)//咸蛋超人
         {
@@ -2744,7 +2743,7 @@ namespace YxModDll.Mod
                 return;
             }
 
-            human.ResetDrag();
+            HumanStateExt.RestoreGameplayDrag(human);
 
             //"玩累了多人运动"
         }
@@ -2791,7 +2790,7 @@ namespace YxModDll.Mod
             {
                 rigidbodies2[j].useGravity = true;
             }
-            human.ResetDrag();
+            HumanStateExt.RestoreGameplayDrag(human);
         }
         public static void QiQiuXiFa_Fun(Human human)//抓物飞
         {

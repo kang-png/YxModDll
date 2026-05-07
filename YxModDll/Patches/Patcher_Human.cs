@@ -385,14 +385,7 @@ namespace YxModDll.Patches
             {
                 isFallSpeedInitialized = true;
                 isFallSpeedLimited = flag;
-                if (flag)
-                {
-                    instance.SetDrag(0.1f, external: false);
-                }
-                else
-                {
-                    instance.SetDrag(0.05f, external: false);
-                }
+                HumanStateExt.RestoreGameplayDrag(instance);
             }
         }
         private static void ProcessUnconscious(Human instance)
