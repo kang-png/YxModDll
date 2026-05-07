@@ -408,11 +408,6 @@ namespace YxModDll.Patches
             {
                 AutomaticHand.Add(human);
             }
-            animator = human.gameObject.AddComponent<SmoothAnimator>();
-            animator.human = human;
-
-
-
         }
     }
 

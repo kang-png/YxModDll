@@ -221,6 +221,10 @@ namespace YxModDll.Mod
         {
             string str = $"聊天机器人已 {(aiBot_KaiGuan ? "打开" : "关闭")} ";
             PlayerPrefs.SetInt("aiBot_KaiGuan", aiBot_KaiGuan ? 1 : 0);
+            if (aiBot_KaiGuan)
+            {
+                YxMod.EnsureAiBot();
+            }
             if (NetGame.isServer)
             {
                 Chat.TiShi(str, TiShiMsgId.XiTongTiShi);

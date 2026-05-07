@@ -3197,7 +3197,7 @@ namespace YxModDll.Mod
                 if (UI_GongNeng.aiBot_KaiGuan)
                 {
                     string msg1 = msg.Substring(2);
-                    YxMod.aiBot.SendRequest(msg1);
+                    YxMod.EnsureAiBot()?.SendRequest(msg1);
                 }
             }
             else if (msg.StartsWith("青云客") && msg.Length > 3)
@@ -3205,7 +3205,7 @@ namespace YxModDll.Mod
                 if (UI_GongNeng.aiBot_KaiGuan)
                 {
                     string msg1 = msg.Substring(3);
-                    YxMod.aiBot.SendRequest(msg1);
+                    YxMod.EnsureAiBot()?.SendRequest(msg1);
                 }
             }
 
@@ -4306,9 +4306,10 @@ namespace YxModDll.Mod
                             TiShi(netHost, $"AI聊天系统已关闭");
                             break;
                         }
-                        if (YxMod.aiBot.GetCurrentBotName() == "爱情公寓语录")
+                        AiBot aiBot = YxMod.EnsureAiBot();
+                        if (aiBot != null && aiBot.GetCurrentBotName() == "爱情公寓语录")
                         {
-                            YxMod.aiBot.SendRequest();
+                            aiBot.SendRequest();
                         }
                         break;
 
@@ -4319,9 +4320,10 @@ namespace YxModDll.Mod
                             TiShi(netHost, $"AI聊天系统已关闭");
                             break;
                         }
-                        if (YxMod.aiBot.GetCurrentBotName() == "毒鸡汤")
+                        aiBot = YxMod.EnsureAiBot();
+                        if (aiBot != null && aiBot.GetCurrentBotName() == "毒鸡汤")
                         {
-                            YxMod.aiBot.SendRequest();
+                            aiBot.SendRequest();
                         }
                         break;
 
@@ -4332,9 +4334,10 @@ namespace YxModDll.Mod
                             TiShi(netHost, $"AI聊天系统已关闭");
                             break;
                         }
-                        if (YxMod.aiBot.GetCurrentBotName() == "舔狗日记")
+                        aiBot = YxMod.EnsureAiBot();
+                        if (aiBot != null && aiBot.GetCurrentBotName() == "舔狗日记")
                         {
-                            YxMod.aiBot.SendRequest();
+                            aiBot.SendRequest();
                         }
                         break;
 
@@ -4345,9 +4348,10 @@ namespace YxModDll.Mod
                             TiShi(netHost, $"AI聊天系统已关闭");
                             break;
                         }
-                        if (YxMod.aiBot.GetCurrentBotName() == "随机一言古诗词")
+                        aiBot = YxMod.EnsureAiBot();
+                        if (aiBot != null && aiBot.GetCurrentBotName() == "随机一言古诗词")
                         {
-                            YxMod.aiBot.SendRequest();
+                            aiBot.SendRequest();
                         }
                         break;
 
@@ -4357,7 +4361,9 @@ namespace YxModDll.Mod
 
         public static void OnAiBotResponse(string data)
         {
-            string res = $"{YxMod.aiBot.GetCurrentBotName()}: {data}";
+            AiBot aiBot = YxMod.EnsureAiBot();
+            string botName = aiBot != null ? aiBot.GetCurrentBotName() : "AiBot";
+            string res = $"{botName}: {data}";
             Chat.TiShi(res, TiShiMsgId.AiTiShi);
         }
 

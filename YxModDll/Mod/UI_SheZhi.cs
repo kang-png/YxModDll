@@ -598,7 +598,7 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu_AnXia("显示速度计", ref SpeedometerUI.showSpeedometer, false, XianShiSuDuJi, UI.Tip.Speedometer);
 
                     //UI.CreatAnNiu_AnXia("显示关卡进度", ref guanqiajindu, false);
-                    UI.CreatAnNiu_AnXia("显示小地图", ref MiniMap.instance.SetMiniMap, false,XianShiXiaoDiTu);
+                    UI.CreatAnNiu_AnXia("显示小地图", ref MiniMap.SetMiniMap, false,XianShiXiaoDiTu);
                     UI.CreatAnNiu_AnXia("显示按键信息", ref KeyDisplayUI.showKeys, false,XianShiAnJian);
 
                     //UI.CreatAnNiu_AnXia("显示玩家信息", ref wanjia, false);
@@ -978,7 +978,8 @@ namespace YxModDll.Mod
             GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("AiBot设置")), UI.SetLabelStyle_JuZhong());
             UI.CreatAnNiu_AnXia("AI机器人", ref UI_GongNeng.aiBot_KaiGuan, false, UI_GongNeng.AiBot);
 
-            if (YxMod.aiBot == null)
+            AiBot aiBot = YxMod.EnsureAiBot();
+            if (aiBot == null)
             {
                 GUILayout.Label(UI.TranslateButtonText("AiBot 未初始化"), UI.SetLabelStyle_JuZhong());
                 GUILayout.Space(10);
@@ -986,11 +987,11 @@ namespace YxModDll.Mod
                 return;
             }
 
-            GUILayout.Label($"{UI.TranslateButtonText("当前AiBot")}: {YxMod.aiBot.GetCurrentBotName()}", GUILayout.Width(180));
+            GUILayout.Label($"{UI.TranslateButtonText("当前AiBot")}: {aiBot.GetCurrentBotName()}", GUILayout.Width(180));
 
             GUILayout.Space(10);
             GUILayout.EndVertical();
-            var allBots = YxMod.aiBot.GetAllBotNames();
+            var allBots = aiBot.GetAllBotNames();
 
             GUILayout.Label($"{UI.TranslateButtonText("切换AiBot")}:", UI.SetLabelStyle_JuZhong());
 
@@ -1003,7 +1004,7 @@ namespace YxModDll.Mod
                 {
                     string botName = allBots[j];
 
-                    bool isCurrent = (botName == YxMod.aiBot.GetCurrentBotName());
+                    bool isCurrent = (botName == aiBot.GetCurrentBotName());
                     if (isCurrent)
                     {
                         GUI.backgroundColor = Color.green;
@@ -1011,9 +1012,9 @@ namespace YxModDll.Mod
 
                     if (GUILayout.Button(botName, UI.styleButton(), GUILayout.Width(100), GUILayout.Height(30)))
                     {
-                        if (YxMod.aiBot.SwitchAiBot(botName))
+                        if (aiBot.SwitchAiBot(botName))
                         {
-                            Chat.TiShi($"AiBot 已切换到 {YxMod.aiBot.GetCurrentBotName()}");
+                            Chat.TiShi($"AiBot 已切换到 {aiBot.GetCurrentBotName()}");
                         }
                     }
 
@@ -1581,10 +1582,10 @@ namespace YxModDll.Mod
             //显示设置
             KeyDisplayUI.showKeys = PlayerPrefs.GetInt("showKeys", 0) > 0;
             FPSCounter. showFPS = PlayerPrefs.GetInt("showFPS", 1) > 0;
-            SpeedometerUI.showSpeedometer = PlayerPrefs.GetInt("showSpeedometer", 0) > 0;
+            SpeedometerUI.ApplyEnabledState(PlayerPrefs.GetInt("showSpeedometer", 0) > 0);
             xianshisuduji = SpeedometerUI.showSpeedometer;
             xianshimingzi = PlayerPrefs.GetInt("xianshimingzi", 1) > 0;
-            MiniMap.instance.SetMiniMap = PlayerPrefs.GetInt("SetMiniMap", 0) > 0;//显示小地图
+            MiniMap.ApplyEnabledState(PlayerPrefs.GetInt("SetMiniMap", 0) > 0);//显示小地图
 
             //yxmod设置
             shift_xianshishubiao = PlayerPrefs.GetInt("shift_xianshishubiao", 1) > 0;
@@ -1627,7 +1628,8 @@ namespace YxModDll.Mod
 
         public static void XianShiXiaoDiTu()
         {
-            PlayerPrefs.SetInt("SetMiniMap", MiniMap.instance.SetMiniMap ? 1 : 0);
+            MiniMap.ApplyEnabledState(MiniMap.SetMiniMap);
+            PlayerPrefs.SetInt("SetMiniMap", MiniMap.SetMiniMap ? 1 : 0);
         
         }
 
@@ -1651,6 +1653,7 @@ namespace YxModDll.Mod
         }
         public static void XianShiSuDuJi()
         {
+            SpeedometerUI.ApplyEnabledState(SpeedometerUI.showSpeedometer);
             xianshisuduji = SpeedometerUI.showSpeedometer;
             PlayerPrefs.SetInt("showSpeedometer", SpeedometerUI.showSpeedometer ? 1 : 0);
         }

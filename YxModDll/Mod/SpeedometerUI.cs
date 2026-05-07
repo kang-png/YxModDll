@@ -7,6 +7,7 @@ namespace YxModDll.Mod
     public class SpeedometerUI : MonoBehaviour
     {
         public static bool showSpeedometer;
+        public static SpeedometerUI instance;
 
         private const string WindowXKey = "yxmod_speedometer_x";
         private const string WindowYKey = "yxmod_speedometer_y";
@@ -34,6 +35,14 @@ namespace YxModDll.Mod
 
         private void Awake()
         {
+            if (instance != null && instance != this)
+            {
+                Destroy(this);
+                return;
+            }
+
+            instance = this;
+            enabled = showSpeedometer;
             float defaultX = 12f;
             float defaultY = Mathf.Max(12f, Screen.height - WindowHeight - 60f);
             float savedX = PlayerPrefs.GetFloat(WindowXKey, defaultX);
@@ -41,6 +50,46 @@ namespace YxModDll.Mod
             windowRect = new Rect(savedX, savedY, WindowWidth, WindowHeight);
             ClampWindowToScreen();
             lastWindowPos = windowRect.position;
+        }
+
+        private void OnDestroy()
+        {
+            if (instance == this)
+            {
+                instance = null;
+            }
+        }
+
+        public static SpeedometerUI EnsureInstance()
+        {
+            if (instance != null)
+            {
+                instance.enabled = true;
+                return instance;
+            }
+
+            GameObject hostObject = YxMod.GetHostObject();
+            if (hostObject == null)
+            {
+                return null;
+            }
+
+            return hostObject.AddComponent<SpeedometerUI>();
+        }
+
+        public static void ApplyEnabledState(bool value)
+        {
+            showSpeedometer = value;
+            if (value)
+            {
+                EnsureInstance();
+                return;
+            }
+
+            if (instance != null)
+            {
+                instance.enabled = false;
+            }
         }
 
         private void Update()

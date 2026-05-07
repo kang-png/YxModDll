@@ -32,11 +32,27 @@ jobs:
     - name: Build project
       run:  msbuild "YxModDll/YxModDll.csproj" /p:Configuration=Release
 
+    - name: Create update manifest
+      shell: pwsh
+      run: |
+        $dllPath = "YxModDll\bin\Release\YxModDll.dll"
+        $version = "${{ github.sha }}"
+        $size = (Get-Item -LiteralPath $dllPath).Length
+        $sha256 = (Get-FileHash -LiteralPath $dllPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        New-Item -ItemType Directory -Force -Path "YxModDll\bin\Release\update" | Out-Null
+        Set-Content -LiteralPath "YxModDll\bin\Release\update\YxModDll.manifest" -Encoding ascii -Value @(
+          "version=$version"
+          "size=$size"
+          "sha256=$sha256"
+        )
+
     - name: Upload artifact (YxModDll.dll)
       uses: actions/upload-artifact@v4
       with:
         name: YxModDll
-        path: YxModDll\bin\Release\YxModDll.dll
+        path: |
+          YxModDll\bin\Release\YxModDll.dll
+          YxModDll\bin\Release\update\YxModDll.manifest
 
     - name: Create zip package
       run: |
@@ -53,6 +69,7 @@ jobs:
         tag_name: 1.0.0
         files: |
           YxModDll/bin/Release/YxModDll.dll
+          YxModDll/bin/Release/update/YxModDll.manifest
           YxModRelease.zip
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -72,13 +89,15 @@ jobs:
         git clone $url mirror_repo_gitee
         Set-Location mirror_repo_gitee
     
+        New-Item -ItemType Directory -Force -Path ./update | Out-Null
         Copy-Item ../YxModDll/bin/Release/YxModDll.dll ./YxModDll.dll -Force
+        Copy-Item ../YxModDll/bin/Release/update/YxModDll.manifest ./update/YxModDll.manifest -Force
         Copy-Item ../YxModRelease.zip ./YxModRelease.zip -Force
         Copy-Item ../YxModDll/Animator ./Animator -Recurse -Force
         Copy-Item ../YxModDll/YxMod录制 ./YxMod录制 -Recurse -Force
         Copy-Item ../docs ./docs -Recurse -Force
     
-        git add YxModDll.dll YxModRelease.zip Animator YxMod录制 docs
+        git add YxModDll.dll update/YxModDll.manifest YxModRelease.zip Animator YxMod录制 docs
         git commit -m "Update YxModDll.dll and YxModRelease.zip from GitHub Actions build" -a || Write-Host "No changes to commit."
         git push origin master
       shell: pwsh
@@ -101,12 +120,14 @@ jobs:
         
         git checkout main 2>$null || git checkout -b main
         
+        New-Item -ItemType Directory -Force -Path ./update | Out-Null
         Copy-Item ../YxModDll/bin/Release/YxModDll.dll ./YxModDll.dll -Force
+        Copy-Item ../YxModDll/bin/Release/update/YxModDll.manifest ./update/YxModDll.manifest -Force
         Copy-Item ../YxModRelease.zip ./YxModRelease.zip -Force
         Copy-Item ../YxModDll/Animator ./Animator -Recurse -Force
         Copy-Item ../YxModDll/YxMod录制 ./YxMod录制 -Recurse -Force
     
-        git add YxModDll.dll YxModRelease.zip Animator YxMod录制
+        git add YxModDll.dll update/YxModDll.manifest YxModRelease.zip Animator YxMod录制
         git commit -m "Update YxModDll.dll and YxModRelease.zip from GitHub Actions build" -a || Write-Host "No changes to commit."
         git push origin main
       shell: pwsh

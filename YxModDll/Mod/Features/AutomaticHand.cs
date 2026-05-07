@@ -39,6 +39,12 @@ namespace YxModDll.Mod.Features
 
         private readonly ScanMem leftMem = new ScanMem();
         private readonly ScanMem rightMem = new ScanMem();
+        private readonly Collider[] groundCheckBuffer = new Collider[32];
+        private static readonly string[] LocalColliderNames =
+        {
+            "Head", "Chest", "Waist", "Hips", "LeftArm", "LeftForearm", "LeftHand", "LeftThigh", "LeftLeg", "LeftFoot",
+            "RightArm", "RightForearm", "RightHand", "RightThigh", "RightLeg", "RightFoot", "Ball"
+        };
         private static bool AutoHandCamera;
 
         private void Awake()
@@ -249,25 +255,12 @@ namespace YxModDll.Mod.Features
         private bool isLocalCollider(Collider collider)
         {
             string name = collider.name;
-            string[] array = new string[17]
+            for (int i = 0; i < LocalColliderNames.Length; i++)
             {
-                "Head", "Chest", "Waist", "Hips", "LeftArm", "LeftForearm", "LeftHand", "LeftThigh", "LeftLeg", "LeftFoot",
-                "RightArm", "RightForearm", "RightHand", "RightThigh", "RightLeg", "RightFoot", "Ball"
-            };
-            for (int i = 0; i < array.Length; i++)
-            {
-                if (array[i].Equals(name))
+                string localName = LocalColliderNames[i];
+                if (localName.Equals(name) || name.StartsWith(localName, StringComparison.Ordinal))
                 {
                     return true;
-                }
-                string text = name.Clone() as string;
-                if (text.Length > array[i].Length)
-                {
-                    text = text.Substring(0, array[i].Length);
-                    if (text.Equals(array[i]))
-                    {
-                        return true;
-                    }
                 }
             }
             return false;
@@ -301,11 +294,12 @@ namespace YxModDll.Mod.Features
             float num = AverageVelcityy(human);
             if (num < 0f && num > -0.5f)
             {
-                Collider[] array = Physics.OverlapSphere(val.transform.position, 0.5f);
+                int colliderCount = Physics.OverlapSphereNonAlloc(val.transform.position, 0.5f, groundCheckBuffer);
                 int num2 = 0;
-                for (int j = 0; j < array.Length; j++)
+                for (int j = 0; j < colliderCount; j++)
                 {
-                    if (!isLocalCollider(array[j]))
+                    Collider collider = groundCheckBuffer[j];
+                    if (collider != null && !isLocalCollider(collider))
                     {
                         num2++;
                     }

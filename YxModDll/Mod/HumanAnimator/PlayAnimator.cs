@@ -433,6 +433,11 @@ namespace YxModDll.Mod.HumanAnimator
 
             }
             animator.human = human;
+            HumanStateExt ext = human.GetExt();
+            if (ext != null)
+            {
+                ext.animator = animator;
+            }
             animator.playbackSpeed = speed;
             animator.loop = loop;
             animator.state = type;

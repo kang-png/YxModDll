@@ -44,6 +44,7 @@ namespace YxModDll.Mod
         public static InfectMod infectMod;
         public static AiBot aiBot;
         public static HideAndSeek hideAndSeek;
+        public static YxMod instance;
         public static readonly Dictionary<GameObject, Human> wutiHuman = new Dictionary<GameObject, Human>();
         private const float HumanCleanupInterval = 10f;
         private const float HumanSyncInterval = 0.5f;
@@ -187,7 +188,7 @@ namespace YxModDll.Mod
 
         private void Awake()
         {
-
+            instance = this;
 
 
             //StartCoroutine(JianChaGengXin());//检查更新
@@ -222,13 +223,11 @@ namespace YxModDll.Mod
             //var go = NetGame.instance.gameObject;
             gameObject.AddComponent<UI_Main>();
             gameObject.AddComponent<KeyDisplayUI>();//键盘UI
-            gameObject.AddComponent<MiniMap>();//小地图
             gameObject.AddComponent<ChatRecordsUI>();//聊天记录与表情扩展
             gameObject.AddComponent<ColorfulSpeek>();//颜色发言
             HeiMingDan.Initialize();
             KeJiQuanXianJiYi.Initialize();
             gameObject.AddComponent<FPSCounter>();//FPS
-            gameObject.AddComponent<SpeedometerUI>();//速度计
             gameObject.AddComponent<YxModDll.Mod.Features.FeatureManager>();
 
             gameObject.AddComponent<Patcher_App>();
@@ -265,10 +264,6 @@ namespace YxModDll.Mod
             gameObject.AddComponent<HideAndSeekChange>();
             gameObject.AddComponent<WutiChange>();
 
-            aiBot = gameObject.AddComponent<AiBot>();
-
-            aiBot.onResponseReceived += Chat.OnAiBotResponse;
-
             // 启动协程下载并解压
             //StartCoroutine(JianChaGengXin());
 
@@ -280,6 +275,47 @@ namespace YxModDll.Mod
 
 
         }
+
+        private void OnDestroy()
+        {
+            if (instance == this)
+            {
+                instance = null;
+            }
+        }
+
+        public static GameObject GetHostObject()
+        {
+            if (instance != null)
+            {
+                return instance.gameObject;
+            }
+
+            return NetGame.instance != null ? NetGame.instance.gameObject : null;
+        }
+
+        public static AiBot EnsureAiBot()
+        {
+            if (aiBot == null)
+            {
+                GameObject hostObject = GetHostObject();
+                if (hostObject == null)
+                {
+                    return null;
+                }
+
+                aiBot = hostObject.GetComponent<AiBot>();
+                if (aiBot == null)
+                {
+                    aiBot = hostObject.AddComponent<AiBot>();
+                }
+            }
+
+            aiBot.onResponseReceived -= Chat.OnAiBotResponse;
+            aiBot.onResponseReceived += Chat.OnAiBotResponse;
+            return aiBot;
+        }
+
         //public void OnGUI()
         //{
         //    if (App.state == AppSate.Startup)
