@@ -65,12 +65,14 @@ namespace YxModDll.Mod
         private static readonly string[] chatTranslationLanguageNames = { "中文", "English", "日本語", "한국어", "Русский", "Español" };
         private static readonly string[] chatTranslationLanguageCodes = { "zh", "en", "jp", "kor", "ru", "spa" };
         private static readonly string[] chatTranslationSendModeNames = { "原文+译文", "仅译文", "仅原文" };
+        private static readonly string[] chatTranslationProviderNames = { "MyMemory", "Simply-Google", "Simply-Libre", "Simply-DeepL" };
 
         public static bool ChatBilingualDisplayEnabled;
         public static bool ChatAutoTranslateOutgoingEnabled;
         public static int ChatReceiveTranslationLanguageIndex;
         public static int ChatOutgoingTranslationLanguageIndex;
         public static int ChatTranslateSendMode;
+        public static int ChatTranslationProviderIndex;
         public static bool ChatLevelEnabled;
         public static int ChatLevelPresetIndex;
         public static string ChatLevelCustomStages;
@@ -510,7 +512,7 @@ namespace YxModDll.Mod
                     UI.CreatFenGeXian();//分割线
                     GUILayout.Space(5);
                     GUILayout.Label("翻译设置已移到聊天栏旁边的“翻译”按钮。", UI.SetLabelStyle_JuZhong());
-                    GUILayout.Label($"接收：{GetChatReceiveTranslationTargetLabel()}    发送：{GetChatOutgoingTranslationTargetLabel()}    发送方式：{GetChatTranslateSendModeLabel()}", UI.SetLabelStyle_JuZhong());
+                    GUILayout.Label($"接收：{GetChatReceiveTranslationTargetLabel()}    发送：{GetChatOutgoingTranslationTargetLabel()}    发送方式：{GetChatTranslateSendModeLabel()}    接口：{GetChatTranslationProviderLabel()}", UI.SetLabelStyle_JuZhong());
                     GUILayout.Space(5);
                     UI.CreatFenGeXian();//分割线
                     GUILayout.Space(5);
@@ -1474,6 +1476,7 @@ namespace YxModDll.Mod
             ChatReceiveTranslationLanguageIndex = NormalizeChatTranslationLanguageIndex(PlayerPrefs.GetInt("chatReceiveTranslationLanguageIndex", 1));
             ChatOutgoingTranslationLanguageIndex = NormalizeChatTranslationLanguageIndex(PlayerPrefs.GetInt("chatOutgoingTranslationLanguageIndex", 0));
             ChatTranslateSendMode = NormalizeChatTranslateSendMode(PlayerPrefs.GetInt("chatTranslateSendMode", 0));
+            ChatTranslationProviderIndex = NormalizeChatTranslationProviderIndex(PlayerPrefs.GetInt("chatTranslationProviderIndex", 0));
 
             MingZiSheZhi = SteamScopedPrefs.GetInt("MingZiSheZhi", 1) > 0;
             MingZiStr = SteamScopedPrefs.GetString("MingZiStr", SteamFriends.GetPersonaName());     /////读取  名字
@@ -2260,6 +2263,11 @@ namespace YxModDll.Mod
             return Mathf.Clamp(mode, 0, chatTranslationSendModeNames.Length - 1);
         }
 
+        public static int NormalizeChatTranslationProviderIndex(int index)
+        {
+            return Mathf.Clamp(index, 0, chatTranslationProviderNames.Length - 1);
+        }
+
         public static string[] GetChatTranslationLanguageNames()
         {
             return chatTranslationLanguageNames;
@@ -2268,6 +2276,11 @@ namespace YxModDll.Mod
         public static string[] GetChatTranslationSendModeNames()
         {
             return chatTranslationSendModeNames;
+        }
+
+        public static string[] GetChatTranslationProviderNames()
+        {
+            return chatTranslationProviderNames;
         }
 
         public static string GetChatReceiveTranslationTargetCode()
@@ -2301,6 +2314,12 @@ namespace YxModDll.Mod
             return chatTranslationSendModeNames[ChatTranslateSendMode];
         }
 
+        public static string GetChatTranslationProviderLabel()
+        {
+            ChatTranslationProviderIndex = NormalizeChatTranslationProviderIndex(ChatTranslationProviderIndex);
+            return chatTranslationProviderNames[ChatTranslationProviderIndex];
+        }
+
         public static void SetChatBilingualDisplayEnabled()
         {
             PlayerPrefs.SetInt("chatBilingualDisplayEnabled", ChatBilingualDisplayEnabled ? 1 : 0);
@@ -2328,6 +2347,12 @@ namespace YxModDll.Mod
         {
             ChatTranslateSendMode = NormalizeChatTranslateSendMode(ChatTranslateSendMode);
             PlayerPrefs.SetInt("chatTranslateSendMode", ChatTranslateSendMode);
+        }
+
+        public static void SetChatTranslationProviderIndex()
+        {
+            ChatTranslationProviderIndex = NormalizeChatTranslationProviderIndex(ChatTranslationProviderIndex);
+            PlayerPrefs.SetInt("chatTranslationProviderIndex", ChatTranslationProviderIndex);
         }
 
         public static void SetMingZiSheZhi()

@@ -3,6 +3,11 @@
 ###############################################################################
 * text=auto
 
+# Keep C# source files stable for Visual Studio on Windows.
+*.cs text eol=crlf
+*.csproj text eol=crlf
+*.sln text eol=crlf
+
 ###############################################################################
 # Set default behavior for command prompt diff.
 #
