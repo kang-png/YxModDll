@@ -37,6 +37,8 @@ namespace YxModDll.Mod
         private Dictionary<int, Vector3[]> now_rigi_inertiaTensors = new Dictionary<int, Vector3[]>();
         private Dictionary<int, Vector3[]> now_rigi_positions = new Dictionary<int, Vector3[]>();
         private Dictionary<int, Quaternion[]> now_rigi_rotations = new Dictionary<int, Quaternion[]>();
+        private Dictionary<int, float> now_cameraPitchAngles = new Dictionary<int, float>();
+        private Dictionary<int, float> now_cameraYawAngles = new Dictionary<int, float>();
 
         public DingDian()
         {
@@ -99,6 +101,8 @@ namespace YxModDll.Mod
             now_rigi_inertiaTensors.Clear();
             now_rigi_positions.Clear();
             now_rigi_rotations.Clear();
+            now_cameraPitchAngles.Clear();
+            now_cameraYawAngles.Clear();
 
             for (int i = 1; i <= geshu; i++)
             {
@@ -107,9 +111,31 @@ namespace YxModDll.Mod
                 now_rigi_inertiaTensors.Add(i, new Vector3[30]);
                 now_rigi_positions.Add(i, new Vector3[30]);
                 now_rigi_rotations.Add(i, new Quaternion[30]);
+                now_cameraPitchAngles.Add(i, 0f);
+                now_cameraYawAngles.Add(i, 0f);
             }
             //Debug.Log("定点数改变,所有定点已清空");
             //Chat.TiShi(NetGame.instance.local,"定点数改变,所有定点已清空");
+        }
+
+        private void RestoreCameraAngles(Human human, int id)
+        {
+            if (human == null || human.controls == null)
+            {
+                return;
+            }
+
+            if (!now_cameraPitchAngles.ContainsKey(id) || !now_cameraYawAngles.ContainsKey(id))
+            {
+                return;
+            }
+
+            float cameraPitchAngle = now_cameraPitchAngles[id];
+            float cameraYawAngle = now_cameraYawAngles[id];
+            human.controls.cameraPitchAngle = cameraPitchAngle;
+            human.controls.cameraYawAngle = cameraYawAngle;
+            human.controls.targetPitchAngle = cameraPitchAngle;
+            human.controls.targetYawAngle = cameraYawAngle;
         }
 
         public static void Update()
@@ -243,6 +269,8 @@ namespace YxModDll.Mod
                 qudianId = cundianId;
 
                 now_positions[cundianId] = human.transform.position;
+                now_cameraPitchAngles[cundianId] = human.controls.cameraPitchAngle;
+                now_cameraYawAngles[cundianId] = human.controls.cameraYawAngle;
                 for (int i = 0; i < human.rigidbodies.Length; i++)
                 {
                     //now_rigi_speed[i] = human.rigidbodies[i].velocity;
@@ -311,6 +339,7 @@ namespace YxModDll.Mod
                     human.rigidbodies[j].velocity = guanxing ? (now_rigi_speeds[qudianId][j]) : Vector3.zero;
                 }
             }
+            RestoreCameraAngles(human, qudianId);
         }
     }
 }
