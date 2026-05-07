@@ -1065,7 +1065,7 @@ namespace YxModDll.Mod
 
                     GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("服务端属性>>")));
 
-                    UI.CreatShuZhi("自定义Y", ref human.GetExt().numY, 0, 28, 1, null, yuan: 0);
+                    UI.CreatShuZhi("自定义Y", ref human.GetExt().numY, 0, 29, 1, null, yuan: 0);
                     DrawServerAttributeInputs(human);
 
                 }

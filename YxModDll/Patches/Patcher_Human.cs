@@ -471,6 +471,9 @@ namespace YxModDll.Patches
                         case 9:
                             YxMod.NaoSiNi(instance);
                             break;
+                        case 29:
+                            YxMod.QianXing(instance);
+                            break;
                         //case 10:
                         //    if (!ext.tuomasi) // 防止重复启动
                         //    {

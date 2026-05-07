@@ -1503,7 +1503,6 @@ namespace YxModDll.Mod
         {
             var ext = human.GetExt();
             ext.fanchibang = true;
-            human.ragdoll.partBall.collider.enabled = false; // 禁用碰撞体
         }
 
         public static void FanChiBang_Fun(Human human)
@@ -1511,40 +1510,52 @@ namespace YxModDll.Mod
             var ext = human.GetExt();
             if (!ext.fanchibang) return;
 
-            // 状态锁定
-            human.state = HumanState.Idle;
+            Vector3 left = Quaternion.Euler(human.controls.targetPitchAngle, human.controls.targetYawAngle, 0f) * Vector3.left;
+            Vector3 right = Quaternion.Euler(human.controls.targetPitchAngle, human.controls.targetYawAngle, 0f) * Vector3.right;
 
-            // 清零速度，取消重力
-            foreach (var rb in human.rigidbodies)
+            human.ragdoll.partLeftArm.rigidbody.velocity = Vector3.zero;
+            human.ragdoll.partRightArm.rigidbody.velocity = Vector3.zero;
+            human.ragdoll.partHead.rigidbody.velocity = Vector3.zero;
+            human.ragdoll.partChest.rigidbody.velocity = Vector3.zero;
+            human.ragdoll.partWaist.rigidbody.velocity = Vector3.zero;
+            human.ragdoll.partHips.rigidbody.velocity = Vector3.zero;
+
+            if (ext.baibiTime < 0.8f)
             {
-                Vector3 v = rb.velocity;
-                v.x *= 0.6f;
-                v.z *= 0.6f;
-                v.y *= 0f;
-                rb.velocity = v;
-                rb.useGravity = false;
-            }
-            // ✳️ 每帧缓慢上升（不限制目标高度）
-            human.SetPosition(human.transform.position + 0.003f * Vector3.up);
+                ext.baibiTime += Time.deltaTime;
+                if (ext.baibiTime > 0.3f)
+                {
+                    human.ragdoll.partLeftHand.rigidbody.AddForce(left * 400f * ext.baibiTime);
+                    human.ragdoll.partRightHand.rigidbody.AddForce(right * 400f * ext.baibiTime);
+                    human.ragdoll.partLeftForearm.rigidbody.AddForce(left * 500f * ext.baibiTime);
+                    human.ragdoll.partRightForearm.rigidbody.AddForce(right * 500f * ext.baibiTime);
+                    human.ragdoll.partLeftHand.rigidbody.AddForce(left * 50f * ext.baibiTime);
+                    human.ragdoll.partRightHand.rigidbody.AddForce(right * 50f * ext.baibiTime);
+                    human.ragdoll.partLeftForearm.rigidbody.AddForce(left * 80f * ext.baibiTime);
+                    human.ragdoll.partRightForearm.rigidbody.AddForce(right * 80f * ext.baibiTime);
+                }
 
-            // 时间节奏控制
-            ext.baibiTime += Time.deltaTime;
-            float cycleTime = ext.baibiTime % 1f;
-
-            Vector3 right = human.ragdoll.partHead.transform.right;
-            Vector3 up = human.ragdoll.partHead.transform.up;
-
-            if (cycleTime < 0.5f)
-            {
-                // 左右推力（模拟扇动）
-                human.ragdoll.partLeftHand.rigidbody.SafeAddForce(-right * 2000f);
-                human.ragdoll.partRightHand.rigidbody.SafeAddForce(right * 2000f);
+                human.ragdoll.partLeftArm.rigidbody.AddForce(Vector3.up * 200f);
+                human.ragdoll.partRightArm.rigidbody.AddForce(Vector3.up * 200f);
+                human.ragdoll.partHead.rigidbody.AddForce(Vector3.up * 180f);
+                human.ragdoll.partChest.rigidbody.AddForce(Vector3.up * 180f);
+                human.ragdoll.partWaist.rigidbody.AddForce(Vector3.up * 180f);
+                human.ragdoll.partHips.rigidbody.AddForce(Vector3.up * 180f);
             }
             else
             {
-                // 向下推力（上浮）
-                human.ragdoll.partLeftHand.rigidbody.SafeAddForce(-up * 1000f);
-                human.ragdoll.partRightHand.rigidbody.SafeAddForce(-up * 1000f);
+                human.ragdoll.partLeftArm.rigidbody.AddForce(Vector3.up * 160f);
+                human.ragdoll.partRightArm.rigidbody.AddForce(Vector3.up * 160f);
+                human.ragdoll.partHead.rigidbody.AddForce(Vector3.up * 150f);
+                human.ragdoll.partChest.rigidbody.AddForce(Vector3.up * 150f);
+                human.ragdoll.partWaist.rigidbody.AddForce(Vector3.up * 150f);
+                human.ragdoll.partHips.rigidbody.AddForce(Vector3.up * 150f);
+                ext.baibiTime = 0f;
+            }
+
+            if (human.state == HumanState.Spawning || human.state == HumanState.Unconscious)
+            {
+                human.state = HumanState.Idle;
             }
         }
 
@@ -1552,13 +1563,33 @@ namespace YxModDll.Mod
         {
             var ext = human.GetExt();
             ext.fanchibang = false;
-            human.ragdoll.partBall.collider.enabled = true; // 禁用碰撞体
+            human.ragdoll.partBall.collider.enabled = true;
             ext.baibiTime = 0f;
-            //ext.shengkongGaoDu = Vector3.zero;
+        }
 
-            foreach (var rb in human.rigidbodies)
+        public static void QianXing(Human human)
+        {
+            Vector3 forward = Quaternion.Euler(0f, human.controls.cameraYawAngle, 0f) * Vector3.forward;
+            Vector3 back = Quaternion.Euler(0f, human.controls.cameraYawAngle, 0f) * Vector3.back;
+
+            human.rigidbodies[6].AddForce(forward * 850f);
+            human.rigidbodies[7].AddForce(forward * 550f);
+            human.rigidbodies[11].AddForce(forward * 500f);
+            human.rigidbodies[8].AddForce(forward * 500f);
+            human.rigidbodies[2].AddForce(back * 200f);
+            human.rigidbodies[14].AddForce(back * 200f);
+            human.rigidbodies[3].AddForce(back * 150f);
+            human.rigidbodies[15].AddForce(back * 150f);
+            human.rigidbodies[4].AddForce(back * 150f);
+            human.rigidbodies[16].AddForce(back * 150f);
+            human.rigidbodies[9].AddForce(back * 400f);
+            human.rigidbodies[12].AddForce(back * 400f);
+            human.rigidbodies[10].AddForce(back * 300f);
+            human.rigidbodies[13].AddForce(back * 300f);
+
+            if (human.state == HumanState.Spawning || human.state == HumanState.Unconscious)
             {
-                rb.useGravity = true;
+                human.state = HumanState.Idle;
             }
         }
         public static void FanChiBangY8(Human human)

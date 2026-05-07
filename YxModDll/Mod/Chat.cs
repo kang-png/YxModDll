@@ -3191,6 +3191,11 @@ namespace YxModDll.Mod
                     human.GetExt().numY = num;
                     Chat.TiShi(human.player.host, "Y键动作已更改为 慢跑");
                 }
+                else if (num == 29)
+                {
+                    human.GetExt().numY = num;
+                    Chat.TiShi(human.player.host, "Y键动作已更改为 潜行");
+                }
             }
             else if (msg.StartsWith("图灵") && msg.Length > 2)
             {
