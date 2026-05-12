@@ -901,7 +901,7 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu("加好友", false, JiaHaoYou);
                     UI.CreatAnNiu("拉黑", false, JiaRuHeiMingDan);
                 }
-                if ((NetGame.isServer && humanID != 1) || (NetGame.isClient && YxMod.YxModServer && YxMod.KeJiQuanXian && !KeJiZiJi() && humanID != 1)) //不是自己/房主/
+                if (CanShowKickButton(human)) //不是自己/房主/
                 {
                     UI.CreatAnNiu("踢出房间", false, TiChuFangJian);
                 }
@@ -1359,6 +1359,85 @@ namespace YxModDll.Mod
         {
             TiChuFangJian(human);
         }
+
+        private static bool IsManualForceKickTarget(Human target)
+        {
+            if (target == null || target.player == null)
+            {
+                return false;
+            }
+
+            string steamId = target.player.skinUserId;
+            return Chat.Isblacklist(steamId)
+                || (HeiMingDan.Enabled && HeiMingDan.IsPlayerBanned(steamId));
+        }
+
+        private static bool CanShowKickButton(Human target)
+        {
+            if (target == null || target.player == null || target.player.host == null || humanID == 1)
+            {
+                return false;
+            }
+
+            if (NetGame.isServer)
+            {
+                return true;
+            }
+
+            if (!NetGame.isClient || KeJiZiJi())
+            {
+                return false;
+            }
+
+            if (YxMod.YxModServer)
+            {
+                return YxMod.KeJiQuanXian;
+            }
+
+            return IsManualForceKickTarget(target);
+        }
+
+        private static bool TryForceKickBlacklistTargetWithoutYxMod(Human target, bool announce)
+        {
+            if (!IsManualForceKickTarget(target) || target.player.host == null)
+            {
+                return false;
+            }
+
+            if (!ulong.TryParse(target.player.skinUserId, out ulong targetSteamId))
+            {
+                return false;
+            }
+
+            if (announce)
+            {
+                string actorSteamId = SteamUser.GetSteamID().m_SteamID.ToString();
+                string targetName = target.player.host.name;
+                string targetSteamIdText = target.player.skinUserId;
+                Chat.SendSingleLine($"我({actorSteamId}) 尝试踢出黑名单玩家 {targetName}({targetSteamIdText})", false, ChatRecordEntryKind.PlayerChat, false);
+            }
+
+            NetHost host = new NetHost(new CSteamID(targetSteamId), string.Empty);
+            for (uint hostId = 0u; hostId < 12; hostId++)
+            {
+                NetStream netStream = NetGame.BeginMessage(NetMsgId.RemoveHost);
+                try
+                {
+                    netStream.WriteNetId(hostId);
+                    NetGame.instance.SendReliable(host, netStream);
+                }
+                finally
+                {
+                    if (netStream != null)
+                    {
+                        netStream = netStream.Release();
+                    }
+                }
+            }
+
+            return true;
+        }
+
         public static void TiChuFangJian(Human human0,bool tishi =true)//有效果
         {
             if (human0 != null && human0.player != null && human0.player.host != null)
@@ -1386,56 +1465,18 @@ namespace YxModDll.Mod
                 }
                 else
                 {
-                    /*
-                    //客机强踢人
-                    //Debug.Log("开始尝试强踢");
-                    ulong result3 = 0uL;
-                    if (ulong.TryParse(human0.player.skinUserId, out result3))
+                    if (TryForceKickBlacklistTargetWithoutYxMod(human0, tishi))
                     {
-                        //黑名单
-                        if (!Chat.Isblacklist(SteamUser.GetSteamID().m_SteamID.ToString()))
-                        {
-                            string actorSteamId = SteamUser.GetSteamID().m_SteamID.ToString();
-                            string targetName = human0.player.host.name;
-                            string targetSteamId = human0.player.skinUserId;
-                            Chat.SendSingleLine($"我({actorSteamId}) 踢了 {targetName}({targetSteamId})", false, ChatRecordEntryKind.PlayerChat, false);
-
-                            NetHost host = new NetHost(new CSteamID(result3), string.Empty);
-                            for (uint num3 = 0u; num3 < 12; num3++)
-                            {
-                                NetStream netStream = NetGame.BeginMessage(NetMsgId.RemoveHost);
-                                try
-                                {
-                                    netStream.WriteNetId(num3);
-                                    NetGame.instance.SendReliable(host, netStream);
-                                }
-                                finally
-                                {
-                                    if (netStream != null)
-                                    {
-                                        netStream = netStream.Release();
-                                    }
-                                }
-                            }
-                        }
-                        else
-                        {
-                            UnityEngine. Debug.Log("你无权踢人");
-                        }
                         if(tishi)
                         {
-                            Chat.TiShi(NetGame.instance.local, $"尝试强踢玩家 {human0.player.host.name}");
+                            Chat.TiShi(NetGame.instance.local, $"已尝试踢出黑名单玩家 {human0.player.host.name}");
                         }
-                        
+                        return;
                     }
-                    else
-                    {
-                        //Debug.Log($"强踢失败! {human.player.host.name} skinUserId = {human.player.skinUserId}");
-                    }
-                    */
+
                     if (tishi)
                     {
-                        Chat.TiShi(NetGame.instance.local, "房主未安装 YxMod，不能使用客机踢人");
+                        Chat.TiShi(NetGame.instance.local, "房主未安装 YxMod，只有黑名单玩家可以尝试客机踢出");
                     }
                 }
             }

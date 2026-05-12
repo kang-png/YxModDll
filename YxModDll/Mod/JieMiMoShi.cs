@@ -30,6 +30,10 @@ namespace YxModDll.Mod
 
         public static JieMi_ZhaoBuTong instance;
 
+        private float decryptHoldTime;
+
+        private bool decryptTargetsCaptured;
+
         private void Awake()
         {
             JieMi_ZhaoBuTong.instance = this;
@@ -38,17 +42,54 @@ namespace YxModDll.Mod
 
         public static bool IsInView(Vector3 worldPos)
         {
-            Transform transform = Camera.main.transform;
-            Vector2 vector = Camera.main.WorldToViewportPoint(worldPos);
+            Camera camera = Camera.main;
+            if (camera == null)
+            {
+                return false;
+            }
+
+            Transform transform = camera.transform;
+            Vector2 vector = camera.WorldToViewportPoint(worldPos);
             Vector3 normalized = (worldPos - transform.position).normalized;
             return Vector3.Dot(transform.forward, normalized) > 0f && vector.x >= 0f && vector.x <= 1f && vector.y >= 0f && vector.y <= 1f;
+        }
+
+        private static Human GetLocalHuman()
+        {
+            if (NetGame.instance?.local?.players == null || NetGame.instance.local.players.Count == 0)
+            {
+                return null;
+            }
+
+            return NetGame.instance.local.players[NetGame.instance.local.players.Count - 1]?.human;
+        }
+
+        private static void DrawLabel(Vector3 worldPos, string text, float distance, bool active, bool brackets)
+        {
+            Camera camera = Camera.main;
+            if (camera == null)
+            {
+                return;
+            }
+
+            Vector3 screenPos = camera.WorldToScreenPoint(worldPos);
+            string color = active ? "#00EC00" : "#FF0000";
+            string labelText = brackets ? $"<{text}>" : text;
+            GUI.Label(
+                new Rect(screenPos.x - 50f, Screen.height - screenPos.y, 200f, 35f),
+                $"<size=10><color={color}>{labelText} 距离:{Convert.ToInt32(Math.Round(distance, 2))}m</color></size>");
         }
 
         private void OnGUI()
         {
             if ((NetGame.isServer || NetGame.isClient) && gameObject_0 != null && (this.list_0.Count != 0 || this.list_1.Count != 0 || this.list_2.Count != 0))
             {
-                Human human = NetGame.instance.local.players[NetGame.instance.local.players.Count - 1].human;
+                Human human = GetLocalHuman();
+                if (human == null)
+                {
+                    return;
+                }
+
                 if (FindDifferent)
                 {
                     float num = 8f;
@@ -62,24 +103,11 @@ namespace YxModDll.Mod
                             {
                                 if (component != null && component.outputs.Count != 0 && component.outputs[0].output.value != 0f)
                                 {
-                                    Vector3 vector = Camera.main.WorldToScreenPoint(component.transform.position);
-
-                                    GUI.Label(new Rect(vector.x - 50f, (float)Screen.height - vector.y, 200f, 35f), string.Concat(new object[]
-                                    {
-                                        "<size=20><Color=#00EC00>",
-                                        "<不同点>",
-                                        "</Color></size>"
-                                    }));
+                                    DrawLabel(component.transform.position, component.name, num2, true, true);
                                 }
                                 else if (component != null && component.outputs.Count != 0 && component.outputs[0].output.value == 0f)
                                 {
-                                    Vector3 vector2 = Camera.main.WorldToScreenPoint(component.transform.position);
-                                    GUI.Label(new Rect(vector2.x - 50f, (float)Screen.height - vector2.y, 200f, 35f), string.Concat(new object[]
-                                    {
-                                        "<size=20><Color=#FF0000>",
-                                        "<不同点>",
-                                        "</Color></size>"
-                                    }));
+                                    DrawLabel(component.transform.position, component.name, num2, false, true);
                                 }
                             }
                         }
@@ -98,23 +126,11 @@ namespace YxModDll.Mod
                             {
                                 if (component2.colliderToCheckFor != null && component2.output != null && component2.output.value != 0f)
                                 {
-                                    Vector3 vector3 = Camera.main.WorldToScreenPoint(component2.transform.position);
-                                    GUI.Label(new Rect(vector3.x - 50f, (float)Screen.height - vector3.y, 200f, 35f), string.Concat(new object[]
-                                    {
-                                        "<size=20><Color=#00EC00>",
-                                        "<" + component2.colliderToCheckFor.name + ">",
-                                        "</Color></size>"
-                                    }));
+                                    DrawLabel(component2.transform.position, component2.colliderToCheckFor.name, num4, true, true);
                                 }
                                 else if (component2.colliderToCheckFor != null)
                                 {
-                                    Vector3 vector4 = Camera.main.WorldToScreenPoint(component2.transform.position);
-                                    GUI.Label(new Rect(vector4.x - 50f, (float)Screen.height - vector4.y, 200f, 35f), string.Concat(new object[]
-                                    {
-                                        "<size=20><Color=#FF0000>",
-                                        "<" + component2.colliderToCheckFor.name + ">",
-                                        "</Color></size>"
-                                    }));
+                                    DrawLabel(component2.transform.position, component2.colliderToCheckFor.name, num4, false, true);
                                 }
                             }
                         }
@@ -129,23 +145,11 @@ namespace YxModDll.Mod
                             {
                                 if (component3 != null && component3.colliderToCheckFor != null && component3.output != null && component3.output.value != 0f)
                                 {
-                                    Vector3 vector5 = Camera.main.WorldToScreenPoint(component3.colliderToCheckFor.transform.position);
-                                    GUI.Label(new Rect(vector5.x - 50f, (float)Screen.height - vector5.y, 200f, 35f), string.Concat(new object[]
-                                    {
-                                        "<size=20><Color=#00EC00>",
-                                        component3.colliderToCheckFor.transform.name,
-                                        "</Color></size>"
-                                    }));
+                                    DrawLabel(component3.colliderToCheckFor.transform.position, component3.colliderToCheckFor.transform.name, num5, true, false);
                                 }
                                 else if (component3 != null && component3.colliderToCheckFor != null)
                                 {
-                                    Vector3 vector6 = Camera.main.WorldToScreenPoint(component3.colliderToCheckFor.transform.position);
-                                    GUI.Label(new Rect(vector6.x - 50f, (float)Screen.height - vector6.y, 200f, 35f), string.Concat(new object[]
-                                    {
-                                        "<size=20><Color=#FF0000>",
-                                        component3.colliderToCheckFor.transform.name,
-                                        "</Color></size>"
-                                    }));
+                                    DrawLabel(component3.colliderToCheckFor.transform.position, component3.colliderToCheckFor.transform.name, num5, false, false);
                                 }
                             }
                         }
@@ -163,6 +167,49 @@ namespace YxModDll.Mod
                 IsDecrypt = false;
             }
             this.UpdateObj2();
+            this.UpdateDecryptTargetCapture();
+        }
+
+        private void UpdateDecryptTargetCapture()
+        {
+            if (!Input.GetKey(KeyCode.Z) || (!NetGame.isServer && !NetGame.isClient) || !IsDecrypt)
+            {
+                decryptHoldTime = 0f;
+                decryptTargetsCaptured = false;
+                return;
+            }
+
+            decryptHoldTime += Time.fixedDeltaTime;
+            if (decryptHoldTime <= 2f || decryptTargetsCaptured)
+            {
+                return;
+            }
+
+            Human human = GetLocalHuman();
+            if (human == null)
+            {
+                return;
+            }
+
+            decryptTargetsCaptured = true;
+            list_2.Clear();
+
+            for (int i = 0; i < list_1.Count; i++)
+            {
+                TriggerVolume trigger = list_1[i]?.transform.GetComponent<TriggerVolume>();
+                if (trigger == null || trigger.colliderToCheckFor == null)
+                {
+                    continue;
+                }
+
+                float distance = Vector3.Distance(human.transform.position, trigger.transform.position);
+                if (IsInView(trigger.transform.position) && Math.Round((double)distance, 2) < 5.0)
+                {
+                    list_2.Add(trigger.transform.gameObject);
+                }
+            }
+
+            Chat.TiShi(NetGame.instance.local, $"已获取视野内 {list_2.Count} 个解密目标");
         }
 
 
@@ -191,13 +238,19 @@ namespace YxModDll.Mod
             }
             if (this.gameObject_0 != null)
             {
+                Human human = GetLocalHuman();
+                if (human == null)
+                {
+                    return;
+                }
+
                 if (FindDifferent)
                 {
                     this.list_0.Clear();
                     NodeGraph[] componentsInChildren = this.gameObject_0.transform.GetComponentsInChildren<NodeGraph>();
                     for (int i = 0; i < componentsInChildren.Length; i++)
                     {
-                        if (componentsInChildren[i].outputs.Count != 0 && Vector3.Distance(NetGame.instance.local.players[0].human.transform.position, componentsInChildren[i].transform.position) < 8f)
+                        if (componentsInChildren[i].outputs.Count != 0 && Vector3.Distance(human.transform.position, componentsInChildren[i].transform.position) < 8f)
                         {
                             this.list_0.Add(componentsInChildren[i].transform.gameObject);
                         }
@@ -209,7 +262,7 @@ namespace YxModDll.Mod
                     TriggerVolume[] componentsInChildren2 = this.gameObject_0.transform.GetComponentsInChildren<TriggerVolume>();
                     for (int j = 0; j < componentsInChildren2.Length; j++)
                     {
-                        if (Vector3.Distance(NetGame.instance.local.players[0].human.transform.position, componentsInChildren2[j].transform.position) < 8f)
+                        if (Vector3.Distance(human.transform.position, componentsInChildren2[j].transform.position) < 8f)
                         {
                             this.list_1.Add(componentsInChildren2[j].transform.gameObject);
                         }

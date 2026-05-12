@@ -10,6 +10,7 @@ using System.Text;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 using YxModDll.Mod.Features;
 using static SteelSeriesHFF;
 
@@ -187,6 +188,9 @@ namespace YxModDll.Mod
                 gaodu += UI.buttonHeight;
 
                 UI.CreatAnNiu_AnXia("真假剔除", ref ZhenJiaTiChu, false, ZhenJiaTiChu_Mod, UI.Tip.FakeCullConflict);
+                gaodu += UI.buttonHeight;
+
+                UI.CreatAnNiu("关闭鬼图", false, GuanBiGuiTu);
                 gaodu += UI.buttonHeight;
 
                 UI.CreatAnNiu_AnXia("触发器显示", ref FeatureManager.showAirWall, false, FeatureManager.instance.RenderAirWalls, UI.Tip.Triggers);
@@ -943,6 +947,37 @@ namespace YxModDll.Mod
                 Chat.TiShi(NetGame.instance.local, "解密模式已关闭，已还原所有修改");
             }
         }
+
+        private static void GuanBiGuiTu()
+        {
+            int disabledImages = 0;
+            int disabledCanvases = 0;
+            HashSet<Canvas> disabledCanvasSet = new HashSet<Canvas>();
+
+            foreach (Image image in FeatureManager.FindObjects<Image>())
+            {
+                if (image == null || FeatureManager.exceptScenes.Contains(image.gameObject.scene.name))
+                {
+                    continue;
+                }
+
+                if (image.enabled)
+                {
+                    image.enabled = false;
+                    disabledImages++;
+                }
+
+                Canvas canvas = image.GetComponentInParent<Canvas>();
+                if (canvas != null && canvas.enabled && disabledCanvasSet.Add(canvas))
+                {
+                    canvas.enabled = false;
+                    disabledCanvases++;
+                }
+            }
+
+            Chat.TiShi(NetGame.instance.local, $"已关闭鬼图UI：{disabledImages} 个图片，{disabledCanvases} 个画布");
+        }
+
         public static bool GameObjectLayerTest(GameObject gameObject)
         {
             if (gameObject.layer != 1 && gameObject.layer != 1 && gameObject.layer != 4 && gameObject.layer != 8 && gameObject.layer != 11 && gameObject.layer != 12 && gameObject.layer != 15 && gameObject.layer != 17)
