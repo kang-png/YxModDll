@@ -1,21 +1,8 @@
-﻿using HumanAPI;
 using Multiplayer;
-using Steamworks;
-using System;
 using System.Collections;
-using System.Net.NetworkInformation;
 using System.Reflection;
-using System.Runtime.Remoting.Contexts;
-using System.Security.Policy;
 using UnityEngine;
-using UnityEngine.Rendering.PostProcessing;
-using UnityStandardAssets.ImageEffects;
-using Voronoi2;
 using YxModDll.Mod;
-using YxModDll.Patches;
-using static MenuCameraEffects;
-using static UnityEngine.UI.Image;
-
 
 namespace YxModDll.Patches
 {
@@ -25,169 +12,239 @@ namespace YxModDll.Patches
         private static FieldInfo _speed;
         private static FieldInfo _contents;
         private static FieldInfo _dismissIn;
-
         private static FieldInfo _serverCommands;
         private static FieldInfo _clientCommands;
-
-        //private static MethodInfo ShowMethod;
-
+        private static MethodInfo _executeCommand;
 
         public static bool huicheliaotian = true;
+
         private void Awake()
         {
-            //ShowMethod = typeof(NetChat).GetMethod("Show", BindingFlags.NonPublic | BindingFlags.Instance);
-            _phase = typeof(NetChat).GetField("phase", BindingFlags.NonPublic | BindingFlags.Instance);
-            _speed = typeof(NetChat).GetField("speed", BindingFlags.NonPublic | BindingFlags.Instance);
-            _contents = typeof(NetChat).GetField("contents", BindingFlags.NonPublic | BindingFlags.Static);
-            _dismissIn = typeof(NetChat).GetField("dismissIn", BindingFlags.NonPublic | BindingFlags.Instance);
-            _serverCommands = typeof(NetChat).GetField("serverCommands", BindingFlags.Public | BindingFlags.Static);
-            _clientCommands = typeof(NetChat).GetField("clientCommands", BindingFlags.Public | BindingFlags.Static);
-
-
+            EnsureReflection();
             Patcher2.MethodPatch(typeof(NetChat), "Update", null, typeof(Patcher_NetChat), "NetChat_Update", null);
-
-
         }
 
-
-        //private void OnGUI()
-        //{
-        //    //if (GUILayout.Button("开关"))
-        //    //{
-
-        //    //}
-        //}
         public void NetChat_Update()
         {
-            var phase = (float)_phase.GetValue(NetChat.instance);
-            var speed = (float)_speed.GetValue(NetChat.instance);
-            var contents = (string)_contents.GetValue(null);
-            var dismissIn = (float)_dismissIn.GetValue(NetChat.instance);
+            EnsureReflection();
+            NetChat chat = ResolveChatInstance();
+            if (chat == null || !HasRequiredReflection())
+            {
+                return;
+            }
 
+            float phase = (float)_phase.GetValue(chat);
+            float speed = (float)_speed.GetValue(chat);
+            string contents = (string)_contents.GetValue(null);
+            float dismissIn = (float)_dismissIn.GetValue(chat);
 
             phase = Mathf.Clamp01(phase + speed * Time.deltaTime);
-            _phase.SetValue(NetChat.instance, phase);
+            _phase.SetValue(chat, phase);
 
-            if (GetComponent<CanvasGroup>().alpha != phase)
+            CanvasGroup canvasGroup = chat.GetComponent<CanvasGroup>();
+            if (canvasGroup != null && canvasGroup.alpha != phase)
             {
-                GetComponent<CanvasGroup>().alpha = phase;
-                if (phase > 0f != NetChat.instance.receivedUI.activeSelf)
+                canvasGroup.alpha = phase;
+                if (chat.receivedUI != null && phase > 0f != chat.receivedUI.activeSelf)
                 {
-                    NetChat.instance.receivedUI.SetActive(phase > 0f);
+                    chat.receivedUI.SetActive(phase > 0f);
                 }
             }
-            NetChat.allowChat = MenuSystem.instance.activeMenu == null || MenuSystem.instance.activeMenu is MultiplayerLobbyMenu;
+
+            NetChat.allowChat = MenuSystem.instance == null || MenuSystem.instance.activeMenu == null || MenuSystem.instance.activeMenu is MultiplayerLobbyMenu;
             if (!NetGame.isNetStarted && !string.IsNullOrEmpty(contents))
             {
-                contents = string.Empty;
-                _contents.SetValue(NetChat.instance, contents);
-
-                NetChat.CropContents();
+                _contents.SetValue(null, string.Empty);
+                SafeCropContents();
             }
+
             if (!NetGame.isNetStarted || !NetChat.allowChat)
             {
                 if (NetChat.visible)
                 {
-                    Show(showMessages: false, showType: false);
+                    Show(chat, showMessages: false, showType: false);
                 }
                 return;
             }
+
             if (!NetChat.typing && NetChat.visible && dismissIn > 0f)
             {
                 dismissIn -= Time.deltaTime;
-                _dismissIn.SetValue(NetChat.instance, dismissIn);
+                _dismissIn.SetValue(chat, dismissIn);
                 if (dismissIn <= 0f)
                 {
-                    Show(showMessages: false, showType: false);
+                    Show(chat, showMessages: false, showType: false);
                 }
             }
+
             if (MenuSystem.keyboardState != 0 && MenuSystem.keyboardState != KeyboardState.NetChat)
             {
                 return;
             }
-            //修改
+
             if ((Input.GetKeyDown(KeyCode.T) || (Input.GetKeyDown(KeyCode.Return) && UI_SheZhi.huicheliaotian)) && !NetChat.typing)
             {
-                if (Options.parental == 0)
+                if (Options.parental == 0 && chat.input != null && chat.typeUI != null)
                 {
-                    Show(showMessages: true, showType: true);
+                    Show(chat, showMessages: true, showType: true);
                 }
             }
-            else if (Input.GetKeyDown(KeyCode.Return) && NetChat.typing)
+            else if (Input.GetKeyDown(KeyCode.Return) && NetChat.typing && chat.input != null)
             {
-                string text = NetChat.instance.input.text.Trim();
+                string text = chat.input.text.Trim();
                 if (string.IsNullOrEmpty(text))
                 {
-                    NetChat.instance.input.text = string.Empty;
-                    NetChat.instance.input.DeactivateInputField();
-                    Show(showMessages: false, showType: false);
+                    chat.input.text = string.Empty;
+                    chat.input.DeactivateInputField();
+                    Show(chat, showMessages: false, showType: false);
                     return;
                 }
+
                 if (text.StartsWith("/"))
                 {
-                    // 获取 CommandRegistry 类的 Execute 方法
-                    MethodInfo executeMethod = typeof(CommandRegistry).GetMethod("Execute", BindingFlags.NonPublic | BindingFlags.Instance);
-                    if (NetGame.isServer || NetGame.isLocal)
+                    object commands = (NetGame.isServer || NetGame.isLocal) ? _serverCommands.GetValue(null) : _clientCommands.GetValue(null);
+                    if (_executeCommand != null && commands != null)
                     {
-                        //NetChat.serverCommands.Execute(text.Substring(1));
-                        var serverCommands = _serverCommands.GetValue(null);
-                        executeMethod.Invoke(serverCommands, new object[] { text.Substring(1) });
-                    }
-                    else
-                    {
-                        //NetChat.clientCommands.Execute(text.Substring(1));
-                        var clientCommands = _clientCommands.GetValue(null);
-                        executeMethod.Invoke(clientCommands, new object[] { text.Substring(1) });
+                        _executeCommand.Invoke(commands, new object[] { text.Substring(1) });
                     }
                 }
                 else
                 {
-                    //NetChat.instance.Send(text);
                     Chat.Send(text);
                 }
-                NetChat.instance.input.text = string.Empty;
-                Show(showMessages: true, showType: false);
+
+                chat.input.text = string.Empty;
+                Show(chat, showMessages: true, showType: false);
             }
-            else if (Input.GetKeyDown(KeyCode.Escape) && NetChat.typing)
+            else if (Input.GetKeyDown(KeyCode.Escape) && NetChat.typing && chat.input != null)
             {
-                NetChat.instance.input.text = string.Empty;
-                NetChat.instance.input.DeactivateInputField();
-                Show(showMessages: false, showType: false);
+                chat.input.text = string.Empty;
+                chat.input.DeactivateInputField();
+                Show(chat, showMessages: false, showType: false);
             }
         }
 
-        //private void Show(bool showMessages, bool showType)
-        //{
-        //    ShowMethod.Invoke(NetChat.instance, new object[] { showMessages, showType });
-        //}
-
-
-        private void Show(bool showMessages, bool showType)
+        public static bool RepairChat()
         {
-            var speed = (float)_speed.GetValue(NetChat.instance);
-
-
-            if (showMessages || showType)
+            EnsureReflection();
+            NetChat chat = ResolveChatInstance();
+            if (chat == null || !HasRequiredReflection())
             {
-                speed = 10f;
+                return false;
+            }
 
-            }
-            else
+            if (chat.input != null)
             {
-                speed = -2f;
+                chat.input.text = string.Empty;
+                chat.input.DeactivateInputField();
             }
-            _speed.SetValue(NetChat.instance, speed);
+
+            if (chat.typeUI != null)
+            {
+                chat.typeUI.SetActive(false);
+            }
+
+            if (chat.receivedUI != null)
+            {
+                chat.receivedUI.SetActive(true);
+            }
+
+            CanvasGroup canvasGroup = chat.GetComponent<CanvasGroup>();
+            if (canvasGroup != null)
+            {
+                canvasGroup.alpha = 1f;
+            }
+
+            _phase.SetValue(chat, 1f);
+            _speed.SetValue(chat, -2f);
+            _contents.SetValue(null, string.Empty);
+            _dismissIn.SetValue(chat, 3f);
+            NetChat.visible = true;
+            NetChat.typing = false;
+            NetChat.allowChat = true;
+
+            if (MenuSystem.instance != null)
+            {
+                MenuSystem.instance.FocusOnMouseOver(enable: true);
+            }
+            MenuSystem.keyboardState = KeyboardState.None;
+
+            SafeCropContents();
+            return true;
+        }
+
+        private static NetChat ResolveChatInstance()
+        {
+            if (NetChat.instance != null)
+            {
+                return NetChat.instance;
+            }
+
+            NetChat.instance = Object.FindObjectOfType<NetChat>();
+            return NetChat.instance;
+        }
+
+        private static void EnsureReflection()
+        {
+            if (_phase == null)
+            {
+                _phase = typeof(NetChat).GetField("phase", BindingFlags.NonPublic | BindingFlags.Instance);
+            }
+            if (_speed == null)
+            {
+                _speed = typeof(NetChat).GetField("speed", BindingFlags.NonPublic | BindingFlags.Instance);
+            }
+            if (_contents == null)
+            {
+                _contents = typeof(NetChat).GetField("contents", BindingFlags.NonPublic | BindingFlags.Static);
+            }
+            if (_dismissIn == null)
+            {
+                _dismissIn = typeof(NetChat).GetField("dismissIn", BindingFlags.NonPublic | BindingFlags.Instance);
+            }
+            if (_serverCommands == null)
+            {
+                _serverCommands = typeof(NetChat).GetField("serverCommands", BindingFlags.Public | BindingFlags.Static);
+            }
+            if (_clientCommands == null)
+            {
+                _clientCommands = typeof(NetChat).GetField("clientCommands", BindingFlags.Public | BindingFlags.Static);
+            }
+            if (_executeCommand == null)
+            {
+                _executeCommand = typeof(CommandRegistry).GetMethod("Execute", BindingFlags.NonPublic | BindingFlags.Instance);
+            }
+        }
+
+        private static bool HasRequiredReflection()
+        {
+            return _phase != null && _speed != null && _contents != null && _dismissIn != null && _serverCommands != null && _clientCommands != null;
+        }
+
+        private static void Show(NetChat chat, bool showMessages, bool showType)
+        {
+            if (chat == null)
+            {
+                return;
+            }
+
+            _speed.SetValue(chat, (showMessages || showType) ? 10f : -2f);
             if (showType)
             {
                 showMessages = true;
             }
+
             NetChat.visible = showMessages;
             NetChat.typing = showType;
-            NetChat.instance.typeUI.SetActive(NetChat.typing);
-            if (NetChat.typing)
+            if (chat.typeUI != null)
             {
-                NetChat.instance.input.ActivateInputField();
+                chat.typeUI.SetActive(NetChat.typing);
             }
+            if (NetChat.typing && chat.input != null)
+            {
+                chat.input.ActivateInputField();
+            }
+
             if (NetChat.typing)
             {
                 MenuSystem.keyboardState = KeyboardState.NetChat;
@@ -202,14 +259,33 @@ namespace YxModDll.Patches
                 {
                     MenuSystem.instance.FocusOnMouseOver(enable: true);
                 }
-                StartCoroutine(UnblockMenu());
+
+                chat.StartCoroutine(UnblockMenu());
             }
         }
-        private IEnumerator UnblockMenu()
+
+        private static IEnumerator UnblockMenu()
         {
             yield return new WaitForSeconds(0.1f);
             MenuSystem.keyboardState = KeyboardState.None;
         }
+
+        private static void SafeCropContents()
+        {
+            NetChat chat = NetChat.instance;
+            if (chat == null || chat.text == null)
+            {
+                return;
+            }
+
+            try
+            {
+                NetChat.CropContents();
+            }
+            catch
+            {
+                chat.text.text = (string)_contents.GetValue(null) ?? string.Empty;
+            }
+        }
     }
 }
-
