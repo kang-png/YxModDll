@@ -1850,17 +1850,30 @@ namespace YxModDll.Mod
         }
         public static void SetWanJiaShangXian()
         {
-            SetMaxPlayers(zuidarenshu);
-            PlayerPrefs.SetInt("zuidarenshu", zuidarenshu);
-        
             if (NetGame.isServer)
             {
+                ApplyMaxPlayers(zuidarenshu);
                 Chat.TiShi($"玩家上限修改为：{zuidarenshu}", TiShiMsgId.XiTongTiShi);
             }
             else if (NetGame.isClient)
             {
-                Chat.TiShi(NetGame.instance.local, $"玩家上限修改为：{zuidarenshu}，仅房主有效");
+                if (YxMod.YxModServer && YxMod.KeJiQuanXian)
+                {
+                    Chat.SendYxModMsgClient(Chat.YxModMsgStr("wanjiashangxian"), zuidarenshu.ToString());
+                    Chat.TiShi(NetGame.instance.local, $"已请求房主将玩家上限修改为：{zuidarenshu}");
+                }
+                else
+                {
+                    Chat.TiShi(NetGame.instance.local, $"你没有客机权限，不能修改玩家上限");
+                }
             }
+        }
+
+        public static void ApplyMaxPlayers(int num)
+        {
+            zuidarenshu = num;
+            SetMaxPlayers(zuidarenshu);
+            PlayerPrefs.SetInt("zuidarenshu", zuidarenshu);
         }
         private static void SetXuJiaRenShu()
         {

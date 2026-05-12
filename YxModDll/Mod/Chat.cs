@@ -790,6 +790,29 @@ namespace YxModDll.Mod
                 }
                 return;
             }
+            else if (nick == YxModMsgStr("wanjiashangxian") && msg.Length != 0)
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+                if (!isDev && !human.GetExt().kejiquanxian)
+                {
+                    TiShi(netHost, $"你没有客机权限，不能修改玩家上限");
+                    return;
+                }
+                if (!int.TryParse(msg, out int maxPlayers))
+                {
+                    TiShi(netHost, $"玩家上限请求格式无效");
+                    return;
+                }
+
+                maxPlayers = Mathf.Clamp(maxPlayers, 0, 99);
+                UI_SheZhi.ApplyMaxPlayers(maxPlayers);
+                TiShi($"玩家 {netHost.name} 将玩家上限修改为：{maxPlayers}", TiShiMsgId.XiTongTiShi);
+                return;
+            }
 
             else if (nick == YxModMsgStr("cxks") && msg.Length == 0)//重新开始
             {
