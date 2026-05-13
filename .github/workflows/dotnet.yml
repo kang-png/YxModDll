@@ -95,9 +95,7 @@ jobs:
         Copy-Item ../YxModRelease.zip ./YxModRelease.zip -Force
         Copy-Item ../YxModDll/Animator ./Animator -Recurse -Force
         Copy-Item ../YxModDll/YxMod录制 ./YxMod录制 -Recurse -Force
-        Copy-Item ../docs ./docs -Recurse -Force
-    
-        git add YxModDll.dll update/YxModDll.manifest YxModRelease.zip Animator YxMod录制 docs
+        git add YxModDll.dll update/YxModDll.manifest YxModRelease.zip Animator YxMod录制
         git commit -m "Update YxModDll.dll and YxModRelease.zip from GitHub Actions build" -a || Write-Host "No changes to commit."
         git push origin master
       shell: pwsh
