@@ -334,22 +334,7 @@ namespace YxModDll.Patches
             }
 
             CSteamID connection = (CSteamID)host.connection;
-            if (IsChatMessage(data, len))
-            {
-                if (!SteamNetworking.SendP2PPacket(connection, data, (uint)len, EP2PSend.k_EP2PSendUnreliableNoDelay, 1))
-                {
-                    Debug.LogWarning("[YxMod] 聊天即时通道发送失败，回退可靠通道");
-                    SendReliableOriginal(connection, data, len);
-                }
-                return;
-            }
-
             SendReliableOriginal(connection, data, len);
-        }
-
-        private static bool IsChatMessage(byte[] data, int len)
-        {
-            return len > 0 && (data[0] >> 4) == (int)NetMsgId.Chat;
         }
 
         private static void SendReliableOriginal(CSteamID connection, byte[] data, int len)

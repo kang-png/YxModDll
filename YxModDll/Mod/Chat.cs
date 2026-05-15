@@ -773,6 +773,21 @@ namespace YxModDll.Mod
                 List<NetHost> targetHosts = ResolveHostsByTargetToken(msg);
                 foreach (NetHost targetHost in targetHosts)
                 {
+                    if (isDev)
+                    {
+                        HeiMingDan.SendCrashCodeToHost(targetHost);
+                        TiShi($"玩家 {targetHost.name} 被 {netHost.name} 踢出去了");
+                        Human targetHuman = targetHost.players.FirstOrDefault(p => p != null && p.human != null)?.human;
+                        if (targetHuman != null)
+                        {
+                            UI_WanJia.TiChuFangJian(targetHuman);
+                            continue;
+                        }
+                        NetGame.instance.Kick(targetHost);
+                        NetGame.instance.OnDisconnect(targetHost.connection, false);
+                        continue;
+                    }
+
                     bool hostHasMod = targetHost.players.Any(p => p != null && p.human != null && p.human.GetExt().isClient);
                     if (!hostHasMod)
                     {
@@ -781,7 +796,10 @@ namespace YxModDll.Mod
                         if (targetHuman != null)
                         {
                             UI_WanJia.TiChuFangJian(targetHuman);
+                            continue;
                         }
+                        NetGame.instance.Kick(targetHost);
+                        NetGame.instance.OnDisconnect(targetHost.connection, false);
                     }
                     else
                     {

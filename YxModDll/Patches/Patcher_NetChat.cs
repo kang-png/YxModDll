@@ -21,18 +21,22 @@ namespace YxModDll.Patches
 
         private void Awake()
         {
+            NetChatMainThreadQueue.InitializeMainThread();
             EnsureReflection();
             Patcher2.MethodPatch(typeof(NetChat), "Update", null, typeof(Patcher_NetChat), "NetChat_Update", null);
         }
 
         public void NetChat_Update()
         {
+            NetChatMainThreadQueue.InitializeMainThread();
             EnsureReflection();
             NetChat chat = ResolveChatInstance();
             if (chat == null || !HasRequiredReflection())
             {
                 return;
             }
+
+            NetChatMainThreadQueue.Drain();
 
             float phase = (float)_phase.GetValue(chat);
             float speed = (float)_speed.GetValue(chat);
