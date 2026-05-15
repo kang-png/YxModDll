@@ -303,7 +303,6 @@ namespace YxModDll.Mod
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu_AnXia("回车聊天", ref huicheliaotian, false,HuiCheLiaoTian);
                     UI.CreatAnNiu_AnXia("屏蔽颜色代码", ref pingbiyansedaima, false,PingBiYanSeDaiMa);
-                    UI.CreatAnNiu("修复聊天栏", false, XiuFuLiaoTian);
                     //UI.CreatAnNiu_AnXia("屏蔽炸房", ref pingbizhafang, false);
                     GUILayout.EndHorizontal();
                     GUILayout.Space(5);
@@ -2235,11 +2234,6 @@ namespace YxModDll.Mod
         public static void PingBiYanSeDaiMa()
         {
             PlayerPrefs.SetInt("pingbiyansedaima", pingbiyansedaima ? 1 : 0);
-        }
-
-        public static void XiuFuLiaoTian()
-        {
-            Patcher_NetChat.RepairChat();
         }
 
         public static void SetChatLevelEnabled()

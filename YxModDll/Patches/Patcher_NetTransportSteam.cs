@@ -22,9 +22,46 @@ namespace YxModDll.Patches
         private static FieldInfo _lobbyStatus;
         private static FieldInfo _startHostCallback;
         private static FieldInfo _onListLobbies;
+        private static FieldInfo _reliableQueue;
+        private static FieldInfo _remoteUsers;
 
         private static FieldInfo __name;
         private static FieldInfo __lobbyId;
+
+        private struct MultipartKey : IEquatable<MultipartKey>
+        {
+            public ulong steamId;
+            public int channel;
+
+            public bool Equals(MultipartKey other)
+            {
+                return steamId == other.steamId && channel == other.channel;
+            }
+
+            public override bool Equals(object obj)
+            {
+                return obj is MultipartKey other && Equals(other);
+            }
+
+            public override int GetHashCode()
+            {
+                unchecked
+                {
+                    return ((int)steamId * 397) ^ (int)(steamId >> 32) ^ channel;
+                }
+            }
+        }
+
+        private sealed class MultipartState
+        {
+            public byte[] buffer;
+            public int bufferTier;
+            public uint offset;
+            public int lastRemaining;
+        }
+
+        private static readonly Dictionary<NetTransportSteam, Dictionary<MultipartKey, MultipartState>> multipartStates =
+            new Dictionary<NetTransportSteam, Dictionary<MultipartKey, MultipartState>>();
 
 
         //public static string fangjianmingzi = SteamFriends.GetPersonaName();
@@ -40,6 +77,8 @@ namespace YxModDll.Patches
             _lobbyStatus = typeof(NetTransportSteam).GetField("lobbyStatus", BindingFlags.NonPublic | BindingFlags.Instance);
             _startHostCallback = typeof(NetTransportSteam).GetField("startHostCallback", BindingFlags.NonPublic | BindingFlags.Instance);
             _onListLobbies = typeof(NetTransportSteam).GetField("onListLobbies", BindingFlags.NonPublic | BindingFlags.Instance);
+            _reliableQueue = typeof(NetTransportSteam).GetField("reliableQueue", BindingFlags.NonPublic | BindingFlags.Instance);
+            _remoteUsers = typeof(NetTransportSteam).GetField("remoteUsers", BindingFlags.NonPublic | BindingFlags.Instance);
 
             __name = typeof(NetTransportSteam.FriendInfo).GetField("_name", BindingFlags.NonPublic | BindingFlags.Instance);
             __lobbyId = typeof(NetTransportSteam.FriendInfo).GetField("_lobbyId", BindingFlags.NonPublic | BindingFlags.Instance);
@@ -49,6 +88,10 @@ namespace YxModDll.Patches
             Patcher2.MethodPatch(typeof(NetTransportSteam), "UpdateOptionsLobbyData", null, typeof(Patcher_NetTransportSteam), "UpdateOptionsLobbyData", new[] { typeof(NetTransportSteam) });
             Patcher2.MethodPatch(typeof(NetTransportSteam), "OnLobbyCreated", new[] { typeof(LobbyCreated_t) }, typeof(Patcher_NetTransportSteam), "OnLobbyCreated", new[] { typeof(NetTransportSteam), typeof(LobbyCreated_t) });
             Patcher2.MethodPatch(typeof(NetTransportSteam), "OnLobbyList", new[] { typeof(LobbyMatchList_t), typeof(bool) }, typeof(Patcher_NetTransportSteam), "OnLobbyList", new[] { typeof(NetTransportSteam), typeof(LobbyMatchList_t), typeof(bool) });
+            Patcher2.MethodPatch(typeof(NetTransportSteam), "StartThread", null, typeof(Patcher_NetTransportSteam), "StartThread", new[] { typeof(NetTransportSteam) });
+            Patcher2.MethodPatch(typeof(NetTransportSteam), "ReadPackets", new[] { typeof(bool) }, typeof(Patcher_NetTransportSteam), "ReadPackets", new[] { typeof(NetTransportSteam), typeof(bool) });
+            Patcher2.MethodPatch(typeof(NetTransportSteam), "OnSessionConnectFail", new[] { typeof(P2PSessionConnectFail_t) }, typeof(Patcher_NetTransportSteam), "OnSessionConnectFail", new[] { typeof(NetTransportSteam), typeof(P2PSessionConnectFail_t) });
+            Patcher2.MethodPatch(typeof(NetTransportSteam), "SendReliable", new[] { typeof(NetHost), typeof(byte[]), typeof(int) }, typeof(Patcher_NetTransportSteam), "SendReliable", new[] { typeof(NetTransportSteam), typeof(NetHost), typeof(byte[]), typeof(int) });
         }
 
 
@@ -58,6 +101,297 @@ namespace YxModDll.Patches
             //{
 
             //}
+        }
+
+        public static void StartThread(NetTransportSteam instance)
+        {
+            if (NetGame.instance != null)
+            {
+                NetGame.instance.multithreading = false;
+            }
+
+            multipartStates.Remove(instance);
+            object queue = _reliableQueue?.GetValue(instance);
+            queue?.GetType().GetMethod("Clear")?.Invoke(queue, null);
+        }
+
+        public static void ReadPackets(NetTransportSteam instance, bool multithreaded)
+        {
+            for (int channel = 0; channel < 2; channel++)
+            {
+                uint packetSize;
+                while (SteamNetworking.IsP2PPacketAvailable(out packetSize, channel) && (NetGame.isNetStarting || NetGame.isNetStarted))
+                {
+                    int bufferTier = NetStream.CalculateTierForSize((int)packetSize);
+                    byte[] buffer = NetStream.AllocateBuffer(bufferTier);
+                    uint bytesRead;
+                    CSteamID steamIDRemote;
+                    byte[] payloadToRelease = null;
+                    int payloadTierToRelease = 0;
+                    bool packetBufferReleased = false;
+
+                    try
+                    {
+                        if (!SteamNetworking.ReadP2PPacket(buffer, packetSize, out bytesRead, out steamIDRemote, channel))
+                        {
+                            NetStream.ReleaseBuffer(bufferTier, buffer);
+                            packetBufferReleased = true;
+                            continue;
+                        }
+
+                        if (bytesRead == 0)
+                        {
+                            NetStream.ReleaseBuffer(bufferTier, buffer);
+                            packetBufferReleased = true;
+                            continue;
+                        }
+
+                        byte[] payload = buffer;
+                        int payloadTier = bufferTier;
+                        int payloadBytes = (int)bytesRead;
+
+                        if (buffer[0] == 0)
+                        {
+                            if (!TryReadMultipart(instance, steamIDRemote, channel, buffer, bufferTier, bytesRead, out payload, out payloadTier, out payloadBytes))
+                            {
+                                packetBufferReleased = true;
+                                continue;
+                            }
+                            packetBufferReleased = true;
+                        }
+
+                        payloadToRelease = payload;
+                        payloadTierToRelease = payloadTier;
+                        NetGame.instance.OnData(steamIDRemote, payload, payloadTier, payloadBytes);
+                        NetStream.ReleaseBuffer(payloadTier, payload);
+                        payloadToRelease = null;
+                    }
+                    catch (Exception ex)
+                    {
+                        if (payloadToRelease != null)
+                        {
+                            NetStream.ReleaseBuffer(payloadTierToRelease, payloadToRelease);
+                        }
+                        else if (!packetBufferReleased && buffer != null)
+                        {
+                            NetStream.ReleaseBuffer(bufferTier, buffer);
+                        }
+                        Debug.LogError("[YxMod] NetTransportSteam.ReadPackets 已隔离坏包: " + ex);
+                    }
+                }
+            }
+
+            NetGame.instance.Flush();
+        }
+
+        private static bool TryReadMultipart(
+            NetTransportSteam instance,
+            CSteamID steamIDRemote,
+            int channel,
+            byte[] packet,
+            int packetTier,
+            uint bytesRead,
+            out byte[] payload,
+            out int payloadTier,
+            out int payloadBytes)
+        {
+            payload = null;
+            payloadTier = 0;
+            payloadBytes = 0;
+
+            if (bytesRead < 4)
+            {
+                NetStream.ReleaseBuffer(packetTier, packet);
+                DropMultipart(instance, steamIDRemote, channel);
+                return false;
+            }
+
+            int remaining = packet[1] * 256 * 256 + packet[2] * 256 + packet[3];
+            MultipartKey key = new MultipartKey { steamId = steamIDRemote.m_SteamID, channel = channel };
+            Dictionary<MultipartKey, MultipartState> states = GetMultipartStates(instance);
+
+            MultipartState state;
+            if (!states.TryGetValue(key, out state) || remaining >= state.lastRemaining)
+            {
+                if (state != null)
+                {
+                    ReleaseMultipartState(state);
+                }
+
+                int chunkSize = NetStream.CalculateSizeForTier(0) - 4;
+                int expectedSize = (remaining + 1) * chunkSize;
+                int stateTier = NetStream.CalculateTierForSize(expectedSize);
+                state = new MultipartState
+                {
+                    buffer = NetStream.AllocateBuffer(stateTier),
+                    bufferTier = stateTier,
+                    offset = 0,
+                    lastRemaining = remaining + 1
+                };
+                states[key] = state;
+            }
+
+            uint chunkBytes = bytesRead - 4;
+            if (state.offset + chunkBytes > state.buffer.Length)
+            {
+                NetStream.ReleaseBuffer(packetTier, packet);
+                DropMultipart(instance, steamIDRemote, channel);
+                Debug.LogWarning("[YxMod] 丢弃异常 Steam 大包分片，来源=" + steamIDRemote + " channel=" + channel);
+                return false;
+            }
+
+            Array.Copy(packet, 4L, state.buffer, state.offset, chunkBytes);
+            state.offset += chunkBytes;
+            state.lastRemaining = remaining;
+            NetStream.ReleaseBuffer(packetTier, packet);
+
+            if (remaining != 0)
+            {
+                return false;
+            }
+
+            payload = state.buffer;
+            payloadTier = state.bufferTier;
+            payloadBytes = (int)state.offset;
+            states.Remove(key);
+            return true;
+        }
+
+        private static Dictionary<MultipartKey, MultipartState> GetMultipartStates(NetTransportSteam instance)
+        {
+            Dictionary<MultipartKey, MultipartState> states;
+            if (!multipartStates.TryGetValue(instance, out states))
+            {
+                states = new Dictionary<MultipartKey, MultipartState>();
+                multipartStates[instance] = states;
+            }
+            return states;
+        }
+
+        private static void DropMultipart(NetTransportSteam instance, CSteamID steamIDRemote, int channel)
+        {
+            Dictionary<MultipartKey, MultipartState> states;
+            if (!multipartStates.TryGetValue(instance, out states))
+            {
+                return;
+            }
+
+            MultipartKey key = new MultipartKey { steamId = steamIDRemote.m_SteamID, channel = channel };
+            MultipartState state;
+            if (states.TryGetValue(key, out state))
+            {
+                ReleaseMultipartState(state);
+                states.Remove(key);
+            }
+        }
+
+        private static void ReleaseMultipartState(MultipartState state)
+        {
+            if (state?.buffer != null)
+            {
+                NetStream.ReleaseBuffer(state.bufferTier, state.buffer);
+                state.buffer = null;
+            }
+        }
+
+        public static void OnSessionConnectFail(NetTransportSteam instance, P2PSessionConnectFail_t param)
+        {
+            Debug.LogError("OnSessionConnectFail ( " + param.m_steamIDRemote + " ) " + (EP2PSessionError)param.m_eP2PSessionError);
+            if (SteamNetworking.GetP2PSessionState(param.m_steamIDRemote, out var pConnectionState))
+            {
+                Debug.LogError("OnSessionConnectFail details : ");
+                Debug.LogError(" *     m_bConnectionActive : " + pConnectionState.m_bConnectionActive);
+                Debug.LogError(" *           m_bConnecting : " + pConnectionState.m_bConnecting);
+                Debug.LogError(" *           m_bUsingRelay : " + pConnectionState.m_bUsingRelay);
+                Debug.LogError(" *   m_nBytesQueuedForSend : " + pConnectionState.m_nBytesQueuedForSend);
+                Debug.LogError(" * m_nPacketsQueuedForSend : " + pConnectionState.m_nPacketsQueuedForSend);
+                Debug.LogError(" *             m_nRemoteIP : " + pConnectionState.m_nRemoteIP);
+                Debug.LogError(" *           m_nRemotePort : " + pConnectionState.m_nRemotePort);
+            }
+            else
+            {
+                Debug.LogError("OnSessionConnectFail details : FAILED TO GET CONNECTION STATE ");
+            }
+
+            if (NetGame.isClient)
+            {
+                App.instance.OnLostConnection();
+                return;
+            }
+
+            if (NetGame.isServer)
+            {
+                DropMultipart(instance, param.m_steamIDRemote, 0);
+                DropMultipart(instance, param.m_steamIDRemote, 1);
+            }
+        }
+
+        public static void SendReliable(NetTransportSteam instance, NetHost host, byte[] data, int len)
+        {
+            if (host == null || data == null || len <= 0)
+            {
+                return;
+            }
+
+            CSteamID connection = (CSteamID)host.connection;
+            if (IsChatMessage(data, len))
+            {
+                if (!SteamNetworking.SendP2PPacket(connection, data, (uint)len, EP2PSend.k_EP2PSendUnreliableNoDelay, 1))
+                {
+                    Debug.LogWarning("[YxMod] 聊天即时通道发送失败，回退可靠通道");
+                    SendReliableOriginal(connection, data, len);
+                }
+                return;
+            }
+
+            SendReliableOriginal(connection, data, len);
+        }
+
+        private static bool IsChatMessage(byte[] data, int len)
+        {
+            return len > 0 && (data[0] >> 4) == (int)NetMsgId.Chat;
+        }
+
+        private static void SendReliableOriginal(CSteamID connection, byte[] data, int len)
+        {
+            int packetSize = NetStream.CalculateSizeForTier(0);
+            if (len <= packetSize)
+            {
+                SteamNetworking.SendP2PPacket(connection, data, (uint)len, EP2PSend.k_EP2PSendReliable);
+                return;
+            }
+
+            int offset = 0;
+            int chunkSize = packetSize - 4;
+            int chunkCount = len / chunkSize;
+            if (chunkCount * chunkSize < len)
+            {
+                chunkCount++;
+            }
+
+            byte[] packet = NetStream.AllocateBuffer(0);
+            for (int i = 0; i < chunkCount; i++)
+            {
+                int remaining = chunkCount - i - 1;
+                packet[0] = 0;
+                packet[1] = (byte)(remaining / 256 / 256);
+                packet[2] = (byte)(remaining / 256 % 256);
+                packet[3] = (byte)(remaining % 256);
+
+                int copyBytes = chunkSize;
+                if (offset + copyBytes > len)
+                {
+                    copyBytes = len - offset;
+                }
+
+                Array.Copy(data, offset, packet, 4, copyBytes);
+                if (!SteamNetworking.SendP2PPacket(connection, packet, (uint)(copyBytes + 4), EP2PSend.k_EP2PSendReliable))
+                {
+                    Debug.LogErrorFormat("Failed to send packet {0} of {1}", i, chunkCount);
+                }
+                offset += copyBytes;
+            }
+            NetStream.ReleaseBuffer(0, packet);
         }
 
         public static void OnLobbyList(NetTransportSteam instance, LobbyMatchList_t param, bool bIOFailure)

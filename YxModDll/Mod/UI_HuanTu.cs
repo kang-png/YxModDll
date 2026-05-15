@@ -31,6 +31,7 @@ namespace YxModDll.Mod
         private const string NormalSizeColor = "#98FF98";
         private const string MissingMapColor = "#B0B0B0";
         private const float MapChangeCooldownSeconds = 10f;
+        private const float AutoChangeAfterLastCheckpointDelaySeconds = 30f;
         private const float MapPreviewWidth = 160f;
         private const float MapPreviewHeight = 90f;
 
@@ -61,6 +62,10 @@ namespace YxModDll.Mod
         private static string lastAutoChangeLevelKey;
         private static int lastAutoChangeCheckpoint = -1;
         private static float lastAutoChangeTriggerTime = -999f;
+        private static bool pendingAutoChangeAtMapEnd;
+        private static float pendingAutoChangeTime;
+        private static string pendingAutoChangeLevelKey;
+        private static int pendingAutoChangeCheckpoint = -1;
         private static HuanTuTab currentTab = HuanTuTab.Map;
 
         private static GUIStyle MapRowLabelStyle
@@ -198,6 +203,7 @@ namespace YxModDll.Mod
             EnsureSelectedLevelsLoaded();
             EnsureMapSizeLimitLoaded();
             EnsureToggleSettingsLoaded();
+            ProcessPendingAutoChangeAtMapEnd();
 
             if (subscribedLevels.Count == 0 && Time.unscaledTime >= nextAutoRefreshTime)
             {
@@ -882,6 +888,11 @@ namespace YxModDll.Mod
             }
 
             string currentLevelKey = $"{NetGame.instance?.currentLevel}:{Game.currentLevel.name}";
+            if (pendingAutoChangeAtMapEnd && pendingAutoChangeLevelKey == currentLevelKey && pendingAutoChangeCheckpoint == checkpoint.number)
+            {
+                return;
+            }
+
             if (lastAutoChangeLevelKey == currentLevelKey && lastAutoChangeCheckpoint == checkpoint.number && Time.unscaledTime - lastAutoChangeTriggerTime < 5f)
             {
                 return;
@@ -890,10 +901,70 @@ namespace YxModDll.Mod
             lastAutoChangeCheckpoint = checkpoint.number;
             lastAutoChangeTriggerTime = Time.unscaledTime;
 
-            if (!TryRequestOrStartSequentialMap(null) && NetGame.instance != null && NetGame.instance.local != null)
+            pendingAutoChangeAtMapEnd = true;
+            pendingAutoChangeTime = Time.unscaledTime + AutoChangeAfterLastCheckpointDelaySeconds;
+            pendingAutoChangeLevelKey = currentLevelKey;
+            pendingAutoChangeCheckpoint = checkpoint.number;
+
+            if (NetGame.instance != null && NetGame.instance.local != null)
             {
-                Chat.TiShi(NetGame.instance.local, "已到最后一关，但自动换图失败：右侧换图列表里没有可用地图");
+                Chat.TiShi(NetGame.instance.local, $"已保存最后一关，{AutoChangeAfterLastCheckpointDelaySeconds:0} 秒后自动换图");
             }
+        }
+
+        private static void ProcessPendingAutoChangeAtMapEnd()
+        {
+            if (!pendingAutoChangeAtMapEnd)
+            {
+                return;
+            }
+
+            EnsureToggleSettingsLoaded();
+            if (!AutoChangeAtMapEnd)
+            {
+                pendingAutoChangeAtMapEnd = false;
+                return;
+            }
+            if (!(NetGame.isServer || NetGame.isLocal))
+            {
+                pendingAutoChangeAtMapEnd = false;
+                return;
+            }
+            if (Time.unscaledTime < pendingAutoChangeTime)
+            {
+                return;
+            }
+
+            string currentLevelKey = $"{NetGame.instance?.currentLevel}:{Game.currentLevel?.name}";
+            if (pendingAutoChangeLevelKey != currentLevelKey)
+            {
+                pendingAutoChangeAtMapEnd = false;
+                return;
+            }
+
+            pendingAutoChangeAtMapEnd = false;
+            if (!TryAutoChangeAtMapEnd())
+            {
+                Chat.TiShi(NetGame.instance.local, $"已到最后一关，但自动换图失败：右侧换图列表为空，且没有找到已订阅且不超过 {MapSizeLimitMb}MB 的可用地图");
+            }
+        }
+
+        private static bool TryAutoChangeAtMapEnd()
+        {
+            EnsureSelectedLevelsLoaded();
+            bool selectedListEmpty = selectedLevelIds.Count == 0;
+
+            if (!selectedListEmpty && TryRequestOrStartSequentialMap(null))
+            {
+                return true;
+            }
+
+            if (selectedListEmpty && NetGame.instance != null && NetGame.instance.local != null)
+            {
+                Chat.TiShi(NetGame.instance.local, "右侧换图列表为空，自动随机兜底换图");
+            }
+
+            return TryRequestOrStartRandomSubscribedMap(null);
         }
 
         private static void WarnIfMapLarge(WorkshopLevelMetadata level, NetHost target)

@@ -1,4 +1,5 @@
 using Multiplayer;
+using System;
 using System.Collections;
 using System.Reflection;
 using UnityEngine;
@@ -124,55 +125,6 @@ namespace YxModDll.Patches
             }
         }
 
-        public static bool RepairChat()
-        {
-            EnsureReflection();
-            NetChat chat = ResolveChatInstance();
-            if (chat == null || !HasRequiredReflection())
-            {
-                return false;
-            }
-
-            if (chat.input != null)
-            {
-                chat.input.text = string.Empty;
-                chat.input.DeactivateInputField();
-            }
-
-            if (chat.typeUI != null)
-            {
-                chat.typeUI.SetActive(false);
-            }
-
-            if (chat.receivedUI != null)
-            {
-                chat.receivedUI.SetActive(true);
-            }
-
-            CanvasGroup canvasGroup = chat.GetComponent<CanvasGroup>();
-            if (canvasGroup != null)
-            {
-                canvasGroup.alpha = 1f;
-            }
-
-            _phase.SetValue(chat, 1f);
-            _speed.SetValue(chat, -2f);
-            _contents.SetValue(null, string.Empty);
-            _dismissIn.SetValue(chat, 3f);
-            NetChat.visible = true;
-            NetChat.typing = false;
-            NetChat.allowChat = true;
-
-            if (MenuSystem.instance != null)
-            {
-                MenuSystem.instance.FocusOnMouseOver(enable: true);
-            }
-            MenuSystem.keyboardState = KeyboardState.None;
-
-            SafeCropContents();
-            return true;
-        }
-
         private static NetChat ResolveChatInstance()
         {
             if (NetChat.instance != null)
@@ -180,7 +132,7 @@ namespace YxModDll.Patches
                 return NetChat.instance;
             }
 
-            NetChat.instance = Object.FindObjectOfType<NetChat>();
+            NetChat.instance = UnityEngine.Object.FindObjectOfType<NetChat>();
             return NetChat.instance;
         }
 
