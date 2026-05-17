@@ -160,6 +160,7 @@ namespace YxModDll.Mod
         public static bool jinzhijiaru;
         public static bool suodingguanqia;
         public static bool pingbizhafang;
+        public static bool largeRoomSkinCacheOnlyEnabled;
 
         public static string pingbici;
         public static int pingbizishu;
@@ -537,6 +538,8 @@ namespace YxModDll.Mod
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu_AnXia("游戏中禁止加入", ref jinzhijiaru, false, SetJinZhiJiaRu);
                     GUILayout.EndHorizontal();
+                    UI.CreatAnNiu_AnXia("大房间仅用皮肤缓存", ref largeRoomSkinCacheOnlyEnabled, false, SetLargeRoomSkinCacheOnly,
+                        "房主且房间人数大于10时生效。只加载已有512皮肤缓存；新皮肤没有缓存时优先沿用该玩家旧皮肤，降低32位内存崩溃风险。");
                     GUILayout.Space(5);
                     UI.CreatFenGeXian();
                     GUILayout.Space(5);
@@ -1551,6 +1554,7 @@ namespace YxModDll.Mod
             suodingguanqia = PlayerPrefs.GetInt("suodingguanqia", 0) > 0;
             jinzhijiaru = PlayerPrefs.GetInt("jinzhijiaru", 0) > 0;
             pingbizhafang = PlayerPrefs.GetInt("pingbizhafang", 0) > 0;
+            largeRoomSkinCacheOnlyEnabled = PlayerPrefs.GetInt("largeRoomSkinCacheOnlyEnabled", 0) > 0;
             pingbici = PlayerPrefs.GetString("pingbici", "大佬炸房|闲人速退|■");
             pingbizishu = PlayerPrefs.GetInt("pingbizishu", 150);
             pingbicishu = PlayerPrefs.GetInt("pingbicishu", 5);
@@ -1821,6 +1825,22 @@ namespace YxModDll.Mod
                 Chat.TiShi(NetGame.instance.local, $"游戏中禁止加入已 {(jinzhijiaru ? "打开" : "关闭")}，仅房主有效");
             }
         }
+
+        private static void SetLargeRoomSkinCacheOnly()
+        {
+            PlayerPrefs.SetInt("largeRoomSkinCacheOnlyEnabled", largeRoomSkinCacheOnlyEnabled ? 1 : 0);
+            PlayerPrefs.Save();
+
+            if (NetGame.isServer)
+            {
+                Chat.TiShi($"大房间皮肤缓存保护已 {(largeRoomSkinCacheOnlyEnabled ? "打开" : "关闭")}", TiShiMsgId.XiTongTiShi);
+            }
+            else if (NetGame.isClient)
+            {
+                Chat.TiShi(NetGame.instance.local, $"大房间皮肤缓存保护已 {(largeRoomSkinCacheOnlyEnabled ? "打开" : "关闭")}，仅房主有效");
+            }
+        }
+
         public static void SetJinXianYaoQing()
         {
             PlayerPrefs.SetInt("yaoqing", yaoqing ? 1 : 0);

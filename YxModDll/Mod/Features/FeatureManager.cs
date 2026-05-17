@@ -2476,6 +2476,10 @@ namespace YxModDll.Mod.Features
         //}
         private static readonly HashSet<int> temporaryBakeTextureIds = new HashSet<int>();
         private static readonly object temporaryBakeTextureLock = new object();
+        private const int LargeRoomSkinCacheOnlyThreshold = 10;
+        private const int LargeRoomSkinCacheOnlySize = 512;
+        private static readonly Dictionary<string, DateTime> skippedSkinTextureLogTimes =
+            new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
 
         private static readonly string workshopThumbnailCacheDirectory =
             Path.Combine(Application.persistentDataPath, "YxModCache", "WorkshopThumbnailCache");
@@ -2492,7 +2496,73 @@ namespace YxModDll.Mod.Features
 
         private static int GetConfiguredTextureMaxSize()
         {
+            if (IsLargeRoomSkinCacheOnlyMode())
+            {
+                return LargeRoomSkinCacheOnlySize;
+            }
+
             return UI_SheZhi.GetSkinMaxTextureSize();
+        }
+
+        private static bool ShouldGuardTextures()
+        {
+            return UI_SheZhi.skinCheckEnabled || IsLargeRoomSkinCacheOnlyMode();
+        }
+
+        private static bool IsLargeRoomSkinCacheOnlyMode()
+        {
+            try
+            {
+                if (!UI_SheZhi.largeRoomSkinCacheOnlyEnabled)
+                    return false;
+
+                if (!NetGame.isServer || NetGame.isLocal || NetGame.instance == null)
+                    return false;
+
+                int playerCount = NetGame.instance.players != null ? NetGame.instance.players.Count : 0;
+                int readyClientCount = NetGame.instance.readyclients != null ? NetGame.instance.readyclients.Count : 0;
+                int allClientCount = NetGame.instance.allclients != null ? NetGame.instance.allclients.Count : 0;
+                int roomCount = Math.Max(playerCount, Math.Max(readyClientCount, allClientCount));
+                return roomCount > LargeRoomSkinCacheOnlyThreshold;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void LogSkippedSkinTexture(string name, string cachePath)
+        {
+            string key = string.IsNullOrEmpty(cachePath) ? NormalizeTextureName(name) : cachePath;
+            DateTime now = DateTime.UtcNow;
+
+            lock (skippedSkinTextureLogTimes)
+            {
+                DateTime last;
+                if (skippedSkinTextureLogTimes.TryGetValue(key, out last) && (now - last).TotalSeconds < 30)
+                    return;
+
+                skippedSkinTextureLogTimes[key] = now;
+            }
+
+            UnityEngine.Debug.LogWarning("[YxMod] 大房间跳过未缓存皮肤贴图: " + name);
+        }
+
+        private static void LogUsingPreviousNetSkin(string skinUserId, uint localCoopIndex)
+        {
+            string key = "net:" + skinUserId + ":" + localCoopIndex;
+            DateTime now = DateTime.UtcNow;
+
+            lock (skippedSkinTextureLogTimes)
+            {
+                DateTime last;
+                if (skippedSkinTextureLogTimes.TryGetValue(key, out last) && (now - last).TotalSeconds < 30)
+                    return;
+
+                skippedSkinTextureLogTimes[key] = now;
+            }
+
+            UnityEngine.Debug.LogWarning("[YxMod] 大房间使用旧皮肤缓存: " + skinUserId + "/" + localCoopIndex);
         }
 
         private static string NormalizeTextureName(string name)
@@ -2817,16 +2887,44 @@ namespace YxModDll.Mod.Features
         [HarmonyPrefix]
         public static bool Prefix_BakeTexture(RagdollTexture __instance, ref RenderTexture rt, bool compress)
         {
-            if (!UI_SheZhi.skinCheckEnabled || rt == null)
-                return true;
+            DownscaleBakeRenderTexture(__instance, ref rt);
+            return true;
+        }
+
+        [HarmonyPatch(typeof(RagdollTexture), "BakeTexture")]
+        [HarmonyPostfix]
+        public static void Postfix_BakeTexture(RenderTexture rt)
+        {
+            ReleaseTemporaryBakeRenderTexture(rt);
+        }
+
+        [HarmonyPatch(typeof(RagdollTexture), "BakeTextureNoMip")]
+        [HarmonyPrefix]
+        public static bool Prefix_BakeTextureNoMip(RagdollTexture __instance, ref RenderTexture rt)
+        {
+            DownscaleBakeRenderTexture(__instance, ref rt);
+            return true;
+        }
+
+        [HarmonyPatch(typeof(RagdollTexture), "BakeTextureNoMip")]
+        [HarmonyPostfix]
+        public static void Postfix_BakeTextureNoMip(RenderTexture rt)
+        {
+            ReleaseTemporaryBakeRenderTexture(rt);
+        }
+
+        private static void DownscaleBakeRenderTexture(RagdollTexture texture, ref RenderTexture rt)
+        {
+            if (!ShouldGuardTextures() || rt == null)
+                return;
 
             int targetSize = GetConfiguredTextureMaxSize();
             if (targetSize <= 0)
-                return true;
+                return;
 
             int max = Mathf.Max(rt.width, rt.height);
             if (max <= targetSize)
-                return true;
+                return;
 
             float scale = (float)targetSize / max;
             int newW = Mathf.Max(1, Mathf.RoundToInt(rt.width * scale));
@@ -2841,17 +2939,124 @@ namespace YxModDll.Mod.Features
             }
 
             rt = downscaled;
-            __instance.width = newW;
-            __instance.height = newH;
-
-            return true;
+            if (texture != null)
+            {
+                texture.width = newW;
+                texture.height = newH;
+            }
         }
 
-        [HarmonyPatch(typeof(RagdollTexture), "BakeTexture")]
-        [HarmonyPostfix]
-        public static void Postfix_BakeTexture(RenderTexture rt)
+        private static bool HasSkinTextureDiskCache(string name, byte[] bytes)
         {
-            if (!UI_SheZhi.skinCheckEnabled || rt == null)
+            TextureDiskCacheKind kind;
+            string cachePath;
+            return TryGetTextureDiskCacheInfo(name, bytes, out kind, out cachePath) &&
+                   kind == TextureDiskCacheKind.SkinTexture &&
+                   !string.IsNullOrEmpty(cachePath) &&
+                   File.Exists(cachePath);
+        }
+
+        private static bool HasSkinPartTextureCache(string name, RagdollPresetPartMetadata part)
+        {
+            if (part == null || part.suppressCustomTexture || part.bytes == null || part.bytes.Length == 0)
+                return true;
+
+            return HasSkinTextureDiskCache(name, part.bytes);
+        }
+
+        private static bool HasAllSkinTextureCaches(RagdollPresetMetadata preset)
+        {
+            if (preset == null)
+                return false;
+
+            return HasSkinPartTextureCache("ModelFull", preset.main) &&
+                   HasSkinPartTextureCache("ModelHead", preset.head) &&
+                   HasSkinPartTextureCache("ModelUpperBody", preset.upperBody) &&
+                   HasSkinPartTextureCache("ModelLowerBody", preset.lowerBody);
+        }
+
+        private static bool TryGetReceiveSkinInfo(NetStream stream, out uint localCoopIndex, out string skinUserId, out byte[] skinBytes)
+        {
+            localCoopIndex = 0;
+            skinUserId = null;
+            skinBytes = null;
+
+            if (stream == null)
+                return false;
+
+            NetStream clone = null;
+            try
+            {
+                clone = NetStream.AllocStream(stream);
+                localCoopIndex = clone.ReadNetId();
+                skinUserId = clone.ReadString();
+                skinBytes = clone.ReadArray(32);
+                return !string.IsNullOrEmpty(skinUserId) && skinBytes != null && skinBytes.Length > 0;
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                if (clone != null)
+                {
+                    clone.Release();
+                }
+            }
+        }
+
+        private static NetPlayer FindSkinPlayer(string skinUserId, uint localCoopIndex)
+        {
+            if (NetGame.instance == null || NetGame.instance.players == null || string.IsNullOrEmpty(skinUserId))
+                return null;
+
+            for (int i = 0; i < NetGame.instance.players.Count; i++)
+            {
+                NetPlayer player = NetGame.instance.players[i];
+                if (player != null &&
+                    player.localCoopIndex == localCoopIndex &&
+                    string.Equals(player.skinUserId, skinUserId, StringComparison.Ordinal))
+                {
+                    return player;
+                }
+            }
+
+            return null;
+        }
+
+        private static void ForwardSkinToQueuedClients(NetPlayer player, uint localCoopIndex, string skinUserId, byte[] skinBytes)
+        {
+            if (player == null || player.skinQueue == null || skinBytes == null || NetGame.instance == null)
+                return;
+
+            while (player.skinQueue.Count > 0)
+            {
+                NetHost queuedHost = player.skinQueue.Dequeue();
+                if (queuedHost == null)
+                    continue;
+
+                NetStream netStream = NetGame.BeginMessage(NetMsgId.SendSkin);
+                try
+                {
+                    netStream.WriteNetId(localCoopIndex);
+                    netStream.Write(skinUserId);
+                    netStream.WriteArray(skinBytes, 32);
+                    NetGame.instance.SendReliable(queuedHost, netStream);
+                }
+                finally
+                {
+                    if (netStream != null)
+                    {
+                        netStream = netStream.Release();
+                    }
+                }
+            }
+        }
+
+        private static void ReleaseTemporaryBakeRenderTexture(RenderTexture rt)
+        {
+            if (rt == null)
                 return;
 
             bool shouldRelease;
@@ -2926,7 +3131,7 @@ namespace YxModDll.Mod.Features
         [HarmonyPrefix]
         public static bool Prefix_TextureFromBytes(ref Texture2D __result, string name, byte[] bytes)
         {
-            if (!UI_SheZhi.skinCheckEnabled)
+            if (!ShouldGuardTextures())
                 return true;
 
             TextureDiskCacheKind cacheKind;
@@ -2937,14 +3142,69 @@ namespace YxModDll.Mod.Features
                 return false;
             }
 
+            string cachePath;
+            if (IsLargeRoomSkinCacheOnlyMode() &&
+                TryGetTextureDiskCacheInfo(name, bytes, out cacheKind, out cachePath) &&
+                cacheKind == TextureDiskCacheKind.SkinTexture)
+            {
+                LogSkippedSkinTexture(name, cachePath);
+                __result = null;
+                return false;
+            }
+
             return true;
+        }
+
+        [HarmonyPatch(typeof(NetGame), "OnReceiveSkin")]
+        [HarmonyPrefix]
+        public static bool Prefix_OnReceiveSkin(NetStream stream)
+        {
+            if (!IsLargeRoomSkinCacheOnlyMode())
+                return true;
+
+            uint localCoopIndex;
+            string skinUserId;
+            byte[] skinBytes;
+            if (!TryGetReceiveSkinInfo(stream, out localCoopIndex, out skinUserId, out skinBytes))
+                return true;
+
+            RagdollPresetMetadata incomingSkin = RagdollPresetMetadata.Deserialize(skinBytes);
+            if (HasAllSkinTextureCaches(incomingSkin))
+                return true;
+
+            RagdollPresetMetadata previousSkin = RagdollPresetMetadata.LoadNetSkin(localCoopIndex, skinUserId);
+            if (previousSkin == null || !HasAllSkinTextureCaches(previousSkin))
+                return true;
+
+            NetPlayer player = FindSkinPlayer(skinUserId, localCoopIndex);
+            if (player == null)
+                return true;
+
+            try
+            {
+                player.skin = previousSkin;
+                if (Options.parental == 1)
+                {
+                    player.skin.ClearCustomisation();
+                }
+
+                player.ApplyPreset(player.skin, bake: true, useBaseTexture: false);
+                ForwardSkinToQueuedClients(player, localCoopIndex, skinUserId, previousSkin.GetSerialized());
+                LogUsingPreviousNetSkin(skinUserId, localCoopIndex);
+                return false;
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning("[YxMod] 大房间旧皮肤缓存应用失败: " + ex.Message);
+                return true;
+            }
         }
 
         [HarmonyPatch(typeof(FileTools), "TextureFromBytes")]
         [HarmonyPostfix]
         public static void Patch_TextureFromBytes(ref Texture2D __result, string name, byte[] bytes)
         {
-            if (!UI_SheZhi.skinCheckEnabled || __result == null)
+            if (!ShouldGuardTextures() || __result == null)
                 return;
 
             int targetSize = GetConfiguredTextureMaxSize();
