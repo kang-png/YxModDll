@@ -1497,12 +1497,60 @@ namespace YxModDll.Mod
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("quxiaowutiguajian"), GetSelectedTargetToken());
             }
         }
+
+        private static string GetKeJiQuanXianTargetName(Human targetHuman)
+        {
+            if (targetHuman == null || targetHuman.player == null)
+            {
+                return "目标玩家";
+            }
+
+            if (targetHuman.player.host != null && !string.IsNullOrEmpty(targetHuman.player.host.name))
+            {
+                return targetHuman.player.host.name;
+            }
+
+            if (!string.IsNullOrEmpty(targetHuman.player.skinUserId))
+            {
+                return UI_SheZhi.GetPlayerDisplayLabel(targetHuman.player.skinUserId);
+            }
+
+            return string.IsNullOrEmpty(targetHuman.name) ? "目标玩家" : targetHuman.name;
+        }
+
+        private static void NotifyLocalHostKeJiQuanXian(string message)
+        {
+            if (NetGame.instance != null && NetGame.instance.local != null)
+            {
+                Chat.TiShi(NetGame.instance.local, message);
+            }
+            else
+            {
+                Chat.TiShi(message);
+            }
+        }
+
+        private static void SendKeJiQuanXianToClient(Human targetHuman, bool enabled, bool notifyTarget)
+        {
+            if (targetHuman == null || targetHuman.player == null || targetHuman.player.host == null)
+            {
+                return;
+            }
+
+            Chat.SendYxModMsgServer(targetHuman.player.host, Chat.YxModMsgStr("kejiquanxian"), enabled ? "1" : "0");
+            if (notifyTarget)
+            {
+                Chat.TiShi(targetHuman.player.host, $"房主已{(enabled ? "打开" : "关闭")}你的客机权限");
+            }
+        }
+
         private static void KeJiQuanXian()//客机权限
         {
             if (NetGame.isServer)
             {
                 if(humanID ==0)
                 {
+                    HashSet<uint> notifiedHosts = new HashSet<uint>();
                     for(int i = 0; i < Human.all.Count;i++ )
                     {
                         Human targetHuman = Human.all[i];
@@ -1515,12 +1563,13 @@ namespace YxModDll.Mod
 
                             if (targetHuman.player.host != null)
                             {
-                                Chat.SendYxModMsgServer(targetHuman.player.host, Chat.YxModMsgStr("kejiquanxian"), allkejiquanxian ? "1" : "0");
+                                bool notifyTarget = notifiedHosts.Add(targetHuman.player.host.hostId);
+                                SendKeJiQuanXianToClient(targetHuman, allkejiquanxian, notifyTarget);
                             }
                         }
                     }
                     UI_SheZhi.RefreshKeJiQuanXianJiYiList();
-                    Chat.TiShi($"所有客机 的 客机权限 已 {(allkejiquanxian ? "打开" : "关闭")}");
+                    NotifyLocalHostKeJiQuanXian($"已{(allkejiquanxian ? "打开" : "关闭")}所有客机的客机权限");
                 }
                 else
                 {
@@ -1531,8 +1580,9 @@ namespace YxModDll.Mod
                         UI_SheZhi.RefreshKeJiQuanXianJiYiList();
                         if (human.player.host != null)
                         {
-                            Chat.SendYxModMsgServer(human.player.host, Chat.YxModMsgStr("kejiquanxian"), human.GetExt().kejiquanxian ? "1" : "0");
+                            SendKeJiQuanXianToClient(human, human.GetExt().kejiquanxian, true);
                         }
+                        NotifyLocalHostKeJiQuanXian($"已{(human.GetExt().kejiquanxian ? "打开" : "关闭")} {GetKeJiQuanXianTargetName(human)} 的客机权限");
                     }
                 }
             }

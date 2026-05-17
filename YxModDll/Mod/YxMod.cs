@@ -6259,8 +6259,9 @@ namespace YxModDll.Mod
                 return;
             }
 
-            IPUtils.LogTrace($"本地执行 /glist，直接在当前端查询: isClient={NetGame.isClient}, isServer={NetGame.isServer}, isLocal={NetGame.isLocal}, YxModServer={YxMod.YxModServer}");
-            StartCoroutine(CmdGListCoroutine());
+            bool includeIp = IsLocalDeveloper();
+            IPUtils.LogTrace($"本地执行 /glist，直接在当前端查询: isClient={NetGame.isClient}, isServer={NetGame.isServer}, isLocal={NetGame.isLocal}, YxModServer={YxMod.YxModServer}, includeIp={includeIp}");
+            StartCoroutine(CmdGListCoroutine(includeIp));
         }
 
         private IEnumerator CmdGListClientTimeoutCoroutine()
@@ -6274,16 +6275,16 @@ namespace YxModDll.Mod
             }
         }
 
-        private IEnumerator CmdGListCoroutine()
+        private IEnumerator CmdGListCoroutine(bool includeIp)
         {
             isGListQueryRunning = true;
             try
             {
-                IPUtils.LogTrace("开始在当前端执行 /glist 本地查询");
+                IPUtils.LogTrace($"开始在当前端执行 /glist 本地查询: includeIp={includeIp}");
                 ShowLocalNotice("正在查询玩家归属地...");
 
                 string result = null;
-                yield return IPUtils.GetPlayerListStringAsync(text => result = text);
+                yield return IPUtils.GetPlayerListStringAsync(text => result = text, includeIp);
 
                 IPUtils.LogTrace($"当前端 /glist 查询完成: result={(string.IsNullOrWhiteSpace(result) ? "<empty>" : result)}");
                 ShowLocalNotice(string.IsNullOrWhiteSpace(result) ? "玩家列表查询失败" : result);
@@ -6292,6 +6293,19 @@ namespace YxModDll.Mod
             {
                 IPUtils.LogTrace("当前端 /glist 查询流程结束");
                 isGListQueryRunning = false;
+            }
+        }
+
+        private static bool IsLocalDeveloper()
+        {
+            try
+            {
+                return Chat.IsDeveloper(SteamUser.GetSteamID().m_SteamID.ToString());
+            }
+            catch (Exception ex)
+            {
+                IPUtils.LogTrace($"本地开发者身份检查失败: {ex.Message}");
+                return false;
             }
         }
 

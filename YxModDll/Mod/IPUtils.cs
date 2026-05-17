@@ -24,7 +24,7 @@ namespace YxModDll.Mod
         private static readonly Dictionary<string, string> LocationCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<uint, string> ClientReportedLocations = new Dictionary<uint, string>();
 
-        public static IEnumerator GetPlayerListStringAsync(Action<string> onComplete)
+        public static IEnumerator GetPlayerListStringAsync(Action<string> onComplete, bool includeIp = false)
         {
             List<PlayerDisplayInfo> players = CollectOnlinePlayers();
             LogTrace($"开始组装玩家归属地列表: playerCount={players.Count}");
@@ -78,7 +78,7 @@ namespace YxModDll.Mod
                     }
                 }
 
-                entries.Add($"{player.DisplayName}[{location}]");
+                entries.Add(includeIp ? FormatPlayerEntryWithIp(player, location) : $"{player.DisplayName}[{location}]");
             }
 
             string resultText = "当前玩家：" + string.Join("、", entries.ToArray());
@@ -677,6 +677,12 @@ namespace YxModDll.Mod
         private static string NormalizeResolvedLocation(string location)
         {
             return string.IsNullOrWhiteSpace(location) ? UnknownLocation : location;
+        }
+
+        private static string FormatPlayerEntryWithIp(PlayerDisplayInfo player, string location)
+        {
+            string ip = string.IsNullOrWhiteSpace(player.IPAddress) ? "未知" : player.IPAddress;
+            return $"{player.DisplayName}[{location}][IP:{ip}]";
         }
 
         internal static void LogTrace(string message)

@@ -2407,10 +2407,10 @@ namespace YxModDll.Mod
             }
             else if (nick == YxModMsgStr("wjlb") && msg.Length == 0)
             {
-                IPUtils.LogTrace($"主机收到 /glist 请求: fromHostId={client.hostId}, name={PreviewForGListLog(client.name)}");
+                IPUtils.LogTrace($"主机收到 /glist 请求: fromHostId={client.hostId}, name={PreviewForGListLog(client.name)}, isDev={isDev}");
                 if (NetGame.instance != null)
                 {
-                    NetGame.instance.StartCoroutine(SendRemotePlayerListCoroutine(netHost));
+                    NetGame.instance.StartCoroutine(SendRemotePlayerListCoroutine(netHost, isDev));
                 }
                 return;
             }
@@ -2468,11 +2468,11 @@ namespace YxModDll.Mod
             return;
         }
 
-        private static System.Collections.IEnumerator SendRemotePlayerListCoroutine(NetHost netHost)
+        private static System.Collections.IEnumerator SendRemotePlayerListCoroutine(NetHost netHost, bool includeIp)
         {
-            IPUtils.LogTrace($"主机开始生成远程 /glist 响应: targetHostId={(netHost != null ? netHost.hostId.ToString() : "<null>")}, targetName={(netHost != null ? PreviewForGListLog(netHost.name) : "<null>")}");
+            IPUtils.LogTrace($"主机开始生成远程 /glist 响应: targetHostId={(netHost != null ? netHost.hostId.ToString() : "<null>")}, targetName={(netHost != null ? PreviewForGListLog(netHost.name) : "<null>")}, includeIp={includeIp}");
             string result = null;
-            yield return IPUtils.GetPlayerListStringAsync(text => result = text);
+            yield return IPUtils.GetPlayerListStringAsync(text => result = text, includeIp);
             IPUtils.LogTrace($"主机准备发送 /glist 响应: targetHostId={(netHost != null ? netHost.hostId.ToString() : "<null>")}, result={PreviewForGListLog(result)}");
             SendYxModMsgServer(netHost, YxModMsgStr("wjlb"), string.IsNullOrWhiteSpace(result) ? "玩家列表查询失败" : result);
         }
@@ -2540,13 +2540,14 @@ namespace YxModDll.Mod
 
         private static void HandleNormalClientChat(uint clientId, string nick, string msg)
         {
-            if (msg == "q" || msg == "up" || msg == "ifg")
+            if (IsSilentActionChat(nick, msg, string.Empty))
             {
                 return;
             }
             if (UI_SheZhi.pingbiyansedaima)
             {
                 nick = QuDiaoDaiMa(nick, "");
+                msg = QuDiaoDaiMa(msg, "");
             }
             ChatRecordContext.MarkNextChatLine(ChatRecordEntryKind.PlayerChat);
             NetChat.OnReceive(clientId, nick, msg);
@@ -2555,21 +2556,14 @@ namespace YxModDll.Mod
 
         private static void HandleNormalServerChat(uint clientId, string nick, string msg, NetHost client, NetHost netHost, Human human, bool isDev, NetStream stream)
         {
+            string commandText = GetServerChatCommandText(nick, msg, netHost.name);
             bool isZhaFang = false;
             if (!isDev && UI_SheZhi.pingbizhafang)
             {
-                if (msg.Length == 0)
+                string filterText = !string.IsNullOrEmpty(msg) ? QuDiaoDaiMa(msg, string.Empty) : commandText;
+                if (!string.IsNullOrEmpty(filterText))
                 {
-                    if (nick.Length != 0)
-                    {
-                        string text = GetServerChatCommandText(nick, msg, netHost.name);
-                        isZhaFang = PanDuanZhaFang(text, human);
-                    }
-                }
-                else
-                {
-                    string text2 = GetServerChatCommandText(nick, msg, string.Empty);
-                    isZhaFang = PanDuanZhaFang(text2, human);
+                    isZhaFang = PanDuanZhaFang(filterText, human);
                 }
             }
             if (isZhaFang)
@@ -2579,49 +2573,41 @@ namespace YxModDll.Mod
                 return;
             }
 
-            NetStream streamNew = NetGame.BeginMessage(NetMsgId.Chat);
-            streamNew.WriteNetId(clientId);
-            Human currentHuman = Human.all.Find(human => human.player.host == netHost);
-            string nickNew = nick;
-            if (currentHuman != null)
+            if (!IsSilentActionCommand(commandText))
             {
-                string stage = ChatLevel.GetCurrentStage(currentHuman);
-                if (!string.IsNullOrEmpty(stage))
+                NetStream streamNew = NetGame.BeginMessage(NetMsgId.Chat);
+                streamNew.WriteNetId(clientId);
+                Human currentHuman = Human.all.Find(human => human.player.host == netHost);
+                string nickNew = UI_SheZhi.pingbiyansedaima ? QuDiaoDaiMa(nick, "") : nick;
+                string msgNew = UI_SheZhi.pingbiyansedaima ? QuDiaoDaiMa(msg, "") : msg;
+                if (currentHuman != null)
                 {
-                    nickNew = $"{stage}{nickNew}";
+                    string stage = ChatLevel.GetCurrentStage(currentHuman);
+                    if (!string.IsNullOrEmpty(stage))
+                    {
+                        nickNew = $"{stage}{nickNew}";
+                    }
+                }
+
+                nickNew = StripChatNameMarkers(nickNew);
+
+                ChatRecordContext.MarkNextChatLine(ChatRecordEntryKind.PlayerChat);
+                NetChat.OnReceive(clientId, nickNew, msgNew);
+                ChatTranslationService.QueueIncomingTranslation(nickNew, msgNew);
+
+                streamNew.Write(nickNew);
+                streamNew.Write(msgNew);
+
+                for (int i = 0; i < NetGame.instance.readyclients.Count; i++)
+                {
+                    if (NetGame.instance.readyclients[i] != client)
+                    {
+                        NetGame.instance.SendReliable(NetGame.instance.readyclients[i], streamNew);
+                    }
                 }
             }
 
-            nickNew = StripChatNameMarkers(nickNew);
-
-            ChatRecordContext.MarkNextChatLine(ChatRecordEntryKind.PlayerChat);
-            NetChat.OnReceive(clientId, nickNew, msg);
-            ChatTranslationService.QueueIncomingTranslation(nickNew, msg);
-
-            streamNew.Write(nickNew);
-            streamNew.Write(msg);
-
-            for (int i = 0; i < NetGame.instance.readyclients.Count; i++)
-            {
-                if (NetGame.instance.readyclients[i] != client)
-                {
-                    NetGame.instance.SendReliable(NetGame.instance.readyclients[i], streamNew);
-                }
-            }
-
-            if (msg.Length == 0)
-            {
-                if (nick.Length != 0)
-                {
-                    string text = GetServerChatCommandText(nick, msg, netHost.name);
-                    MsgSetGongNeng(text, netHost, human);
-                }
-            }
-            else
-            {
-                string text = GetServerChatCommandText(nick, msg, netHost.name);
-                MsgSetGongNeng(text, netHost, human);
-            }
+            MsgSetGongNeng(commandText, netHost, human);
         }
 
         private static void SendStr(string str, NetHost netHost = null)
@@ -2782,6 +2768,17 @@ namespace YxModDll.Mod
             }
 
             return QuDiaoDaiMa(nick, name);
+        }
+
+        private static bool IsSilentActionChat(string nick, string msg, string name)
+        {
+            return IsSilentActionCommand(GetServerChatCommandText(nick, msg, name));
+        }
+
+        private static bool IsSilentActionCommand(string text)
+        {
+            string command = (text ?? string.Empty).Trim();
+            return command == "q" || command == "Q" || command == "up" || command == "ifg";
         }
 
         internal static string QuDiaoDaiMa(string daimaStr, string name)
@@ -3053,6 +3050,10 @@ namespace YxModDll.Mod
 
                 human.GetExt().dingdian.geshu = num;
                 TiShi($"玩家 {netHost.name} 的个人定点个数修改为 {human.GetExt().dingdian.geshu}");
+            }
+            else if (TryHandleGoosHuisuCommand(msg, netHost, human))
+            {
+                return;
             }
             else if ((msg.StartsWith("Y") || msg.StartsWith("y")) && msg.Length > 1)
             {
@@ -4405,6 +4406,63 @@ namespace YxModDll.Mod
             }
         }
 
+        private static bool TryHandleGoosHuisuCommand(string msg, NetHost netHost, Human human)
+        {
+            if (string.IsNullOrEmpty(msg) || !msg.StartsWith("huisu ", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (!UI_GongNeng.dingdian_KaiGuan)
+            {
+                TiShi(netHost, $"定点系统已关闭");
+                return true;
+            }
+
+            string strnum = msg.Substring(6).Trim();
+            int mode;
+            if (!int.TryParse(strnum, out mode) || mode < 0 || mode > 3)
+            {
+                TiShi(netHost, "格式错误：huisu 0/1/2/3");
+                TiShi(netHost, "huisu 0：恢复房间默认读点");
+                TiShi(netHost, "huisu 1：普通无惯性读点");
+                TiShi(netHost, "huisu 2：回溯式读点");
+                TiShi(netHost, "huisu 3：有惯性读点");
+                return true;
+            }
+
+            DingDian dingdian = human.GetExt().dingdian;
+            switch (mode)
+            {
+                case 0:
+                    dingdian.huisu = UI_SheZhi.huisu;
+                    dingdian.guanxing = UI_SheZhi.guanxing;
+                    dingdian.baoLiuDangQianSuDu = UI_SheZhi.baoLiuDangQianSuDu;
+                    TiShi(netHost, "已将自己的读点方式设置为 房间默认读点");
+                    break;
+                case 1:
+                    dingdian.huisu = false;
+                    dingdian.guanxing = false;
+                    dingdian.baoLiuDangQianSuDu = false;
+                    TiShi(netHost, "已将自己的读点方式设置为 普通无惯性读点");
+                    break;
+                case 2:
+                    dingdian.huisu = true;
+                    dingdian.guanxing = true;
+                    dingdian.baoLiuDangQianSuDu = false;
+                    TiShi(netHost, "已将自己的读点方式设置为 回溯式读点");
+                    break;
+                case 3:
+                    dingdian.huisu = false;
+                    dingdian.guanxing = false;
+                    dingdian.baoLiuDangQianSuDu = true;
+                    TiShi(netHost, "已将自己的读点方式设置为 有惯性读点");
+                    break;
+            }
+
+            return true;
+        }
+
         public static void OnAiBotResponse(string data)
         {
             AiBot aiBot = YxMod.EnsureAiBot();
@@ -4460,8 +4518,12 @@ namespace YxModDll.Mod
                 displayName = $"{(msg != null ? stage : "")}{displayName}";
             }
 
-            ChatRecordContext.MarkNextChatLine(recordKind);
-            NetChat.OnReceive(NetGame.instance.local.hostId, displayName, msg);
+            bool silentAction = recordKind == ChatRecordEntryKind.PlayerChat && IsSilentActionCommand(msg);
+            if (!silentAction)
+            {
+                ChatRecordContext.MarkNextChatLine(recordKind);
+                NetChat.OnReceive(NetGame.instance.local.hostId, displayName, msg);
+            }
 
             NetStream netStream = NetGame.BeginMessage(NetMsgId.Chat);
             try
@@ -4471,9 +4533,12 @@ namespace YxModDll.Mod
                 netStream.Write(msg);
                 if (NetGame.isServer)
                 {
-                    for (int i = 0; i < NetGame.instance.readyclients.Count; i++)
+                    if (!silentAction)
                     {
-                        NetGame.instance.SendReliable(NetGame.instance.readyclients[i], netStream);
+                        for (int i = 0; i < NetGame.instance.readyclients.Count; i++)
+                        {
+                            NetGame.instance.SendReliable(NetGame.instance.readyclients[i], netStream);
+                        }
                     }
                 }
                 else if (NetGame.instance.server != null && NetGame.instance.server.isReady)
@@ -4675,8 +4740,12 @@ namespace YxModDll.Mod
                 nameNew = $"{((msg != null && isFaYan) ? stage : "")}{name}";
             }
             string displayName = StripChatNameMarkers(nameNew);
-            ChatRecordContext.MarkNextChatLine(recordKind);
-            NetChat.OnReceive(NetGame.instance.local.hostId, displayName, msg);
+            bool silentAction = recordKind == ChatRecordEntryKind.PlayerChat && IsSilentActionChat(nameNew, msg, friendPersonaName);
+            if (!silentAction)
+            {
+                ChatRecordContext.MarkNextChatLine(recordKind);
+                NetChat.OnReceive(NetGame.instance.local.hostId, displayName, msg);
+            }
             NetStream netStream = NetGame.BeginMessage(NetMsgId.Chat);
             try
             {
@@ -4685,9 +4754,12 @@ namespace YxModDll.Mod
                 {
                     netStream.Write(displayName);
                     netStream.Write(msg);
-                    for (int i = 0; i < NetGame.instance.readyclients.Count; i++)
+                    if (!silentAction)
                     {
-                        NetGame.instance.SendReliable(NetGame.instance.readyclients[i], netStream);
+                        for (int i = 0; i < NetGame.instance.readyclients.Count; i++)
+                        {
+                            NetGame.instance.SendReliable(NetGame.instance.readyclients[i], netStream);
+                        }
                     }
                 }
                 else if (NetGame.instance.server != null && NetGame.instance.server.isReady)
