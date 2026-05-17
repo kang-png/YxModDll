@@ -192,6 +192,7 @@
     <Compile Include="Mod\SteamScopedPrefs.cs" />
     <Compile Include="Mod\UI_Bei.cs" />
     <Compile Include="Mod\KeJiQuanXianJoinPatch.cs" />
+    <Compile Include="Mod\WorkshopAutoMap.cs" />
     <Compile Include="Mod\UI_WorkShop.cs" />
     <Compile Include="Mod\WutiChange.cs" />
     <Compile Include="Mod\YxModEffectRegistry.cs" />

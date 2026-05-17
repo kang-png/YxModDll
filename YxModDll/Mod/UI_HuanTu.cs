@@ -19,6 +19,12 @@ namespace YxModDll.Mod
             Workshop,
         }
 
+        private class PendingLevelInfo
+        {
+            public string Title;
+            public ulong FileSize;
+        }
+
         public const int CompactWindowWidth = 1280;
         public const int CompactWindowHeight = 720;
 
@@ -43,6 +49,7 @@ namespace YxModDll.Mod
         public static List<WorkshopLevelMetadata> subscribedLevels = new List<WorkshopLevelMetadata>();
         private static readonly List<ulong> selectedLevelIds = new List<ulong>();
         private static readonly Dictionary<ulong, ulong> installedSizeCache = new Dictionary<ulong, ulong>();
+        private static readonly Dictionary<ulong, PendingLevelInfo> pendingLevelInfos = new Dictionary<ulong, PendingLevelInfo>();
         private static WorkshopLevelMetadata nextlevel;
         public static Texture2D texture2D;
 
@@ -67,6 +74,10 @@ namespace YxModDll.Mod
         private static string pendingAutoChangeLevelKey;
         private static int pendingAutoChangeCheckpoint = -1;
         private static HuanTuTab currentTab = HuanTuTab.Map;
+        private static CallResult<SteamUGCQueryCompleted_t> activeRegisterCallResult;
+        private static UGCQueryHandle_t activeRegisterQueryHandle;
+        private static ulong activeRegisterLevelId;
+        private static NetHost activeRegisterRequester;
 
         private static GUIStyle MapRowLabelStyle
         {
@@ -203,9 +214,10 @@ namespace YxModDll.Mod
             EnsureSelectedLevelsLoaded();
             EnsureMapSizeLimitLoaded();
             EnsureToggleSettingsLoaded();
+            WorkshopAutoMap.Update();
             ProcessPendingAutoChangeAtMapEnd();
 
-            if (subscribedLevels.Count == 0 && Time.unscaledTime >= nextAutoRefreshTime)
+            if (subscribedLevels.Count == 0 && pendingLevelInfos.Count == 0 && Time.unscaledTime >= nextAutoRefreshTime)
             {
                 if (App.state == AppSate.Startup || App.state == AppSate.Menu || App.state == AppSate.ServerLobby || App.state == AppSate.ServerPlayLevel)
                 {
@@ -265,6 +277,10 @@ namespace YxModDll.Mod
                 for (int i = 0; i < subscribedLevels.Count; i++)
                 {
                     CacheLevelSize(subscribedLevels[i]);
+                    if (subscribedLevels[i] != null)
+                    {
+                        pendingLevelInfos.Remove(subscribedLevels[i].workshopId);
+                    }
                 }
             }
             catch
@@ -317,6 +333,11 @@ namespace YxModDll.Mod
 
         private static void AddToSelectedList(WorkshopLevelMetadata level)
         {
+            AddToSelectedList(level, false);
+        }
+
+        private static void AddToSelectedList(WorkshopLevelMetadata level, bool silent)
+        {
             if (level == null)
             {
                 return;
@@ -325,14 +346,92 @@ namespace YxModDll.Mod
             EnsureSelectedLevelsLoaded();
             if (selectedLevelIds.Contains(level.workshopId))
             {
-                Chat.TiShi(NetGame.instance.local, "这张地图已经在换图列表里了");
+                if (!silent)
+                {
+                    Chat.TiShi(NetGame.instance.local, "这张地图已经在换图列表里了");
+                }
                 return;
             }
 
             selectedLevelIds.Add(level.workshopId);
             CacheLevelSize(level);
             SaveSelectedLevels();
-            Chat.TiShi(NetGame.instance.local, $"已添加到换图列表：{level.title}");
+            if (!silent)
+            {
+                Chat.TiShi(NetGame.instance.local, $"已添加到换图列表：{level.title}");
+            }
+        }
+
+        public static bool TryAddSubscribedLevelToSelectedList(ulong workshopId, bool silent)
+        {
+            EnsureSelectedLevelsLoaded();
+            if (selectedLevelIds.Contains(workshopId))
+            {
+                return true;
+            }
+
+            WorkshopLevelMetadata level = FindSubscribedLevelById(workshopId);
+            if (level == null)
+            {
+                return false;
+            }
+
+            AddToSelectedList(level, silent);
+            return selectedLevelIds.Contains(workshopId);
+        }
+
+        public static bool TryAddLevelIdToSelectedList(ulong workshopId)
+        {
+            return TryAddLevelIdToSelectedList(workshopId, null, 0UL);
+        }
+
+        public static bool TryAddLevelIdToSelectedList(ulong workshopId, string title, ulong fileSize)
+        {
+            if (workshopId == 0UL)
+            {
+                return false;
+            }
+
+            EnsureSelectedLevelsLoaded();
+            CachePendingLevelInfo(workshopId, title, fileSize);
+            if (selectedLevelIds.Contains(workshopId))
+            {
+                return true;
+            }
+
+            selectedLevelIds.Add(workshopId);
+            SaveSelectedLevels();
+            return true;
+        }
+
+        private static void CachePendingLevelInfo(ulong workshopId, string title, ulong fileSize)
+        {
+            if (workshopId == 0UL || (string.IsNullOrEmpty(title) && fileSize == 0UL))
+            {
+                return;
+            }
+
+            pendingLevelInfos[workshopId] = new PendingLevelInfo
+            {
+                Title = title,
+                FileSize = fileSize
+            };
+        }
+
+        public static bool IsLevelReservedForMapChange(ulong workshopId)
+        {
+            EnsureSelectedLevelsLoaded();
+            if (selectedLevelIds.Contains(workshopId))
+            {
+                return true;
+            }
+
+            if (nextlevel != null && nextlevel.workshopId == workshopId)
+            {
+                return true;
+            }
+
+            return NetGame.instance != null && NetGame.instance.currentLevel == workshopId;
         }
 
         private static void RemoveFromSelectedList(ulong workshopId)
@@ -362,6 +461,36 @@ namespace YxModDll.Mod
                 }
             }
             return null;
+        }
+
+        private static void AddRegisteredLevel(WorkshopLevelMetadata level)
+        {
+            if (level == null || level.workshopId == 0UL)
+            {
+                return;
+            }
+
+            for (int i = subscribedLevels.Count - 1; i >= 0; i--)
+            {
+                if (subscribedLevels[i] == null || subscribedLevels[i].workshopId == level.workshopId)
+                {
+                    subscribedLevels.RemoveAt(i);
+                }
+            }
+            subscribedLevels.Add(level);
+            pendingLevelInfos.Remove(level.workshopId);
+            CacheLevelSize(level);
+
+            try
+            {
+                if (WorkshopRepository.instance != null && WorkshopRepository.instance.levelRepo != null)
+                {
+                    WorkshopRepository.instance.levelRepo.AddItem(WorkshopItemSource.Subscription, level);
+                }
+            }
+            catch
+            {
+            }
         }
 
         private static void DrawWindow()
@@ -497,9 +626,25 @@ namespace YxModDll.Mod
 
             GUILayout.BeginHorizontal();
             UI.CreatAnNiu("清空列表", false, ClearSelectedList, UI.Tip.ClearMapList);
+            GUI.enabled = !WorkshopAutoMap.IsWorking;
+            UI.CreatAnNiu("清理临时订阅", false, () => WorkshopAutoMap.CleanupTemporarySubscriptions(true), UI.Tip.ClearTemporarySubscriptions);
+            GUI.enabled = true;
             GUILayout.EndHorizontal();
 
-            selectedScrollPosition = GUILayout.BeginScrollView(selectedScrollPosition, GUILayout.Height(UI_Main.huantuUI_gao - 180));
+            GUILayout.BeginHorizontal();
+            GUI.enabled = !WorkshopAutoMap.IsWorking;
+            UI.CreatAnNiu("100-300M", false, () => WorkshopAutoMap.StartPreset(WorkshopAutoMap.Preset.Maps100To300), UI.Tip.AutoSubscribe100To300);
+            UI.CreatAnNiu("300-500M", false, () => WorkshopAutoMap.StartPreset(WorkshopAutoMap.Preset.Maps300To500), UI.Tip.AutoSubscribe300To500);
+            UI.CreatAnNiu("100-500M", false, () => WorkshopAutoMap.StartPreset(WorkshopAutoMap.Preset.Maps100To500), UI.Tip.AutoSubscribe100To500);
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+
+            if (!string.IsNullOrEmpty(WorkshopAutoMap.StatusText))
+            {
+                GUILayout.Label(WorkshopAutoMap.StatusText, UI.SetLabelStyle_JuZhong());
+            }
+
+            selectedScrollPosition = GUILayout.BeginScrollView(selectedScrollPosition, GUILayout.Height(UI_Main.huantuUI_gao - 220));
             if (selectedLevelIds.Count == 0)
             {
                 GUILayout.Label(UI.TranslateButtonText("左边点“添加”后，这里会变成你的常用换图列表。"), UI.SetLabelStyle_JuZhong());
@@ -553,11 +698,26 @@ namespace YxModDll.Mod
             WorkshopLevelMetadata level = FindSubscribedLevelById(workshopId);
             ulong sizeBytes = level != null ? CacheLevelSize(level) : 0UL;
             bool isMissing = level == null;
+            PendingLevelInfo pendingInfo = null;
+            if (isMissing)
+            {
+                pendingLevelInfos.TryGetValue(workshopId, out pendingInfo);
+            }
 
             GUILayout.BeginVertical(GUI.skin.box);
-            string label = isMissing
-                ? $"<color={MissingMapColor}>#{index + 1} 已取消订阅 / 未读到此地图\nID: {workshopId}</color>"
-                : $"<b>#{index + 1}</b> {BuildLevelLabel(level, sizeBytes)}";
+            string label;
+            if (!isMissing)
+            {
+                label = $"<b>#{index + 1}</b> {BuildLevelLabel(level, sizeBytes)}";
+            }
+            else if (pendingInfo != null)
+            {
+                label = BuildPendingLevelLabel(index, workshopId, pendingInfo);
+            }
+            else
+            {
+                label = $"<color={MissingMapColor}>#{index + 1} 未读到此地图\nID: {workshopId}</color>";
+            }
             GUILayout.Label(label, MapRowLabelStyle, GUILayout.ExpandWidth(true));
             GUILayout.Space(4f);
 
@@ -570,6 +730,12 @@ namespace YxModDll.Mod
                     TriggerLevelAction(level);
                 }
             }
+            else if (pendingInfo != null)
+            {
+                GUI.enabled = false;
+                UI.Button("等待下载", GUILayout.Width(GetTranslatedButtonWidth("等待下载", 90f)));
+                GUI.enabled = true;
+            }
             if (UI.Button("移除", GUILayout.Width(GetTranslatedButtonWidth("移除", 70f))))
             {
                 RemoveFromSelectedList(workshopId);
@@ -578,6 +744,14 @@ namespace YxModDll.Mod
             GUILayout.EndHorizontal();
             GUILayout.EndVertical();
             GUILayout.Space(4f);
+        }
+
+        private static string BuildPendingLevelLabel(int index, ulong workshopId, PendingLevelInfo pendingInfo)
+        {
+            string title = string.IsNullOrEmpty(pendingInfo.Title) ? workshopId.ToString() : pendingInfo.Title;
+            string safeTitle = EscapeRichText(title);
+            string sizeText = pendingInfo.FileSize > 0UL ? FormatMapSize(pendingInfo.FileSize) : "大小未知";
+            return $"<b>#{index + 1}</b> <size=16><b>{safeTitle}</b></size>\n<size=14><color={MissingMapColor}>{sizeText}，等待 Steam 下载/登记</color></size>";
         }
 
         private static void TriggerSequentialSelectedLevel()
@@ -656,20 +830,30 @@ namespace YxModDll.Mod
 
             for (int i = 0; i < selectedLevelIds.Count; i++)
             {
-                WorkshopLevelMetadata level = FindSubscribedLevelById(selectedLevelIds[i]);
+                ulong workshopId = selectedLevelIds[i];
+                WorkshopLevelMetadata level = FindSubscribedLevelById(workshopId);
                 if (level != null && !IsCurrentLevel(level))
                 {
                     return ChangeToLevel(level, requester, requester != null);
+                }
+                if (level == null)
+                {
+                    return TryRegisterLevelForSequentialMap(workshopId, requester);
                 }
             }
 
             RefreshSubscriptions();
             for (int i = 0; i < selectedLevelIds.Count; i++)
             {
-                WorkshopLevelMetadata level = FindSubscribedLevelById(selectedLevelIds[i]);
+                ulong workshopId = selectedLevelIds[i];
+                WorkshopLevelMetadata level = FindSubscribedLevelById(workshopId);
                 if (level != null && !IsCurrentLevel(level))
                 {
                     return ChangeToLevel(level, requester, requester != null);
+                }
+                if (level == null)
+                {
+                    return TryRegisterLevelForSequentialMap(workshopId, requester);
                 }
             }
 
@@ -678,6 +862,146 @@ namespace YxModDll.Mod
                 Chat.TiShi(requester, "房主的换图列表里没有可用地图，先让房主检查右侧列表并刷新订阅");
             }
             return false;
+        }
+
+        private static bool TryRegisterLevelForSequentialMap(ulong workshopId, NetHost requester)
+        {
+            if (workshopId == 0UL)
+            {
+                return false;
+            }
+
+            if (!SteamAPI.IsSteamRunning())
+            {
+                TipMapChange(requester, "Steam 未运行，无法主动登记队首地图");
+                return false;
+            }
+
+            if (activeRegisterCallResult != null && activeRegisterLevelId == workshopId)
+            {
+                TipMapChange(requester, "队首地图正在主动登记，请稍候再点一次顺序换图");
+                return true;
+            }
+
+            if (activeRegisterCallResult != null)
+            {
+                activeRegisterCallResult.Cancel();
+                activeRegisterCallResult = null;
+                ReleaseActiveRegisterQueryHandle();
+            }
+
+            try
+            {
+                PublishedFileId_t[] ids = { new PublishedFileId_t(workshopId) };
+                UGCQueryHandle_t handle = SteamUGC.CreateQueryUGCDetailsRequest(ids, 1u);
+                SteamAPICall_t apiCall = SteamUGC.SendQueryUGCRequest(handle);
+
+                activeRegisterLevelId = workshopId;
+                activeRegisterRequester = requester;
+                activeRegisterQueryHandle = handle;
+                activeRegisterCallResult = CallResult<SteamUGCQueryCompleted_t>.Create(OnActiveRegisterCompleted);
+                activeRegisterCallResult.Set(apiCall);
+                TipMapChange(requester, "队首地图未登记，正在主动登记：" + workshopId);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                activeRegisterLevelId = 0UL;
+                activeRegisterRequester = null;
+                activeRegisterCallResult = null;
+                ReleaseActiveRegisterQueryHandle();
+                Debug.LogWarning("[UI_HuanTu] 主动登记队首地图失败: " + workshopId + " " + ex.Message);
+                TipMapChange(requester, "主动登记队首地图失败：" + workshopId);
+                return false;
+            }
+        }
+
+        private static void OnActiveRegisterCompleted(SteamUGCQueryCompleted_t result, bool bIOFailure)
+        {
+            ulong workshopId = activeRegisterLevelId;
+            NetHost requester = activeRegisterRequester;
+            activeRegisterCallResult = null;
+            activeRegisterLevelId = 0UL;
+            activeRegisterRequester = null;
+            activeRegisterQueryHandle = default(UGCQueryHandle_t);
+
+            try
+            {
+                if (bIOFailure || result.m_eResult != EResult.k_EResultOK)
+                {
+                    TipMapChange(requester, "主动登记队首地图失败：" + workshopId);
+                    return;
+                }
+
+                SteamUGCDetails_t details;
+                if (!SteamUGC.GetQueryUGCResult(result.m_handle, 0u, out details))
+                {
+                    TipMapChange(requester, "主动登记队首地图失败：" + workshopId);
+                    return;
+                }
+
+                WorkshopLevelMetadata level = new BuiltinLevelMetadata
+                {
+                    folder = "ws:" + workshopId + "/",
+                    workshopId = workshopId,
+                    itemType = WorkshopItemType.Level,
+                    levelType = WorkshopItemSource.Subscription,
+                    title = string.IsNullOrEmpty(details.m_rgchTitle) ? workshopId.ToString() : details.m_rgchTitle,
+                    description = details.m_rgchDescription
+                };
+
+                AddRegisteredLevel(level);
+                TipMapChange(requester, "队首地图已主动登记，准备换图：" + level.title);
+                ChangeToLevel(level, requester, requester != null);
+            }
+            finally
+            {
+                try
+                {
+                    SteamUGC.ReleaseQueryUGCRequest(result.m_handle);
+                }
+                catch
+                {
+                }
+            }
+        }
+
+        private static void ReleaseActiveRegisterQueryHandle()
+        {
+            if (activeRegisterQueryHandle == default(UGCQueryHandle_t))
+            {
+                return;
+            }
+
+            try
+            {
+                SteamUGC.ReleaseQueryUGCRequest(activeRegisterQueryHandle);
+            }
+            catch
+            {
+            }
+            activeRegisterQueryHandle = default(UGCQueryHandle_t);
+        }
+
+        private static void TipMapChange(NetHost target, string message)
+        {
+            if (string.IsNullOrEmpty(message))
+            {
+                return;
+            }
+
+            if (target != null)
+            {
+                Chat.TiShi(target, message);
+            }
+            else if (NetGame.instance != null && NetGame.instance.local != null)
+            {
+                Chat.TiShi(NetGame.instance.local, message);
+            }
+            else
+            {
+                Debug.Log("[UI_HuanTu] " + message);
+            }
         }
 
         public static bool TryRequestOrStartRandomSubscribedMap(NetHost requester)

@@ -65,6 +65,10 @@ namespace YxModDll.Mod
             public const string RandomMapUnderSize = "$tip.map.random_under_size";
             public const string ClearMapList = "$tip.map.clear_list";
             public const string RefreshSubscribedMaps = "$tip.map.refresh_subscribed";
+            public const string AutoSubscribe100To300 = "$tip.map.auto_subscribe_100_300";
+            public const string AutoSubscribe300To500 = "$tip.map.auto_subscribe_300_500";
+            public const string AutoSubscribe100To500 = "$tip.map.auto_subscribe_100_500";
+            public const string ClearTemporarySubscriptions = "$tip.map.clear_temp_subscriptions";
             public const string CloneSplitScreen = "$tip.clone.split_screen";
             public const string TargetDistance = "$tip.target_distance";
             public const string HostPhotoLineup = "$tip.photo.lineup";
@@ -1346,6 +1350,10 @@ namespace YxModDll.Mod
             [Tip.RandomMapUnderSize] = "从主机已订阅的地图里随机选择一张不超过 {0}MB 的地图",
             [Tip.ClearMapList] = "清空右侧自定义换图列表",
             [Tip.RefreshSubscribedMaps] = "重新读取当前已订阅的 Workshop 地图列表",
+            [Tip.AutoSubscribe100To300] = "按需下载轻量地图表，随机临时订阅 10 张 100-300MB 地图并加入换图列表",
+            [Tip.AutoSubscribe300To500] = "按需下载地图表，随机临时订阅 10 张 300-500MB 地图并加入换图列表",
+            [Tip.AutoSubscribe100To500] = "按需下载轻量地图表，随机临时订阅 10 张 100-500MB 地图并加入换图列表",
+            [Tip.ClearTemporarySubscriptions] = "取消本功能临时订阅且不在当前地图/换图列表中的地图，不影响你原本订阅的地图",
             [Tip.CloneSplitScreen] = "控制分身是否分屏显示",
             [Tip.TargetDistance] = "显示玩家距离、存档点距离",
             [Tip.HostPhotoLineup] = "按拍照参数把所有玩家围绕参照人自动站位。",
@@ -1393,6 +1401,10 @@ namespace YxModDll.Mod
             [Tip.RandomMapUnderSize] = new() { ["English"] = "Randomly choose one host-subscribed map under {0}MB.", ["Japanese"] = "ホストが購読済みのマップから {0}MB 以下のものをランダムに選びます。", ["Korean"] = "호스트가 구독한 맵 중 {0}MB 이하인 맵을 무작위로 선택합니다.", ["Russian"] = "Случайно выбирает карту хоста размером до {0}MB.", ["Spanish"] = "Elige al azar un mapa suscrito por el anfitrion que no supere {0}MB." },
             [Tip.ClearMapList] = new() { ["English"] = "Clears the custom map list on the right.", ["Japanese"] = "右側のカスタム換図リストを空にします。", ["Korean"] = "오른쪽 사용자 지정 맵 목록을 비웁니다.", ["Russian"] = "Очищает пользовательский список карт справа.", ["Spanish"] = "Vacia la lista personalizada de mapas de la derecha." },
             [Tip.RefreshSubscribedMaps] = new() { ["English"] = "Reloads the currently subscribed Workshop map list.", ["Korean"] = "현재 구독한 Workshop 맵 목록을 다시 읽습니다." },
+            [Tip.AutoSubscribe100To300] = new() { ["English"] = "Downloads the light map list on demand, temporarily subscribes 10 random 100-300MB maps, and adds them to the map list.", ["Korean"] = "가벼운 맵 목록을 필요할 때 받아 100-300MB 맵 10개를 임시 구독하고 목록에 추가합니다." },
+            [Tip.AutoSubscribe300To500] = new() { ["English"] = "Downloads the map list on demand, temporarily subscribes 10 random 300-500MB maps, and adds them to the map list.", ["Korean"] = "맵 목록을 필요할 때 받아 300-500MB 맵 10개를 임시 구독하고 목록에 추가합니다." },
+            [Tip.AutoSubscribe100To500] = new() { ["English"] = "Downloads the light map list on demand, temporarily subscribes 10 random 100-500MB maps, and adds them to the map list.", ["Korean"] = "가벼운 맵 목록을 필요할 때 받아 100-500MB 맵 10개를 임시 구독하고 목록에 추가합니다." },
+            [Tip.ClearTemporarySubscriptions] = new() { ["English"] = "Unsubscribes temporary auto-map subscriptions that are not current or queued. Your original subscriptions are kept.", ["Korean"] = "현재/대기 중이 아닌 자동 맵 임시 구독만 해제합니다. 기존 구독은 유지됩니다." },
             [Tip.CloneSplitScreen] = new() { ["English"] = "Controls whether clone view uses split screen.", ["Japanese"] = "分身表示を分割画面にするかを切り替えます。", ["Korean"] = "분신 화면을 분할 표시할지 설정합니다.", ["Russian"] = "Управляет разделением экрана для клонов.", ["Spanish"] = "Controla si los clones usan pantalla dividida." },
             [Tip.TargetDistance] = new() { ["English"] = "Shows player distance and checkpoint distance.", ["Japanese"] = "プレイヤー距離とチェックポイント距離を表示します。", ["Korean"] = "플레이어 거리와 체크포인트 거리를 표시합니다.", ["Russian"] = "Показывает расстояние до игроков и чекпоинтов.", ["Spanish"] = "Muestra distancia a jugadores y puntos de control." },
             [Tip.HostPhotoLineup] = new() { ["English"] = "Places all players around the reference player using the photo settings.", ["Japanese"] = "撮影設定に従って、参照プレイヤーの周囲に全員を自動配置します。", ["Korean"] = "사진 설정에 따라 기준 플레이어 주변에 모든 플레이어를 자동 배치합니다.", ["Russian"] = "Расставляет игроков вокруг выбранного игрока по настройкам фото.", ["Spanish"] = "Coloca a todos alrededor del jugador de referencia segun los ajustes de foto." },
@@ -1743,6 +1755,10 @@ namespace YxModDll.Mod
             ["随机换图"] = new() { ["English"] = "RandMap", ["Korean"] = "랜덤맵" },
             ["顺序请求"] = new() { ["English"] = "SeqReq", ["Korean"] = "순차요청" },
             ["随机请求"] = new() { ["English"] = "RandReq", ["Korean"] = "랜덤요청" },
+            ["100-300M"] = new() { ["English"] = "100-300M", ["Korean"] = "100-300M" },
+            ["300-500M"] = new() { ["English"] = "300-500M", ["Korean"] = "300-500M" },
+            ["100-500M"] = new() { ["English"] = "100-500M", ["Korean"] = "100-500M" },
+            ["清理临时订阅"] = new() { ["English"] = "Clean Temp", ["Korean"] = "임시정리" },
             ["请求"] = new() { ["English"] = "Request", ["Korean"] = "요청" },
             ["请求换图"] = new() { ["English"] = "ReqMap", ["Korean"] = "맵요청" },
             ["添加并记忆"] = new() { ["English"] = "Add+Save", ["Korean"] = "추가저장" },
