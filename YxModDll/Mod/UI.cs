@@ -1592,6 +1592,8 @@ namespace YxModDll.Mod
             ["显示鼠标时人物不可控"] = new() { ["English"] = "LockCharWMouse", ["Korean"] = "마우스시캐릭잠금" },
             ["清除Bug玩家"] = new() { ["English"] = "ClearBugPlayer", ["Korean"] = "버그플레이어제거" },
             ["游戏中禁止加入"] = new() { ["English"] = "NoJoinInGame", ["Korean"] = "게임중참여금지" },
+            ["换图后30秒禁止加入"] = new() { ["English"] = "NoJoin30sAfterMap", ["Korean"] = "맵후30초참여금지" },
+            ["新图加载完成后临时关闭加入30秒，降低换图后玩家皮肤加载的内存峰值。"] = new() { ["English"] = "Temporarily closes joining for 30 seconds after a new map loads to reduce skin-loading memory spikes.", ["Korean"] = "새 맵 로드 후 30초 동안 참여를 막아 스킨 로딩 메모리 피크를 낮춥니다." },
             ["粗体"] = new() { ["English"] = "Bold", ["Korean"] = "굵게" },
             ["自定义代码"] = new() { ["English"] = "CustomCode", ["Korean"] = "커스텀코드" },
             ["菜单颜色>>"] = new() { ["English"] = "MenuColors>>", ["Korean"] = "메뉴색상>>" },

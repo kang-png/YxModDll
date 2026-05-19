@@ -150,6 +150,12 @@ namespace YxModDll.Patches
             {
                 client.name = msg.ReadString();
 
+                if (MapLoadJoinGuard.ShouldBlockJoin(client))
+                {
+                    MapLoadJoinGuard.RejectClient(client);
+                    return;
+                }
+
                 // 黑名单源头拦截：在握手阶段根据连接ID/名称直接拒绝
                 try
                 {

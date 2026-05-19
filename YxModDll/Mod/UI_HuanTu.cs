@@ -269,7 +269,6 @@ namespace YxModDll.Mod
         {
             try
             {
-                Options.multiplayerLobbyLevelStore = 0;
                 WorkshopRepository.instance.ReloadSubscriptions();
                 List<WorkshopLevelMetadata> levels = WorkshopRepository.instance.levelRepo.BySource(WorkshopItemSource.Subscription);
                 subscribedLevels = levels ?? new List<WorkshopLevelMetadata>();
@@ -1202,10 +1201,11 @@ namespace YxModDll.Mod
             }
 
             int checkpointCount = Game.currentLevel.checkpoints.Length;
-            if (checkpointCount <= 1)
-            {
-                return;
-            }
+            // 单关地图也允许在触发最后一个检查点后自动换图。
+            // if (checkpointCount <= 1)
+            // {
+            //     return;
+            // }
             if (checkpoint.number < checkpointCount - 1)
             {
                 return;
@@ -1507,7 +1507,6 @@ namespace YxModDll.Mod
 
         private static void TuiDaoDaTing()
         {
-            Options.multiplayerLobbyLevelStore = 0;
             App.instance.PauseLeave();
             NetGame.instance.transport.SetLobbyStatus(status: false);
         }

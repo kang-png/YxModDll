@@ -560,6 +560,7 @@ namespace YxModDll.Mod.Features
             }
 
             CleanupHumanCache();
+            YxModDll.Mod.MapLoadJoinGuard.Update();
             ShadowFollowManager.UpdateAll();
             if (MenuSystem.keyboardState == KeyboardState.None && enableHotkeys)
             {
@@ -3423,6 +3424,12 @@ namespace YxModDll.Mod.Features
             skinFixed = false;
         }
 
+        [HarmonyPatch(typeof(Game), nameof(Game.BeforeLoad))]
+        [HarmonyPrefix]
+        public static void BeforeLoad_Prefix()
+        {
+            YxModDll.Mod.MapLoadJoinGuard.StartBlockBeforeLevelLoad();
+        }
 
         public IEnumerator OnReceiveSkinCoroutine(NetPlayer player)
         {
