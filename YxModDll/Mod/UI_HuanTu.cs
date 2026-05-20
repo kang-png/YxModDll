@@ -833,6 +833,11 @@ namespace YxModDll.Mod
                 WorkshopLevelMetadata level = FindSubscribedLevelById(workshopId);
                 if (level != null && !IsCurrentLevel(level))
                 {
+                    if (TrySkipAudioRiskLevel(level, requester))
+                    {
+                        i--;
+                        continue;
+                    }
                     return ChangeToLevel(level, requester, requester != null);
                 }
                 if (level == null)
@@ -848,6 +853,11 @@ namespace YxModDll.Mod
                 WorkshopLevelMetadata level = FindSubscribedLevelById(workshopId);
                 if (level != null && !IsCurrentLevel(level))
                 {
+                    if (TrySkipAudioRiskLevel(level, requester))
+                    {
+                        i--;
+                        continue;
+                    }
                     return ChangeToLevel(level, requester, requester != null);
                 }
                 if (level == null)
@@ -861,6 +871,23 @@ namespace YxModDll.Mod
                 Chat.TiShi(requester, "房主的换图列表里没有可用地图，先让房主检查右侧列表并刷新订阅");
             }
             return false;
+        }
+
+        private static bool TrySkipAudioRiskLevel(WorkshopLevelMetadata level, NetHost requester)
+        {
+            if (!WorkshopAudioRiskScanner.ShouldBlockLevel(level, out string audioRiskMessage))
+            {
+                return false;
+            }
+
+            Chat.TiShi(NetGame.instance.local, audioRiskMessage, TiShiMsgId.XiTongTiShi);
+            Chat.TiShi(NetGame.instance.local, $"队列已跳过风险地图：{level.title}");
+            if (requester != null && requester != NetGame.instance.local)
+            {
+                Chat.TiShi(requester, $"队列已跳过风险地图：{level.title}");
+            }
+            RemoveFromSelectedList(level.workshopId);
+            return true;
         }
 
         private static bool TryRegisterLevelForSequentialMap(ulong workshopId, NetHost requester)
@@ -1060,6 +1087,16 @@ namespace YxModDll.Mod
                 else
                 {
                     Chat.TiShi(NetGame.instance.local, "当前地图已加载");
+                }
+                return false;
+            }
+
+            if (WorkshopAudioRiskScanner.ShouldBlockLevel(level, out string audioRiskMessage))
+            {
+                Chat.TiShi(NetGame.instance.local, audioRiskMessage, TiShiMsgId.XiTongTiShi);
+                if (requester != null && requester != NetGame.instance.local)
+                {
+                    Chat.TiShi(requester, audioRiskMessage);
                 }
                 return false;
             }
@@ -1520,6 +1557,12 @@ namespace YxModDll.Mod
 
         public static void StartGameServer(ulong level, WorkshopItemSource levelType)
         {
+            if (WorkshopAudioRiskScanner.ShouldBlockLevel(level, levelType, out string audioRiskMessage))
+            {
+                Chat.TiShi(NetGame.instance.local, audioRiskMessage, TiShiMsgId.XiTongTiShi);
+                return;
+            }
+
             App.instance.startedCheckpoint = 0;
             lock (App.stateLock)
             {
