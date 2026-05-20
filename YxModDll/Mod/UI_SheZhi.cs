@@ -198,6 +198,7 @@ namespace YxModDll.Mod
         //public static bool danyepaixu;
         public static bool haoyoufangjian;
         public static bool dangqianrenshupaixu;
+        public static bool duolunsousuofangjian;
         public static bool skinCheckEnabled;
         public static bool skinUseRGB24Format;
         public static bool SkipTextureCompression;
@@ -636,6 +637,8 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu_AnXia("去除没订阅地图文件加载失败", ref quchujiazaishibai, false,JiaZaiShiBai);
                     UI.CreatAnNiu_AnXia("关闭大厅下载", ref guanbidatingxiazai, false,GuanBiDaTingXiaZai);
                     UI.CreatAnNiu_AnXia("房间列表按照当前玩家数量降序显示", ref dangqianrenshupaixu, false,FangJianPaiXu);
+                    UI.CreatAnNiu_AnXia("扫描更多房间", ref duolunsousuofangjian, false,DuoLunSouSuoFangJian,
+                        "开启后会分多轮扫描 Steam 大厅，可以显示更多房间，但会拖慢刷新时间。关闭后恢复原版单次刷新。");
                     UI.CreatAnNiu_AnXia("显示私密房间(用 * 标识)", ref simifangjian, false,SiMiFangJian);
                     UI.CreatAnNiu_AnXia("房间列表单页显示", ref danyexianshi, false,DanYeXianShi);
                     if (danyexianshi)
@@ -1580,6 +1583,7 @@ namespace YxModDll.Mod
             guanbidatingxiazai = PlayerPrefs.GetInt("guanbidatingxiazai", 1) > 0;
             simifangjian = PlayerPrefs.GetInt("simifangjian", 1) > 0;
             dangqianrenshupaixu = PlayerPrefs.GetInt("dangqianrenshupaixu", 1) > 0;
+            duolunsousuofangjian = PlayerPrefs.GetInt("duolunsousuofangjian", 0) > 0;
             danyexianshi = PlayerPrefs.GetInt("danyexianshi", 1) > 0;
             haoyoufangjian = PlayerPrefs.GetInt("haoyoufangjian", 1) > 0;
             skinCheckEnabled = PlayerPrefs.GetInt("skinCheckEnabled", 1) > 0;
@@ -1691,6 +1695,10 @@ namespace YxModDll.Mod
         public static void FangJianPaiXu()
         {
             PlayerPrefs.SetInt("dangqianrenshupaixu", dangqianrenshupaixu ? 1 : 0);
+        }
+        public static void DuoLunSouSuoFangJian()
+        {
+            PlayerPrefs.SetInt("duolunsousuofangjian", duolunsousuofangjian ? 1 : 0);
         }
         public static void SiMiFangJian()
         {

@@ -22,6 +22,7 @@ namespace YxModDll.Patches
         private static FieldInfo _lobbyStatus;
         private static FieldInfo _startHostCallback;
         private static FieldInfo _onListLobbies;
+        private static FieldInfo _mLobbyList;
         private static FieldInfo _reliableQueue;
         private static FieldInfo _remoteUsers;
 
@@ -63,6 +64,16 @@ namespace YxModDll.Patches
         private static readonly Dictionary<NetTransportSteam, Dictionary<MultipartKey, MultipartState>> multipartStates =
             new Dictionary<NetTransportSteam, Dictionary<MultipartKey, MultipartState>>();
 
+        private sealed class LobbySearchState
+        {
+            public int attempt;
+            public readonly Dictionary<ulong, FriendInfo> lobbies = new Dictionary<ulong, FriendInfo>();
+        }
+
+        private const int LobbySearchStrategyCount = 17;
+        private static readonly Dictionary<NetTransportSteam, LobbySearchState> lobbySearchStates =
+            new Dictionary<NetTransportSteam, LobbySearchState>();
+
 
         //public static string fangjianmingzi = SteamFriends.GetPersonaName();
         //public static int xujiarenshu = 0;
@@ -77,6 +88,7 @@ namespace YxModDll.Patches
             _lobbyStatus = typeof(NetTransportSteam).GetField("lobbyStatus", BindingFlags.NonPublic | BindingFlags.Instance);
             _startHostCallback = typeof(NetTransportSteam).GetField("startHostCallback", BindingFlags.NonPublic | BindingFlags.Instance);
             _onListLobbies = typeof(NetTransportSteam).GetField("onListLobbies", BindingFlags.NonPublic | BindingFlags.Instance);
+            _mLobbyList = typeof(NetTransportSteam).GetField("m_LobbyList", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             _reliableQueue = typeof(NetTransportSteam).GetField("reliableQueue", BindingFlags.NonPublic | BindingFlags.Instance);
             _remoteUsers = typeof(NetTransportSteam).GetField("remoteUsers", BindingFlags.NonPublic | BindingFlags.Instance);
 
@@ -87,6 +99,7 @@ namespace YxModDll.Patches
             Patcher2.MethodPatch(typeof(NetTransportSteam), "UpdateUsersLobbyData", new[] { typeof(int) }, typeof(Patcher_NetTransportSteam), "UpdateUsersLobbyData", new[] { typeof(NetTransportSteam), typeof(int) });
             Patcher2.MethodPatch(typeof(NetTransportSteam), "UpdateOptionsLobbyData", null, typeof(Patcher_NetTransportSteam), "UpdateOptionsLobbyData", new[] { typeof(NetTransportSteam) });
             Patcher2.MethodPatch(typeof(NetTransportSteam), "OnLobbyCreated", new[] { typeof(LobbyCreated_t) }, typeof(Patcher_NetTransportSteam), "OnLobbyCreated", new[] { typeof(NetTransportSteam), typeof(LobbyCreated_t) });
+            Patcher2.MethodPatch(typeof(NetTransportSteam), "ListLobbies", new[] { typeof(Action<List<ILobbyEntry>>) }, typeof(Patcher_NetTransportSteam), "ListLobbies", new[] { typeof(NetTransportSteam), typeof(Action<List<ILobbyEntry>>) });
             Patcher2.MethodPatch(typeof(NetTransportSteam), "OnLobbyList", new[] { typeof(LobbyMatchList_t), typeof(bool) }, typeof(Patcher_NetTransportSteam), "OnLobbyList", new[] { typeof(NetTransportSteam), typeof(LobbyMatchList_t), typeof(bool) });
             Patcher2.MethodPatch(typeof(NetTransportSteam), "StartThread", null, typeof(Patcher_NetTransportSteam), "StartThread", new[] { typeof(NetTransportSteam) });
             Patcher2.MethodPatch(typeof(NetTransportSteam), "ReadPackets", new[] { typeof(bool) }, typeof(Patcher_NetTransportSteam), "ReadPackets", new[] { typeof(NetTransportSteam), typeof(bool) });
@@ -113,6 +126,215 @@ namespace YxModDll.Patches
             multipartStates.Remove(instance);
             object queue = _reliableQueue?.GetValue(instance);
             queue?.GetType().GetMethod("Clear")?.Invoke(queue, null);
+        }
+
+        public static void ListLobbies(NetTransportSteam instance, Action<List<ILobbyEntry>> onListLobbies)
+        {
+            if (instance == null)
+            {
+                onListLobbies?.Invoke(new List<ILobbyEntry>());
+                return;
+            }
+
+            _onListLobbies.SetValue(instance, onListLobbies);
+            if (!UI_SheZhi.duolunsousuofangjian)
+            {
+                lobbySearchStates.Remove(instance);
+                SteamAPICall_t apiCall = SteamMatchmaking.RequestLobbyList();
+                if (apiCall == SteamAPICall_t.Invalid)
+                {
+                    onListLobbies?.Invoke(new List<ILobbyEntry>());
+                    _onListLobbies.SetValue(instance, null);
+                    return;
+                }
+
+                SetLobbyListCallResult(instance, apiCall);
+                return;
+            }
+
+            lobbySearchStates[instance] = new LobbySearchState();
+            RequestLobbyListWithCurrentStrategy(instance);
+        }
+
+        private static void RequestLobbyListWithCurrentStrategy(NetTransportSteam instance)
+        {
+            if (instance == null)
+            {
+                return;
+            }
+
+            if (!lobbySearchStates.TryGetValue(instance, out LobbySearchState state))
+            {
+                state = new LobbySearchState();
+                lobbySearchStates[instance] = state;
+            }
+
+            ApplyLobbySearchStrategy(state.attempt);
+            SteamAPICall_t apiCall = SteamMatchmaking.RequestLobbyList();
+            if (apiCall == SteamAPICall_t.Invalid)
+            {
+                Debug.LogWarning("[YxMod] 大厅搜索请求失败，尝试下一轮策略: " + GetLobbySearchStrategyName(state.attempt));
+                if (TryAdvanceLobbySearch(instance, state))
+                {
+                    return;
+                }
+
+                FinishLobbySearch(instance, state);
+                return;
+            }
+
+            SetLobbyListCallResult(instance, apiCall);
+        }
+
+        private static void ApplyLobbySearchStrategy(int attempt)
+        {
+            AddBaseLobbySearchFilters();
+            switch (attempt)
+            {
+                case 0:
+                    break;
+                case 1:
+                    SteamMatchmaking.AddRequestLobbyListStringFilter("io", "0", ELobbyComparison.k_ELobbyComparisonEqual);
+                    break;
+                case 2:
+                    SteamMatchmaking.AddRequestLobbyListStringFilter("io", "1", ELobbyComparison.k_ELobbyComparisonEqual);
+                    break;
+                case 3:
+                    SteamMatchmaking.AddRequestLobbyListNumericalFilter("cp", 0, ELobbyComparison.k_ELobbyComparisonEqual);
+                    break;
+                case 4:
+                    SteamMatchmaking.AddRequestLobbyListNumericalFilter("cp", 2, ELobbyComparison.k_ELobbyComparisonEqual);
+                    break;
+                case 5:
+                    SteamMatchmaking.AddRequestLobbyListNumericalFilter("cp", 3, ELobbyComparison.k_ELobbyComparisonEqual);
+                    break;
+                case 6:
+                    SteamMatchmaking.AddRequestLobbyListNumericalFilter("cp", 3, ELobbyComparison.k_ELobbyComparisonGreaterThan);
+                    break;
+                case 7:
+                    SteamMatchmaking.AddRequestLobbyListNumericalFilter("mp", 3, ELobbyComparison.k_ELobbyComparisonEqual);
+                    break;
+                case 8:
+                    SteamMatchmaking.AddRequestLobbyListNumericalFilter("mp", 4, ELobbyComparison.k_ELobbyComparisonEqual);
+                    break;
+                case 9:
+                    SteamMatchmaking.AddRequestLobbyListNumericalFilter("mp", 5, ELobbyComparison.k_ELobbyComparisonEqual);
+                    break;
+                case 10:
+                    SteamMatchmaking.AddRequestLobbyListNumericalFilter("fl", 4, ELobbyComparison.k_ELobbyComparisonEqual);
+                    break;
+                case 11:
+                    SteamMatchmaking.AddRequestLobbyListNumericalFilter("fl", 1, ELobbyComparison.k_ELobbyComparisonEqual);
+                    break;
+                case 12:
+                    SteamMatchmaking.AddRequestLobbyListNumericalFilter("fl", 13, ELobbyComparison.k_ELobbyComparisonEqual);
+                    break;
+                case 13:
+                    SteamMatchmaking.AddRequestLobbyListNumericalFilter("fl", 5, ELobbyComparison.k_ELobbyComparisonEqual);
+                    break;
+                case 14:
+                    SteamMatchmaking.AddRequestLobbyListNumericalFilter("fl", 9, ELobbyComparison.k_ELobbyComparisonEqual);
+                    break;
+                case 15:
+                    SteamMatchmaking.AddRequestLobbyListNumericalFilter("lt", 1, ELobbyComparison.k_ELobbyComparisonEqual);
+                    break;
+                case 16:
+                    SteamMatchmaking.AddRequestLobbyListNumericalFilter("lt", 2, ELobbyComparison.k_ELobbyComparisonEqual);
+                    break;
+                default:
+                    break;
+            }
+            SteamMatchmaking.AddRequestLobbyListResultCountFilter(50);
+        }
+
+        private static void AddBaseLobbySearchFilters()
+        {
+            SteamMatchmaking.AddRequestLobbyListDistanceFilter(ELobbyDistanceFilter.k_ELobbyDistanceFilterWorldwide);
+            AddNetcodeLobbyFilter();
+        }
+
+        private static string GetLobbySearchStrategyName(int attempt)
+        {
+            switch (attempt)
+            {
+                case 0:
+                    return "全部";
+                case 1:
+                    return "公开房(io=0)";
+                case 2:
+                    return "私密房(io=1)";
+                case 3:
+                    return "当前人数cp=0";
+                case 4:
+                    return "当前人数cp=2";
+                case 5:
+                    return "当前人数cp=3";
+                case 6:
+                    return "当前人数cp>3";
+                case 7:
+                    return "最大人数mp=3";
+                case 8:
+                    return "最大人数mp=4";
+                case 9:
+                    return "最大人数mp=5";
+                case 10:
+                    return "房间选项fl=4";
+                case 11:
+                    return "房间选项fl=1";
+                case 12:
+                    return "房间选项fl=13";
+                case 13:
+                    return "房间选项fl=5";
+                case 14:
+                    return "房间选项fl=9";
+                case 15:
+                    return "地图来源lt=1";
+                case 16:
+                    return "地图来源lt=2";
+                default:
+                    return "未知";
+            }
+        }
+
+        private static void AddNetcodeLobbyFilter()
+        {
+            SteamMatchmaking.AddRequestLobbyListStringFilter("net", VersionDisplay.netCode.ToString(), ELobbyComparison.k_ELobbyComparisonEqual);
+        }
+
+        private static void SetLobbyListCallResult(NetTransportSteam instance, SteamAPICall_t apiCall)
+        {
+            object callResult = _mLobbyList?.GetValue(instance);
+            if (callResult == null)
+            {
+                Debug.LogWarning("[YxMod] 多轮大厅搜索无法绑定 m_LobbyList 回调，结束本轮搜索");
+                FinishLobbySearch(instance, lobbySearchStates.TryGetValue(instance, out LobbySearchState state) ? state : new LobbySearchState());
+                return;
+            }
+
+            try
+            {
+                ((CallResult<LobbyMatchList_t>)callResult).Set(apiCall, delegate (LobbyMatchList_t param, bool bIOFailure)
+                {
+                    OnLobbyList(instance, param, bIOFailure);
+                });
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[YxMod] 多轮大厅搜索绑定回调失败: " + ex.Message);
+                FinishLobbySearch(instance, lobbySearchStates.TryGetValue(instance, out LobbySearchState state) ? state : new LobbySearchState());
+            }
+        }
+
+        private static bool TryAdvanceLobbySearch(NetTransportSteam instance, LobbySearchState state)
+        {
+            state.attempt++;
+            if (state.attempt >= LobbySearchStrategyCount)
+            {
+                return false;
+            }
+
+            RequestLobbyListWithCurrentStrategy(instance);
+            return true;
         }
 
         public static void ReadPackets(NetTransportSteam instance, bool multithreaded)
@@ -391,6 +613,22 @@ namespace YxModDll.Patches
             {
                 return;
             }
+
+            if (lobbySearchStates.TryGetValue(instance, out LobbySearchState searchState))
+            {
+                int beforeCount = searchState.lobbies.Count;
+                CollectLobbySearchResult(searchState, param);
+                int addedCount = searchState.lobbies.Count - beforeCount;
+                Debug.Log($"[YxMod] 大厅搜索第 {searchState.attempt + 1}/{LobbySearchStrategyCount} 轮({GetLobbySearchStrategyName(searchState.attempt)}) 返回 {param.m_nLobbiesMatching} 个，新增 {addedCount} 个，累计 {searchState.lobbies.Count} 个可用大厅");
+                if (TryAdvanceLobbySearch(instance, searchState))
+                {
+                    return;
+                }
+
+                FinishLobbySearch(instance, searchState);
+                return;
+            }
+
             //好友房
             List<ILobbyEntry> haoyoulist = new List<ILobbyEntry>();
             if (UI_SheZhi.danyexianshi)
@@ -584,6 +822,158 @@ namespace YxModDll.Patches
 
             onListLobbies(combinedList);
             onListLobbies = null;
+        }
+
+        private static void CollectLobbySearchResult(LobbySearchState state, LobbyMatchList_t param)
+        {
+            if (state == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < param.m_nLobbiesMatching; i++)
+            {
+                CSteamID lobbyByIndex = SteamMatchmaking.GetLobbyByIndex(i);
+                if (!TryCreateLobbyEntry(lobbyByIndex, out FriendInfo friend))
+                {
+                    continue;
+                }
+
+                ulong lobbyId = lobbyByIndex.m_SteamID;
+                if (!state.lobbies.ContainsKey(lobbyId))
+                {
+                    state.lobbies.Add(lobbyId, friend);
+                }
+            }
+        }
+
+        private static bool TryCreateLobbyEntry(CSteamID lobbyByIndex, out FriendInfo friend)
+        {
+            friend = null;
+            uint netcode = 0u;
+            uint.TryParse(SteamMatchmaking.GetLobbyData(lobbyByIndex, "net"), out netcode);
+            if (netcode != VersionDisplay.netCode)
+            {
+                return false;
+            }
+
+            uint inviteOnly = 0u;
+            uint.TryParse(SteamMatchmaking.GetLobbyData(lobbyByIndex, "io"), out inviteOnly);
+            CSteamID lobbyOwner = SteamMatchmaking.GetLobbyOwner(lobbyByIndex);
+            string lobbyName = SteamMatchmaking.GetLobbyData(lobbyByIndex, "name");
+            string version = SteamMatchmaking.GetLobbyData(lobbyByIndex, "version");
+
+            FriendInfo friendInfo = new FriendInfo();
+            friendInfo.steamId = lobbyOwner;
+            __lobbyId.SetValue(friendInfo, lobbyByIndex);
+            __name.SetValue(friendInfo, (UI_SheZhi.simifangjian ? (inviteOnly == 1 ? "*" : "") : "") + lobbyName);
+            friendInfo.inviteOnly = inviteOnly == 1;
+            friendInfo.version = version;
+            friendInfo.netcode = netcode;
+            friend = friendInfo;
+            GetNewLobbyData(lobbyByIndex, ref friend);
+            return true;
+        }
+
+        private static void FinishLobbySearch(NetTransportSteam instance, LobbySearchState state)
+        {
+            var onListLobbies = (Action<List<ILobbyEntry>>)_onListLobbies.GetValue(instance);
+            if (onListLobbies == null)
+            {
+                lobbySearchStates.Remove(instance);
+                return;
+            }
+
+            List<FriendInfo> yxmodlist = new List<FriendInfo>();
+            List<FriendInfo> list = new List<FriendInfo>();
+            List<FriendInfo> similist = new List<FriendInfo>();
+            foreach (FriendInfo friend in state.lobbies.Values)
+            {
+                string name = (string)__name.GetValue(friend);
+                if (name.StartsWith("★") || name.StartsWith("*★"))
+                {
+                    yxmodlist.Add(friend);
+                }
+                else if (!friend.inviteOnly)
+                {
+                    list.Add(friend);
+                }
+                else
+                {
+                    similist.Add(friend);
+                }
+            }
+
+            List<FriendInfo> haoyoulist = GetFriendLobbyEntries();
+            if (UI_SheZhi.dangqianrenshupaixu)
+            {
+                SortByCurrentPlayersDesc(yxmodlist);
+                SortByCurrentPlayersDesc(list);
+                SortByCurrentPlayersDesc(similist);
+                SortByCurrentPlayersDesc(haoyoulist);
+            }
+
+            List<ILobbyEntry> combinedList = new List<ILobbyEntry>();
+            combinedList.AddRange(yxmodlist);
+            if (UI_SheZhi.danyexianshi)
+            {
+                combinedList.AddRange(haoyoulist);
+            }
+            combinedList.AddRange(list);
+            if (UI_SheZhi.simifangjian)
+            {
+                combinedList.AddRange(similist);
+            }
+
+            Debug.Log($"[YxMod] 多轮大厅搜索完成，累计 {state.lobbies.Count} 个，最终显示 {combinedList.Count} 个");
+            onListLobbies(combinedList);
+            _onListLobbies.SetValue(instance, null);
+            lobbySearchStates.Remove(instance);
+        }
+
+        private static List<FriendInfo> GetFriendLobbyEntries()
+        {
+            List<FriendInfo> haoyoulist = new List<FriendInfo>();
+            if (!UI_SheZhi.danyexianshi)
+            {
+                return haoyoulist;
+            }
+
+            CGameID cGameID = new CGameID(SteamUtils.GetAppID());
+            int friendCount = SteamFriends.GetFriendCount(EFriendFlags.k_EFriendFlagAll);
+            for (int i = 0; i < friendCount; i++)
+            {
+                CSteamID friendByIndex = SteamFriends.GetFriendByIndex(i, EFriendFlags.k_EFriendFlagAll);
+                if (SteamFriends.GetFriendGamePlayed(friendByIndex, out var pFriendGameInfo) && !(pFriendGameInfo.m_gameID != cGameID) && pFriendGameInfo.m_steamIDLobby.IsValid())
+                {
+                    FriendInfo friendInfo = new FriendInfo();
+                    friendInfo.steamId = friendByIndex;
+                    __lobbyId.SetValue(friendInfo, pFriendGameInfo.m_steamIDLobby);
+                    __name.SetValue(friendInfo, (UI_SheZhi.haoyoufangjian ? "@" : "") + SteamFriends.GetFriendPersonaName(friendByIndex));
+                    FriendInfo friend = friendInfo;
+                    SteamMatchmaking.RequestLobbyData(pFriendGameInfo.m_steamIDLobby);
+                    GetNewLobbyData(pFriendGameInfo.m_steamIDLobby, ref friend);
+                    haoyoulist.Add(friend);
+                }
+            }
+
+            return haoyoulist;
+        }
+
+        private static void SortByCurrentPlayersDesc(List<FriendInfo> lobbies)
+        {
+            for (int i = 0; i < lobbies.Count - 1; i++)
+            {
+                for (int j = 0; j < lobbies.Count - i - 1; j++)
+                {
+                    if (lobbies[j].playersCurrent < lobbies[j + 1].playersCurrent)
+                    {
+                        FriendInfo temp = lobbies[j];
+                        lobbies[j] = lobbies[j + 1];
+                        lobbies[j + 1] = temp;
+                    }
+                }
+            }
         }
 
         private static void GetNewLobbyData(CSteamID lobbyID, ref FriendInfo friend)
