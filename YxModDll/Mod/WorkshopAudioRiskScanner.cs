@@ -11,15 +11,44 @@ namespace YxModDll.Mod
     {
         private const int AudioClipClassId = 83;
         private const int StreamingLoadType = 2;
-        private const ulong LargeNonStreamingClipBytes = 64UL * 1024UL * 1024UL;
+        private const ulong LargeNonStreamingClipBytes = 48UL * 1024UL * 1024UL;
         private const ulong LargeNonStreamingTotalBytes = 128UL * 1024UL * 1024UL;
-        private const ulong PreloadedNonStreamingClipBytes = 4UL * 1024UL * 1024UL;
+        private const ulong PreloadedNonStreamingClipBytes = 48UL * 1024UL * 1024UL;
+        private const string EnabledPrefsKey = "YxMod_HuanTu_AudioRiskScanEnabled";
 
         private static readonly Dictionary<ulong, ScanResult> Cache = new Dictionary<ulong, ScanResult>();
+        private static bool enabledLoaded;
+        private static bool enabled;
+
+        public static bool Enabled
+        {
+            get
+            {
+                if (!enabledLoaded)
+                {
+                    enabledLoaded = true;
+                    enabled = UnityEngine.PlayerPrefs.GetInt(EnabledPrefsKey, 0) > 0;
+                }
+
+                return enabled;
+            }
+            set
+            {
+                enabledLoaded = true;
+                enabled = value;
+                UnityEngine.PlayerPrefs.SetInt(EnabledPrefsKey, value ? 1 : 0);
+                UnityEngine.PlayerPrefs.Save();
+            }
+        }
 
         public static bool ShouldBlockLevel(WorkshopLevelMetadata level, out string message)
         {
             message = null;
+            if (!Enabled)
+            {
+                return false;
+            }
+
             if (level == null || level.workshopId == 0UL || level.levelType == WorkshopItemSource.BuiltIn)
             {
                 return false;
@@ -38,6 +67,11 @@ namespace YxModDll.Mod
         public static bool ShouldBlockLevel(ulong workshopId, WorkshopItemSource levelType, out string message)
         {
             message = null;
+            if (!Enabled)
+            {
+                return false;
+            }
+
             if (workshopId == 0UL || levelType == WorkshopItemSource.BuiltIn)
             {
                 return false;
@@ -70,6 +104,14 @@ namespace YxModDll.Mod
                     {
                         result = ScanBundle(dataPath);
                     }
+                    else
+                    {
+                        UnityEngine.Debug.LogWarning("[WorkshopAudioRiskScanner] 未找到 data 文件: " + workshopId + " " + dataPath);
+                    }
+                }
+                else
+                {
+                    UnityEngine.Debug.LogWarning("[WorkshopAudioRiskScanner] 未找到工坊安装目录: " + workshopId);
                 }
             }
             catch (Exception ex)
@@ -106,14 +148,19 @@ namespace YxModDll.Mod
                     Align(stream, 16);
                 }
 
+                bool blocksInfoAtEnd = (archiveFlags & 0x80U) != 0U;
                 long dataStart = stream.Position;
-                if ((archiveFlags & 0x40U) != 0U)
+                if (blocksInfoAtEnd)
                 {
                     stream.Position = stream.Length - compressedInfoSize;
                 }
 
                 byte[] blocksInfo = ReadBytes(stream, checked((int)compressedInfoSize));
                 blocksInfo = DecompressByFlags(blocksInfo, checked((int)uncompressedInfoSize), archiveFlags);
+                if (!blocksInfoAtEnd)
+                {
+                    dataStart = stream.Position;
+                }
 
                 using (MemoryStream infoStream = new MemoryStream(blocksInfo))
                 {
@@ -156,9 +203,10 @@ namespace YxModDll.Mod
             result.HasRisk = result.LargestNonStreamingBytes >= LargeNonStreamingClipBytes
                 || result.TotalNonStreamingBytes >= LargeNonStreamingTotalBytes
                 || result.LargestPreloadedNonStreamingBytes >= PreloadedNonStreamingClipBytes;
-            UnityEngine.Debug.Log("[WorkshopAudioRiskScanner] 扫描完成: " + Path.GetFileName(Path.GetDirectoryName(path))
-                + " 音频 " + result.AudioClipCount
-                + " Streaming " + result.StreamingClipCount
+                UnityEngine.Debug.Log("[WorkshopAudioRiskScanner] 扫描完成: " + Path.GetFileName(Path.GetDirectoryName(path))
+                    + " 音频 " + result.AudioClipCount
+                    + " 解析失败 " + result.AudioClipReadFailureCount
+                    + " Streaming " + result.StreamingClipCount
                 + " 非Streaming总量 " + FormatBytes(result.TotalNonStreamingBytes)
                 + " 最大非Streaming " + FormatBytes(result.LargestNonStreamingBytes)
                 + " 最大预加载非Streaming " + FormatBytes(result.LargestPreloadedNonStreamingBytes)
@@ -260,7 +308,7 @@ namespace YxModDll.Mod
             {
                 if (serializedVersion >= 14)
                 {
-                    Align(stream, 4);
+                    AlignRelative(stream, assetOffset, 4);
                 }
 
                 if (stream.Position + 24L > end)
@@ -315,19 +363,19 @@ namespace YxModDll.Mod
             try
             {
                 stream.Position = objectPos;
-                string name = ReadAlignedStringLE(stream);
+                string name = ReadAlignedStringLERelative(stream, objectPos);
                 int loadType = ReadInt32LE(stream);
                 ReadInt32LE(stream);
                 ReadInt32LE(stream);
                 ReadInt32LE(stream);
                 stream.Position += 4;
                 stream.Position += 2;
-                Align(stream, 4);
+                AlignRelative(stream, objectPos, 4);
                 ReadInt32LE(stream);
                 bool preloadAudioData = ReadByte(stream) != 0;
                 stream.Position += 2;
-                Align(stream, 4);
-                ReadAlignedStringLE(stream);
+                AlignRelative(stream, objectPos, 4);
+                ReadAlignedStringLERelative(stream, objectPos);
                 ReadUInt64LE(stream);
                 ulong size = ReadUInt64LE(stream);
                 ReadInt32LE(stream);
@@ -346,11 +394,6 @@ namespace YxModDll.Mod
                     result.LargestPreloadedNonStreamingLoadType = loadType;
                 }
 
-                if (!preloadAudioData && size < LargeNonStreamingClipBytes)
-                {
-                    return;
-                }
-
                 result.TotalNonStreamingBytes += size;
                 if (size > result.LargestNonStreamingBytes)
                 {
@@ -358,6 +401,11 @@ namespace YxModDll.Mod
                     result.LargestNonStreamingClipName = name;
                     result.LargestNonStreamingLoadType = loadType;
                 }
+            }
+            catch (Exception ex)
+            {
+                result.AudioClipReadFailureCount++;
+                UnityEngine.Debug.LogWarning("[WorkshopAudioRiskScanner] AudioClip 解析失败: pos=" + objectPos + " " + ex.Message);
             }
             finally
             {
@@ -428,6 +476,68 @@ namespace YxModDll.Mod
                         folderPath = value;
                         return true;
                     }
+                }
+            }
+
+            return TryGetFallbackWorkshopInstallFolder(workshopId, out folderPath);
+        }
+
+        private static bool TryGetFallbackWorkshopInstallFolder(ulong workshopId, out string folderPath)
+        {
+            folderPath = null;
+            string id = workshopId.ToString();
+            List<string> steamappsCandidates = new List<string>();
+
+            try
+            {
+                string dataPath = UnityEngine.Application.dataPath;
+                if (!string.IsNullOrEmpty(dataPath))
+                {
+                    DirectoryInfo dataDir = new DirectoryInfo(dataPath);
+                    DirectoryInfo gameDir = dataDir.Parent;
+                    DirectoryInfo commonDir = gameDir?.Parent;
+                    DirectoryInfo steamappsDir = commonDir?.Parent;
+                    if (steamappsDir != null)
+                    {
+                        steamappsCandidates.Add(steamappsDir.FullName);
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            try
+            {
+                DirectoryInfo cwd = new DirectoryInfo(Environment.CurrentDirectory);
+                DirectoryInfo commonDir = cwd.Parent;
+                DirectoryInfo steamappsDir = commonDir?.Parent;
+                if (steamappsDir != null)
+                {
+                    steamappsCandidates.Add(steamappsDir.FullName);
+                }
+            }
+            catch
+            {
+            }
+
+            steamappsCandidates.Add(@"E:\SteamLibrary\steamapps");
+            steamappsCandidates.Add(@"D:\SteamLibrary\steamapps");
+            steamappsCandidates.Add(@"C:\Program Files (x86)\Steam\steamapps");
+
+            for (int i = 0; i < steamappsCandidates.Count; i++)
+            {
+                string steamapps = steamappsCandidates[i];
+                if (string.IsNullOrEmpty(steamapps))
+                {
+                    continue;
+                }
+
+                string candidate = Path.Combine(steamapps, "workshop", "content", "477160", id);
+                if (File.Exists(Path.Combine(candidate, "data")))
+                {
+                    folderPath = candidate;
+                    return true;
                 }
             }
 
@@ -559,9 +669,31 @@ namespace YxModDll.Mod
             return System.Text.Encoding.UTF8.GetString(bytes);
         }
 
+        private static string ReadAlignedStringLERelative(Stream stream, long baseOffset)
+        {
+            int length = ReadInt32LE(stream);
+            if (length < 0 || length > 1024 * 1024)
+            {
+                throw new InvalidDataException("Invalid string length");
+            }
+
+            byte[] bytes = ReadBytes(stream, length);
+            AlignRelative(stream, baseOffset, 4);
+            return System.Text.Encoding.UTF8.GetString(bytes);
+        }
+
         private static void Align(Stream stream, int alignment)
         {
             long mod = stream.Position % alignment;
+            if (mod != 0L)
+            {
+                stream.Position += alignment - mod;
+            }
+        }
+
+        private static void AlignRelative(Stream stream, long baseOffset, int alignment)
+        {
+            long mod = (stream.Position - baseOffset) % alignment;
             if (mod != 0L)
             {
                 stream.Position += alignment - mod;
@@ -626,6 +758,7 @@ namespace YxModDll.Mod
             public bool HasRisk;
             public int AudioClipCount;
             public int StreamingClipCount;
+            public int AudioClipReadFailureCount;
             public ulong TotalNonStreamingBytes;
             public ulong LargestNonStreamingBytes;
             public string LargestNonStreamingClipName;
