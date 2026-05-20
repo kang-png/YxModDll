@@ -2781,17 +2781,6 @@ namespace YxModDll.Mod
             return command == "q" || command == "Q" || command == "up" || command == "ifg";
         }
 
-        private static void StripPlayerChatRichTextForDisplay(ref string nick, ref string msg, ChatRecordEntryKind recordKind)
-        {
-            if (recordKind != ChatRecordEntryKind.PlayerChat || !UI_SheZhi.pingbiyansedaima)
-            {
-                return;
-            }
-
-            nick = QuDiaoDaiMa(nick, string.Empty);
-            msg = QuDiaoDaiMa(msg, string.Empty);
-        }
-
         internal static string QuDiaoDaiMa(string daimaStr, string name)
         {
             if (string.IsNullOrEmpty(daimaStr))
@@ -4532,10 +4521,8 @@ namespace YxModDll.Mod
             bool silentAction = recordKind == ChatRecordEntryKind.PlayerChat && IsSilentActionCommand(msg);
             if (!silentAction)
             {
-                string displayMsg = msg;
-                StripPlayerChatRichTextForDisplay(ref displayName, ref displayMsg, recordKind);
                 ChatRecordContext.MarkNextChatLine(recordKind);
-                NetChat.OnReceive(NetGame.instance.local.hostId, displayName, displayMsg);
+                NetChat.OnReceive(NetGame.instance.local.hostId, displayName, msg);
             }
 
             NetStream netStream = NetGame.BeginMessage(NetMsgId.Chat);
@@ -4756,10 +4743,8 @@ namespace YxModDll.Mod
             bool silentAction = recordKind == ChatRecordEntryKind.PlayerChat && IsSilentActionChat(nameNew, msg, friendPersonaName);
             if (!silentAction)
             {
-                string displayMsg = msg;
-                StripPlayerChatRichTextForDisplay(ref displayName, ref displayMsg, recordKind);
                 ChatRecordContext.MarkNextChatLine(recordKind);
-                NetChat.OnReceive(NetGame.instance.local.hostId, displayName, displayMsg);
+                NetChat.OnReceive(NetGame.instance.local.hostId, displayName, msg);
             }
             NetStream netStream = NetGame.BeginMessage(NetMsgId.Chat);
             try
