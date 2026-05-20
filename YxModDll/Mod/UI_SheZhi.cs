@@ -43,7 +43,7 @@ namespace YxModDll.Mod
         public static string shezhiIdName = "定点设置";
 
 
-        private static string[] shezhiNames = { "定点设置", "开房设置", "聊天设置", "快捷键设置", "UI/YxMod设置", "游戏设置", "客机权限记忆", "黑名单设置", "踢出列表", "娱乐模式", "扩展功能" };
+        private static string[] shezhiNames = { "定点设置", "开房设置", "聊天设置", "快捷键设置", "YxMod设置", "游戏设置", "权限记忆", "黑名单设置", "踢出列表", "娱乐模式", "扩展功能" };
         private static string[] daxiaoNames = { "固定", "渐变", "跳跃", "随机" };
         private static string[] yanseNames = { "固定", "渐变", "跳跃", "随机" };
 
@@ -540,8 +540,6 @@ namespace YxModDll.Mod
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu_AnXia("游戏中禁止加入", ref jinzhijiaru, false, SetJinZhiJiaRu);
                     GUILayout.EndHorizontal();
-                    UI.CreatAnNiu_AnXia("换图后30秒禁止加入", ref blockJoinAfterMapLoad, false, SetBlockJoinAfterMapLoad,
-                        "新图加载完成后临时关闭加入30秒，降低换图后玩家皮肤加载的内存峰值。");
                     UI.CreatAnNiu_AnXia("大房间仅用皮肤缓存", ref largeRoomSkinCacheOnlyEnabled, false, SetLargeRoomSkinCacheOnly,
                         "房主且房间人数大于10时生效。只加载已有512皮肤缓存；新皮肤没有缓存时优先沿用该玩家旧皮肤，降低32位内存崩溃风险。");
                     GUILayout.Space(5);
@@ -595,7 +593,7 @@ namespace YxModDll.Mod
                 case "快捷键设置":
                     HotKey.Draw();
                     break;
-                case "UI/YxMod设置":
+                case "YxMod设置":
                     UI.CreatAnNiu_AnXia("一直显示名字", ref xianshimingzi, false,XianShiMingZi);
                     //UI.CreatAnNiu_AnXia("头显聊天内容", ref touxianliaotian, false);
                     //if (touxianliaotian)
@@ -633,9 +631,14 @@ namespace YxModDll.Mod
                     //显示私密房间
                     //所有房间单页显示
                     //房间排序:YxMod房间-好友房间-公开房间-私密房间   按照房间当前人数排序/总人数排序
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("游戏行为")), UI.SetLabelStyle_JuZhong());
                     UI.CreatAnNiu_AnXia("去除游戏启动画面", ref quchuqidonghuamian, false,QiDongHuaMian);
                     UI.CreatAnNiu_AnXia("去除没订阅地图文件加载失败", ref quchujiazaishibai, false,JiaZaiShiBai);
                     UI.CreatAnNiu_AnXia("关闭大厅下载", ref guanbidatingxiazai, false,GuanBiDaTingXiaZai);
+                    GUILayout.Space(5);
+                    UI.CreatFenGeXian();
+                    GUILayout.Space(5);
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("大厅列表")), UI.SetLabelStyle_JuZhong());
                     UI.CreatAnNiu_AnXia("房间列表按照当前玩家数量降序显示", ref dangqianrenshupaixu, false,FangJianPaiXu);
                     UI.CreatAnNiu_AnXia("扫描更多房间", ref duolunsousuofangjian, false,DuoLunSouSuoFangJian,
                         "开启后会分多轮扫描 Steam 大厅，可以显示更多房间，但会拖慢刷新时间。关闭后恢复原版单次刷新。");
@@ -646,6 +649,10 @@ namespace YxModDll.Mod
                         UI.CreatAnNiu_AnXia("好友房间(用 @ 标识)", ref haoyoufangjian, false,HaoYouFangJian);
                         //UI.CreatAnNiu_AnXia("按照“YxMod - 好友 - 公开 - 私密”排序", ref danyepaixu, false);
                     }
+                    GUILayout.Space(5);
+                    UI.CreatFenGeXian();
+                    GUILayout.Space(5);
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("内存与性能")), UI.SetLabelStyle_JuZhong());
                     UI.CreatAnNiu_AnXia("降低贴图分辨率", ref skinCheckEnabled, false, SaveSkinCheckSetting,
                         UI.TextureDownscaleTip(GetSkinMaxTextureSize()));
                     if (skinCheckEnabled)
@@ -674,6 +681,10 @@ namespace YxModDll.Mod
                     {
                         PlayerPrefs.SetInt("removeBugHuman", FeatureManager.removeBugHuman ? 1 : 0);
                     },"移除异常玩家对象。通常因为网络问题没有正确加入房间，导致主机信息和玩家信息对不上。比如头顶ID不一致，同时接收两个房间的消息。");
+                    GUILayout.Space(5);
+                    UI.CreatFenGeXian();
+                    GUILayout.Space(5);
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("显示与镜头")), UI.SetLabelStyle_JuZhong());
                     UI.CreatAnNiu_AnXia("分身时分屏显示", ref splitScreenEnabled, false, () =>
                     {
                         PlayerPrefs.SetInt("splitScreenEnabled", splitScreenEnabled ? 1 : 0);
@@ -698,8 +709,8 @@ namespace YxModDll.Mod
                 case "扩展功能":
                     DrawExtensionFeatureSettings();
                     break;
-                case "客机权限记忆":
-                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("客机权限记忆")), UI.SetLabelStyle_JuZhong());
+                case "权限记忆":
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("权限记忆")), UI.SetLabelStyle_JuZhong());
 
                     RefreshKeJiQuanXianJiYiList();
 
@@ -1838,7 +1849,7 @@ namespace YxModDll.Mod
             }
         }
 
-        private static void SetBlockJoinAfterMapLoad()
+        public static void SetBlockJoinAfterMapLoad()
         {
             PlayerPrefs.SetInt("blockJoinAfterMapLoad", blockJoinAfterMapLoad ? 1 : 0);
             PlayerPrefs.Save();

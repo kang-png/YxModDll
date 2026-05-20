@@ -62,8 +62,10 @@ namespace YxModDll.Mod
         private static System.Random mapRandom;
         private static bool allowClientMapChange = true;
         private static bool autoChangeAtMapEnd;
+        private static bool audioRiskScanEnabled = true;
         private static bool allowClientMapChangeLoaded;
         private static bool autoChangeAtMapEndLoaded;
+        private static bool audioRiskScanEnabledLoaded;
         private static float queuedMapStartTime = -1f;
         private static bool queuedLobbyWaitNoticeShown;
         private static string lastAutoChangeLevelKey;
@@ -188,6 +190,12 @@ namespace YxModDll.Mod
                 autoChangeAtMapEndLoaded = true;
                 autoChangeAtMapEnd = PlayerPrefs.GetInt(AutoChangeAtMapEndPrefsKey, 0) > 0;
             }
+
+            if (!audioRiskScanEnabledLoaded)
+            {
+                audioRiskScanEnabledLoaded = true;
+                audioRiskScanEnabled = WorkshopAudioRiskScanner.Enabled;
+            }
         }
 
         private static void OnAllowClientMapChangeChanged()
@@ -206,6 +214,63 @@ namespace YxModDll.Mod
             {
                 Chat.TiShi(NetGame.instance.local, $"地图结束自动换图已{(autoChangeAtMapEnd ? "开启" : "关闭")}");
             }
+        }
+
+        private static void OnAudioRiskScanChanged()
+        {
+            WorkshopAudioRiskScanner.Enabled = audioRiskScanEnabled;
+            if (NetGame.instance != null && NetGame.instance.local != null)
+            {
+                Chat.TiShi(NetGame.instance.local, $"音频风险扫描已{(audioRiskScanEnabled ? "开启" : "关闭")}");
+            }
+        }
+
+        public static bool CancelPendingMapChange(NetHost requester = null)
+        {
+            bool hadPending = false;
+            string pendingTitle = nextlevel != null ? nextlevel.title : null;
+
+            if (huantu || nextlevel != null || queuedMapStartTime >= 0f || queuedLobbyWaitNoticeShown)
+            {
+                hadPending = true;
+                huantu = false;
+                nextlevel = null;
+                queuedMapStartTime = -1f;
+                queuedLobbyWaitNoticeShown = false;
+            }
+
+            if (pendingAutoChangeAtMapEnd)
+            {
+                hadPending = true;
+                pendingAutoChangeAtMapEnd = false;
+                pendingAutoChangeTime = 0f;
+                pendingAutoChangeLevelKey = null;
+                pendingAutoChangeCheckpoint = -1;
+            }
+
+            if (activeRegisterCallResult != null)
+            {
+                hadPending = true;
+                activeRegisterCallResult.Cancel();
+                activeRegisterCallResult = null;
+                activeRegisterLevelId = 0UL;
+                activeRegisterRequester = null;
+                ReleaseActiveRegisterQueryHandle();
+            }
+
+            if (!hadPending)
+            {
+                TipMapChange(requester, "当前没有等待中的换图");
+                return false;
+            }
+
+            string message = string.IsNullOrEmpty(pendingTitle) ? "已中断等待中的换图" : "已中断换图：" + pendingTitle;
+            TipMapChange(requester, message);
+            if (requester != null && NetGame.instance != null && NetGame.instance.local != null && requester != NetGame.instance.local)
+            {
+                Chat.TiShi(NetGame.instance.local, $"玩家 {requester.name} 中断了等待中的换图");
+            }
+            return true;
         }
 
 
@@ -547,20 +612,31 @@ namespace YxModDll.Mod
         private static void DrawMapWindow()
         {
             EnsureSelectedLevelsLoaded();
+            EnsureToggleSettingsLoaded();
             GUILayout.Label($"<b>提示：</b>32位游戏建议地图尽量不要超过 <color={LargeSizeColor}>{MapSizeLimitMb}MB</color>。地图过大、玩家过多或高分辨率皮肤过多时都更容易爆内存。", UI.SetLabelStyle_JuZhong());
             //GUILayout.Label($"<b>提示：</b>换图会先回大厅，再等待 {MapChangeCooldownSeconds:0} 秒释放旧地图资源，然后才加载下一张图。", UI.SetLabelStyle_JuZhong());
             GUILayout.Space(4f);
 
             GUILayout.BeginHorizontal(GUI.skin.box);
+            GUILayout.BeginVertical();
+            GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("换图设置")), UI.SetLabelStyle_JuZhong());
+            GUILayout.BeginHorizontal();
             bool canEditHostOptions = !NetGame.isClient || NetGame.isLocal || NetGame.isServer;
             GUI.enabled = canEditHostOptions;
             UI.CreatAnNiu_AnXia("允许客机换图", ref allowClientMapChange, false, OnAllowClientMapChangeChanged, UI.Tip.HostMapPermission);
             UI.CreatAnNiu_AnXia("地图结束自动换图", ref autoChangeAtMapEnd, false, OnAutoChangeAtMapEndChanged, UI.Tip.AutoMapAtEnd);
+            UI.CreatAnNiu_AnXia("换图后30秒禁止加入", ref UI_SheZhi.blockJoinAfterMapLoad, false, UI_SheZhi.SetBlockJoinAfterMapLoad,
+                "新图加载完成后临时关闭加入30秒，降低换图后玩家皮肤加载的内存峰值。");
             GUI.enabled = true;
+            UI.CreatAnNiu_AnXia("音频风险扫描", ref audioRiskScanEnabled, false, OnAudioRiskScanChanged,
+                "换图前扫描工坊音频。非 Streaming 音频过大或总量过高时自动拦截；关闭后不再拦截音频风险图。");
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+            GUILayout.EndVertical();
             GUILayout.EndHorizontal();
             if (NetGame.isClient && !NetGame.isLocal && !NetGame.isServer)
             {
-                GUILayout.Label("以上两个开关以房主设置为准，客机本地切换不会生效。", UI.SetLabelStyle_JuZhong());
+                GUILayout.Label("换图权限、自动换图和换图后禁止加入以房主设置为准，客机本地切换不会生效。", UI.SetLabelStyle_JuZhong());
             }
             GUILayout.Space(6f);
 
@@ -594,7 +670,7 @@ namespace YxModDll.Mod
             }, UI.Tip.RefreshSubscribedMaps);
             GUILayout.EndHorizontal();
 
-            subscribedScrollPosition = GUILayout.BeginScrollView(subscribedScrollPosition, GUILayout.Height(UI_Main.huantuUI_gao - 180));
+            subscribedScrollPosition = GUILayout.BeginScrollView(subscribedScrollPosition, GUILayout.Height(UI_Main.huantuUI_gao - 240));
             if (subscribedLevels.Count == 0)
             {
                 GUILayout.Label(UI.TranslateButtonText("当前没有读到订阅地图，点上面的刷新试试。"), UI.SetLabelStyle_JuZhong());
@@ -621,6 +697,7 @@ namespace YxModDll.Mod
             string randomText = NetGame.isClient ? "随机请求" : "随机换图";
             UI.CreatAnNiu(sequentialText, false, TriggerSequentialSelectedLevel, UI.Tip.SequentialMap);
             UI.CreatAnNiu(randomText, false, TriggerRandomSubscribedLevel, UI.RandomMapUnderSizeTip(MapSizeLimitMb));
+            UI.CreatAnNiu("中断换图", false, TriggerCancelMapChange, "取消正在等待加载的换图、最后一关自动换图倒计时和队首主动登记。");
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
@@ -643,7 +720,7 @@ namespace YxModDll.Mod
                 GUILayout.Label(WorkshopAutoMap.StatusText, UI.SetLabelStyle_JuZhong());
             }
 
-            selectedScrollPosition = GUILayout.BeginScrollView(selectedScrollPosition, GUILayout.Height(UI_Main.huantuUI_gao - 220));
+            selectedScrollPosition = GUILayout.BeginScrollView(selectedScrollPosition, GUILayout.Height(UI_Main.huantuUI_gao - 300));
             if (selectedLevelIds.Count == 0)
             {
                 GUILayout.Label(UI.TranslateButtonText("左边点“添加”后，这里会变成你的常用换图列表。"), UI.SetLabelStyle_JuZhong());
@@ -781,6 +858,18 @@ namespace YxModDll.Mod
             {
                 Chat.TiShi(NetGame.instance.local, $"没有找到已订阅且不超过 {MapSizeLimitMb}MB 的可用地图，先点左边刷新订阅试试");
             }
+        }
+
+        private static void TriggerCancelMapChange()
+        {
+            if (NetGame.isClient)
+            {
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("huantuquxiao"), "1");
+                Chat.TiShi(NetGame.instance.local, "已向房主发送中断换图请求");
+                return;
+            }
+
+            CancelPendingMapChange(null);
         }
 
         private static void TriggerLevelAction(WorkshopLevelMetadata level)
