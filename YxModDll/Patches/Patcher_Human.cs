@@ -1,4 +1,4 @@
-﻿using CurveExtended;
+using CurveExtended;
 using HumanAPI;
 using Multiplayer;
 using System;
@@ -330,6 +330,7 @@ namespace YxModDll.Patches
                 if (ext.zhuanquan) { ext.zhuanquan = false; }
                 if (ext.tuoluo) { ext.tuoluo = false; }
                 if (ext.ketouguai) { ext.ketouguai = false; }
+                if (ext.touzhuan180) { ext.touzhuan180 = false; ext.touzhuan180_angle = 0f; instance.ragdoll.partHead.collider.enabled = true; instance.ragdoll.partHead.rigidbody.isKinematic = false; if (ext.touzhuan180_headJoint != null) { ext.touzhuan180_headJoint.connectedBody = ext.touzhuan180_headJointConnectedBody; ext.touzhuan180_headJoint = null; } }
                 if (ext.diaosigui) { YxMod.DiaoSiGui(instance); }
                 if (ext.daoli) { YxMod.DaoLi(instance); }
                 if (ext.chaichu) { ext.chaichu = false; }
@@ -348,6 +349,7 @@ namespace YxModDll.Patches
             YxMod.ZhuanQuan_Fun(instance);
             YxMod.TuoLuo_Fun(instance);
             YxMod.KeTouGuai_Fun(instance);
+            YxMod.TouZhuan180_Fun(instance);
             YxMod.DiaoSiGui_Fun(instance);
             YxMod.DaoLi_Fun(instance);
             YxMod.ChaiChu(instance);

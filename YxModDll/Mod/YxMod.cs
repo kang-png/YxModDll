@@ -1,4 +1,4 @@
-﻿
+
 using HumanAPI;
 using Multiplayer;
 using Steamworks;
@@ -2866,6 +2866,52 @@ namespace YxModDll.Mod
             if (human.GetExt().ketouguai)
             {
                 human.ragdoll.partHead.transform.localEulerAngles = new Vector3(180f, 0f, 0f) * Time.time * 10f;
+            }
+        }
+        public static void TouZhuan180_Fun(Human human)//头转180度
+        {
+            if (human == null)
+            { return; }
+            if (!UI_GongNeng.yulexitong_KaiGuan)
+            {
+                return;
+            }
+            var ext = human.GetExt();
+            if (!ext.touzhuan180 && ext.touzhuan180_angle <= 0f)
+            {
+                return;
+            }
+            float targetAngle = ext.touzhuan180 ? 180f : 0f;
+            ext.touzhuan180_angle = Mathf.MoveTowards(ext.touzhuan180_angle, targetAngle, Time.deltaTime * 360f);
+            var headPart = human.ragdoll.partHead;
+
+            if (ext.touzhuan180 && ext.touzhuan180_headJoint == null)
+            {
+                ext.touzhuan180_headJoint = headPart.rigidbody.gameObject.GetComponent<Joint>();
+                if (ext.touzhuan180_headJoint != null)
+                {
+                    ext.touzhuan180_headJointConnectedBody = ext.touzhuan180_headJoint.connectedBody;
+                    ext.touzhuan180_headJoint.connectedBody = null;
+                }
+            }
+
+            if (ext.touzhuan180 || ext.touzhuan180_angle > 0f)
+            {
+                headPart.collider.enabled = false;
+                headPart.rigidbody.isKinematic = true;
+                headPart.rigidbody.velocity = Vector3.zero;
+                headPart.rigidbody.angularVelocity = Vector3.zero;
+                headPart.transform.localRotation = Quaternion.Euler(0f, ext.touzhuan180_angle, 0f);
+            }
+            else
+            {
+                headPart.collider.enabled = true;
+                headPart.rigidbody.isKinematic = false;
+                if (ext.touzhuan180_headJoint != null)
+                {
+                    ext.touzhuan180_headJoint.connectedBody = ext.touzhuan180_headJointConnectedBody;
+                    ext.touzhuan180_headJoint = null;
+                }
             }
         }
         public static void ToggleSuperJump()

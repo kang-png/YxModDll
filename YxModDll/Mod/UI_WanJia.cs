@@ -51,6 +51,7 @@ namespace YxModDll.Mod
         public static bool alltuoluo;
 
         public static bool allketouguai;
+        public static bool alltouzhuan180;
         public static bool alldiaosigui;
         public static bool allpangxie;
         public static bool allqianshui;
@@ -722,6 +723,7 @@ namespace YxModDll.Mod
                     GUILayout.EndHorizontal();
 
                     GUILayout.BeginHorizontal();
+                    UI.CreatAnNiu_AnXia("头转180", ref alltouzhuan180, false, TouZhuan180);
                     UI.CreatAnNiu_AnXia("潜水", ref allqianshui, false, QianShui);
                     UI.CreatAnNiu_AnXia("腿瘸", ref alltuique, false, TuiQue);
                     UI.CreatAnNiu_AnXia("腿拐", ref alltuiguai, false, TuiGuai);
@@ -1009,6 +1011,7 @@ namespace YxModDll.Mod
                     GUILayout.EndHorizontal();
 
                     GUILayout.BeginHorizontal();
+                    UI.CreatAnNiu_AnXia("头转180", ref human.GetExt().touzhuan180, false, TouZhuan180);
                     UI.CreatAnNiu_AnXia("潜水", ref human.GetExt().qianshui, false, QianShui);
                     UI.CreatAnNiu_AnXia("腿瘸", ref human.GetExt().tuique, false, TuiQue);
                     UI.CreatAnNiu_AnXia("腿拐", ref human.GetExt().tuiguai, false, TuiGuai);
@@ -2437,6 +2440,33 @@ namespace YxModDll.Mod
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("ketouguai"), GetSelectedTargetToken());
+            }
+        }
+        private static void TouZhuan180()
+        {
+            if (NetGame.isServer || NetGame.isLocal)
+            {
+                if (!UI_GongNeng.yulexitong_KaiGuan)
+                {
+                    UI_GongNeng.yulexitong_KaiGuan = true;
+                    UI_GongNeng.YuLeXiTong();
+                }
+                if (humanID == 0)
+                {
+                    for (int i = 0; i < Human.all.Count; i++)
+                    {
+                        Human.all[i].GetExt().touzhuan180 = alltouzhuan180;
+                    }
+                    Chat.TiShi($"所有玩家 都 {(alltouzhuan180 ? "头转了180度" : "恢复了")}");
+                }
+                else
+                {
+                    Chat.TiShi($"玩家 {NetGame.instance.local.name} 把 {human.player.host.name} {(human.GetExt().touzhuan180 ? "头转了180度" : "恢复正常")}");
+                }
+            }
+            else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
+            {
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("touzhuan180"), GetSelectedTargetToken());
             }
         }
         private static void DiaoSiGui()

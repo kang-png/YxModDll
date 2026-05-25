@@ -1513,6 +1513,7 @@ namespace YxModDll.Mod
             ["物品挂件"] = new() { ["English"] = "ItemSlot", ["Korean"] = "아이템장식" },
             ["电臀"] = new() { ["English"] = "ElectroButt", ["Korean"] = "전기엉덩이" },
             ["磕头怪"] = new() { ["English"] = "HeadBanger", ["Korean"] = "머리박기" },
+            ["头转180"] = new() { ["English"] = "Head180", ["Korean"] = "머리180도" },
             ["空气炮"] = new() { ["English"] = "AirCannon", ["Korean"] = "에어캐논" },
             ["聊天框权限"] = new() { ["English"] = "ChatPerm", ["Korean"] = "채팅권한" },
             ["腿拐"] = new() { ["English"] = "LegTwist", ["Korean"] = "다리꼬기" },

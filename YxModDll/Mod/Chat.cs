@@ -1984,6 +1984,33 @@ namespace YxModDll.Mod
                 return;
             }
 
+            else if (nick == YxModMsgStr("touzhuan180") && msg.Length != 0)
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+                if (!isDev && !UI_GongNeng.yulexitong_KaiGuan)
+                {
+                    TiShi(netHost, $"娱乐系统已关闭");
+                    return;
+                }
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
+                {
+                    return;
+                }
+                Human firstTarget = targets[0];
+                bool enabled = !(firstTarget.GetExt().touzhuan180);
+                foreach (Human target in targets)
+                {
+                    target.GetExt().touzhuan180 = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(targets)} {(enabled ? "头转了180度" : "恢复正常")}");
+                return;
+            }
+
             else if (nick == YxModMsgStr("diaosigui") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
@@ -2853,7 +2880,7 @@ namespace YxModDll.Mod
             TiShi("所有命令：", TiShiMsgId.Null);
             TiShi("定点设置/定点/回溯/惯性/q定点/se定点/all定点/定点高度1/定点个数/定点提示 已存点", TiShiMsgId.Null);
             TiShi("up/ifg/中断换图/无假死/无碰撞/自动伸手/飞天/闪现/超人/挂件/传送/牵手/三级跳/空气炮/拆除/潜水/超级跳", TiShiMsgId.Null);
-            TiShi("冻结/转圈圈/陀螺/蹦迪/电臀/气球/气球戏法/倒立/磕头怪/吊死鬼/螃蟹/腿瘸/腿拐", TiShiMsgId.Null);
+            TiShi("冻结/转圈圈/陀螺/蹦迪/电臀/气球/气球戏法/倒立/磕头怪/头转180/吊死鬼/螃蟹/腿瘸/腿拐", TiShiMsgId.Null);
         }
         private static void MsgSetGongNeng(string msg, NetHost netHost, Human human)
         {
@@ -4112,6 +4139,26 @@ namespace YxModDll.Mod
                         //YxMod.SetHumanKaiGuan(human, NengLi.磕头怪);
                         human.GetExt().ketouguai = !human.GetExt().ketouguai;
                         Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().ketouguai ? "变成了" : "忘记了")} 磕头怪");
+
+                        break;
+                    case "头转180":
+                        if (!UI_GongNeng.liaotiankuangquanxian_KaiGuan)
+                        {
+                            TiShi(netHost, $"聊天框权限系统已关闭");
+                            break;
+                        }
+                        if (!human.GetExt().liaotiankuangquanxian)
+                        {
+                            TiShi(netHost, $"你没有聊天框权限");
+                            break;
+                        }
+                        if (!UI_GongNeng.yulexitong_KaiGuan)
+                        {
+                            TiShi(netHost, $"娱乐系统已关闭");
+                            break;
+                        }
+                        human.GetExt().touzhuan180 = !human.GetExt().touzhuan180;
+                        Chat.TiShi($"玩家 {human.player.host.name} {(human.GetExt().touzhuan180 ? "头转了180度" : "头恢复正常")}");
 
                         break;
                     case "吊死鬼":

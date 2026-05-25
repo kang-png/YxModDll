@@ -1,4 +1,4 @@
-﻿using HumanAPI;
+using HumanAPI;
 using Multiplayer;
 using System;
 using System.Collections.Generic;
@@ -146,6 +146,10 @@ namespace YxModDll.Patches
         public bool daoli;
         public bool zhuanquan; //转圈圈
         public bool ketouguai;
+        public bool touzhuan180; //头转180度
+        public float touzhuan180_angle; //当前旋转角度
+        public Joint touzhuan180_headJoint;
+        public Rigidbody touzhuan180_headJointConnectedBody;
         public bool diaosigui;
         public float diaosiguiTime;
 
@@ -407,6 +411,7 @@ namespace YxModDll.Patches
             tuoluo = UI_WanJia.alltuoluo;
 
             ketouguai = UI_WanJia.allketouguai;
+            touzhuan180 = UI_WanJia.alltouzhuan180;
             diaosigui = UI_WanJia.alldiaosigui;
             if (diaosigui)
             {
