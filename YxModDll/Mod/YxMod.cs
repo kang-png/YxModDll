@@ -1461,37 +1461,40 @@ namespace YxModDll.Mod
             Vector3 forward = Quaternion.Euler(0f, cameraYaw, 0f) * Vector3.forward;
             Vector3 up = Vector3.up;
 
-            // 核心参数 - 增强前倾
+            // 姿态参数 - 控制忍者跑的前倾/后摆姿势
             float bodyForce = 900f;  // 身体力量
             float headForce = 650f;  // 头部力量
             float armForce = 350f;   // 手臂力量
 
-            // 1. 增强胸部前倾 (100%向前 + 20%向下)
+            // 1. 胸部前倾 (100%向前 + 20%向下)
             human.ragdoll.partChest.rigidbody.AddForce(
-                forward * bodyForce * 1.0f +  // 100%向前
-                up * bodyForce * -0.2f,       // 20%向下 (负向上)
+                forward * bodyForce * 1.0f +
+                up * bodyForce * -0.2f,
                 ForceMode.Force
             );
 
-            // 2. 增强头部前倾
+            // 2. 头部前倾
             human.ragdoll.partHead.rigidbody.AddForce(
-                forward * headForce * 0.8f +  // 80%向前
-                up * headForce * -0.1f,       // 10%向下
+                forward * headForce * 0.8f +
+                up * headForce * -0.1f,
                 ForceMode.Force
             );
 
             // 3. 手臂后摆+抬高 (50%向后 + 50%向上)
             Vector3 armDirection =
-                (-forward * 0.5f) +  // 50%向后
-                (up * 0.5f);         // 50%向上
+                (-forward * 0.5f) +
+                (up * 0.5f);
 
             human.ragdoll.partLeftHand.rigidbody.AddForce(armDirection * armForce, ForceMode.Force);
             human.ragdoll.partRightHand.rigidbody.AddForce(armDirection * armForce, ForceMode.Force);
 
-            // 4. 平衡补偿 - 防止前移 (保持稳定)
+            // 4. 髋部精确平衡 - 完全抵消胸+头+手臂的前进力，保持姿势但不加速
+            // 胸向前: bodyForce * 1.0, 头向前: headForce * 0.8, 手臂向后: armForce * (-0.5) * 2
+            // 髋部需向后: 900 + 520 - 350 = 1070N 完全抵消
+            float hipBackForce = bodyForce * 1.0f + headForce * 0.8f + armForce * (-0.5f) * 2f;
             human.ragdoll.partHips.rigidbody.AddForce(
-                -forward * bodyForce * 0.45f +  // 45%向后抵消
-                up * bodyForce * -0.25f,        // 25%向下稳定
+                -forward * hipBackForce +
+                up * bodyForce * -0.25f,
                 ForceMode.Force
             );
 
