@@ -1545,6 +1545,7 @@ namespace YxModDll.Mod
             ["牵手系统"] = new() { ["English"] = "HandHold", ["Korean"] = "손잡기시스템" },
             ["闪现系统"] = new() { ["English"] = "Blink", ["Korean"] = "점멸시스템" },
             ["飞天系统"] = new() { ["English"] = "Fly", ["Korean"] = "비행시스템" },
+            ["Y7加速"] = new() { ["English"] = "Y7SpeedUp", ["Korean"] = "Y7가속" },
             ["功能开关"] = new() { ["English"] = "Switch", ["Korean"] = "기능" },
             ["功能开关(K)"] = new() { ["English"] = "Switch(K)", ["Korean"] = "기능(K)" },
             ["换图"] = new() { ["English"] = "Map", ["Korean"] = "맵" },

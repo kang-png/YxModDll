@@ -29,6 +29,7 @@ namespace YxModDll.Mod
         public static bool chaojitiao_KaiGuan;
         public static bool wutiguajian_KaiGuan;
         public static bool Y_KaiGuan;
+        public static bool y7jiasu_KaiGuan;
         public static bool cundangdian_KaiGuan;
         public static bool guoguantishi_KaiGuan;
         public static bool aiBot_KaiGuan;
@@ -73,9 +74,10 @@ namespace YxModDll.Mod
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             UI.CreatAnNiu_AnXia("Y系统", ref Y_KaiGuan, false, YXiTong);
-            UI.CreatAnNiu_AnXia("存档点", ref cundangdian_KaiGuan, false, CunDangDian);
+            UI.CreatAnNiu_AnXia("Y7加速", ref y7jiasu_KaiGuan, false, Y7JiaSu);
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
+            UI.CreatAnNiu_AnXia("存档点", ref cundangdian_KaiGuan, false, CunDangDian);
             UI.CreatAnNiu_AnXia("过关提示", ref guoguantishi_KaiGuan, false, GuoGuanTiShi);
             GUILayout.EndHorizontal();
             GUILayout.FlexibleSpace();
@@ -102,6 +104,7 @@ namespace YxModDll.Mod
             qianshouxitong_KaiGuan = PlayerPrefs.GetInt("qianshouxitong_KaiGuan", 1) > 0;
             chaojitiao_KaiGuan = PlayerPrefs.GetInt("chaojitiao_KaiGuan", 1) > 0;
             Y_KaiGuan = PlayerPrefs.GetInt("Y_KaiGuan", 1) > 0;
+            y7jiasu_KaiGuan = PlayerPrefs.GetInt("y7jiasu_KaiGuan", 1) > 0;
             cundangdian_KaiGuan = PlayerPrefs.GetInt("cundangdian_KaiGuan", 1) > 0;
             guoguantishi_KaiGuan = PlayerPrefs.GetInt("guoguantishi_KaiGuan", 1) > 0;
             aiBot_KaiGuan = PlayerPrefs.GetInt("aiBot_KaiGuan", 0) > 0;
@@ -179,6 +182,20 @@ namespace YxModDll.Mod
         {
             string str = $"Y键自定义系统已{(Y_KaiGuan ? "打开" : "关闭")}";
             PlayerPrefs.SetInt("Y_KaiGuan", Y_KaiGuan ? 1 : 0);
+            if (NetGame.isServer)
+            {
+                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
+            }
+            else if (NetGame.isClient)
+            {
+                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
+            }
+        }
+
+        private static void Y7JiaSu()
+        {
+            string str = $"Y7加速已{(y7jiasu_KaiGuan ? "打开" : "关闭")}";
+            PlayerPrefs.SetInt("y7jiasu_KaiGuan", y7jiasu_KaiGuan ? 1 : 0);
             if (NetGame.isServer)
             {
                 Chat.TiShi(str, TiShiMsgId.XiTongTiShi);

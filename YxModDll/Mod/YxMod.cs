@@ -1488,10 +1488,10 @@ namespace YxModDll.Mod
             human.ragdoll.partLeftHand.rigidbody.AddForce(armDirection * armForce, ForceMode.Force);
             human.ragdoll.partRightHand.rigidbody.AddForce(armDirection * armForce, ForceMode.Force);
 
-            // 4. 髋部精确平衡 - 完全抵消胸+头+手臂的前进力，保持姿势但不加速
+            // 4. 髋部平衡。默认保留旧版 Y7 加速；关闭开关后完全抵消前进力。
             // 胸向前: bodyForce * 1.0, 头向前: headForce * 0.8, 手臂向后: armForce * (-0.5) * 2
-            // 髋部需向后: 900 + 520 - 350 = 1070N 完全抵消
-            float hipBackForce = bodyForce * 1.0f + headForce * 0.8f + armForce * (-0.5f) * 2f;
+            float balancedHipBackForce = bodyForce * 1.0f + headForce * 0.8f + armForce * (-0.5f) * 2f;
+            float hipBackForce = UI_GongNeng.y7jiasu_KaiGuan ? bodyForce * 0.45f : balancedHipBackForce;
             human.ragdoll.partHips.rigidbody.AddForce(
                 -forward * hipBackForce +
                 up * bodyForce * -0.25f,
