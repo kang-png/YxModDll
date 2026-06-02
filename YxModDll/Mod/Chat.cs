@@ -2591,14 +2591,13 @@ namespace YxModDll.Mod
             {
                 return;
             }
-            if (UI_SheZhi.pingbiyansedaima)
-            {
-                nick = QuDiaoDaiMa(nick, "");
-                msg = QuDiaoDaiMa(msg, "");
-            }
+            string displayNick = nick;
+            string displayMsg = msg;
+            StripPlayerChatRichTextForDisplay(ref displayNick, ref displayMsg, ChatRecordEntryKind.PlayerChat);
+
             ChatRecordContext.MarkNextChatLine(ChatRecordEntryKind.PlayerChat);
-            NetChat.OnReceive(clientId, nick, msg);
-            ChatTranslationService.QueueIncomingTranslation(nick, msg);
+            NetChat.OnReceive(clientId, displayNick, displayMsg);
+            ChatTranslationService.QueueIncomingTranslation(displayNick, displayMsg);
         }
 
         private static void HandleNormalServerChat(uint clientId, string nick, string msg, NetHost client, NetHost netHost, Human human, bool isDev, NetStream stream)
@@ -2625,25 +2624,29 @@ namespace YxModDll.Mod
                 NetStream streamNew = NetGame.BeginMessage(NetMsgId.Chat);
                 streamNew.WriteNetId(clientId);
                 Human currentHuman = Human.all.Find(human => human.player.host == netHost);
-                string nickNew = UI_SheZhi.pingbiyansedaima ? QuDiaoDaiMa(nick, "") : nick;
-                string msgNew = UI_SheZhi.pingbiyansedaima ? QuDiaoDaiMa(msg, "") : msg;
+                string sendNick = nick;
+                string sendMsg = msg;
                 if (currentHuman != null)
                 {
                     string stage = ChatLevel.GetCurrentStage(currentHuman);
                     if (!string.IsNullOrEmpty(stage))
                     {
-                        nickNew = $"{stage}{nickNew}";
+                        sendNick = $"{stage}{sendNick}";
                     }
                 }
 
-                nickNew = StripChatNameMarkers(nickNew);
+                sendNick = StripChatNameMarkers(sendNick);
+
+                string displayNick = sendNick;
+                string displayMsg = sendMsg;
+                StripPlayerChatRichTextForDisplay(ref displayNick, ref displayMsg, ChatRecordEntryKind.PlayerChat);
 
                 ChatRecordContext.MarkNextChatLine(ChatRecordEntryKind.PlayerChat);
-                NetChat.OnReceive(clientId, nickNew, msgNew);
-                ChatTranslationService.QueueIncomingTranslation(nickNew, msgNew);
+                NetChat.OnReceive(clientId, displayNick, displayMsg);
+                ChatTranslationService.QueueIncomingTranslation(displayNick, displayMsg);
 
-                streamNew.Write(nickNew);
-                streamNew.Write(msgNew);
+                streamNew.Write(sendNick);
+                streamNew.Write(sendMsg);
 
                 for (int i = 0; i < NetGame.instance.readyclients.Count; i++)
                 {
@@ -2826,6 +2829,17 @@ namespace YxModDll.Mod
         {
             string command = (text ?? string.Empty).Trim();
             return command == "q" || command == "Q" || command == "up" || command == "ifg";
+        }
+
+        private static void StripPlayerChatRichTextForDisplay(ref string nick, ref string msg, ChatRecordEntryKind recordKind)
+        {
+            if (recordKind != ChatRecordEntryKind.PlayerChat || !UI_SheZhi.pingbiyansedaima)
+            {
+                return;
+            }
+
+            nick = QuDiaoDaiMa(nick, string.Empty);
+            msg = QuDiaoDaiMa(msg, string.Empty);
         }
 
         internal static string QuDiaoDaiMa(string daimaStr, string name)
@@ -4618,8 +4632,11 @@ namespace YxModDll.Mod
             bool silentAction = recordKind == ChatRecordEntryKind.PlayerChat && IsSilentActionCommand(msg);
             if (!silentAction)
             {
+                string localDisplayName = displayName;
+                string displayMsg = msg;
+                StripPlayerChatRichTextForDisplay(ref localDisplayName, ref displayMsg, recordKind);
                 ChatRecordContext.MarkNextChatLine(recordKind);
-                NetChat.OnReceive(NetGame.instance.local.hostId, displayName, msg);
+                NetChat.OnReceive(NetGame.instance.local.hostId, localDisplayName, displayMsg);
             }
 
             NetStream netStream = NetGame.BeginMessage(NetMsgId.Chat);
@@ -4840,8 +4857,11 @@ namespace YxModDll.Mod
             bool silentAction = recordKind == ChatRecordEntryKind.PlayerChat && IsSilentActionChat(nameNew, msg, friendPersonaName);
             if (!silentAction)
             {
+                string localDisplayName = displayName;
+                string displayMsg = msg;
+                StripPlayerChatRichTextForDisplay(ref localDisplayName, ref displayMsg, recordKind);
                 ChatRecordContext.MarkNextChatLine(recordKind);
-                NetChat.OnReceive(NetGame.instance.local.hostId, displayName, msg);
+                NetChat.OnReceive(NetGame.instance.local.hostId, localDisplayName, displayMsg);
             }
             NetStream netStream = NetGame.BeginMessage(NetMsgId.Chat);
             try
