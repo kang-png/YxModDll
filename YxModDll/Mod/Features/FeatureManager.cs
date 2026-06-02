@@ -378,6 +378,27 @@ namespace YxModDll.Mod.Features
         private static readonly List<Human> staleHumans = new List<Human>();
         private static readonly HashSet<Human> activeHumans = new HashSet<Human>();
         private static GUIStyle cachedXrayLabelStyle;
+        private const float XrayPlayerMaxDistance = 200f;
+        private static readonly int[] XraySkeletonPairs =
+        {
+            7, 8,
+            8, 9,
+            9, 10,
+            7, 11,
+            11, 12,
+            12, 13,
+            7, 6,
+            6, 5,
+            5, 2,
+            2, 3,
+            3, 4,
+            5, 14,
+            14, 15,
+            15, 16
+        };
+        private static Material xraySkeletonMaterial;
+        private static Camera xraySkeletonCamera;
+        private static XraySkeletonRenderer xraySkeletonRenderer;
         public static Harmony harmony;
 
         public static int receiveCount;
@@ -516,6 +537,120 @@ namespace YxModDll.Mod.Features
             Vector3 normalized = (pos - cameraTransform.position).normalized;
             Vector3 viewport = camera.WorldToViewportPoint(pos);
             return Vector3.Dot(cameraTransform.forward, normalized) > 0f && viewport.x > 0f && viewport.x < 1f && viewport.y > 0f && viewport.y < 1f;
+        }
+
+        private static void EnsureXraySkeletonRenderer(Camera camera)
+        {
+            if (camera == null)
+            {
+                return;
+            }
+
+            if (xraySkeletonCamera == camera && xraySkeletonRenderer != null)
+            {
+                return;
+            }
+
+            xraySkeletonCamera = camera;
+            xraySkeletonRenderer = camera.gameObject.GetComponent<XraySkeletonRenderer>();
+            if (xraySkeletonRenderer == null)
+            {
+                xraySkeletonRenderer = camera.gameObject.AddComponent<XraySkeletonRenderer>();
+            }
+        }
+
+        private static void EnsureXraySkeletonMaterial()
+        {
+            if (xraySkeletonMaterial != null)
+            {
+                return;
+            }
+
+            xraySkeletonMaterial = new Material(Shader.Find("Hidden/Internal-Colored"))
+            {
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            xraySkeletonMaterial.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            xraySkeletonMaterial.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+            xraySkeletonMaterial.SetInt("_Cull", (int)CullMode.Off);
+            xraySkeletonMaterial.SetInt("_ZWrite", 0);
+            xraySkeletonMaterial.color = Color.green;
+        }
+
+        private static void DrawXraySkeletons(Camera camera)
+        {
+            if (!xrayPlayers || camera == null || Human.Localplayer == null || Human.all == null)
+            {
+                return;
+            }
+
+            Human localHuman = Human.Localplayer;
+            Transform cameraTransform = camera.transform;
+            Transform localTransform = localHuman.transform;
+
+            EnsureXraySkeletonMaterial();
+            xraySkeletonMaterial.SetPass(0);
+
+            GL.PushMatrix();
+            GL.LoadPixelMatrix();
+            GL.Begin(GL.LINES);
+            for (int i = 0; i < Human.all.Count; i++)
+            {
+                Human targetHuman = Human.all[i];
+                if (targetHuman == null || targetHuman.IsLocalPlayer || targetHuman.rigidbodies == null || targetHuman.rigidbodies.Length <= 16)
+                {
+                    continue;
+                }
+
+                Vector3 targetPosition = targetHuman.transform.position;
+                float distance = Vector3.Distance(localTransform.position, targetPosition);
+                if (distance > XrayPlayerMaxDistance || !IsTheFieldOfView(camera, cameraTransform, targetPosition, out _))
+                {
+                    continue;
+                }
+
+                DrawXraySkeleton(camera, targetHuman);
+            }
+            GL.End();
+            GL.PopMatrix();
+        }
+
+        private static void DrawXraySkeleton(Camera camera, Human human)
+        {
+            Vector3 head = camera.WorldToScreenPoint(human.rigidbodies[7].transform.position);
+            Vector3 headTop = camera.WorldToScreenPoint(human.rigidbodies[7].transform.position + human.rigidbodies[7].transform.up / 4f);
+            DrawScreenLine(headTop, head);
+
+            for (int i = 0; i < XraySkeletonPairs.Length; i += 2)
+            {
+                Rigidbody from = human.rigidbodies[XraySkeletonPairs[i]];
+                Rigidbody to = human.rigidbodies[XraySkeletonPairs[i + 1]];
+                if (from == null || to == null)
+                {
+                    continue;
+                }
+
+                DrawScreenLine(camera.WorldToScreenPoint(from.transform.position), camera.WorldToScreenPoint(to.transform.position));
+            }
+        }
+
+        private static void DrawScreenLine(Vector3 from, Vector3 to)
+        {
+            if (from.z <= 0f || to.z <= 0f)
+            {
+                return;
+            }
+
+            GL.Vertex3(from.x, from.y, 0f);
+            GL.Vertex3(to.x, to.y, 0f);
+        }
+
+        private sealed class XraySkeletonRenderer : MonoBehaviour
+        {
+            private void OnPostRender()
+            {
+                DrawXraySkeletons(GetComponent<Camera>());
+            }
         }
 
         private static void EnsureVisualResources()
@@ -743,6 +878,8 @@ namespace YxModDll.Mod.Features
                 return;
             }
 
+            EnsureXraySkeletonRenderer(camera);
+
             Transform cameraTransform = camera.transform;
             Transform localTransform = localHuman.transform;
             float screenHeight = Screen.height;
@@ -762,6 +899,10 @@ namespace YxModDll.Mod.Features
                     if (IsTheFieldOfView(camera, cameraTransform, targetPosition, out Vector3 screenPos))
                     {
                         float distance = Vector3.Distance(localTransform.position, targetPosition);
+                        if (distance > XrayPlayerMaxDistance)
+                        {
+                            continue;
+                        }
                         GUI.Label(new Rect(screenPos.x - 50f, screenHeight - screenPos.y, 200f, 35f), $"<color=#{(targetHuman.IsLocalPlayer ? "00FF00" : "FF0000")}>{targetHuman.player.host.name} {distance:0.0}m</color>", style);
                     }
                 }

@@ -689,7 +689,7 @@ namespace YxModDll.Mod
                     {
                         PlayerPrefs.SetInt("splitScreenEnabled", splitScreenEnabled ? 1 : 0);
                     }, UI.Tip.CloneSplitScreen);
-                    UI.CreatAnNiu_AnXia("显示目标距离", ref FeatureManager.xrayPlayers, false, null, UI.Tip.TargetDistance);
+                    UI.CreatAnNiu_AnXia("玩家骨骼透视", ref FeatureManager.xrayPlayers, false, null, UI.Tip.TargetDistance);
                     UI.CreatShuZhi("玩家视距", ref playerCamDistance, 100f, 20000f, 100f, () =>
                     {
                         FeatureManager.MainCamera.farClipPlane = UI_SheZhi.playerCamDistance;

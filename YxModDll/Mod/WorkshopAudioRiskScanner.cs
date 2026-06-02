@@ -11,9 +11,9 @@ namespace YxModDll.Mod
     {
         private const int AudioClipClassId = 83;
         private const int StreamingLoadType = 2;
-        private const ulong LargeNonStreamingClipBytes = 48UL * 1024UL * 1024UL;
+        private const ulong LargeNonStreamingClipBytes = 24UL * 1024UL * 1024UL;
         private const ulong LargeNonStreamingTotalBytes = 128UL * 1024UL * 1024UL;
-        private const ulong PreloadedNonStreamingClipBytes = 48UL * 1024UL * 1024UL;
+        private const ulong PreloadedNonStreamingClipBytes = 24UL * 1024UL * 1024UL;
         private const string EnabledPrefsKey = "YxMod_HuanTu_AudioRiskScanEnabled";
 
         private static readonly Dictionary<ulong, ScanResult> Cache = new Dictionary<ulong, ScanResult>();
