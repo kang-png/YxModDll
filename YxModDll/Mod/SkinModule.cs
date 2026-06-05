@@ -138,6 +138,17 @@ namespace YxModDll.Mod
                             UI.CreatAnNiu("换肤", false, null, GetDisabledSkinTip(human, preset));
                             GUI.enabled = true;
                         }
+
+                        if (CanCreateCloneFromSkin(preset))
+                        {
+                            UI.CreatAnNiu("创建分身", false, () => CreateCloneFromSkin(preset), "以这个皮肤新增一个本地分身");
+                        }
+                        else
+                        {
+                            GUI.enabled = false;
+                            UI.CreatAnNiu("创建分身", false, null, GetDisabledCloneTip(preset));
+                            GUI.enabled = true;
+                        }
                     }
 
                     if (!string.IsNullOrEmpty(preset.folder))
@@ -207,12 +218,8 @@ namespace YxModDll.Mod
 
             try
             {
-                string oldSkinPath0 = PresetRepository.skinPaths[0];
-                string oldSkinPath1 = PresetRepository.skinPaths[1];
                 string skinFolder = PrepareSkinFolderForClone(preset.folder);
-
-                PresetRepository.skinPaths[0] = skinFolder;
-                PresetRepository.skinPaths[1] = skinFolder;
+                string[] oldSkinPaths = SetTemporarySkinPaths(skinFolder);
 
                 int currentCount = NetGame.instance.local.players.Count;
                 try
@@ -227,8 +234,7 @@ namespace YxModDll.Mod
                 }
                 finally
                 {
-                    PresetRepository.skinPaths[0] = oldSkinPath0;
-                    PresetRepository.skinPaths[1] = oldSkinPath1;
+                    RestoreSkinPaths(oldSkinPaths);
                 }
 
                 LocalTip($"已换肤: {(string.IsNullOrEmpty(preset.title) ? preset.folder : preset.title)}");
@@ -236,6 +242,70 @@ namespace YxModDll.Mod
             catch (Exception ex)
             {
                 LocalTip("换肤失败: " + ex.Message);
+            }
+        }
+
+        public void CreateCloneFromSkin(RagdollPresetMetadata preset)
+        {
+            if (!CanLocalChangeSkin())
+            {
+                LocalTip("你没有客机权限，不能创建分身");
+                return;
+            }
+
+            if (preset == null)
+            {
+                LocalTip("皮肤数据无效");
+                return;
+            }
+
+            if (string.IsNullOrEmpty(preset.folder))
+            {
+                LocalTip("该皮肤没有可用路径，不能创建分身");
+                return;
+            }
+
+            if (NetGame.instance == null || NetGame.instance.local == null)
+            {
+                LocalTip("游戏未正确初始化");
+                return;
+            }
+
+            try
+            {
+                string skinFolder = PrepareSkinFolderForClone(preset.folder);
+                string[] oldSkinPaths = SetTemporarySkinPaths(skinFolder);
+                int beforeCount = NetGame.instance.local.players.Count;
+
+                try
+                {
+                    NetGame.instance.AddLocalPlayer();
+                }
+                finally
+                {
+                    RestoreSkinPaths(oldSkinPaths);
+                }
+
+                int afterCount = NetGame.instance.local.players.Count;
+                if (afterCount <= beforeCount)
+                {
+                    LocalTip("创建分身失败，可能已达到本地玩家上限");
+                    return;
+                }
+
+                NetPlayer newPlayer = NetGame.instance.local.players[afterCount - 1];
+                if (beforeCount == 0 && newPlayer != null && newPlayer.cameraController != null && newPlayer.cameraController.gameCam != null)
+                {
+                    newPlayer.cameraController.gameCam.gameObject.SetActive(true);
+                }
+
+                string skinName = string.IsNullOrEmpty(preset.title) ? preset.folder : preset.title;
+                string cloneIndex = newPlayer == null ? afterCount.ToString() : newPlayer.localCoopIndex.ToString();
+                LocalTip($"已用 {skinName} 创建分身 {cloneIndex}");
+            }
+            catch (Exception ex)
+            {
+                LocalTip("创建分身失败: " + ex.Message);
             }
         }
 
@@ -329,6 +399,11 @@ namespace YxModDll.Mod
             return NetGame.isServer && !NetGame.isLocal;
         }
 
+        private static bool CanCreateCloneFromSkin(RagdollPresetMetadata preset)
+        {
+            return CanLocalChangeSkin() && preset != null && !string.IsNullOrEmpty(preset.folder);
+        }
+
         private static string GetSkinButtonTip(Human human)
         {
             NetPlayer targetPlayer = human?.player;
@@ -357,6 +432,46 @@ namespace YxModDll.Mod
             }
 
             return "当前不能换肤";
+        }
+
+        private static string GetDisabledCloneTip(RagdollPresetMetadata preset)
+        {
+            if (preset == null || string.IsNullOrEmpty(preset.folder))
+            {
+                return UI.Tip.SkinNoPath;
+            }
+
+            return "当前不能创建分身";
+        }
+
+        private static string[] SetTemporarySkinPaths(string skinFolder)
+        {
+            if (PresetRepository.skinPaths == null || PresetRepository.skinPaths.Length == 0)
+            {
+                throw new InvalidOperationException("皮肤路径未初始化");
+            }
+
+            string[] oldSkinPaths = new string[PresetRepository.skinPaths.Length];
+            for (int i = 0; i < PresetRepository.skinPaths.Length; i++)
+            {
+                oldSkinPaths[i] = PresetRepository.skinPaths[i];
+                PresetRepository.skinPaths[i] = skinFolder;
+            }
+            return oldSkinPaths;
+        }
+
+        private static void RestoreSkinPaths(string[] oldSkinPaths)
+        {
+            if (oldSkinPaths == null || PresetRepository.skinPaths == null)
+            {
+                return;
+            }
+
+            int count = Math.Min(oldSkinPaths.Length, PresetRepository.skinPaths.Length);
+            for (int i = 0; i < count; i++)
+            {
+                PresetRepository.skinPaths[i] = oldSkinPaths[i];
+            }
         }
 
         private static string PrepareSkinFolderForClone(string sourceFolder)
