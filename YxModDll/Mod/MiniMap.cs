@@ -120,21 +120,46 @@ namespace YxModDll.Mod
             }
             try
             {
-                EnsureCameraResources();
-                UpdateCameraTransform();
-                if (Input.GetAxis("Mouse ScrollWheel") != 0f && float_0 > 6f)
-                {
-                    float_0 += Input.GetAxis("Mouse ScrollWheel") * 3f;
-                    if (float_0 < 6f)
-                    {
-                        float_0 = 6.1f;
-                    }
-                }
                 if (camera_0 != null && renderTexture_0 != null)
                 {
                     camera_0.targetTexture = renderTexture_0;
                     GUILayout.Box(renderTexture_0);
                 }
+            }
+            catch
+            {
+            }
+        }
+
+        private void Update()
+        {
+            if (!SetMiniMap || !HasLevel())
+            {
+                return;
+            }
+
+            float scrollWheel = Input.GetAxis("Mouse ScrollWheel");
+            if (scrollWheel != 0f && float_0 > 6f)
+            {
+                float_0 += scrollWheel * 3f;
+                if (float_0 < 6f)
+                {
+                    float_0 = 6.1f;
+                }
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (!SetMiniMap || !HasLevel())
+            {
+                return;
+            }
+
+            try
+            {
+                EnsureCameraResources();
+                UpdateCameraTransform();
             }
             catch
             {

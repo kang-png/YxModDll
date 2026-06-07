@@ -164,7 +164,7 @@ namespace YxModDll.Mod
                     Vector3 position = human.transform.position;
                     position.y += 2.0f;
                     //human.ShuXing.ntp_wuti.MovePosition(position) ;
-                    human.GetExt().ntp_wuti.position = position;
+                    human.GetExt().ntp_wuti.MovePosition(position);
 
 
                     //// 定义旋转力矩（单位：牛顿·米）
@@ -184,7 +184,7 @@ namespace YxModDll.Mod
                     float rotationSpeedPerSecond = Mathf.Clamp(speed * 100f, 30f, 2000f); // 最大限制为 360 度/秒
 
                     // 计算当前帧的旋转增量
-                    float rotationThisFrame = rotationSpeedPerSecond * Time.deltaTime;
+                    float rotationThisFrame = rotationSpeedPerSecond * Time.fixedDeltaTime;
 
                     // 创建旋转增量（绕 Y 轴旋转）
                     Quaternion deltaRotation = Quaternion.Euler(0, 0, rotationThisFrame);

@@ -32,6 +32,8 @@ namespace YxModDll
         public Dictionary<SkillType, float> skillTimes;
 
         public Dictionary<Human, byte[]> skins = new Dictionary<Human, byte[]>();
+        private bool forceSkillGrantRequested;
+        private bool clearCooldownRequested;
 
         public void Start()
         {
@@ -164,8 +166,31 @@ namespace YxModDll
             }
         }
 
+        private void Update()
+        {
+            if (this.state != InfectState.Playing)
+            {
+                return;
+            }
+
+            if (Input.GetKeyDown(KeyCode.J))
+            {
+                this.forceSkillGrantRequested = true;
+            }
+
+            if (Input.GetKeyDown(KeyCode.K))
+            {
+                this.clearCooldownRequested = true;
+            }
+        }
+
         public void FixedUpdate()
         {
+            bool forceSkillGrant = this.forceSkillGrantRequested;
+            bool clearCooldown = this.clearCooldownRequested;
+            this.forceSkillGrantRequested = false;
+            this.clearCooldownRequested = false;
+
             bool flag = this.state == InfectState.Starting;
             if (flag)
             {
@@ -222,7 +247,7 @@ namespace YxModDll
                         }
                     }
 
-                    bool flag8 = this.skillTime <= 0f || Input.GetKeyDown(KeyCode.J);
+                    bool flag8 = this.skillTime <= 0f || forceSkillGrant;
                     if (flag8)
                     {
                         Human human2 = Human.all[UnityEngine.Random.Range(0, Human.all.Count)];
@@ -244,7 +269,7 @@ namespace YxModDll
                         if (flag9)
                         {
                             YxMod.humans[human3].cd -= Time.fixedDeltaTime;
-                            bool keyDown = Input.GetKeyDown(KeyCode.K);
+                            bool keyDown = clearCooldown;
                             if (keyDown)
                             {
                                 YxMod.humans[human3].cd = 0f;

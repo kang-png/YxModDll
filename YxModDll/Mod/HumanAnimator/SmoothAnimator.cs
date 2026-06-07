@@ -200,9 +200,8 @@ namespace YxModDll.Mod.HumanAnimator
                 Quaternion localRot = Quaternion.Lerp(prevData.Rotation, nextData.Rotation, t);
                 Vector3 worldPos = JiZhunPos + JiZhunRot * localPos;
                 Quaternion worldRot = JiZhunRot * localRot;
-                //rb.MovePosition(worldPos);
-                //rb.MoveRotation(worldRot);
-                rb.transform.SetPositionAndRotation(worldPos, worldRot);
+                rb.MovePosition(worldPos);
+                rb.MoveRotation(worldRot);
 
             }
             
