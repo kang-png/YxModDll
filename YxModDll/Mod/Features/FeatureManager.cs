@@ -2628,6 +2628,7 @@ namespace YxModDll.Mod.Features
 
         private static readonly string skinTextureCacheDirectory =
             Path.Combine(Application.persistentDataPath, "YxModCache", "SkinTextureCache");
+        private static readonly int[] skinTextureCacheTargetSizes = { 512, 1024 };
 
         private enum TextureDiskCacheKind
         {
@@ -2801,7 +2802,7 @@ namespace YxModDll.Mod.Features
             return false;
         }
 
-        private static bool TryGetSkinTextureCachePath(string name, byte[] bytes, out string cachePath)
+        private static bool TryGetSkinTextureCachePath(string name, byte[] bytes, int targetSize, out string cachePath)
         {
             cachePath = null;
 
@@ -2811,7 +2812,7 @@ namespace YxModDll.Mod.Features
             if (bytes == null || bytes.Length == 0)
                 return false;
 
-            int targetSize = GetConfiguredTextureMaxSize();
+            targetSize = UI_SheZhi.NormalizeSkinMaxTextureSize(targetSize);
 
             // 用 name + bytes 双 hash，避免同名不同内容复用错缓存
             string normalized = NormalizeTextureName(name);
@@ -2823,6 +2824,11 @@ namespace YxModDll.Mod.Features
                 nameHash + "_" + bytesHash + "_" + targetSize + ".yxskin"
             );
             return true;
+        }
+
+        private static bool TryGetSkinTextureCachePath(string name, byte[] bytes, out string cachePath)
+        {
+            return TryGetSkinTextureCachePath(name, bytes, GetConfiguredTextureMaxSize(), out cachePath);
         }
 
         private static bool TryGetTextureDiskCacheInfo(
@@ -3016,6 +3022,77 @@ namespace YxModDll.Mod.Features
             catch (Exception ex)
             {
                 UnityEngine.Debug.LogWarning("[皮肤缓存清理失败] " + ex.Message);
+            }
+        }
+
+        public static int ClearPlayerSkinTextureDiskCache(NetPlayer player)
+        {
+            if (player == null)
+                return 0;
+
+            RagdollPresetMetadata preset = player.skin;
+            if (preset == null && !string.IsNullOrEmpty(player.skinUserId))
+            {
+                try
+                {
+                    preset = RagdollPresetMetadata.LoadNetSkin(player.localCoopIndex, player.skinUserId);
+                }
+                catch (Exception ex)
+                {
+                    UnityEngine.Debug.LogWarning("[个人皮肤缓存清理] 读取玩家皮肤失败: " + ex.Message);
+                }
+            }
+
+            return ClearSkinTextureDiskCache(preset);
+        }
+
+        private static int ClearSkinTextureDiskCache(RagdollPresetMetadata preset)
+        {
+            if (preset == null)
+                return 0;
+
+            HashSet<string> cachePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            AddSkinPartTextureCachePaths(cachePaths, "ModelFull", preset.main);
+            AddSkinPartTextureCachePaths(cachePaths, "ModelHead", preset.head);
+            AddSkinPartTextureCachePaths(cachePaths, "ModelUpperBody", preset.upperBody);
+            AddSkinPartTextureCachePaths(cachePaths, "ModelLowerBody", preset.lowerBody);
+
+            int deletedCount = 0;
+            foreach (string cachePath in cachePaths)
+            {
+                if (string.IsNullOrEmpty(cachePath) || !File.Exists(cachePath))
+                    continue;
+
+                try
+                {
+                    File.Delete(cachePath);
+                    deletedCount++;
+                    lock (skippedSkinTextureLogTimes)
+                    {
+                        skippedSkinTextureLogTimes.Remove(cachePath);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    UnityEngine.Debug.LogWarning("[个人皮肤缓存清理失败] " + cachePath + " => " + ex.Message);
+                }
+            }
+
+            return deletedCount;
+        }
+
+        private static void AddSkinPartTextureCachePaths(HashSet<string> cachePaths, string name, RagdollPresetPartMetadata part)
+        {
+            if (cachePaths == null || part == null || part.suppressCustomTexture || part.bytes == null || part.bytes.Length == 0)
+                return;
+
+            for (int i = 0; i < skinTextureCacheTargetSizes.Length; i++)
+            {
+                string cachePath;
+                if (TryGetSkinTextureCachePath(name, part.bytes, skinTextureCacheTargetSizes[i], out cachePath))
+                {
+                    cachePaths.Add(cachePath);
+                }
             }
         }
 

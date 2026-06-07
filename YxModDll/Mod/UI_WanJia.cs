@@ -1115,6 +1115,9 @@ namespace YxModDll.Mod
                             (FeatureManager.instance).StartCoroutine(FeatureManager.instance.OnReceiveSkinCoroutine(human.player));
                         }
                     }, "如果本地无皮肤数据，会向服务器请求一次");
+                    UI.CreatAnNiu("清除缓存", false, () => {
+                        ClearPlayerSkinCache(human);
+                    }, "只清除这个玩家的压缩皮肤贴图缓存，不影响其他玩家。清完后可点修复皮肤重新生成");
                     GUILayout.EndHorizontal();
 
                     if (SkinModule.CanLocalChangeSkin())
@@ -1519,6 +1522,27 @@ namespace YxModDll.Mod
             }
 
             return string.IsNullOrEmpty(targetHuman.name) ? "目标玩家" : targetHuman.name;
+        }
+
+        private static void ClearPlayerSkinCache(Human human)
+        {
+            if (human == null || human.player == null)
+            {
+                NotifyLocalHostKeJiQuanXian("目标玩家未加载");
+                return;
+            }
+
+            int deletedCount = FeatureManager.ClearPlayerSkinTextureDiskCache(human.player);
+            string targetName = GetKeJiQuanXianTargetName(human);
+
+            if (deletedCount > 0)
+            {
+                NotifyLocalHostKeJiQuanXian($"{targetName} 的皮肤缓存已清理: {deletedCount} 个文件");
+            }
+            else
+            {
+                NotifyLocalHostKeJiQuanXian($"{targetName} 没有找到可清理的皮肤缓存");
+            }
         }
 
         private static void NotifyLocalHostKeJiQuanXian(string message)
