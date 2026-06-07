@@ -696,7 +696,6 @@ namespace YxModDll.Mod.Features
 
             CleanupHumanCache();
             YxModDll.Mod.MapLoadJoinGuard.Update();
-            ShadowFollowManager.UpdateAll();
             if (MenuSystem.keyboardState == KeyboardState.None && enableHotkeys)
             {
                 FolderReplay.TryHandleHotkeys();
@@ -823,6 +822,9 @@ namespace YxModDll.Mod.Features
             {
                 return;
             }
+
+            ShadowFollowManager.UpdateAll();
+
             Vector3 position = Human.Localplayer.transform.position;
             reach = (position - oldPos).y < 0f;
             if (autoReach && reach)

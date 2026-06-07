@@ -176,7 +176,7 @@ namespace YxModDll.Mod.Features
             DestroyIfIdle();
         }
 
-        public void Update()
+        public void FixedUpdate()
         {
             if (!CanRun())
             {
@@ -348,7 +348,7 @@ namespace YxModDll.Mod.Features
                     ext.autoHandSmoothedYawAngle = targetYawAngle;
                 }
 
-                float smoothing = 1f - Mathf.Exp(-18f * Time.deltaTime);
+                float smoothing = 1f - Mathf.Exp(-18f * Time.fixedDeltaTime);
                 ext.autoHandSmoothedPitchAngle = Mathf.Lerp(ext.autoHandSmoothedPitchAngle, targetPitchAngle, smoothing);
                 ext.autoHandSmoothedYawAngle = Mathf.LerpAngle(ext.autoHandSmoothedYawAngle, targetYawAngle, smoothing);
                 targetPitchAngle = ext.autoHandSmoothedPitchAngle;

@@ -71,9 +71,9 @@ namespace YxModDll.Mod
                 {
                     if (source.rigidbodies[i] != null)
                     {
-                        source.rigidbodies[i].position = delayedPositions[i];
+                        source.rigidbodies[i].MovePosition(delayedPositions[i]);
                         if (followRotation)
-                            source.rigidbodies[i].rotation = delayedRotations[i];
+                            source.rigidbodies[i].MoveRotation(delayedRotations[i]);
                     }
                 }
             }
