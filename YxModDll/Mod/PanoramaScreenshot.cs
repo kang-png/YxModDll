@@ -1,11 +1,8 @@
 using Multiplayer;
 using System;
-using System.Collections;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using UnityEngine;
-using UnityEngine.Networking;
 using YxModDll.Mod.Features;
 
 namespace YxModDll.Mod
@@ -18,24 +15,18 @@ namespace YxModDll.Mod
         private const int FaceSizeStep = 512;
         private const string FaceSizePrefsKey = "panoramaFaceSize";
         private const string HotkeyPrefsKey = "panoramaHotkeyEnabled";
-        private const string ScdnUploadUrl = "https://img.scdn.io/api/v1.php";
-        private const string ScdnCdnDomain = "edgeoneimg.cdn1.vip";
-        private const string PreviewPageUrl = "https://yxmod.cc/panorama.html?src=";
+        private const string PreviewPageUrl = "https://yxmod.cc/panorama.html";
+        private const string UploadUnavailableReason = "未找到同时支持国内访问和WebGL读取的免费免登录临时图床";
         private const int MaxListedFiles = 30;
-        private const int UploadMaxLongSide = 4096;
-        private const int UploadJpegQuality = 88;
 
         public static int faceSize = DefaultFaceSize;
         public static bool hotkeyEnabled = true;
 
         private static PanoramaScreenshot instance;
         private bool capturing;
-        private bool uploading;
         private static FileInfo[] cachedFiles;
         private static int selectedFileIndex;
-        private static string lastUploadStatus = "未上传";
-        private static string lastUploadedUrl = "";
-        private static string lastPreviewUrl = "";
+        private static string lastUploadStatus = UploadUnavailableReason;
         private static bool fileCacheDirty = true;
 
         private static readonly Vector3[] FaceForwards =
@@ -178,18 +169,14 @@ namespace YxModDll.Mod
             GUILayout.Label("上传状态: " + lastUploadStatus, UI.SetLabelStyle_JuZhong());
 
             GUILayout.BeginHorizontal();
-            bool isUploading = instance != null && instance.uploading;
-            UI.CreatAnNiu(isUploading ? "上传中..." : "上传到国内图床", false, UploadSelectedFile);
-            UI.CreatAnNiu("复制预览链接", false, CopyLastPreviewUrl);
-            UI.CreatAnNiu("打开预览", false, OpenLastPreviewUrl);
+            UI.CreatAnNiu("临时分享不可用", false, ShowUploadUnavailable);
+            UI.CreatAnNiu("复制预览页地址", false, CopyPreviewPageUrl);
+            UI.CreatAnNiu("打开网页预览", false, OpenPreviewPage);
+            UI.CreatAnNiu("打开本地目录", false, OpenSaveFolder);
             GUILayout.EndHorizontal();
 
-            if (!string.IsNullOrEmpty(lastPreviewUrl))
-            {
-                GUILayout.Label(lastPreviewUrl, UI.SetLabelStyle_JuZhong());
-            }
-
-            GUILayout.Label("说明：上传使用 img.scdn.io 国内CDN域名；本地保留高清PNG，分享时会自动压缩为JPG。该图床长期无人访问会清理，不建议上传隐私图片。", UI.SetLabelStyle_JuZhong());
+            GUILayout.Label("说明：公共免费图床测试后暂不合格。SCDN/Remit/tmpfile缺少CORS，Litterbox国内超时，filebin首次直链会返回安全提示页，暂不开放远程分享。", UI.SetLabelStyle_JuZhong());
+            GUILayout.Label("本地预览请打开网页预览页后选择或拖入图片；浏览器安全限制下，https页面不能通过参数直接读取本地磁盘路径。", UI.SetLabelStyle_JuZhong());
         }
 
         private static int NormalizeFaceSize(int value)
@@ -454,236 +441,36 @@ namespace YxModDll.Mod
             }
         }
 
-        private static void UploadSelectedFile()
+        private static void ShowUploadUnavailable()
         {
-            if (instance == null)
-            {
-                Notify("全景截图组件未初始化");
-                return;
-            }
-
-            if (instance.uploading)
-            {
-                Notify("全景图正在上传中");
-                return;
-            }
-
-            FileInfo[] files = GetCachedFiles();
-            if (files.Length == 0)
-            {
-                Notify("没有可上传的全景图");
-                return;
-            }
-
-            selectedFileIndex = Mathf.Clamp(selectedFileIndex, 0, files.Length - 1);
-            instance.StartCoroutine(instance.UploadFileCoroutine(files[selectedFileIndex].FullName));
+            lastUploadStatus = UploadUnavailableReason;
+            Notify(lastUploadStatus);
         }
 
-        private IEnumerator UploadFileCoroutine(string path)
+        private static void CopyPreviewPageUrl()
         {
-            uploading = true;
-            lastUploadStatus = "正在压缩并上传...";
-            Notify("正在上传全景图到国内图床");
+            GUIUtility.systemCopyBuffer = PreviewPageUrl;
+            Notify("预览页地址已复制");
+        }
 
-            byte[] bytes;
-            string uploadFileName;
-            string uploadMime;
-            string uploadNote;
+        private static void OpenPreviewPage()
+        {
+            Application.OpenURL(PreviewPageUrl);
+        }
+
+        private static void OpenSaveFolder()
+        {
             try
             {
-                bytes = PrepareUploadBytes(path, out uploadFileName, out uploadMime, out uploadNote);
+                string folder = GetSaveFolder();
+                Directory.CreateDirectory(folder);
+                Application.OpenURL("file:///" + folder.Replace("\\", "/"));
+
             }
             catch (Exception ex)
             {
-                uploading = false;
-                lastUploadStatus = "读取/压缩失败: " + ex.Message;
-                Notify(lastUploadStatus);
-                yield break;
+                Notify("打开目录失败: " + ex.Message);
             }
-
-            WWWForm form = new WWWForm();
-            form.AddField("cdn_domain", ScdnCdnDomain);
-            form.AddField("outputFormat", "jpg");
-            form.AddBinaryData("image", bytes, uploadFileName, uploadMime);
-            lastUploadStatus = "正在上传: " + uploadNote;
-
-            using (UnityWebRequest request = UnityWebRequest.Post(ScdnUploadUrl, form))
-            {
-                request.timeout = 90;
-                yield return request.SendWebRequest();
-
-                uploading = false;
-
-                if (IsRequestError(request))
-                {
-                    lastUploadStatus = "上传失败: " + request.error;
-                    Notify(lastUploadStatus);
-                    yield break;
-                }
-
-                string responseText = (request.downloadHandler != null ? request.downloadHandler.text : "").Trim();
-                string uploadedUrl = ExtractUploadedUrl(responseText);
-                if (!IsHttpUrl(uploadedUrl))
-                {
-                    lastUploadStatus = "上传失败: 返回异常 " + TrimForStatus(responseText);
-                    Notify(lastUploadStatus);
-                    yield break;
-                }
-
-                lastUploadedUrl = uploadedUrl;
-                lastPreviewUrl = PreviewPageUrl + UnityWebRequest.EscapeURL(uploadedUrl);
-                GUIUtility.systemCopyBuffer = lastPreviewUrl;
-                lastUploadStatus = "上传成功，预览链接已复制";
-                Notify(lastUploadStatus);
-            }
-        }
-
-        private static byte[] PrepareUploadBytes(string path, out string fileName, out string mime, out string note)
-        {
-            byte[] originalBytes = File.ReadAllBytes(path);
-            Texture2D source = null;
-            Texture2D uploadTexture = null;
-
-            try
-            {
-                source = new Texture2D(2, 2, TextureFormat.RGB24, false);
-                if (!source.LoadImage(originalBytes))
-                {
-                    throw new InvalidOperationException("图片解码失败");
-                }
-
-                uploadTexture = source;
-                if (Mathf.Max(source.width, source.height) > UploadMaxLongSide)
-                {
-                    float scale = UploadMaxLongSide / (float)Mathf.Max(source.width, source.height);
-                    int targetWidth = Mathf.Max(1, Mathf.RoundToInt(source.width * scale));
-                    int targetHeight = Mathf.Max(1, Mathf.RoundToInt(source.height * scale));
-                    uploadTexture = ResizeTextureNearest(source, targetWidth, targetHeight);
-                    note = $"分享图已压缩到 {targetWidth}x{targetHeight}";
-                }
-                else
-                {
-                    note = $"分享图 {source.width}x{source.height}";
-                }
-
-                byte[] jpgBytes = uploadTexture.EncodeToJPG(UploadJpegQuality);
-                if (jpgBytes == null || jpgBytes.Length == 0)
-                {
-                    throw new InvalidOperationException("JPG编码失败");
-                }
-
-                fileName = Path.GetFileNameWithoutExtension(path) + "_share.jpg";
-                mime = "image/jpeg";
-                note += "，" + FormatBytes(jpgBytes.Length);
-                return jpgBytes;
-            }
-            finally
-            {
-                if (uploadTexture != null && uploadTexture != source)
-                {
-                    UnityEngine.Object.Destroy(uploadTexture);
-                }
-
-                if (source != null)
-                {
-                    UnityEngine.Object.Destroy(source);
-                }
-            }
-        }
-
-        private static Texture2D ResizeTextureNearest(Texture2D source, int width, int height)
-        {
-            Color32[] sourcePixels = source.GetPixels32();
-            Color32[] targetPixels = new Color32[width * height];
-
-            for (int y = 0; y < height; y++)
-            {
-                int sourceY = Mathf.Min(source.height - 1, y * source.height / height);
-                int targetRow = y * width;
-                int sourceRow = sourceY * source.width;
-
-                for (int x = 0; x < width; x++)
-                {
-                    int sourceX = Mathf.Min(source.width - 1, x * source.width / width);
-                    targetPixels[targetRow + x] = sourcePixels[sourceRow + sourceX];
-                }
-            }
-
-            Texture2D target = new Texture2D(width, height, TextureFormat.RGB24, false);
-            target.SetPixels32(targetPixels);
-            target.Apply(false);
-            return target;
-        }
-
-        private static void CopyLastPreviewUrl()
-        {
-            if (string.IsNullOrEmpty(lastPreviewUrl))
-            {
-                Notify("还没有可复制的预览链接");
-                return;
-            }
-
-            GUIUtility.systemCopyBuffer = lastPreviewUrl;
-            Notify("预览链接已复制");
-        }
-
-        private static void OpenLastPreviewUrl()
-        {
-            if (string.IsNullOrEmpty(lastPreviewUrl))
-            {
-                Notify("还没有可打开的预览链接");
-                return;
-            }
-
-            Application.OpenURL(lastPreviewUrl);
-        }
-
-        private static bool IsHttpUrl(string value)
-        {
-            if (string.IsNullOrEmpty(value))
-            {
-                return false;
-            }
-
-            return value.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
-                   value.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static string ExtractUploadedUrl(string json)
-        {
-            if (string.IsNullOrEmpty(json))
-            {
-                return "";
-            }
-
-            Match match = Regex.Match(json, "\"url\"\\s*:\\s*\"(?<url>(?:\\\\.|[^\"])*)\"");
-            if (!match.Success)
-            {
-                return "";
-            }
-
-            string value = match.Groups["url"].Value.Replace("\\/", "/");
-            return Regex.Unescape(value);
-        }
-
-        private static string TrimForStatus(string value)
-        {
-            if (string.IsNullOrEmpty(value))
-            {
-                return "";
-            }
-
-            value = value.Replace("\r", " ").Replace("\n", " ").Trim();
-            return value.Length > 80 ? value.Substring(0, 80) + "..." : value;
-        }
-
-        private static bool IsRequestError(UnityWebRequest request)
-        {
-#if UNITY_2020_1_OR_NEWER
-            return request.result != UnityWebRequest.Result.Success;
-#else
-            return request.isNetworkError || request.isHttpError;
-#endif
         }
 
         private static string FormatBytes(long bytes)
