@@ -343,6 +343,7 @@ namespace YxModDll.Patches
                 if (ext.shouhua) { ext.shouhua = false; }
             }
             YxMod.QianShou_Fun(instance);
+            YxMod.QinQin_Fun(instance);
             YxMod.QianShui_Fun(instance);
             YxMod.PangXie_Fun(instance);
             YxMod.ShouHua_Fun(instance);

@@ -34,6 +34,7 @@ namespace YxModDll.Mod
         public static int chuansongzhiTop;
         public static int xuanfuyuTop;
         public static int qianshouTop;
+        public static int qinqinTop;
         public static bool ChuFaQiXianShi;
         public static bool ZiDongShenShou;
         public static bool WuPinKongZhi;
@@ -98,6 +99,10 @@ namespace YxModDll.Mod
                 UI.CreatAnNiu("牵手(Z)", false, QianShou);
                 gaodu += UI.buttonHeight;
                 qianshouTop = (int)gaodu;
+
+                UI.CreatAnNiu("亲亲(G)", false, QinQin);
+                gaodu += UI.buttonHeight;
+                qinqinTop = (int)gaodu;
 
                 // 新增：鼠标点击传送开关按钮（无提示文本）
                 UI.CreatAnNiu_AnXia("鼠标点击传送", ref ShuBiaoChuanSong, false, null, "");
@@ -523,7 +528,7 @@ namespace YxModDll.Mod
             UI_Main.ShowChuanSongUI =true;
             if (UI_Main.ShowChuanSongUI)
             {
-                UI_Main.ShowXuanFuUI = UI_Main.ShowQianShouUI = false;
+                UI_Main.ShowXuanFuUI = UI_Main.ShowQianShouUI = UI_Main.ShowQinQinUI = false;
 
                 UI_Main.chuansongUiRect.yMin = UI_Main.caidanUiRect.yMin + chuansongzhiTop + 35;
 
@@ -543,7 +548,7 @@ namespace YxModDll.Mod
             UI_Main.ShowXuanFuUI=true;
             if (UI_Main.ShowXuanFuUI)
             {
-                UI_Main.ShowChuanSongUI = UI_Main.ShowQianShouUI = false;
+                UI_Main.ShowChuanSongUI = UI_Main.ShowQianShouUI = UI_Main.ShowQinQinUI = false;
                 UI_Main.xuanfuUiRect.yMin = UI_Main.caidanUiRect.yMin + xuanfuyuTop + 35;
                 if (NetGame.isServer)
                 {
@@ -560,7 +565,7 @@ namespace YxModDll.Mod
             UI_Main.ShowQianShouUI = true;
             if (UI_Main.ShowQianShouUI)
             {
-                UI_Main.ShowChuanSongUI = UI_Main.ShowXuanFuUI = false;
+                UI_Main.ShowChuanSongUI = UI_Main.ShowXuanFuUI = UI_Main.ShowQinQinUI = false;
                 UI_Main.qianshouUiRect.yMin = UI_Main.caidanUiRect.yMin + qianshouTop + 35;
                 if (NetGame.isServer)
                 {
@@ -569,6 +574,23 @@ namespace YxModDll.Mod
                 else if (NetGame.isClient)
                 {
                     UI_QianShou.yuan_humanID = UI_WanJia.GetClientHumanID();
+                }
+            }
+        }
+        private static void QinQin()
+        {
+            UI_Main.ShowQinQinUI = true;
+            if (UI_Main.ShowQinQinUI)
+            {
+                UI_Main.ShowChuanSongUI = UI_Main.ShowXuanFuUI = UI_Main.ShowQianShouUI = false;
+                UI_Main.qinqinUiRect.yMin = UI_Main.caidanUiRect.yMin + qinqinTop + 35;
+                if (NetGame.isServer)
+                {
+                    UI_QinQin.yuan_humanID = 1;
+                }
+                else if (NetGame.isClient)
+                {
+                    UI_QinQin.yuan_humanID = UI_WanJia.GetClientHumanID();
                 }
             }
         }

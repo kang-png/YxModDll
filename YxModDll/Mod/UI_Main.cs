@@ -32,6 +32,7 @@ namespace YxModDll.Mod
         public static bool ShowChuanSongUI;
         public static bool ShowXuanFuUI;
         public static bool ShowQianShouUI;
+        public static bool ShowQinQinUI;
         public static bool ShowShadowFollowUI;
         public static bool ShowShadowFollowUI2;
 
@@ -45,6 +46,7 @@ namespace YxModDll.Mod
         public static bool ShowChuanSongUI2;
         public static bool ShowXuanFuUI2;
         public static bool ShowQianShouUI2;
+        public static bool ShowQinQinUI2;
 
         public static bool ShowShuBiao;
 
@@ -100,6 +102,11 @@ namespace YxModDll.Mod
         public static int qianshouUI_left = chuansongUI_left + chuansongUI_kuan + chuangtiUI_juli;//caidanUI_left - chuansongUI_kuan - chuangtiUI_juli;
         public static int qianshouUI_top = caidanUI_top;
 
+        public static int qinqinUI_kuan = chuansongUI_kuan;
+        public static int qinqinUI_gao = chuansongUI_gao;
+        public static int qinqinUI_left = qianshouUI_left;
+        public static int qinqinUI_top = qianshouUI_top + qianshouUI_gao + chuangtiUI_juli;
+
         public static Rect mainUiRect = new Rect(mainUI_left, mainUI_top, mainUI_kuan, mainUI_gao); // 主窗口尺寸
         public static Rect caidanUiRect = new Rect(caidanUI_left, caidanUI_top, caidanUI_kuan, caidanUI_gao);
         public static Rect gongnengUiRect = new Rect(gongnengUI_left, gongnengUI_top, gongnengUI_kuan, gongnengUI_gao);
@@ -112,6 +119,7 @@ namespace YxModDll.Mod
         public static Rect chuansongUiRect = new Rect(chuansongUI_left, chuansongUI_top, chuansongUI_kuan, chuansongUI_gao);
         public static Rect xuanfuUiRect = new Rect(xuanfuUI_left, xuanfuUI_top, xuanfuUI_kuan, xuanfuUI_gao);
         public static Rect qianshouUiRect = new Rect(qianshouUI_left, qianshouUI_top, qianshouUI_kuan, qianshouUI_gao);
+        public static Rect qinqinUiRect = new Rect(qinqinUI_left, qinqinUI_top, qinqinUI_kuan, qinqinUI_gao);
 
         public UI_Windows caidan = new UI_Windows("菜单(Tab)", caidanUiRect);
         public UI_Windows gongneng = new UI_Windows("功能开关(K)", gongnengUiRect);
@@ -124,6 +132,7 @@ namespace YxModDll.Mod
         public UI_Windows chuansong = new UI_Windows("传送至(C)", chuansongUiRect);
         public UI_Windows xuanfu = new UI_Windows("悬浮于(X)", xuanfuUiRect);
         public UI_Windows qianshou = new UI_Windows("牵手(Z)", qianshouUiRect);
+        public UI_Windows qinqin = new UI_Windows("亲亲(G)", qinqinUiRect);
 
         //换图窗体
         public static bool ShowHuanTuUI;
@@ -327,7 +336,7 @@ namespace YxModDll.Mod
 
         private static bool HasAnyManagedWindowOpen()
         {
-            return ShowCaiDanUI || ShowGongNengUI || ShowWanJiaUI || ShowWuTiUI || ShowSheZhiUI || ShowChuanSongUI || ShowXuanFuUI || ShowQianShouUI || ShowBeiUI || ShowHuanTuUI || ShowWorkShopUI || ShowShadowFollowUI;
+            return ShowCaiDanUI || ShowGongNengUI || ShowWanJiaUI || ShowWuTiUI || ShowSheZhiUI || ShowChuanSongUI || ShowXuanFuUI || ShowQianShouUI || ShowQinQinUI || ShowBeiUI || ShowHuanTuUI || ShowWorkShopUI || ShowShadowFollowUI;
         }
 
         private static void HideMouseWhenNoWindowOpen()
@@ -349,7 +358,7 @@ namespace YxModDll.Mod
             ShowChuanSongUI = !ShowChuanSongUI;
             if (ShowChuanSongUI)
             {
-                ShowXuanFuUI = ShowQianShouUI = ShowBeiUI = false;
+                ShowXuanFuUI = ShowQianShouUI = ShowQinQinUI = ShowBeiUI = false;
                 UI_ChuanSong.yuan_humanID = UI.GetLocalHumanListIndex(true);
             }
 
@@ -361,7 +370,7 @@ namespace YxModDll.Mod
             ShowXuanFuUI = !ShowXuanFuUI;
             if (ShowXuanFuUI)
             {
-                ShowChuanSongUI = ShowQianShouUI = false;
+                ShowChuanSongUI = ShowQianShouUI = ShowQinQinUI = false;
                 UI_XuanFu.yuan_humanID = UI.GetLocalHumanListIndex(true);
             }
 
@@ -373,8 +382,20 @@ namespace YxModDll.Mod
             ShowQianShouUI = !ShowQianShouUI;
             if (ShowQianShouUI)
             {
-                ShowChuanSongUI = ShowXuanFuUI = false;
+                ShowChuanSongUI = ShowXuanFuUI = ShowQinQinUI = false;
                 UI_QianShou.yuan_humanID = UI.GetLocalHumanListIndex(true);
+            }
+
+            HideMouseWhenNoWindowOpen();
+        }
+
+        private static void ToggleQinQinWindow()
+        {
+            ShowQinQinUI = !ShowQinQinUI;
+            if (ShowQinQinUI)
+            {
+                ShowChuanSongUI = ShowXuanFuUI = ShowQianShouUI = ShowBeiUI = false;
+                UI_QinQin.yuan_humanID = UI.GetLocalHumanListIndex(true);
             }
 
             HideMouseWhenNoWindowOpen();
@@ -397,6 +418,7 @@ namespace YxModDll.Mod
             int dynamicChuanSongLeft = dynamicWanJiaLeft;
             int dynamicXuanFuLeft = dynamicWanJiaLeft;
             int dynamicQianShouLeft = dynamicChuanSongLeft + BaseChuanSongWidth + chuangtiUI_juli;
+            int dynamicQinQinLeft = dynamicQianShouLeft;
             int dynamicBeiLeft = dynamicQianShouLeft;
             int dynamicShadowFollowLeft = dynamicXuanFuLeft + BaseChuanSongWidth + chuangtiUI_juli;
 
@@ -413,6 +435,7 @@ namespace YxModDll.Mod
                 chuansongUI_left == dynamicChuanSongLeft &&
                 xuanfuUI_left == dynamicXuanFuLeft &&
                 qianshouUI_left == dynamicQianShouLeft &&
+                qinqinUI_left == dynamicQinQinLeft &&
                 beiUI_left == dynamicBeiLeft &&
                 shadowFollowUI_left == dynamicShadowFollowLeft;
 
@@ -432,6 +455,7 @@ namespace YxModDll.Mod
             chuansongUI_kuan = BaseChuanSongWidth;
             xuanfuUI_kuan = BaseChuanSongWidth;
             qianshouUI_kuan = BaseChuanSongWidth;
+            qinqinUI_kuan = BaseChuanSongWidth;
             beiUI_kuan = BaseChuanSongWidth;
 
             caidanUI_left = dynamicCaiDanLeft;
@@ -442,6 +466,7 @@ namespace YxModDll.Mod
             chuansongUI_left = dynamicChuanSongLeft;
             xuanfuUI_left = dynamicXuanFuLeft;
             qianshouUI_left = dynamicQianShouLeft;
+            qinqinUI_left = dynamicQinQinLeft;
             beiUI_left = dynamicBeiLeft;
             shadowFollowUI_left = dynamicShadowFollowLeft;
 
@@ -454,6 +479,7 @@ namespace YxModDll.Mod
             chuansongUiRect = new Rect(chuansongUI_left, chuansongUI_top, chuansongUI_kuan, chuansongUI_gao);
             xuanfuUiRect = new Rect(xuanfuUI_left, xuanfuUI_top, xuanfuUI_kuan, xuanfuUI_gao);
             qianshouUiRect = new Rect(qianshouUI_left, qianshouUI_top, qianshouUI_kuan, qianshouUI_gao);
+            qinqinUiRect = new Rect(qinqinUI_left, qinqinUI_top, qinqinUI_kuan, qinqinUI_gao);
             beiUiRect = new Rect(beiUI_left, beiUI_top, beiUI_kuan, beiUI_gao);
             shadowFollowUiRect = new Rect(shadowFollowUI_left, shadowFollowUI_top, shadowFollowUI_kuan, shadowFollowUI_gao);
 
@@ -465,6 +491,7 @@ namespace YxModDll.Mod
             chuansong.SetRect(chuansongUiRect);
             xuanfu.SetRect(xuanfuUiRect);
             qianshou.SetRect(qianshouUiRect);
+            qinqin.SetRect(qinqinUiRect);
             bei.SetRect(beiUiRect);
             shadowFollow.SetRect(shadowFollowUiRect);
         }
@@ -514,6 +541,7 @@ namespace YxModDll.Mod
                     ShowChuanSongUI2 = ShowChuanSongUI; ShowChuanSongUI = false;
                     ShowXuanFuUI2 = ShowXuanFuUI; ShowXuanFuUI = false;
                     ShowQianShouUI2 = ShowQianShouUI; ShowQianShouUI = false;
+                    ShowQinQinUI2 = ShowQinQinUI; ShowQinQinUI = false;
                     ShowBeiUI2 = ShowBeiUI; ShowBeiUI = false;
                     ShowHuanTuUI2 = ShowHuanTuUI; ShowHuanTuUI=false;
                     ShowWorkShopUI2 = ShowWorkShopUI; ShowWorkShopUI = false;
@@ -530,6 +558,7 @@ namespace YxModDll.Mod
                     ShowChuanSongUI = ShowChuanSongUI2;
                     ShowXuanFuUI = ShowXuanFuUI2;
                     ShowQianShouUI = ShowQianShouUI2;
+                    ShowQinQinUI = ShowQinQinUI2;
                     ShowBeiUI = ShowBeiUI2;
                     ShowHuanTuUI = ShowHuanTuUI2;
                     ShowWorkShopUI = ShowWorkShopUI2;
@@ -588,6 +617,10 @@ namespace YxModDll.Mod
                 {
                     ToggleQianShouWindow();
                 }
+                if (HotKey.Is(HotKey.QinQinChuangKou) && !NetChat.typing)
+                {
+                    ToggleQinQinWindow();
+                }
             }
             if ((Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift)) && !NetChat.typing)
             {
@@ -643,6 +676,7 @@ namespace YxModDll.Mod
                 ShowChuanSongUI = ShowChuanSongUI2;
                 ShowXuanFuUI = ShowXuanFuUI2;
                 ShowQianShouUI = ShowQianShouUI2;
+                ShowQinQinUI = ShowQinQinUI2;
                 ShowBeiUI = ShowBeiUI2;
                 ShowHuanTuUI = ShowHuanTuUI2;
                 ShowWorkShopUI = ShowWorkShopUI2;
@@ -660,6 +694,7 @@ namespace YxModDll.Mod
                 ShowChuanSongUI2 = ShowChuanSongUI; ShowChuanSongUI = false;
                 ShowXuanFuUI2 = ShowXuanFuUI; ShowXuanFuUI = false;
                 ShowQianShouUI2 = ShowQianShouUI; ShowQianShouUI = false;
+                ShowQinQinUI2 = ShowQinQinUI; ShowQinQinUI = false;
                 ShowBeiUI2 = ShowBeiUI; ShowBeiUI = false;
                 ShowHuanTuUI2 = ShowHuanTuUI; ShowHuanTuUI = false;
                 ShowWorkShopUI2 = ShowWorkShopUI; ShowWorkShopUI = false;
@@ -700,7 +735,7 @@ namespace YxModDll.Mod
                 caidan.CreatWindowsUi(UiState.CaiDan);
             }
 
-            if (ShowChuanSongUI || ShowXuanFuUI || ShowQianShouUI || ShowBeiUI)
+            if (ShowChuanSongUI || ShowXuanFuUI || ShowQianShouUI || ShowQinQinUI || ShowBeiUI)
             {
                 if (ShowChuanSongUI)
                 {
@@ -719,6 +754,11 @@ namespace YxModDll.Mod
                     ShowUI = true; ShowShuBiao = true;
                     qianshou.CreatWindowsUi(UiState.QianShou);
                     //ShowChuanSongUI = false;
+                }
+                if (ShowQinQinUI)
+                {
+                    ShowUI = true; ShowShuBiao = true;
+                    qinqin.CreatWindowsUi(UiState.QinQin);
                 }
                 if (ShowBeiUI)
                 {
@@ -772,7 +812,7 @@ namespace YxModDll.Mod
         private void mainUi()//创建主界面
         {
             // 判断是否有任意子菜单打开
-            bool hasAnySubMenuOpen = ShowCaiDanUI || ShowWanJiaUI || ShowGongNengUI || ShowWuTiUI || ShowSheZhiUI || ShowChuanSongUI || ShowXuanFuUI || ShowQianShouUI || ShowBeiUI || ShowHuanTuUI || ShowWorkShopUI;
+            bool hasAnySubMenuOpen = ShowCaiDanUI || ShowWanJiaUI || ShowGongNengUI || ShowWuTiUI || ShowSheZhiUI || ShowChuanSongUI || ShowXuanFuUI || ShowQianShouUI || ShowQinQinUI || ShowBeiUI || ShowHuanTuUI || ShowWorkShopUI;
 
             // 判断鼠标是否在主界面区域内
             Vector2 mousePos = Event.current.mousePosition;
@@ -868,6 +908,7 @@ namespace YxModDll.Mod
                 ShowChuanSongUI2 = ShowChuanSongUI; ShowChuanSongUI = false;
                 ShowXuanFuUI2 = ShowXuanFuUI; ShowXuanFuUI = false;
                 ShowQianShouUI2 = ShowQianShouUI; ShowQianShouUI = false;
+                ShowQinQinUI2 = ShowQinQinUI; ShowQinQinUI = false;
                 ShowBeiUI2 = ShowBeiUI; ShowBeiUI = false;
 
                 ShowUI = false;

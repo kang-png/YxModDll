@@ -193,6 +193,7 @@
     <Compile Include="Mod\UI_Bei.cs" />
     <Compile Include="Mod\KeJiQuanXianJoinPatch.cs" />
     <Compile Include="Mod\MapLoadJoinGuard.cs" />
+    <Compile Include="Mod\UI_QinQin.cs" />
     <Compile Include="Mod\WorkshopAudioRiskScanner.cs" />
     <Compile Include="Mod\WorkshopAutoMap.cs" />
     <Compile Include="Mod\UI_WorkShop.cs" />

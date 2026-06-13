@@ -20,6 +20,7 @@ namespace YxModDll.Mod
         public static List<KuaiJieJian_Type> ChuanSongChuangKou;
         public static List<KuaiJieJian_Type> XuanFuChuangKou;
         public static List<KuaiJieJian_Type> QianShouChuangKou;
+        public static List<KuaiJieJian_Type> QinQinChuangKou;
 
         public static List<KuaiJieJian_Type> CunDian;
         public static List<KuaiJieJian_Type> UP;
@@ -48,6 +49,7 @@ namespace YxModDll.Mod
         public static List<KuaiJieJian_Type> ChuanSong;
         public static List<KuaiJieJian_Type> XuanFu;
         public static List<KuaiJieJian_Type> QianShou;
+        public static List<KuaiJieJian_Type> QinQin;
         public static List<KuaiJieJian_Type> Bei;
 
         private void Start()
@@ -94,6 +96,7 @@ namespace YxModDll.Mod
             ChuanSongChuangKou = INI.GetKuaiJieJianList("传送界面", new KuaiJieJian_Type(KeyCode.C));
             XuanFuChuangKou = INI.GetKuaiJieJianList("悬浮界面", new KuaiJieJian_Type(KeyCode.X));
             QianShouChuangKou = INI.GetKuaiJieJianList("牵手界面", new KuaiJieJian_Type(KeyCode.Z));
+            QinQinChuangKou = INI.GetKuaiJieJianList("亲亲界面", new KuaiJieJian_Type(KeyCode.G));
 
             CunDian = INI.GetKuaiJieJianList("存点", new KuaiJieJian_Type(KeyCode.Q));
             UP = INI.GetKuaiJieJianList("UP", KJ(KeyCode.Mouse2, KeyCode.Mouse3));
@@ -120,6 +123,7 @@ namespace YxModDll.Mod
             ChuanSong = INI.GetKuaiJieJianList("传送至", new KuaiJieJian_Type(KeyCode.Mouse0));
             XuanFu = INI.GetKuaiJieJianList("悬浮于", new KuaiJieJian_Type(KeyCode.Mouse1));
             QianShou = INI.GetKuaiJieJianList("牵手", new KuaiJieJian_Type(KeyCode.Z));
+            QinQin = INI.GetKuaiJieJianList("亲亲", new KuaiJieJian_Type(KeyCode.G));
             Bei = INI.GetKuaiJieJianList("背人", new KuaiJieJian_Type(KeyCode.N));
         }
         public static ShuZi_Type Is1(List<KuaiJieJian_Type> kuaijiejianList)
@@ -328,6 +332,7 @@ namespace YxModDll.Mod
                 UI.CreateHotKey("传送界面", ref ChuanSongChuangKou);
                 UI.CreateHotKey("悬浮界面", ref XuanFuChuangKou);
                 UI.CreateHotKey("牵手界面", ref QianShouChuangKou);
+                UI.CreateHotKey("亲亲界面", ref QinQinChuangKou);
                 UI.CreateHotKey("存点", ref CunDian);
                 UI.CreateHotKey("创建房间", ref ChuangJianFangJian);
                 UI.CreateHotKey("UP", ref UP);
@@ -354,6 +359,7 @@ namespace YxModDll.Mod
                 UI.CreateHotKey("传送至", ref ChuanSong, 2);
                 UI.CreateHotKey("悬浮于", ref XuanFu, 2);
                 UI.CreateHotKey("牵手", ref QianShou, 2);
+                UI.CreateHotKey("亲亲", ref QinQin, 2);
                 UI.CreateHotKey("背人", ref Bei, 2);
 
             }

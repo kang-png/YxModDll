@@ -135,6 +135,9 @@ namespace YxModDll.Mod
                 case UiState.QianShou:
                     UI_QianShou.CreatUI();
                     break;
+                case UiState.QinQin:
+                    UI_QinQin.CreatUI();
+                    break;
                 case UiState.ShadowFollow:
                     UI_ShadowFollow.CreatUI();
                     break;
@@ -201,6 +204,9 @@ namespace YxModDll.Mod
                     break;
                 case UiState.QianShou:
                     UI_Main.ShowQianShouUI = !UI_Main.ShowQianShouUI;
+                    break;
+                case UiState.QinQin:
+                    UI_Main.ShowQinQinUI = !UI_Main.ShowQinQinUI;
                     break;
                 case UiState.Bei:
                     UI_Main.ShowBeiUI = !UI_Main.ShowBeiUI;

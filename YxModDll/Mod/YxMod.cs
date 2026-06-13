@@ -873,6 +873,12 @@ namespace YxModDll.Mod
             {
                 UI_QianShou.QianShou(num1 + 1, num2);
             }
+            num1 = HotKey.Is2(HotKey.QinQin).num1;//亲亲
+            num2 = HotKey.Is2(HotKey.QinQin).num2;
+            if (num1 > -1 && num2 > -1)
+            {
+                UI_QinQin.QinQin(num1 + 1, num2);
+            }
         }
 
         public static void ChuangJianFangJian()//快速创建房间
@@ -5606,6 +5612,162 @@ namespace YxModDll.Mod
                 human.GetExt().qianshou_you_humanHand = null;
             }
 
+        }
+
+        private static Vector3 QinQinMouthPosition(Human human)
+        {
+            Transform head = human.ragdoll.partHead.transform;
+            return head.position + head.forward * 0.21f - head.up * 0.03f;
+        }
+
+        private static bool ShouldDriveQinQinJoint(Human human, Human target)
+        {
+            int humanIndex = Human.all.IndexOf(human);
+            int targetIndex = Human.all.IndexOf(target);
+            return targetIndex < 0 || humanIndex <= targetIndex;
+        }
+
+        private static void FaceQinQinTarget(Rigidbody head, Rigidbody targetHead)
+        {
+            Vector3 direction = targetHead.transform.position - head.transform.position;
+            if (direction.sqrMagnitude < 0.0001f)
+            {
+                return;
+            }
+
+            direction.Normalize();
+            head.AddTorque(Vector3.Cross(head.transform.forward, direction) * 80f, ForceMode.Acceleration);
+            targetHead.AddTorque(Vector3.Cross(targetHead.transform.forward, -direction) * 80f, ForceMode.Acceleration);
+        }
+
+        private static void DestroyQinQinJoint(Human human)
+        {
+            if (human?.GetExt().qinqin_joint != null)
+            {
+                UnityEngine.Object.Destroy(human.GetExt().qinqin_joint);
+                human.GetExt().qinqin_joint = null;
+            }
+        }
+
+        public static void QuXiaoQinQin(Human human)
+        {
+            QuXiaoQinQin(human, true);
+        }
+
+        private static void QuXiaoQinQin(Human human, bool clearOther)
+        {
+            if (human == null)
+            {
+                return;
+            }
+
+            Human other = human.GetExt().qinqin_human;
+            human.GetExt().qinqin = false;
+            human.GetExt().qinqin_human = null;
+            DestroyQinQinJoint(human);
+
+            if (clearOther && other != null && other.GetExt().qinqin_human == human)
+            {
+                QuXiaoQinQin(other, false);
+            }
+        }
+
+        public static void SetQinQin(Human human, Human human2)
+        {
+            if (!UI_GongNeng.qianshouxitong_KaiGuan)
+            {
+                Chat.TiShi(NetGame.instance.local, "牵手系统已关闭");
+                return;
+            }
+            if (human == null || human2 == null || human == human2)
+            {
+                return;
+            }
+
+            QuXiaoQinQin(human);
+            QuXiaoQinQin(human2);
+
+            human.GetExt().qinqin = true;
+            human.GetExt().qinqin_human = human2;
+            human2.GetExt().qinqin = true;
+            human2.GetExt().qinqin_human = human;
+
+            if (Vector3.Distance(QinQinMouthPosition(human), QinQinMouthPosition(human2)) > 1.2f)
+            {
+                Chat.TiShi(human.player.host, "亲亲就靠近她~");
+            }
+        }
+
+        public static void QinQin_Fun(Human human)
+        {
+            if (human == null || !human.GetExt().qinqin)
+            {
+                return;
+            }
+            if (!UI_GongNeng.qianshouxitong_KaiGuan)
+            {
+                QuXiaoQinQin(human);
+                return;
+            }
+
+            Human target = human.GetExt().qinqin_human;
+            if (target == null || target == human)
+            {
+                QuXiaoQinQin(human);
+                return;
+            }
+
+            if (!ShouldDriveQinQinJoint(human, target))
+            {
+                DestroyQinQinJoint(human);
+                return;
+            }
+
+            try
+            {
+                Rigidbody head = human.ragdoll.partHead.rigidbody;
+                Rigidbody targetHead = target.ragdoll.partHead.rigidbody;
+                if (head == null || targetHead == null)
+                {
+                    QuXiaoQinQin(human);
+                    return;
+                }
+
+                Vector3 mouth = QinQinMouthPosition(human);
+                Vector3 targetMouth = QinQinMouthPosition(target);
+                FaceQinQinTarget(head, targetHead);
+                if (Vector3.Distance(mouth, targetMouth) > 1.2f)
+                {
+                    DestroyQinQinJoint(human);
+                    return;
+                }
+
+                ConfigurableJoint joint = human.GetExt().qinqin_joint;
+                if (joint == null)
+                {
+                    joint = head.gameObject.AddComponent<ConfigurableJoint>();
+                    joint.autoConfigureConnectedAnchor = false;
+                    joint.connectedBody = targetHead;
+                    joint.xMotion = ConfigurableJointMotion.Locked;
+                    joint.yMotion = ConfigurableJointMotion.Locked;
+                    joint.zMotion = ConfigurableJointMotion.Locked;
+                    joint.angularXMotion = ConfigurableJointMotion.Free;
+                    joint.angularYMotion = ConfigurableJointMotion.Free;
+                    joint.angularZMotion = ConfigurableJointMotion.Free;
+                    joint.breakForce = 12000f;
+                    joint.breakTorque = 12000f;
+                    joint.enablePreprocessing = false;
+                    human.GetExt().qinqin_joint = joint;
+                }
+
+                joint.anchor = head.transform.InverseTransformPoint(mouth);
+                joint.connectedAnchor = targetHead.transform.InverseTransformPoint(targetMouth);
+            }
+            catch
+            {
+                Debug.Log("亲亲出错");
+                QuXiaoQinQin(human);
+            }
         }
 
         //<拳击>

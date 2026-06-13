@@ -183,6 +183,10 @@ namespace YxModDll.Patches
         public Human qianshou_you_human;//牵手右
         public HumanSegment qianshou_you_humanHand;//牵手左humanHand
 
+        public bool qinqin;//亲亲
+        public Human qinqin_human;//亲亲对象
+        public ConfigurableJoint qinqin_joint;//亲亲嘴对嘴关节
+
         public bool banshen;
 
         public Human human;  // 保存对应Human实例

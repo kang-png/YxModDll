@@ -1021,6 +1021,28 @@ namespace YxModDll.Mod
                 }
                 return;
             }
+            else if (nick == YxModMsgStr("qq") && msg.Length != 0)//亲亲
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+                if (!isDev && !UI_GongNeng.qianshouxitong_KaiGuan)
+                {
+                    TiShi(netHost, $"牵手系统已关闭");
+                    return;
+                }
+                if (TryResolveTargetPair(msg, out Human sourceHuman, out Human targetHuman))
+                {
+                    if (!CanControlTarget(netHost, human, sourceHuman, isDev))
+                    {
+                        return;
+                    }
+                    YxMod.SetQinQin(sourceHuman, targetHuman);
+                }
+                return;
+            }
 
             else if (nick == YxModMsgStr("syf") && msg.Length != 0)//影子跟随
             {
@@ -1113,6 +1135,24 @@ namespace YxModDll.Mod
                 foreach (Human target in ResolveCommandTargets(msg, netHost, human, isDev))
                 {
                     YxMod.QuXiaoQianShou(target);
+                }
+                return;
+            }
+            else if (nick == YxModMsgStr("qxqq") && msg.Length != 0)
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+                if (!isDev && !UI_GongNeng.qianshouxitong_KaiGuan)
+                {
+                    TiShi(netHost, $"牵手系统已关闭");
+                    return;
+                }
+                foreach (Human target in ResolveCommandTargets(msg, netHost, human, isDev))
+                {
+                    YxMod.QuXiaoQinQin(target);
                 }
                 return;
             }
@@ -3059,6 +3099,46 @@ namespace YxModDll.Mod
                 //human.qianshou = true;
                 YxMod.SetQianShou(human, human2);
             }
+            else if (msg.StartsWith("亲亲") && msg.Length > 2)
+            {
+                if (!UI_GongNeng.liaotiankuangquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"聊天框权限系统已关闭");
+                    return;
+                }
+                if (!human.GetExt().liaotiankuangquanxian)
+                {
+                    TiShi(netHost, $"你没有聊天框权限");
+                    return;
+                }
+
+                if (!UI_GongNeng.qianshouxitong_KaiGuan)
+                {
+                    TiShi(netHost, $"牵手系统已关闭");
+                    return;
+                }
+
+                string strnum = msg.Substring(2);
+                if (string.IsNullOrEmpty(strnum))
+                {
+                    return;
+                }
+                if (!int.TryParse(strnum, out int num))
+                {
+                    return;
+                }
+
+                if (num == 0)
+                {
+                    YxMod.QuXiaoQinQin(human);
+                    return;
+                }
+
+                Human human2 = YxMod.ChaHumanId(strnum, human);
+
+                //human.qianshou = true;
+                YxMod.SetQinQin(human, human2);
+            }
             else if (msg.StartsWith("背") && msg.Length > 1)
             {
                 if (!UI_GongNeng.liaotiankuangquanxian_KaiGuan)
@@ -3456,6 +3536,26 @@ namespace YxModDll.Mod
                         }
 
                         YxMod.QuXiaoQianShou(human);
+
+                        break;
+                    case "亲亲":
+                    case "取消亲亲":
+                        if (!UI_GongNeng.liaotiankuangquanxian_KaiGuan)
+                        {
+                            TiShi(netHost, $"聊天框权限系统已关闭");
+                            break;
+                        }
+                        if (!human.GetExt().liaotiankuangquanxian)
+                        {
+                            TiShi(netHost, $"你没有聊天框权限");
+                            break;
+                        }
+                        if (!UI_GongNeng.qianshouxitong_KaiGuan)
+                        {
+                            TiShi(netHost, $"牵手系统已关闭");
+                            break;
+                        }
+                        YxMod.QuXiaoQinQin(human);
 
                         break;
                     case "背":

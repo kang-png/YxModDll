@@ -975,6 +975,7 @@ namespace YxModDll.Mod
                     GUILayout.EndHorizontal();
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu("牵手>>", false, QianShou);
+                    UI.CreatAnNiu("亲亲>>", false, QinQin);
                     UI.CreatAnNiu("被..背>>", false, Bei);
                     GUILayout.EndHorizontal();
 
@@ -1264,7 +1265,7 @@ namespace YxModDll.Mod
             UI_Main.ShowChuanSongUI = true;
             if (UI_Main.ShowChuanSongUI)
             {
-                UI_Main.ShowXuanFuUI = UI_Main.ShowQianShouUI = UI_Main.ShowBeiUI = false;
+                UI_Main.ShowXuanFuUI = UI_Main.ShowQianShouUI = UI_Main.ShowQinQinUI = UI_Main.ShowBeiUI = false;
                 UI_Main.chuansongUiRect.xMin = UI_Main.wanjiaUiRect.xMin + 100;
                 UI_Main.chuansongUiRect.yMin = UI_Main.wanjiaUiRect.yMin ;
             }
@@ -1279,7 +1280,7 @@ namespace YxModDll.Mod
             UI_Main.ShowXuanFuUI = true;
             if (UI_Main.ShowXuanFuUI)
             {
-                UI_Main.ShowChuanSongUI = UI_Main.ShowQianShouUI = UI_Main.ShowBeiUI = false;
+                UI_Main.ShowChuanSongUI = UI_Main.ShowQianShouUI = UI_Main.ShowQinQinUI = UI_Main.ShowBeiUI = false;
                 UI_Main.xuanfuUiRect.xMin = UI_Main.wanjiaUiRect.xMin + 150;
                 UI_Main.xuanfuUiRect.yMin = UI_Main.wanjiaUiRect.yMin;
             }
@@ -1290,7 +1291,7 @@ namespace YxModDll.Mod
             UI_Main.ShowShadowFollowUI = true;
             if (UI_Main.ShowShadowFollowUI)
             {
-                UI_Main.ShowChuanSongUI = UI_Main.ShowQianShouUI = UI_Main.ShowBeiUI = UI_Main.ShowXuanFuUI = false;
+                UI_Main.ShowChuanSongUI = UI_Main.ShowQianShouUI = UI_Main.ShowQinQinUI = UI_Main.ShowBeiUI = UI_Main.ShowXuanFuUI = false;
                 UI_Main.shadowFollowUiRect.xMin = UI_Main.wanjiaUiRect.xMin + 150;
                 UI_Main.shadowFollowUiRect.yMin = UI_Main.wanjiaUiRect.yMin;
             }
@@ -1302,11 +1303,23 @@ namespace YxModDll.Mod
             UI_Main.ShowQianShouUI = true;
             if (UI_Main.ShowQianShouUI)
             {
-                UI_Main.ShowChuanSongUI = UI_Main.ShowXuanFuUI = UI_Main.ShowBeiUI = false;
+                UI_Main.ShowChuanSongUI = UI_Main.ShowXuanFuUI = UI_Main.ShowQinQinUI = UI_Main.ShowBeiUI = false;
                 UI_Main.qianshouUiRect.xMin = UI_Main.wanjiaUiRect.xMin + 150;
                 UI_Main.qianshouUiRect.yMin = UI_Main.wanjiaUiRect.yMin;
             }
             UI_QianShou.yuan_humanID = humanID;
+        }
+        private static void QinQin()
+        {
+
+            UI_Main.ShowQinQinUI = true;
+            if (UI_Main.ShowQinQinUI)
+            {
+                UI_Main.ShowChuanSongUI = UI_Main.ShowXuanFuUI = UI_Main.ShowQianShouUI = UI_Main.ShowBeiUI = false;
+                UI_Main.qinqinUiRect.xMin = UI_Main.wanjiaUiRect.xMin + 150;
+                UI_Main.qinqinUiRect.yMin = UI_Main.wanjiaUiRect.yMin;
+            }
+            UI_QinQin.yuan_humanID = humanID;
         }
         private static void Bei()//背
         {
@@ -1314,7 +1327,7 @@ namespace YxModDll.Mod
             UI_Main.ShowBeiUI = true;
             if (UI_Main.ShowBeiUI)
             {
-                UI_Main.ShowQianShouUI = UI_Main.ShowChuanSongUI = UI_Main.ShowXuanFuUI = false;
+                UI_Main.ShowQianShouUI = UI_Main.ShowQinQinUI = UI_Main.ShowChuanSongUI = UI_Main.ShowXuanFuUI = false;
                 UI_Main.beiUiRect.xMin = UI_Main.wanjiaUiRect.xMin + 150;
                 UI_Main.beiUiRect.yMin = UI_Main.wanjiaUiRect.yMin;
             }

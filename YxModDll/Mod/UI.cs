@@ -1038,6 +1038,10 @@ namespace YxModDll.Mod
                     baseText = "牵手";
                     keycodes = HotKey.QianShouChuangKou;
                     return true;
+                case "亲亲":
+                    baseText = "亲亲";
+                    keycodes = HotKey.QinQinChuangKou;
+                    return true;
                 case "载点(Ctrl+F)":
                     baseText = "载点";
                     keycodes = HotKey.ZaiRuZiJi;
