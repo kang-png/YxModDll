@@ -43,7 +43,7 @@ namespace YxModDll.Mod
         public static string shezhiIdName = "定点设置";
 
 
-        private static string[] shezhiNames = { "定点设置", "开房设置", "聊天设置", "快捷键设置", "YxMod设置", "游戏设置", "权限记忆", "黑名单设置", "踢出列表", "娱乐模式", "扩展功能" };
+        private static string[] shezhiNames = { "定点设置", "开房设置", "聊天设置", "快捷键设置", "YxMod设置", "游戏设置", "全景图管理", "权限记忆", "黑名单设置", "踢出列表", "娱乐模式", "扩展功能" };
         private static string[] daxiaoNames = { "固定", "渐变", "跳跃", "随机" };
         private static string[] yanseNames = { "固定", "渐变", "跳跃", "随机" };
 
@@ -698,10 +698,10 @@ namespace YxModDll.Mod
                     {
                         PlayerPrefs.SetFloat("freeRoamCamDistance", freeRoamCamDistance);
                     }, yuan: 300f);
-                    GUILayout.Space(5);
-                    UI.CreatFenGeXian();
-                    GUILayout.Space(5);
                     GUILayout.Label($"提示：人类为32位程序，最多只能使用2GB内存，内存满后必然崩溃。建议地图大小不要超过{UI_HuanTu.MapSizeLimitMb}MB。每位玩家的皮肤大约包含2-4张2048分辨率的图片，加载后会占用约44-88MB内存。", UI.SetLabelStyle_JuZhong());
+                    break;
+                case "全景图管理":
+                    PanoramaScreenshot.DrawManagementUI();
                     break;
                 case "娱乐模式":
                     DrawEntertainmentModeSettings();

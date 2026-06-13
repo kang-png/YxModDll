@@ -229,6 +229,7 @@ namespace YxModDll.Mod
             KeJiQuanXianJiYi.Initialize();
             gameObject.AddComponent<FPSCounter>();//FPS
             gameObject.AddComponent<YxModDll.Mod.Features.FeatureManager>();
+            gameObject.AddComponent<PanoramaScreenshot>();
 
             gameObject.AddComponent<Patcher_App>();
             gameObject.AddComponent<Patcher_LevelInformationBox>();

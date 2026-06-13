@@ -197,6 +197,7 @@
     <Compile Include="Mod\WorkshopAutoMap.cs" />
     <Compile Include="Mod\UI_WorkShop.cs" />
     <Compile Include="Mod\WutiChange.cs" />
+    <Compile Include="Mod\PanoramaScreenshot.cs" />
     <Compile Include="Mod\YxModEffectRegistry.cs" />
     <Compile Include="Mod\DiTuSuoLueTu.cs" />
     <Compile Include="Mod\Features\AutomaticHand.cs" />
