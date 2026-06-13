@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.Networking;
 using YxModDll.Mod.Features;
@@ -11,14 +12,18 @@ namespace YxModDll.Mod
 {
     internal class PanoramaScreenshot : MonoBehaviour
     {
-        private const int DefaultFaceSize = 768;
-        private const int MinFaceSize = 256;
-        private const int MaxFaceSize = 1024;
+        private const int DefaultFaceSize = 1024;
+        private const int MinFaceSize = 512;
+        private const int MaxFaceSize = 2048;
+        private const int FaceSizeStep = 512;
         private const string FaceSizePrefsKey = "panoramaFaceSize";
         private const string HotkeyPrefsKey = "panoramaHotkeyEnabled";
-        private const string LitterboxUploadUrl = "https://litterbox.catbox.moe/resources/internals/api.php";
+        private const string ScdnUploadUrl = "https://img.scdn.io/api/v1.php";
+        private const string ScdnCdnDomain = "edgeoneimg.cdn1.vip";
         private const string PreviewPageUrl = "https://yxmod.cc/panorama.html?src=";
         private const int MaxListedFiles = 30;
+        private const int UploadMaxLongSide = 4096;
+        private const int UploadJpegQuality = 88;
 
         public static int faceSize = DefaultFaceSize;
         public static bool hotkeyEnabled = true;
@@ -132,8 +137,10 @@ namespace YxModDll.Mod
 
             GUILayout.BeginHorizontal();
             UI.CreatAnNiu_AnXia("F9全景截图", ref hotkeyEnabled, false, SaveHotkeyEnabled, "开启后，在游戏中按F9可直接生成全景截图。");
-            UI.CreatShuZhi("全景清晰度", ref faceSize, 256, 1024, 256, SaveFaceSize, yuan: 768);
+            UI.CreatShuZhi("全景清晰度", ref faceSize, MinFaceSize, MaxFaceSize, FaceSizeStep, SaveFaceSize, yuan: DefaultFaceSize);
             GUILayout.EndHorizontal();
+            faceSize = NormalizeFaceSize(faceSize);
+            GUILayout.Label($"当前输出: {faceSize * 4}x{faceSize * 2}。2048档会占用较高内存，地图很大或皮肤很多时建议用1024/1536。", UI.SetLabelStyle_JuZhong());
 
             GUILayout.Space(5);
             UI.CreatFenGeXian();
@@ -172,7 +179,7 @@ namespace YxModDll.Mod
 
             GUILayout.BeginHorizontal();
             bool isUploading = instance != null && instance.uploading;
-            UI.CreatAnNiu(isUploading ? "上传中..." : "上传到临时图床(24h)", false, UploadSelectedFile);
+            UI.CreatAnNiu(isUploading ? "上传中..." : "上传到国内图床", false, UploadSelectedFile);
             UI.CreatAnNiu("复制预览链接", false, CopyLastPreviewUrl);
             UI.CreatAnNiu("打开预览", false, OpenLastPreviewUrl);
             GUILayout.EndHorizontal();
@@ -182,13 +189,13 @@ namespace YxModDll.Mod
                 GUILayout.Label(lastPreviewUrl, UI.SetLabelStyle_JuZhong());
             }
 
-            GUILayout.Label("说明：临时图床使用 Litterbox，文件约24小时后失效。上传成功后会自动复制 yxmod.cc 全景预览链接。", UI.SetLabelStyle_JuZhong());
+            GUILayout.Label("说明：上传使用 img.scdn.io 国内CDN域名；本地保留高清PNG，分享时会自动压缩为JPG。该图床长期无人访问会清理，不建议上传隐私图片。", UI.SetLabelStyle_JuZhong());
         }
 
         private static int NormalizeFaceSize(int value)
         {
             value = Mathf.Clamp(value, MinFaceSize, MaxFaceSize);
-            return Mathf.Max(MinFaceSize, Mathf.RoundToInt(value / 256f) * 256);
+            return Mathf.Max(MinFaceSize, Mathf.RoundToInt(value / (float)FaceSizeStep) * FaceSizeStep);
         }
 
         private void CaptureNow()
@@ -475,30 +482,34 @@ namespace YxModDll.Mod
         private IEnumerator UploadFileCoroutine(string path)
         {
             uploading = true;
-            lastUploadStatus = "正在上传...";
-            Notify("正在上传全景图到临时图床");
+            lastUploadStatus = "正在压缩并上传...";
+            Notify("正在上传全景图到国内图床");
 
             byte[] bytes;
+            string uploadFileName;
+            string uploadMime;
+            string uploadNote;
             try
             {
-                bytes = File.ReadAllBytes(path);
+                bytes = PrepareUploadBytes(path, out uploadFileName, out uploadMime, out uploadNote);
             }
             catch (Exception ex)
             {
                 uploading = false;
-                lastUploadStatus = "读取失败: " + ex.Message;
+                lastUploadStatus = "读取/压缩失败: " + ex.Message;
                 Notify(lastUploadStatus);
                 yield break;
             }
 
             WWWForm form = new WWWForm();
-            form.AddField("reqtype", "fileupload");
-            form.AddField("time", "24h");
-            form.AddBinaryData("fileToUpload", bytes, Path.GetFileName(path), "image/png");
+            form.AddField("cdn_domain", ScdnCdnDomain);
+            form.AddField("outputFormat", "jpg");
+            form.AddBinaryData("image", bytes, uploadFileName, uploadMime);
+            lastUploadStatus = "正在上传: " + uploadNote;
 
-            using (UnityWebRequest request = UnityWebRequest.Post(LitterboxUploadUrl, form))
+            using (UnityWebRequest request = UnityWebRequest.Post(ScdnUploadUrl, form))
             {
-                request.timeout = 60;
+                request.timeout = 90;
                 yield return request.SendWebRequest();
 
                 uploading = false;
@@ -510,10 +521,11 @@ namespace YxModDll.Mod
                     yield break;
                 }
 
-                string uploadedUrl = (request.downloadHandler != null ? request.downloadHandler.text : "").Trim();
+                string responseText = (request.downloadHandler != null ? request.downloadHandler.text : "").Trim();
+                string uploadedUrl = ExtractUploadedUrl(responseText);
                 if (!IsHttpUrl(uploadedUrl))
                 {
-                    lastUploadStatus = "上传失败: 返回异常 " + uploadedUrl;
+                    lastUploadStatus = "上传失败: 返回异常 " + TrimForStatus(responseText);
                     Notify(lastUploadStatus);
                     yield break;
                 }
@@ -524,6 +536,83 @@ namespace YxModDll.Mod
                 lastUploadStatus = "上传成功，预览链接已复制";
                 Notify(lastUploadStatus);
             }
+        }
+
+        private static byte[] PrepareUploadBytes(string path, out string fileName, out string mime, out string note)
+        {
+            byte[] originalBytes = File.ReadAllBytes(path);
+            Texture2D source = null;
+            Texture2D uploadTexture = null;
+
+            try
+            {
+                source = new Texture2D(2, 2, TextureFormat.RGB24, false);
+                if (!source.LoadImage(originalBytes))
+                {
+                    throw new InvalidOperationException("图片解码失败");
+                }
+
+                uploadTexture = source;
+                if (Mathf.Max(source.width, source.height) > UploadMaxLongSide)
+                {
+                    float scale = UploadMaxLongSide / (float)Mathf.Max(source.width, source.height);
+                    int targetWidth = Mathf.Max(1, Mathf.RoundToInt(source.width * scale));
+                    int targetHeight = Mathf.Max(1, Mathf.RoundToInt(source.height * scale));
+                    uploadTexture = ResizeTextureNearest(source, targetWidth, targetHeight);
+                    note = $"分享图已压缩到 {targetWidth}x{targetHeight}";
+                }
+                else
+                {
+                    note = $"分享图 {source.width}x{source.height}";
+                }
+
+                byte[] jpgBytes = uploadTexture.EncodeToJPG(UploadJpegQuality);
+                if (jpgBytes == null || jpgBytes.Length == 0)
+                {
+                    throw new InvalidOperationException("JPG编码失败");
+                }
+
+                fileName = Path.GetFileNameWithoutExtension(path) + "_share.jpg";
+                mime = "image/jpeg";
+                note += "，" + FormatBytes(jpgBytes.Length);
+                return jpgBytes;
+            }
+            finally
+            {
+                if (uploadTexture != null && uploadTexture != source)
+                {
+                    UnityEngine.Object.Destroy(uploadTexture);
+                }
+
+                if (source != null)
+                {
+                    UnityEngine.Object.Destroy(source);
+                }
+            }
+        }
+
+        private static Texture2D ResizeTextureNearest(Texture2D source, int width, int height)
+        {
+            Color32[] sourcePixels = source.GetPixels32();
+            Color32[] targetPixels = new Color32[width * height];
+
+            for (int y = 0; y < height; y++)
+            {
+                int sourceY = Mathf.Min(source.height - 1, y * source.height / height);
+                int targetRow = y * width;
+                int sourceRow = sourceY * source.width;
+
+                for (int x = 0; x < width; x++)
+                {
+                    int sourceX = Mathf.Min(source.width - 1, x * source.width / width);
+                    targetPixels[targetRow + x] = sourcePixels[sourceRow + sourceX];
+                }
+            }
+
+            Texture2D target = new Texture2D(width, height, TextureFormat.RGB24, false);
+            target.SetPixels32(targetPixels);
+            target.Apply(false);
+            return target;
         }
 
         private static void CopyLastPreviewUrl()
@@ -551,8 +640,41 @@ namespace YxModDll.Mod
 
         private static bool IsHttpUrl(string value)
         {
+            if (string.IsNullOrEmpty(value))
+            {
+                return false;
+            }
+
             return value.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
                    value.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string ExtractUploadedUrl(string json)
+        {
+            if (string.IsNullOrEmpty(json))
+            {
+                return "";
+            }
+
+            Match match = Regex.Match(json, "\"url\"\\s*:\\s*\"(?<url>(?:\\\\.|[^\"])*)\"");
+            if (!match.Success)
+            {
+                return "";
+            }
+
+            string value = match.Groups["url"].Value.Replace("\\/", "/");
+            return Regex.Unescape(value);
+        }
+
+        private static string TrimForStatus(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return "";
+            }
+
+            value = value.Replace("\r", " ").Replace("\n", " ").Trim();
+            return value.Length > 80 ? value.Substring(0, 80) + "..." : value;
         }
 
         private static bool IsRequestError(UnityWebRequest request)
