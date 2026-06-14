@@ -1043,9 +1043,9 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"客机权限系统已关闭");
                     return;
                 }
-                if (!isDev && !UI_GongNeng.qianshouxitong_KaiGuan)
+                if (!isDev && !UI_GongNeng.qinqinxitong_KaiGuan)
                 {
-                    TiShi(netHost, $"牵手系统已关闭");
+                    TiShi(netHost, $"亲亲系统已关闭");
                     return;
                 }
                 if (TryResolveTargetPair(msg, out Human sourceHuman, out Human targetHuman))
@@ -1160,9 +1160,9 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"客机权限系统已关闭");
                     return;
                 }
-                if (!isDev && !UI_GongNeng.qianshouxitong_KaiGuan)
+                if (!isDev && !UI_GongNeng.qinqinxitong_KaiGuan)
                 {
-                    TiShi(netHost, $"牵手系统已关闭");
+                    TiShi(netHost, $"亲亲系统已关闭");
                     return;
                 }
                 foreach (Human target in ResolveCommandTargets(msg, netHost, human, isDev))
@@ -2956,7 +2956,7 @@ namespace YxModDll.Mod
         {
             TiShi("所有命令：", TiShiMsgId.Null);
             TiShi("定点设置/定点/回溯/惯性/q定点/se定点/all定点/定点高度1/定点个数/定点提示 已存点", TiShiMsgId.Null);
-            TiShi("up/ifg/中断换图/无假死/无碰撞/自动伸手/飞天/闪现/超人/挂件/传送/牵手/三级跳/空气炮/拆除/潜水/超级跳", TiShiMsgId.Null);
+            TiShi("up/ifg/中断换图/无假死/无碰撞/自动伸手/飞天/闪现/超人/挂件/传送/牵手/亲亲/三级跳/空气炮/拆除/潜水/超级跳", TiShiMsgId.Null);
             TiShi("冻结/转圈圈/陀螺/蹦迪/电臀/气球/气球戏法/倒立/磕头怪/头转180/吊死鬼/螃蟹/腿瘸/腿拐", TiShiMsgId.Null);
         }
         private static void MsgSetGongNeng(string msg, NetHost netHost, Human human)
@@ -3135,9 +3135,9 @@ namespace YxModDll.Mod
                     return;
                 }
 
-                if (!UI_GongNeng.qianshouxitong_KaiGuan)
+                if (!UI_GongNeng.qinqinxitong_KaiGuan)
                 {
-                    TiShi(netHost, $"牵手系统已关闭");
+                    TiShi(netHost, $"亲亲系统已关闭");
                     return;
                 }
 
@@ -3573,9 +3573,9 @@ namespace YxModDll.Mod
                             TiShi(netHost, $"你没有聊天框权限");
                             break;
                         }
-                        if (!UI_GongNeng.qianshouxitong_KaiGuan)
+                        if (!UI_GongNeng.qinqinxitong_KaiGuan)
                         {
-                            TiShi(netHost, $"牵手系统已关闭");
+                            TiShi(netHost, $"亲亲系统已关闭");
                             break;
                         }
                         YxMod.QuXiaoQinQin(human);

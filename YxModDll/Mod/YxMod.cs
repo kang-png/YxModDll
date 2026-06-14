@@ -5674,9 +5674,9 @@ namespace YxModDll.Mod
 
         public static void SetQinQin(Human human, Human human2)
         {
-            if (!UI_GongNeng.qianshouxitong_KaiGuan)
+            if (!UI_GongNeng.qinqinxitong_KaiGuan)
             {
-                Chat.TiShi(NetGame.instance.local, "牵手系统已关闭");
+                Chat.TiShi(NetGame.instance.local, "亲亲系统已关闭");
                 return;
             }
             if (human == null || human2 == null || human == human2)
@@ -5704,7 +5704,7 @@ namespace YxModDll.Mod
             {
                 return;
             }
-            if (!UI_GongNeng.qianshouxitong_KaiGuan)
+            if (!UI_GongNeng.qinqinxitong_KaiGuan)
             {
                 QuXiaoQinQin(human);
                 return;

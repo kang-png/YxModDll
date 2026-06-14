@@ -1056,7 +1056,7 @@ namespace YxModDll.Mod
                     baseText = "牵手";
                     keycodes = HotKey.QianShouChuangKou;
                     return true;
-                case "亲亲":
+                case "亲亲(G)":
                     baseText = "亲亲";
                     keycodes = HotKey.QinQinChuangKou;
                     return true;
@@ -1496,6 +1496,8 @@ namespace YxModDll.Mod
             ["悬浮于(X)"] = new() { ["English"] = "Float(X)", ["Korean"] = "공중부양(X)" },
             ["牵手"] = new() { ["English"] = "Hold", ["Korean"] = "손잡기" },
             ["牵手(Z)"] = new() { ["English"] = "Hold(Z)", ["Korean"] = "손잡기(Z)" },
+            ["亲亲"] = new() { ["English"] = "Kiss", ["Korean"] = "뽀뽀" },
+            ["亲亲(G)"] = new() { ["English"] = "Kiss(G)", ["Korean"] = "뽀뽀(G)" },
             ["离开游戏"] = new() { ["English"] = "Exit", ["Korean"] = "나가기" },
             ["设置>>"] = new() { ["English"] = "Settings", ["Korean"] = "설정>>" },
             ["载点"] = new() { ["English"] = "LoadPt", ["Korean"] = "로드점" },
@@ -1528,6 +1530,7 @@ namespace YxModDll.Mod
             ["加好友"] = new() { ["English"] = "AddFriend", ["Korean"] = "친구추가" },
             ["悬浮于>>"] = new() { ["English"] = "Float>>", ["Korean"] = "공중부양>>" },
             ["牵手>>"] = new() { ["English"] = "Hold>>", ["Korean"] = "손잡기>>" },
+            ["亲亲>>"] = new() { ["English"] = "Kiss>>", ["Korean"] = "뽀뽀>>" },
             ["踢出房间"] = new() { ["English"] = "Kick", ["Korean"] = "강퇴" },
             ["三级跳"] = new() { ["English"] = "TripleJump", ["Korean"] = "삼단점프" },
             ["个人定点"] = new() { ["English"] = "MyPoint", ["Korean"] = "개인지점" },
@@ -1577,6 +1580,7 @@ namespace YxModDll.Mod
             ["物体挂件"] = new() { ["English"] = "ItemDeco", ["Korean"] = "오브젝트장식" },
             ["玩家挂件"] = new() { ["English"] = "PlyDeco", ["Korean"] = "플레이어장식" },
             ["牵手系统"] = new() { ["English"] = "HandHold", ["Korean"] = "손잡기시스템" },
+            ["亲亲系统"] = new() { ["English"] = "Kiss", ["Korean"] = "뽀뽀시스템" },
             ["闪现系统"] = new() { ["English"] = "Blink", ["Korean"] = "점멸시스템" },
             ["飞天系统"] = new() { ["English"] = "Fly", ["Korean"] = "비행시스템" },
             ["Y7加速"] = new() { ["English"] = "Y7SpeedUp", ["Korean"] = "Y7가속" },
@@ -1595,6 +1599,7 @@ namespace YxModDll.Mod
             ["传送界面"] = new() { ["English"] = "TP UI", ["Korean"] = "순간이동창" },
             ["悬浮界面"] = new() { ["English"] = "Float UI", ["Korean"] = "공중부양창" },
             ["牵手界面"] = new() { ["English"] = "Hold UI", ["Korean"] = "손잡기창" },
+            ["亲亲界面"] = new() { ["English"] = "Kiss UI", ["Korean"] = "뽀뽀창" },
             ["Q定点"] = new() { ["English"] = "Qpoint", ["Korean"] = "Q지점" },
             ["SE定点"] = new() { ["English"] = "SEpoint", ["Korean"] = "SE지점" },
             ["一直显示名字"] = new() { ["English"] = "AlwaysShowName", ["Korean"] = "이름항상표시" },
@@ -1674,6 +1679,7 @@ namespace YxModDll.Mod
             ["修改快捷键"] = new() { ["English"] = "EditHotkey", ["Korean"] = "단축키변경" },
             ["重新读取快捷键"] = new() { ["English"] = "ReloadHotkey", ["Korean"] = "단축키재로드" },
             ["取消牵手"] = new() { ["English"] = "CancelHold", ["Korean"] = "손잡기취소" },
+            ["取消亲亲"] = new() { ["English"] = "CancelKiss", ["Korean"] = "뽀뽀취소" },
             ["还原"] = new() { ["English"] = "Restore", ["Korean"] = "복원" },
             ["取消悬浮"] = new() { ["English"] = "CancelFloat", ["Korean"] = "공중부양취소" },
             ["跌落"] = new() { ["English"] = "Fall", ["Korean"] = "낙하" },
@@ -1766,6 +1772,7 @@ namespace YxModDll.Mod
             ["传送至"] = new() { ["English"] = "TP To", ["Korean"] = "순간이동" },
             ["悬浮于"] = new() { ["English"] = "Float On", ["Korean"] = "공중부양" },
             ["牵手"] = new() { ["English"] = "Hold Hand", ["Korean"] = "손잡기" },
+            ["亲亲"] = new() { ["English"] = "Kiss", ["Korean"] = "뽀뽀" },
             ["背人"] = new() { ["English"] = "Carry", ["Korean"] = "업기" },
 
             ["继续"] = new() { ["English"] = "Continue", ["Korean"] = "계속" },

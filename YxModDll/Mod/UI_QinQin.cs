@@ -45,10 +45,10 @@ namespace YxModDll.Mod
             }
             if (NetGame.isServer)
             {
-                if (!UI_GongNeng.qianshouxitong_KaiGuan)
+                if (!UI_GongNeng.qinqinxitong_KaiGuan)
                 {
-                    UI_GongNeng.qianshouxitong_KaiGuan = true;
-                    UI_GongNeng.QianShouXiTong();
+                    UI_GongNeng.qinqinxitong_KaiGuan = true;
+                    UI_GongNeng.QinQinXiTong();
                 }
                 YxMod.SetQinQin(sourceHuman, targetHuman);
             }

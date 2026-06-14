@@ -26,6 +26,7 @@ namespace YxModDll.Mod
         public static bool yulexitong_KaiGuan;
         public static bool jifeixitong_KaiGuan;
         public static bool qianshouxitong_KaiGuan;
+        public static bool qinqinxitong_KaiGuan;
         public static bool chaojitiao_KaiGuan;
         public static bool wutiguajian_KaiGuan;
         public static bool Y_KaiGuan;
@@ -70,6 +71,9 @@ namespace YxModDll.Mod
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             UI.CreatAnNiu_AnXia("牵手系统", ref qianshouxitong_KaiGuan, false, QianShouXiTong);
+            UI.CreatAnNiu_AnXia("亲亲系统", ref qinqinxitong_KaiGuan, false, QinQinXiTong);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
             UI.CreatAnNiu_AnXia("传送系统", ref chuansongxitong_KaiGuan, false, ChuanSongXiTong);
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
@@ -102,6 +106,7 @@ namespace YxModDll.Mod
             wutiguajian_KaiGuan = PlayerPrefs.GetInt("wutiguajian_KaiGuan", 1) > 0;
             yulexitong_KaiGuan = PlayerPrefs.GetInt("yulexitong_KaiGuan", 1) > 0;
             qianshouxitong_KaiGuan = PlayerPrefs.GetInt("qianshouxitong_KaiGuan", 1) > 0;
+            qinqinxitong_KaiGuan = PlayerPrefs.GetInt("qinqinxitong_KaiGuan", 1) > 0;
             chaojitiao_KaiGuan = PlayerPrefs.GetInt("chaojitiao_KaiGuan", 1) > 0;
             Y_KaiGuan = PlayerPrefs.GetInt("Y_KaiGuan", 1) > 0;
             y7jiasu_KaiGuan = PlayerPrefs.GetInt("y7jiasu_KaiGuan", 1) > 0;
@@ -406,6 +411,20 @@ namespace YxModDll.Mod
         {
             string str = $"牵手系统已{(qianshouxitong_KaiGuan ? "打开" : "关闭")}";
             PlayerPrefs.SetInt("qianshouxitong_KaiGuan", qianshouxitong_KaiGuan ? 1 : 0);
+            if (NetGame.isServer)
+            {
+                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
+            }
+            else if (NetGame.isClient)
+            {
+                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
+            }
+        }
+
+        public static void QinQinXiTong()
+        {
+            string str = $"亲亲系统已{(qinqinxitong_KaiGuan ? "打开" : "关闭")}";
+            PlayerPrefs.SetInt("qinqinxitong_KaiGuan", qinqinxitong_KaiGuan ? 1 : 0);
             if (NetGame.isServer)
             {
                 Chat.TiShi(str, TiShiMsgId.XiTongTiShi);

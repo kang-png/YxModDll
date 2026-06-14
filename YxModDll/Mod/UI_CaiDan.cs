@@ -154,12 +154,6 @@ namespace YxModDll.Mod
                 UI.CreatAnNiu("返回大厅", false, FanHuiDaTing);
                 gaodu += UI.buttonHeight;
             }
-            else if ((NetGame.isServer && App.state == AppSate.ServerLobby) || NetGame.isClient)//在大厅
-            {
-                UI.CreatAnNiu("离开游戏", false, LiKai);
-                gaodu += UI.buttonHeight;
-            }
-
             GUILayout.Space(10);
             gaodu += 10;
 
@@ -598,12 +592,6 @@ namespace YxModDll.Mod
         {
             JiXu();
             NetGame.instance.transport.SendInvite();
-        }
-        private static void LiKai()
-        {
-            //App.instance.TuiChu(false);
-            JiXu();
-            LiKaiYouXi();
         }
         public static void LiKaiYouXi()
         {
