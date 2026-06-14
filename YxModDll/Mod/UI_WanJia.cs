@@ -723,7 +723,7 @@ namespace YxModDll.Mod
                     GUILayout.EndHorizontal();
 
                     GUILayout.BeginHorizontal();
-                    UI.CreatAnNiu_AnXia("头转180", ref alltouzhuan180, false, TouZhuan180);
+                    UI.CreatAnNiu_AnXia("转头", ref alltouzhuan180, false, TouZhuan180);
                     UI.CreatAnNiu_AnXia("潜水", ref allqianshui, false, QianShui);
                     UI.CreatAnNiu_AnXia("腿瘸", ref alltuique, false, TuiQue);
                     UI.CreatAnNiu_AnXia("腿拐", ref alltuiguai, false, TuiGuai);
@@ -1012,7 +1012,7 @@ namespace YxModDll.Mod
                     GUILayout.EndHorizontal();
 
                     GUILayout.BeginHorizontal();
-                    UI.CreatAnNiu_AnXia("头转180", ref human.GetExt().touzhuan180, false, TouZhuan180);
+                    UI.CreatAnNiu_AnXia("转头", ref human.GetExt().touzhuan180, false, TouZhuan180);
                     UI.CreatAnNiu_AnXia("潜水", ref human.GetExt().qianshui, false, QianShui);
                     UI.CreatAnNiu_AnXia("腿瘸", ref human.GetExt().tuique, false, TuiQue);
                     UI.CreatAnNiu_AnXia("腿拐", ref human.GetExt().tuiguai, false, TuiGuai);

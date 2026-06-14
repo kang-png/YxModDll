@@ -324,6 +324,21 @@ namespace YxModDll.Mod
                 WutiChange.CleanUp();
                 return;
             }
+            if (nick == YxModMsgStr("touzhuan180") && msg.Length != 0)
+            {
+                string[] parts = msg.Split('|');
+                if (parts.Length == 2)
+                {
+                    string token = parts[0];
+                    bool enabled = parts[1] == "1";
+                    List<Human> targets = ResolveHumansByTargetToken(token);
+                    foreach (Human target in targets)
+                    {
+                        target.GetExt().touzhuan180 = enabled;
+                    }
+                }
+                return;
+            }
 
             return;
         }
@@ -2046,6 +2061,14 @@ namespace YxModDll.Mod
                 foreach (Human target in targets)
                 {
                     target.GetExt().touzhuan180 = enabled;
+                }
+                string payload = $"{msg}|{(enabled ? 1 : 0)}";
+                foreach (NetHost readyClient in NetGame.instance.readyclients)
+                {
+                    if (readyClient != client)
+                    {
+                        SendYxModMsgServer(readyClient, YxModMsgStr("touzhuan180"), payload);
+                    }
                 }
                 Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(targets)} {(enabled ? "头转了180度" : "恢复正常")}");
                 return;
