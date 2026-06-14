@@ -63,9 +63,13 @@ namespace YxModDll.Mod
         private static bool allowClientMapChange = true;
         private static bool autoChangeAtMapEnd;
         private static bool audioRiskScanEnabled = true;
+        private static bool backgroundMusicCullEnabled;
+        private static bool mapVideoCullEnabled;
         private static bool allowClientMapChangeLoaded;
         private static bool autoChangeAtMapEndLoaded;
         private static bool audioRiskScanEnabledLoaded;
+        private static bool backgroundMusicCullEnabledLoaded;
+        private static bool mapVideoCullEnabledLoaded;
         private static float queuedMapStartTime = -1f;
         private static bool queuedLobbyWaitNoticeShown;
         private static string lastAutoChangeLevelKey;
@@ -196,6 +200,18 @@ namespace YxModDll.Mod
                 audioRiskScanEnabledLoaded = true;
                 audioRiskScanEnabled = WorkshopAudioRiskScanner.Enabled;
             }
+
+            if (!backgroundMusicCullEnabledLoaded)
+            {
+                backgroundMusicCullEnabledLoaded = true;
+                backgroundMusicCullEnabled = WorkshopAudioRiskScanner.BackgroundMusicCullEnabled;
+            }
+
+            if (!mapVideoCullEnabledLoaded)
+            {
+                mapVideoCullEnabledLoaded = true;
+                mapVideoCullEnabled = WorkshopAudioRiskScanner.MapVideoCullEnabled;
+            }
         }
 
         private static void OnAllowClientMapChangeChanged()
@@ -222,6 +238,30 @@ namespace YxModDll.Mod
             if (NetGame.instance != null && NetGame.instance.local != null)
             {
                 Chat.TiShi(NetGame.instance.local, $"音频风险扫描已{(audioRiskScanEnabled ? "开启" : "关闭")}");
+            }
+        }
+
+        private static void OnBackgroundMusicCullChanged()
+        {
+            WorkshopAudioRiskScanner.BackgroundMusicCullEnabled = backgroundMusicCullEnabled;
+            if (NetGame.instance != null && NetGame.instance.local != null)
+            {
+                string message = backgroundMusicCullEnabled
+                    ? "剔除背景音乐已开启：实验性功能，可能损坏地图或导致不稳定；只建议在换图经常炸房、怀疑长音频/BGM导致崩溃时临时开启。"
+                    : "剔除背景音乐已关闭";
+                Chat.TiShi(NetGame.instance.local, message);
+            }
+        }
+
+        private static void OnMapVideoCullChanged()
+        {
+            WorkshopAudioRiskScanner.MapVideoCullEnabled = mapVideoCullEnabled;
+            if (NetGame.instance != null && NetGame.instance.local != null)
+            {
+                string message = mapVideoCullEnabled
+                    ? "剔除地图视频已开启：实验性功能，可能损坏地图或导致不稳定；只建议在换图经常炸房、怀疑地图视频导致崩溃时临时开启。"
+                    : "剔除地图视频已关闭";
+                Chat.TiShi(NetGame.instance.local, message);
             }
         }
 
@@ -628,8 +668,10 @@ namespace YxModDll.Mod
             UI.CreatAnNiu_AnXia("换图后30秒禁止加入", ref UI_SheZhi.blockJoinAfterMapLoad, false, UI_SheZhi.SetBlockJoinAfterMapLoad,
                 "新图加载完成后临时关闭加入30秒，降低换图后玩家皮肤加载的内存峰值。");
             GUI.enabled = true;
-            UI.CreatAnNiu_AnXia("音频风险扫描", ref audioRiskScanEnabled, false, OnAudioRiskScanChanged,
-                "换图前扫描工坊音频。非 Streaming 音频过大或总量过高时自动拦截；关闭后不再拦截音频风险图。");
+            UI.CreatAnNiu_AnXia("剔除背景音乐", ref backgroundMusicCullEnabled, false, OnBackgroundMusicCullChanged,
+                "默认关闭。实验性功能，可能损坏地图或导致不稳定，也可能降低换图炸房几率。建议只在某些地图因 BGM/长音频疑似炸房时临时开启；会为 data 留备份。");
+            UI.CreatAnNiu_AnXia("剔除地图视频", ref mapVideoCullEnabled, false, OnMapVideoCullChanged,
+                "默认关闭。实验性功能，可能损坏地图或导致不稳定，也可能降低换图炸房几率。建议只在某些地图因视频解码疑似炸房时临时开启；会为 data 留备份。");
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             GUILayout.EndVertical();
