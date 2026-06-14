@@ -79,6 +79,12 @@ namespace YxModDll.Mod
             public const string PhotoCircle = "$tip.photo.circle";
             public const string HostAutoReach = "$tip.host.auto_reach";
             public const string ItemPendant = "$tip.item_pendant";
+            public const string PanoramaCapture = "$tip.panorama.capture";
+            public const string PanoramaRefresh = "$tip.panorama.refresh";
+            public const string PanoramaHotkey = "$tip.panorama.hotkey";
+            public const string PanoramaQuality = "$tip.panorama.quality";
+            public const string PanoramaCopyPath = "$tip.panorama.copy_path";
+            public const string PanoramaOpenFolder = "$tip.panorama.open_folder";
         }
 
         private static GUIStyle _styleSelectionGrid;
@@ -617,12 +623,18 @@ namespace YxModDll.Mod
         }
 
         // 浮点版
-        public static void CreatShuZhi(string name, ref float zhi, float min, float max, float add, Action callback = null, float? yuan = null)
+        public static void CreatShuZhi(string name, ref float zhi, float min, float max, float add, Action callback = null, float? yuan = null, string tooltip = null)
         {
             GUILayout.BeginHorizontal();
 
             name = TranslateButtonText(name);
             GUILayout.Label(GetColoredName(name));
+            Rect labelRect = GUILayoutUtility.GetLastRect();
+            if (!string.IsNullOrEmpty(tooltip) && labelRect.Contains(Event.current.mousePosition))
+            {
+                currentTooltip = TranslateButtonText(tooltip);
+                currentTooltipPos = Event.current.mousePosition;
+            }
             GUILayout.FlexibleSpace();
 
             if (GUILayout.Button(GetColoredName("-"), UI.styleButton()))
@@ -665,12 +677,18 @@ namespace YxModDll.Mod
         }
 
         // 整数版
-        public static void CreatShuZhi(string name, ref int zhi, int min, int max, int add, Action callback = null, int? yuan = null)
+        public static void CreatShuZhi(string name, ref int zhi, int min, int max, int add, Action callback = null, int? yuan = null, string tooltip = null)
         {
             GUILayout.BeginHorizontal();
 
             name = TranslateButtonText(name);
             GUILayout.Label(GetColoredName(name));
+            Rect labelRect = GUILayoutUtility.GetLastRect();
+            if (!string.IsNullOrEmpty(tooltip) && labelRect.Contains(Event.current.mousePosition))
+            {
+                currentTooltip = TranslateButtonText(tooltip);
+                currentTooltipPos = Event.current.mousePosition;
+            }
             GUILayout.FlexibleSpace();
 
             if (GUILayout.Button(GetColoredName("-"), UI.styleButton()))
@@ -1368,6 +1386,12 @@ namespace YxModDll.Mod
             [Tip.PhotoCircle] = "切换为环形站位。",
             [Tip.HostAutoReach] = "主机版自动伸手，独立于菜单里的简易自动伸手",
             [Tip.ItemPendant] = "左手抓住物体，按M键设置为挂件，点击按钮取消",
+            [Tip.PanoramaCapture] = "按当前摄像机位置生成一张360度全景图。F8自由视角下会使用自由摄像机。截图会临时占用较多内存，地图大或皮肤多时更容易卡顿。",
+            [Tip.PanoramaRefresh] = "重新读取本地全景截图目录。",
+            [Tip.PanoramaHotkey] = "开启后可按F9截图。此快捷键默认关闭，因为全景截图会临时占用较多内存，部分地图上容易崩溃。",
+            [Tip.PanoramaQuality] = "清晰度越高，生成时占用内存越多。建议先用1024，需要更清晰再提高。",
+            [Tip.PanoramaCopyPath] = "复制当前选中PNG的本地路径，方便手动上传到全景分享网站。",
+            [Tip.PanoramaOpenFolder] = "打开本地全景截图保存目录。",
         };
 
         private static readonly Dictionary<string, Dictionary<string, string>> idTranslations = new()
@@ -1419,6 +1443,12 @@ namespace YxModDll.Mod
             [Tip.PhotoCircle] = new() { ["English"] = "Switches to a circular lineup.", ["Japanese"] = "円形配置に切り替えます。", ["Korean"] = "원형 배치로 전환합니다.", ["Russian"] = "Переключает на круговую расстановку.", ["Spanish"] = "Cambia a una formacion circular." },
             [Tip.HostAutoReach] = new() { ["English"] = "Host-side auto reach, separate from the simple menu version.", ["Korean"] = "메뉴의 간단 자동 손뻗기와 별개인 호스트 버전입니다." },
             [Tip.ItemPendant] = new() { ["English"] = "Grab an item with the left hand, press M to set it as an attachment, then click the button to cancel.", ["Korean"] = "왼손으로 물체를 잡고 M을 눌러 장식으로 설정하며, 버튼을 누르면 취소합니다." },
+            [Tip.PanoramaCapture] = new() { ["English"] = "Captures a 360 panorama from the current camera. F8 free camera is used when active. This temporarily uses a lot of memory and may stutter on heavy maps.", ["Korean"] = "현재 카메라 위치에서 360도 파노라마를 촬영합니다. F8 자유 시점이 켜져 있으면 해당 카메라를 사용합니다. 생성 중 메모리를 많이 사용해 무거운 맵에서 끊길 수 있습니다." },
+            [Tip.PanoramaRefresh] = new() { ["English"] = "Reloads the local panorama screenshot folder.", ["Korean"] = "로컬 파노라마 스크린샷 폴더를 다시 읽습니다." },
+            [Tip.PanoramaHotkey] = new() { ["English"] = "When enabled, F9 captures a panorama. It is off by default because capture temporarily uses a lot of memory and may crash on some maps.", ["Korean"] = "켜면 F9로 파노라마를 촬영합니다. 촬영 중 메모리를 많이 사용하고 일부 맵에서 튕길 수 있어 기본값은 꺼짐입니다." },
+            [Tip.PanoramaQuality] = new() { ["English"] = "Higher quality uses more memory while generating. Start with 1024 and increase only if needed.", ["Korean"] = "품질이 높을수록 생성 중 메모리를 더 사용합니다. 먼저 1024로 사용하고 필요할 때만 올리세요." },
+            [Tip.PanoramaCopyPath] = new() { ["English"] = "Copies the selected PNG path so you can upload it manually to a panorama sharing site.", ["Korean"] = "선택한 PNG 경로를 복사해 파노라마 공유 사이트에 직접 업로드할 수 있게 합니다." },
+            [Tip.PanoramaOpenFolder] = new() { ["English"] = "Opens the local panorama screenshot folder.", ["Korean"] = "로컬 파노라마 스크린샷 폴더를 엽니다." },
         };
 
 
@@ -1657,6 +1687,17 @@ namespace YxModDll.Mod
             ["快捷键设置"] = new() { ["English"] = "HotkeySet", ["Korean"] = "단축키설정" },
             ["UI显示设置"] = new() { ["English"] = "UISet", ["Korean"] = "UI설정" },
             ["游戏设置"] = new() { ["English"] = "GameSet", ["Korean"] = "게임설정" },
+            ["全景图管理"] = new() { ["English"] = "Panorama", ["Korean"] = "파노라마" },
+            ["立即截全景图"] = new() { ["English"] = "Capture", ["Korean"] = "촬영" },
+            ["刷新列表"] = new() { ["English"] = "Refresh", ["Korean"] = "갱신" },
+            ["选择"] = new() { ["English"] = "Select", ["Korean"] = "선택" },
+            ["已选"] = new() { ["English"] = "Selected", ["Korean"] = "선택됨" },
+            ["F9全景截图"] = new() { ["English"] = "F9 Pano", ["Korean"] = "F9 파노라마" },
+            ["全景清晰度"] = new() { ["English"] = "PanoQuality", ["Korean"] = "파노라마품질" },
+            ["复制路径"] = new() { ["English"] = "Copy Path", ["Korean"] = "경로복사" },
+            ["打开目录"] = new() { ["English"] = "Folder", ["Korean"] = "폴더" },
+            ["全景截图会临时占用较多内存。F9快捷键默认关闭，建议需要时手动点击截图。"] = new() { ["English"] = "Panorama capture temporarily uses a lot of memory. F9 is off by default; click Capture only when needed.", ["Korean"] = "파노라마 촬영은 일시적으로 메모리를 많이 사용합니다. F9는 기본으로 꺼져 있으니 필요할 때만 촬영 버튼을 누르세요." },
+            ["游戏内不再自动上传分享。需要分享时，请把PNG上传到 Momento360、Kuula、Panoee 等全景网站。"] = new() { ["English"] = "In-game auto upload is disabled. To share, upload the PNG to panorama sites such as Momento360, Kuula, or Panoee.", ["Korean"] = "게임 안 자동 업로드는 비활성화되었습니다. 공유하려면 PNG를 Momento360, Kuula, Panoee 같은 파노라마 사이트에 업로드하세요." },
             ["YxMod设置"] = new() { ["English"] = "YxModSet", ["Korean"] = "YxMod설정" },
             ["权限记忆"] = new() { ["English"] = "PermMem", ["Japanese"] = "権限記憶", ["Korean"] = "권한기억", ["Russian"] = "Память прав", ["Spanish"] = "Permisos" },
             ["娱乐模式"] = new() { ["English"] = "FunModes", ["Japanese"] = "遊びモード", ["Korean"] = "재미모드", ["Russian"] = "Развлечения", ["Spanish"] = "Diversión" },

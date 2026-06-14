@@ -1,7 +1,9 @@
 using Multiplayer;
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Text;
 using UnityEngine;
 using YxModDll.Mod.Features;
 
@@ -15,18 +17,15 @@ namespace YxModDll.Mod
         private const int FaceSizeStep = 512;
         private const string FaceSizePrefsKey = "panoramaFaceSize";
         private const string HotkeyPrefsKey = "panoramaHotkeyEnabled";
-        private const string PreviewPageUrl = "https://yxmod.cc/panorama.html";
-        private const string UploadUnavailableReason = "未找到同时支持国内访问和WebGL读取的免费免登录临时图床";
         private const int MaxListedFiles = 30;
 
         public static int faceSize = DefaultFaceSize;
-        public static bool hotkeyEnabled = true;
+        public static bool hotkeyEnabled = false;
 
         private static PanoramaScreenshot instance;
         private bool capturing;
         private static FileInfo[] cachedFiles;
         private static int selectedFileIndex;
-        private static string lastUploadStatus = UploadUnavailableReason;
         private static bool fileCacheDirty = true;
 
         private static readonly Vector3[] FaceForwards =
@@ -59,6 +58,9 @@ namespace YxModDll.Mod
             Vector3.right
         };
 
+        private static readonly byte[] PngSignature = { 137, 80, 78, 71, 13, 10, 26, 10 };
+        private static readonly uint[] CrcTable = BuildCrcTable();
+
         private void Awake()
         {
             instance = this;
@@ -89,7 +91,7 @@ namespace YxModDll.Mod
         public static void LoadSettings()
         {
             faceSize = NormalizeFaceSize(PlayerPrefs.GetInt(FaceSizePrefsKey, DefaultFaceSize));
-            hotkeyEnabled = PlayerPrefs.GetInt(HotkeyPrefsKey, 1) > 0;
+            hotkeyEnabled = PlayerPrefs.GetInt(HotkeyPrefsKey, 0) > 0;
         }
 
         public static void SaveFaceSize()
@@ -122,16 +124,18 @@ namespace YxModDll.Mod
             GUILayout.Label("本地目录: " + GetSaveFolder(), UI.SetLabelStyle_JuZhong());
 
             GUILayout.BeginHorizontal();
-            UI.CreatAnNiu("立即截全景图", false, RequestCapture, "按当前摄像机位置生成一张360度全景图。F8自由视角下会使用自由摄像机。");
-            UI.CreatAnNiu("刷新列表", false, RefreshFileCache);
+            UI.CreatAnNiu("立即截全景图", false, RequestCapture, UI.Tip.PanoramaCapture);
+            UI.CreatAnNiu("刷新列表", false, RefreshFileCache, UI.Tip.PanoramaRefresh);
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
-            UI.CreatAnNiu_AnXia("F9全景截图", ref hotkeyEnabled, false, SaveHotkeyEnabled, "开启后，在游戏中按F9可直接生成全景截图。");
-            UI.CreatShuZhi("全景清晰度", ref faceSize, MinFaceSize, MaxFaceSize, FaceSizeStep, SaveFaceSize, yuan: DefaultFaceSize);
+            UI.CreatAnNiu_AnXia("F9全景截图", ref hotkeyEnabled, false, SaveHotkeyEnabled, UI.Tip.PanoramaHotkey);
+            UI.CreatShuZhi("全景清晰度", ref faceSize, MinFaceSize, MaxFaceSize, FaceSizeStep, SaveFaceSize, yuan: DefaultFaceSize, tooltip: UI.Tip.PanoramaQuality);
             GUILayout.EndHorizontal();
             faceSize = NormalizeFaceSize(faceSize);
             GUILayout.Label($"当前输出: {faceSize * 4}x{faceSize * 2}。2048档会占用较高内存，地图很大或皮肤很多时建议用1024/1536。", UI.SetLabelStyle_JuZhong());
+            GUILayout.Label(UI.TranslateButtonText("全景截图会临时占用较多内存。F9快捷键默认关闭，建议需要时手动点击截图。"), UI.SetLabelStyle_JuZhong());
+            GUILayout.Label(UI.TranslateButtonText("游戏内不再自动上传分享。需要分享时，请把PNG上传到 Momento360、Kuula、Panoee 等全景网站。"), UI.SetLabelStyle_JuZhong());
 
             GUILayout.Space(5);
             UI.CreatFenGeXian();
@@ -142,7 +146,7 @@ namespace YxModDll.Mod
 
             if (files.Length == 0)
             {
-                GUILayout.Label("还没有全景图。先按F8摆自由视角，再按F9截图。", UI.SetLabelStyle_JuZhong());
+                GUILayout.Label("还没有全景图。先按F8摆自由视角，再点“立即截全景图”。", UI.SetLabelStyle_JuZhong());
                 return;
             }
 
@@ -166,17 +170,11 @@ namespace YxModDll.Mod
             UI.CreatFenGeXian();
             GUILayout.Space(5);
             GUILayout.Label("当前选择: " + selectedFile.Name, UI.SetLabelStyle_JuZhong());
-            GUILayout.Label("上传状态: " + lastUploadStatus, UI.SetLabelStyle_JuZhong());
 
             GUILayout.BeginHorizontal();
-            UI.CreatAnNiu("临时分享不可用", false, ShowUploadUnavailable);
-            UI.CreatAnNiu("复制预览页地址", false, CopyPreviewPageUrl);
-            UI.CreatAnNiu("打开网页预览", false, OpenPreviewPage);
-            UI.CreatAnNiu("打开本地目录", false, OpenSaveFolder);
+            UI.CreatAnNiu("复制路径", false, () => CopySelectedFilePath(selectedFile), UI.Tip.PanoramaCopyPath);
+            UI.CreatAnNiu("打开目录", false, OpenSaveFolder, UI.Tip.PanoramaOpenFolder);
             GUILayout.EndHorizontal();
-
-            GUILayout.Label("说明：公共免费图床测试后暂不合格。SCDN/Remit/tmpfile缺少CORS，Litterbox国内超时，filebin首次直链会返回安全提示页，暂不开放远程分享。", UI.SetLabelStyle_JuZhong());
-            GUILayout.Label("本地预览请打开网页预览页后选择或拖入图片；浏览器安全限制下，https页面不能通过参数直接读取本地磁盘路径。", UI.SetLabelStyle_JuZhong());
         }
 
         private static int NormalizeFaceSize(int value)
@@ -211,10 +209,10 @@ namespace YxModDll.Mod
                 Notify($"开始生成全景截图 {outputWidth}x{outputHeight}");
 
                 Color32[][] facePixels = CaptureCubeFaces(sourceCamera, size);
-                Texture2D panorama = BuildEquirectangularTexture(facePixels, size, outputWidth, outputHeight);
-                string path = SavePanorama(panorama);
+                string path = SavePanorama(facePixels, size, outputWidth, outputHeight);
 
-                UnityEngine.Object.Destroy(panorama);
+                facePixels = null;
+                GC.Collect();
                 fileCacheDirty = true;
                 Notify("全景截图已保存: " + path);
             }
@@ -278,18 +276,19 @@ namespace YxModDll.Mod
                 camera.fieldOfView = 90f;
                 camera.aspect = 1f;
 
+                Texture2D faceTexture = new Texture2D(size, size, TextureFormat.RGB24, false);
                 for (int i = 0; i < FaceForwards.Length; i++)
                 {
                     camera.transform.rotation = Quaternion.LookRotation(FaceForwards[i], FaceUps[i]);
                     camera.Render();
 
                     RenderTexture.active = renderTexture;
-                    Texture2D faceTexture = new Texture2D(size, size, TextureFormat.RGB24, false);
                     faceTexture.ReadPixels(new Rect(0, 0, size, size), 0, 0);
                     faceTexture.Apply(false);
                     facePixels[i] = faceTexture.GetPixels32();
-                    UnityEngine.Object.Destroy(faceTexture);
                 }
+
+                UnityEngine.Object.Destroy(faceTexture);
             }
             finally
             {
@@ -308,32 +307,80 @@ namespace YxModDll.Mod
             return facePixels;
         }
 
-        private static Texture2D BuildEquirectangularTexture(Color32[][] facePixels, int faceSize, int width, int height)
+        private static string SavePanorama(Color32[][] facePixels, int faceSize, int width, int height)
         {
-            Color32[] panoramaPixels = new Color32[width * height];
+            string folder = GetSaveFolder();
+            Directory.CreateDirectory(folder);
 
-            for (int y = 0; y < height; y++)
+            string fileName = "panorama_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".png";
+            string path = Path.Combine(folder, fileName);
+            using (FileStream stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read))
             {
-                float latitude = ((y + 0.5f) / height - 0.5f) * Mathf.PI;
-                float sinLatitude = Mathf.Sin(latitude);
-                float cosLatitude = Mathf.Cos(latitude);
-
-                for (int x = 0; x < width; x++)
-                {
-                    float longitude = ((x + 0.5f) / width - 0.5f) * Mathf.PI * 2f;
-                    Vector3 direction = new Vector3(
-                        Mathf.Sin(longitude) * cosLatitude,
-                        sinLatitude,
-                        Mathf.Cos(longitude) * cosLatitude);
-
-                    panoramaPixels[y * width + x] = SampleCube(facePixels, faceSize, direction);
-                }
+                WriteEquirectangularPng(stream, facePixels, faceSize, width, height);
             }
 
-            Texture2D panorama = new Texture2D(width, height, TextureFormat.RGB24, false);
-            panorama.SetPixels32(panoramaPixels);
-            panorama.Apply(false);
-            return panorama;
+            return path;
+        }
+
+        private static void WriteEquirectangularPng(Stream output, Color32[][] facePixels, int faceSize, int width, int height)
+        {
+            output.Write(PngSignature, 0, PngSignature.Length);
+            WriteIhdr(output, width, height);
+
+            byte[] row = new byte[width * 3 + 1];
+            float[] longitudeSin = new float[width];
+            float[] longitudeCos = new float[width];
+            for (int x = 0; x < width; x++)
+            {
+                float longitude = ((x + 0.5f) / width - 0.5f) * Mathf.PI * 2f;
+                longitudeSin[x] = Mathf.Sin(longitude);
+                longitudeCos[x] = Mathf.Cos(longitude);
+            }
+
+            uint adler = 1;
+            using (IdatChunkStream idat = new IdatChunkStream(output))
+            {
+                idat.WriteByte(0x78);
+                idat.WriteByte(0x9C);
+
+                using (DeflateStream deflate = new DeflateStream(idat, CompressionMode.Compress, true))
+                {
+                    for (int pngY = 0; pngY < height; pngY++)
+                    {
+                        int sampleY = height - 1 - pngY;
+                        FillPanoramaRow(row, facePixels, faceSize, width, height, sampleY, longitudeSin, longitudeCos);
+                        adler = UpdateAdler32(adler, row, 0, row.Length);
+                        deflate.Write(row, 0, row.Length);
+                    }
+                }
+
+                WriteUInt32BigEndian(idat, adler);
+                idat.FlushFinalChunk();
+            }
+
+            WritePngChunk(output, "IEND", Array.Empty<byte>(), 0, 0);
+        }
+
+        private static void FillPanoramaRow(byte[] row, Color32[][] facePixels, int faceSize, int width, int height, int y, float[] longitudeSin, float[] longitudeCos)
+        {
+            row[0] = 0;
+            int offset = 1;
+            float latitude = ((y + 0.5f) / height - 0.5f) * Mathf.PI;
+            float sinLatitude = Mathf.Sin(latitude);
+            float cosLatitude = Mathf.Cos(latitude);
+
+            for (int x = 0; x < width; x++)
+            {
+                Vector3 direction = new Vector3(
+                    longitudeSin[x] * cosLatitude,
+                    sinLatitude,
+                    longitudeCos[x] * cosLatitude);
+
+                Color32 color = SampleCube(facePixels, faceSize, direction);
+                row[offset++] = color.r;
+                row[offset++] = color.g;
+                row[offset++] = color.b;
+            }
         }
 
         private static Color32 SampleCube(Color32[][] facePixels, int faceSize, Vector3 direction)
@@ -372,15 +419,104 @@ namespace YxModDll.Mod
             return direction.z >= 0f ? 0 : 2;
         }
 
-        private static string SavePanorama(Texture2D panorama)
+        private static void WriteIhdr(Stream output, int width, int height)
         {
-            string folder = GetSaveFolder();
-            Directory.CreateDirectory(folder);
+            byte[] data = new byte[13];
+            WriteUInt32BigEndian(data, 0, (uint)width);
+            WriteUInt32BigEndian(data, 4, (uint)height);
+            data[8] = 8;
+            data[9] = 2;
+            data[10] = 0;
+            data[11] = 0;
+            data[12] = 0;
+            WritePngChunk(output, "IHDR", data, 0, data.Length);
+        }
 
-            string fileName = "panorama_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".png";
-            string path = Path.Combine(folder, fileName);
-            File.WriteAllBytes(path, panorama.EncodeToPNG());
-            return path;
+        private static void WritePngChunk(Stream output, string type, byte[] data, int offset, int count)
+        {
+            byte[] typeBytes = Encoding.ASCII.GetBytes(type);
+            WriteUInt32BigEndian(output, (uint)count);
+            output.Write(typeBytes, 0, typeBytes.Length);
+            if (count > 0)
+            {
+                output.Write(data, offset, count);
+            }
+
+            uint crc = UpdateCrc(0xffffffffu, typeBytes, 0, typeBytes.Length);
+            if (count > 0)
+            {
+                crc = UpdateCrc(crc, data, offset, count);
+            }
+
+            WriteUInt32BigEndian(output, crc ^ 0xffffffffu);
+        }
+
+        private static void WriteUInt32BigEndian(Stream output, uint value)
+        {
+            output.WriteByte((byte)(value >> 24));
+            output.WriteByte((byte)(value >> 16));
+            output.WriteByte((byte)(value >> 8));
+            output.WriteByte((byte)value);
+        }
+
+        private static void WriteUInt32BigEndian(byte[] data, int offset, uint value)
+        {
+            data[offset] = (byte)(value >> 24);
+            data[offset + 1] = (byte)(value >> 16);
+            data[offset + 2] = (byte)(value >> 8);
+            data[offset + 3] = (byte)value;
+        }
+
+        private static uint[] BuildCrcTable()
+        {
+            uint[] table = new uint[256];
+            for (uint n = 0; n < table.Length; n++)
+            {
+                uint c = n;
+                for (int k = 0; k < 8; k++)
+                {
+                    c = (c & 1) != 0 ? 0xedb88320u ^ (c >> 1) : c >> 1;
+                }
+
+                table[n] = c;
+            }
+
+            return table;
+        }
+
+        private static uint UpdateCrc(uint crc, byte[] data, int offset, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                crc = CrcTable[(crc ^ data[offset + i]) & 0xff] ^ (crc >> 8);
+            }
+
+            return crc;
+        }
+
+        private static uint UpdateAdler32(uint adler, byte[] data, int offset, int count)
+        {
+            const uint ModAdler = 65521;
+            uint s1 = adler & 0xffff;
+            uint s2 = (adler >> 16) & 0xffff;
+            int index = offset;
+            int remaining = count;
+
+            while (remaining > 0)
+            {
+                int block = Math.Min(remaining, 5552);
+                remaining -= block;
+                for (int i = 0; i < block; i++)
+                {
+                    s1 += data[index++];
+                    s2 += s1;
+                }
+
+                s1 %= ModAdler;
+                s2 %= ModAdler;
+            }
+
+            return (s2 << 16) | s1;
         }
 
         public static string GetSaveFolder()
@@ -437,25 +573,21 @@ namespace YxModDll.Mod
             {
                 cachedFiles = Array.Empty<FileInfo>();
                 fileCacheDirty = false;
-                lastUploadStatus = "刷新失败: " + ex.Message;
+                Notify("刷新全景图失败: " + ex.Message);
             }
         }
 
-        private static void ShowUploadUnavailable()
+        // 游戏内自动上传分享已停用。分享请把生成的 PNG 手动上传到专门的 360 全景网站。
+        private static void CopySelectedFilePath(FileInfo selectedFile)
         {
-            lastUploadStatus = UploadUnavailableReason;
-            Notify(lastUploadStatus);
-        }
+            if (selectedFile == null || !selectedFile.Exists)
+            {
+                Notify("请选择可用的全景图");
+                return;
+            }
 
-        private static void CopyPreviewPageUrl()
-        {
-            GUIUtility.systemCopyBuffer = PreviewPageUrl;
-            Notify("预览页地址已复制");
-        }
-
-        private static void OpenPreviewPage()
-        {
-            Application.OpenURL(PreviewPageUrl);
+            GUIUtility.systemCopyBuffer = selectedFile.FullName;
+            Notify("全景图路径已复制");
         }
 
         private static void OpenSaveFolder()
@@ -501,5 +633,104 @@ namespace YxModDll.Mod
                 UnityEngine.Debug.Log("[YxMod] " + message);
             }
         }
+
+        private sealed class IdatChunkStream : Stream
+        {
+            private const int DefaultChunkSize = 64 * 1024;
+            private readonly Stream output;
+            private readonly byte[] buffer;
+            private int count;
+
+            public IdatChunkStream(Stream output)
+            {
+                this.output = output;
+                buffer = new byte[DefaultChunkSize];
+            }
+
+            public override bool CanRead => false;
+            public override bool CanSeek => false;
+            public override bool CanWrite => true;
+            public override long Length => throw new NotSupportedException();
+
+            public override long Position
+            {
+                get => throw new NotSupportedException();
+                set => throw new NotSupportedException();
+            }
+
+            public override void Flush()
+            {
+                FlushChunk();
+            }
+
+            public void FlushFinalChunk()
+            {
+                FlushChunk();
+            }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                throw new NotSupportedException();
+            }
+
+            public override long Seek(long offset, SeekOrigin origin)
+            {
+                throw new NotSupportedException();
+            }
+
+            public override void SetLength(long value)
+            {
+                throw new NotSupportedException();
+            }
+
+            public override void Write(byte[] source, int offset, int count)
+            {
+                while (count > 0)
+                {
+                    int copy = Math.Min(buffer.Length - this.count, count);
+                    Buffer.BlockCopy(source, offset, buffer, this.count, copy);
+                    this.count += copy;
+                    offset += copy;
+                    count -= copy;
+
+                    if (this.count == buffer.Length)
+                    {
+                        FlushChunk();
+                    }
+                }
+            }
+
+            public override void WriteByte(byte value)
+            {
+                if (count == buffer.Length)
+                {
+                    FlushChunk();
+                }
+
+                buffer[count++] = value;
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing)
+                {
+                    FlushChunk();
+                }
+
+                base.Dispose(disposing);
+            }
+
+            private void FlushChunk()
+            {
+                if (count <= 0)
+                {
+                    return;
+                }
+
+                WritePngChunk(output, "IDAT", buffer, 0, count);
+                count = 0;
+            }
+        }
+
     }
 }
