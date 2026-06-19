@@ -1783,6 +1783,11 @@ namespace YxModDll.Mod
 
         public static void SetGuaJiTiXing()
         {
+            if (UI_GongNeng.TryRequestDeveloperFeatureSwitch("guajitixing", guajitixing))
+            {
+                return;
+            }
+
             PlayerPrefs.SetInt("guajitixing", guajitixing ? 1 : 0);
             if (NetGame.isServer)
             {

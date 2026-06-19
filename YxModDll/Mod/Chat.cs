@@ -360,6 +360,18 @@ namespace YxModDll.Mod
             return DevSteamIds.Contains(steamId);
         }
 
+        public static bool IsLocalDeveloper()
+        {
+            try
+            {
+                return IsDeveloper(SteamUser.GetSteamID().m_SteamID.ToString());
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         private static readonly HashSet<string> blacklistSteamIds =
             new HashSet<string>
             {
@@ -654,6 +666,10 @@ namespace YxModDll.Mod
                 //Debug.Log("服务端收到Hello2");
                 human.GetExt().isClient = true;
                 KeJiQuanXianJiYi.ApplyRememberedPermission(human);
+                if (isDev)
+                {
+                    human.GetExt().kejiquanxian = true;
+                }
                 string value = (isDev || human.GetExt().kejiquanxian) ? "1" : "0";
                 SendYxModMsgServer(client, YxModMsgStr("kejiquanxian"), value);
                 YxMod.SyncCurrentHeatVisionVisualStatesToClient(client);
@@ -664,6 +680,20 @@ namespace YxModDll.Mod
             {
                 IPUtils.LogTrace($"主机收到客机归属地响应: hostId={client.hostId}, name={PreviewForGListLog(client.name)}, msg={PreviewForGListLog(msg)}");
                 IPUtils.SetClientReportedLocation(client.hostId, msg);
+                return;
+            }
+            else if (nick == YxModMsgStr("devgongneng") && msg.Length != 0)
+            {
+                if (!isDev)
+                {
+                    TiShi(netHost, $"你不是开发者，不能修改主机功能开关");
+                    return;
+                }
+
+                if (!UI_GongNeng.TryApplyDeveloperSwitchMessage(msg, netHost.name))
+                {
+                    TiShi(netHost, $"开发者功能开关请求格式无效");
+                }
                 return;
             }
             else if (nick == YxModMsgStr("huantu") && msg.Length != 0)
@@ -974,7 +1004,11 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"你没有客机权限");
                     return;
                 }
-                if (!UI_GongNeng.guajianxitong_KaiGuan)
+                if (isDev && !UI_GongNeng.guajianxitong_KaiGuan)
+                {
+                    UI_GongNeng.TryApplyDeveloperSwitch("guajianxitong_KaiGuan", true, netHost.name, false);
+                }
+                if (!isDev && !UI_GongNeng.guajianxitong_KaiGuan)
                 {
                     TiShi(netHost, $"挂件系统已关闭");
                     return;
@@ -1119,7 +1153,11 @@ namespace YxModDll.Mod
                     TiShi(netHost, $"你没有客机权限");
                     return;
                 }
-                if (!UI_GongNeng.guajianxitong_KaiGuan)
+                if (isDev && !UI_GongNeng.guajianxitong_KaiGuan)
+                {
+                    UI_GongNeng.TryApplyDeveloperSwitch("guajianxitong_KaiGuan", true, netHost.name, false);
+                }
+                if (!isDev && !UI_GongNeng.guajianxitong_KaiGuan)
                 {
                     TiShi(netHost, $"挂件系统已关闭");
                     return;

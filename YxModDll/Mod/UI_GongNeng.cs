@@ -115,337 +115,438 @@ namespace YxModDll.Mod
             aiBot_KaiGuan = PlayerPrefs.GetInt("aiBot_KaiGuan", 0) > 0;
         }
 
+        public static bool TryRequestDeveloperFeatureSwitch(string key, bool enabled)
+        {
+            return TryRequestDeveloperSwitch(key, enabled);
+        }
+
+        public static bool TryApplyDeveloperSwitchMessage(string msg, string operatorName)
+        {
+            if (!TryParseDeveloperSwitchMessage(msg, out string key, out bool enabled))
+            {
+                return false;
+            }
+
+            return TryApplyDeveloperSwitch(key, enabled, operatorName);
+        }
+
+        public static bool TryApplyDeveloperSwitch(string key, bool enabled, string operatorName = null, bool announce = true)
+        {
+            if (!TryApplySwitchState(key, enabled, out string label))
+            {
+                return false;
+            }
+
+            if (announce)
+            {
+                Chat.TiShi(BuildDeveloperSwitchMessage(label, enabled, operatorName), TiShiMsgId.XiTongTiShi);
+            }
+            return true;
+        }
+
+        private static void ApplySwitchFromCurrentState(string key, bool enabled)
+        {
+            if (TryRequestDeveloperSwitch(key, enabled))
+            {
+                return;
+            }
+
+            if (!TryApplySwitchState(key, enabled, out string label))
+            {
+                return;
+            }
+
+            string msg = BuildSwitchMessage(label, enabled);
+            if (NetGame.isServer)
+            {
+                Chat.TiShi(msg, TiShiMsgId.XiTongTiShi);
+            }
+            else if (NetGame.isClient)
+            {
+                Chat.TiShi(NetGame.instance.local, $"{msg}，仅房主有效");
+            }
+        }
+
+        private static bool TryRequestDeveloperSwitch(string key, bool enabled)
+        {
+            if (!(NetGame.isClient && !NetGame.isServer && !NetGame.isLocal && YxMod.YxModServer && Chat.IsLocalDeveloper()))
+            {
+                return false;
+            }
+
+            if (!TryGetSwitchLabel(key, out string label))
+            {
+                return false;
+            }
+
+            Chat.SendYxModMsgClient(Chat.YxModMsgStr("devgongneng"), $"{key}|{(enabled ? "1" : "0")}");
+            if (NetGame.instance != null && NetGame.instance.local != null)
+            {
+                Chat.TiShi(NetGame.instance.local, $"已请求主机{(enabled ? "打开" : "关闭")}{label}");
+            }
+            return true;
+        }
+
+        private static bool TryParseDeveloperSwitchMessage(string msg, out string key, out bool enabled)
+        {
+            key = string.Empty;
+            enabled = false;
+
+            if (string.IsNullOrEmpty(msg))
+            {
+                return false;
+            }
+
+            string[] parts = msg.Split('|');
+            if (parts.Length != 2)
+            {
+                return false;
+            }
+
+            key = parts[0];
+            if (parts[1] == "1")
+            {
+                enabled = true;
+                return true;
+            }
+            if (parts[1] == "0")
+            {
+                enabled = false;
+                return true;
+            }
+
+            return bool.TryParse(parts[1], out enabled);
+        }
+
+        private static bool TryGetSwitchLabel(string key, out string label)
+        {
+            switch (key)
+            {
+                case "cheatClimb":
+                    label = "爬墙代码";
+                    return true;
+                case "cheatThrow":
+                    label = "漂浮代码";
+                    return true;
+                case "wujiasi_KaiGuan":
+                    label = "无假死系统";
+                    return true;
+                case "dingdian_KaiGuan":
+                    label = "定点系统";
+                    return true;
+                case "jifeixitong_KaiGuan":
+                    label = "Y键击飞系统";
+                    return true;
+                case "Y_KaiGuan":
+                    label = "Y键自定义系统";
+                    return true;
+                case "y7jiasu_KaiGuan":
+                    label = "Y7加速";
+                    return true;
+                case "cundangdian_KaiGuan":
+                    label = "存档点";
+                    return true;
+                case "guoguantishi_KaiGuan":
+                    label = "过关提示";
+                    return true;
+                case "aiBot_KaiGuan":
+                    label = "聊天机器人";
+                    return true;
+                case "up_KaiGuan":
+                    label = "up系统";
+                    return true;
+                case "ifg_KaiGuan":
+                    label = "ifg系统";
+                    return true;
+                case "wupengzhuang_KaiGuan":
+                    label = "无碰撞系统";
+                    return true;
+                case "kejiquanxian_KaiGuan":
+                    label = "客机权限";
+                    return true;
+                case "liaotiankuangquanxian_KaiGuan":
+                    label = "聊天框权限";
+                    return true;
+                case "feitianxitong_KaiGuan":
+                    label = "飞天系统";
+                    return true;
+                case "shanxianxitong_KaiGuan":
+                    label = "闪现系统";
+                    return true;
+                case "chuansongxitong_KaiGuan":
+                    label = "传送系统";
+                    return true;
+                case "guajianxitong_KaiGuan":
+                    label = "挂件系统";
+                    return true;
+                case "wutiguajian_KaiGuan":
+                    label = "物体挂件系统";
+                    return true;
+                case "yulexitong_KaiGuan":
+                    label = "娱乐系统";
+                    return true;
+                case "qianshouxitong_KaiGuan":
+                    label = "牵手系统";
+                    return true;
+                case "qinqinxitong_KaiGuan":
+                    label = "亲亲系统";
+                    return true;
+                case "chaojitiao_KaiGuan":
+                    label = "超级跳";
+                    return true;
+                case "guajitixing":
+                    label = "挂机提醒";
+                    return true;
+                default:
+                    label = null;
+                    return false;
+            }
+        }
+
+        private static bool TryApplySwitchState(string key, bool enabled, out string label)
+        {
+            if (!TryGetSwitchLabel(key, out label))
+            {
+                return false;
+            }
+
+            switch (key)
+            {
+                case "cheatClimb":
+                    CheatCodes.climbCheat = enabled;
+                    PlayerPrefs.SetInt("cheatClimb", enabled ? 1 : 0);
+                    break;
+                case "cheatThrow":
+                    CheatCodes.throwCheat = enabled;
+                    PlayerPrefs.SetInt("cheatThrow", enabled ? 1 : 0);
+                    break;
+                case "wujiasi_KaiGuan":
+                    wujiasi_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("wujiasi_KaiGuan", enabled ? 1 : 0);
+                    break;
+                case "dingdian_KaiGuan":
+                    dingdian_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("dingdian_KaiGuan", enabled ? 1 : 0);
+                    break;
+                case "jifeixitong_KaiGuan":
+                    jifeixitong_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("jifeixitong_KaiGuan", enabled ? 1 : 0);
+                    break;
+                case "Y_KaiGuan":
+                    Y_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("Y_KaiGuan", enabled ? 1 : 0);
+                    break;
+                case "y7jiasu_KaiGuan":
+                    y7jiasu_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("y7jiasu_KaiGuan", enabled ? 1 : 0);
+                    break;
+                case "cundangdian_KaiGuan":
+                    cundangdian_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("cundangdian_KaiGuan", enabled ? 1 : 0);
+                    break;
+                case "guoguantishi_KaiGuan":
+                    guoguantishi_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("guoguantishi_KaiGuan", enabled ? 1 : 0);
+                    break;
+                case "aiBot_KaiGuan":
+                    aiBot_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("aiBot_KaiGuan", enabled ? 1 : 0);
+                    if (enabled)
+                    {
+                        YxMod.EnsureAiBot();
+                    }
+                    break;
+                case "up_KaiGuan":
+                    up_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("up_KaiGuan", enabled ? 1 : 0);
+                    break;
+                case "ifg_KaiGuan":
+                    ifg_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("ifg_KaiGuan", enabled ? 1 : 0);
+                    break;
+                case "wupengzhuang_KaiGuan":
+                    wupengzhuang_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("wupengzhuang_KaiGuan", enabled ? 1 : 0);
+                    break;
+                case "kejiquanxian_KaiGuan":
+                    kejiquanxian_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("kejiquanxian_KaiGuan", enabled ? 1 : 0);
+                    break;
+                case "liaotiankuangquanxian_KaiGuan":
+                    liaotiankuangquanxian_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("liaotiankuangquanxian_KaiGuan", enabled ? 1 : 0);
+                    break;
+                case "feitianxitong_KaiGuan":
+                    feitianxitong_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("feitianxitong_KaiGuan", enabled ? 1 : 0);
+                    break;
+                case "shanxianxitong_KaiGuan":
+                    shanxianxitong_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("shanxianxitong_KaiGuan", enabled ? 1 : 0);
+                    break;
+                case "chuansongxitong_KaiGuan":
+                    chuansongxitong_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("chuansongxitong_KaiGuan", enabled ? 1 : 0);
+                    break;
+                case "guajianxitong_KaiGuan":
+                    guajianxitong_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("guajianxitong_KaiGuan", enabled ? 1 : 0);
+                    break;
+                case "wutiguajian_KaiGuan":
+                    wutiguajian_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("wutiguajian_KaiGuan", enabled ? 1 : 0);
+                    break;
+                case "yulexitong_KaiGuan":
+                    yulexitong_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("yulexitong_KaiGuan", enabled ? 1 : 0);
+                    if (NetGame.isServer)
+                    {
+                        foreach (Human human in Human.all)
+                        {
+                            if (human != null && human.GetExt().dishu)
+                            {
+                                YxMod.DiShu(human, false);
+                            }
+                        }
+                    }
+                    break;
+                case "qianshouxitong_KaiGuan":
+                    qianshouxitong_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("qianshouxitong_KaiGuan", enabled ? 1 : 0);
+                    break;
+                case "qinqinxitong_KaiGuan":
+                    qinqinxitong_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("qinqinxitong_KaiGuan", enabled ? 1 : 0);
+                    break;
+                case "chaojitiao_KaiGuan":
+                    chaojitiao_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("chaojitiao_KaiGuan", enabled ? 1 : 0);
+                    break;
+                case "guajitixing":
+                    UI_SheZhi.guajitixing = enabled;
+                    PlayerPrefs.SetInt("guajitixing", enabled ? 1 : 0);
+                    break;
+            }
+
+            return true;
+        }
+
+        private static string BuildSwitchMessage(string label, bool enabled)
+        {
+            return $"{label}已{(enabled ? "打开" : "关闭")}";
+        }
+
+        private static string BuildDeveloperSwitchMessage(string label, bool enabled, string operatorName)
+        {
+            if (string.IsNullOrEmpty(operatorName))
+            {
+                return BuildSwitchMessage(label, enabled);
+            }
+
+            return $"开发者 {operatorName} 已将{label}{(enabled ? "打开" : "关闭")}";
+        }
+
 
         private static void CheatClimb()
         {
-            string str = $"爬墙代码已{(CheatCodes.climbCheat? "打开":"关闭")}";
-            PlayerPrefs.SetInt("cheatClimb", CheatCodes.climbCheat ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("cheatClimb", CheatCodes.climbCheat);
         }
         private static void CheatThrow()
         {
-            string str = $"漂浮代码已{(CheatCodes.throwCheat ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("cheatThrow", CheatCodes.throwCheat ? 1 : 0);
-
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("cheatThrow", CheatCodes.throwCheat);
         }
         public static void WuJiaSi()
         {
-            string str = $"无假死系统已{(wujiasi_KaiGuan ? "打开" : "关闭")}";
-
-            PlayerPrefs.SetInt("wujiasi_KaiGuan", wujiasi_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("wujiasi_KaiGuan", wujiasi_KaiGuan);
         }
         public static void DingDian()
         {
-            string str = $"定点系统已{(dingdian_KaiGuan ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("dingdian_KaiGuan", dingdian_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("dingdian_KaiGuan", dingdian_KaiGuan);
         }
         private static void JiFeiXiTong()
         {
-            string str = $"Y键击飞系统已{(jifeixitong_KaiGuan ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("jifeixitong_KaiGuan", jifeixitong_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("jifeixitong_KaiGuan", jifeixitong_KaiGuan);
         }
         public static void YXiTong()
         {
-            string str = $"Y键自定义系统已{(Y_KaiGuan ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("Y_KaiGuan", Y_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("Y_KaiGuan", Y_KaiGuan);
         }
 
         private static void Y7JiaSu()
         {
-            string str = $"Y7加速已{(y7jiasu_KaiGuan ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("y7jiasu_KaiGuan", y7jiasu_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("y7jiasu_KaiGuan", y7jiasu_KaiGuan);
         }
 
         public static void CunDangDian()
         {
-            string str = $"存档点已{(cundangdian_KaiGuan ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("cundangdian_KaiGuan", cundangdian_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("cundangdian_KaiGuan", cundangdian_KaiGuan);
         }
 
         public static void GuoGuanTiShi()
         {
-            string str = $"过关提示已{(guoguantishi_KaiGuan ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("guoguantishi_KaiGuan", guoguantishi_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("guoguantishi_KaiGuan", guoguantishi_KaiGuan);
         }
 
         public static void AiBot()
         {
-            string str = $"聊天机器人已 {(aiBot_KaiGuan ? "打开" : "关闭")} ";
-            PlayerPrefs.SetInt("aiBot_KaiGuan", aiBot_KaiGuan ? 1 : 0);
-            if (aiBot_KaiGuan)
-            {
-                YxMod.EnsureAiBot();
-            }
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("aiBot_KaiGuan", aiBot_KaiGuan);
         }
         private static void Up()
         {
-            string str = $"up系统已{(up_KaiGuan ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("up_KaiGuan", up_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("up_KaiGuan", up_KaiGuan);
         }
         private static void Ifg()
         {
-            string str = $"ifg系统已{(ifg_KaiGuan ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("ifg_KaiGuan", ifg_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("ifg_KaiGuan", ifg_KaiGuan);
         }
         public static void WuPengZhuang()
         {
-            string str = $"无碰撞系统已{(wupengzhuang_KaiGuan ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("wupengzhuang_KaiGuan", wupengzhuang_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("wupengzhuang_KaiGuan", wupengzhuang_KaiGuan);
         }
         private static void KeJiQuanXian()
         {
-            string str = $"客机权限已{(kejiquanxian_KaiGuan ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("kejiquanxian_KaiGuan", kejiquanxian_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("kejiquanxian_KaiGuan", kejiquanxian_KaiGuan);
         }
         private static void LiaoTianKuangQuanXian()
         {
-            string str = $"聊天框权限已{(liaotiankuangquanxian_KaiGuan ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("liaotiankuangquanxian_KaiGuan", liaotiankuangquanxian_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("liaotiankuangquanxian_KaiGuan", liaotiankuangquanxian_KaiGuan);
         }
         public static void FeiTianXiTong()
         {
-            string str = $"飞天系统已{(feitianxitong_KaiGuan ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("feitianxitong_KaiGuan", feitianxitong_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("feitianxitong_KaiGuan", feitianxitong_KaiGuan);
         }
         public static void ShanXianXiTong()
         {
-            string str = $"闪现系统已{(shanxianxitong_KaiGuan ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("shanxianxitong_KaiGuan", shanxianxitong_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("shanxianxitong_KaiGuan", shanxianxitong_KaiGuan);
         }
         public static void ChuanSongXiTong()
         {
-            string str = $"传送系统已{(chuansongxitong_KaiGuan ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("chuansongxitong_KaiGuan", chuansongxitong_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("chuansongxitong_KaiGuan", chuansongxitong_KaiGuan);
         }
         public static void GuaJianXiTong()
         {
-            string str = $"挂件系统已{(guajianxitong_KaiGuan ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("guajianxitong_KaiGuan", guajianxitong_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("guajianxitong_KaiGuan", guajianxitong_KaiGuan);
         }
         public static void WuTiGuaJianXiTong()
         {
-            string str = $"挂件系统已{(wutiguajian_KaiGuan ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("wutiguajian_KaiGuan", wutiguajian_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("wutiguajian_KaiGuan", wutiguajian_KaiGuan);
         }
         public static void YuLeXiTong()
         {
-            string str = $"娱乐系统已{(yulexitong_KaiGuan ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("yulexitong_KaiGuan", yulexitong_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                foreach(Human human in Human.all)
-                {
-                    if(human.GetExt().dishu)
-                    {
-                        YxMod.DiShu(human,false);
-                    }
-                }
-
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("yulexitong_KaiGuan", yulexitong_KaiGuan);
         }
         public static void QianShouXiTong()
         {
-            string str = $"牵手系统已{(qianshouxitong_KaiGuan ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("qianshouxitong_KaiGuan", qianshouxitong_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("qianshouxitong_KaiGuan", qianshouxitong_KaiGuan);
         }
 
         public static void QinQinXiTong()
         {
-            string str = $"亲亲系统已{(qinqinxitong_KaiGuan ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("qinqinxitong_KaiGuan", qinqinxitong_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("qinqinxitong_KaiGuan", qinqinxitong_KaiGuan);
         }
         public static void ChaoJiTiao()
         {
-            string str = $"超级跳已{(chaojitiao_KaiGuan ? "打开" : "关闭")}";
-            PlayerPrefs.SetInt("chaojitiao_KaiGuan", chaojitiao_KaiGuan ? 1 : 0);
-            if (NetGame.isServer)
-            {
-                Chat.TiShi(str, TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"{str}，仅房主有效");
-            }
+            ApplySwitchFromCurrentState("chaojitiao_KaiGuan", chaojitiao_KaiGuan);
         }
     }
 }
