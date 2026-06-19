@@ -105,6 +105,7 @@ namespace YxModDll.Patches
             Patcher2.MethodPatch(typeof(NetTransportSteam), "ReadPackets", new[] { typeof(bool) }, typeof(Patcher_NetTransportSteam), "ReadPackets", new[] { typeof(NetTransportSteam), typeof(bool) });
             Patcher2.MethodPatch(typeof(NetTransportSteam), "OnSessionConnectFail", new[] { typeof(P2PSessionConnectFail_t) }, typeof(Patcher_NetTransportSteam), "OnSessionConnectFail", new[] { typeof(NetTransportSteam), typeof(P2PSessionConnectFail_t) });
             Patcher2.MethodPatch(typeof(NetTransportSteam), "SendReliable", new[] { typeof(NetHost), typeof(byte[]), typeof(int) }, typeof(Patcher_NetTransportSteam), "SendReliable", new[] { typeof(NetTransportSteam), typeof(NetHost), typeof(byte[]), typeof(int) });
+            Patcher2.MethodPatch(typeof(NetTransportSteam), "SendUnreliable", new[] { typeof(NetHost), typeof(byte[]), typeof(int) }, typeof(Patcher_NetTransportSteam), "SendUnreliable", new[] { typeof(NetTransportSteam), typeof(NetHost), typeof(byte[]), typeof(int) });
         }
 
 
@@ -559,6 +560,28 @@ namespace YxModDll.Patches
             SendReliableOriginal(connection, data, len);
         }
 
+        public static void SendUnreliable(NetTransportSteam instance, NetHost host, byte[] data, int len)
+        {
+            if (host == null || data == null || len <= 0)
+            {
+                return;
+            }
+
+            CSteamID connection = (CSteamID)host.connection;
+            int packetSize = NetStream.CalculateSizeForTier(0);
+            if (len <= packetSize)
+            {
+                if (!SteamNetworking.SendP2PPacket(connection, data, (uint)len, EP2PSend.k_EP2PSendUnreliableNoDelay, 1))
+                {
+                    Debug.LogError("SendP2PPacket failed - packet too big?");
+                }
+                return;
+            }
+
+            LogOversizedUnreliable(len);
+            SendMultipart(connection, data, len, EP2PSend.k_EP2PSendReliable, 1, "oversized unreliable");
+        }
+
         private static void SendReliableOriginal(CSteamID connection, byte[] data, int len)
         {
             int packetSize = NetStream.CalculateSizeForTier(0);
@@ -568,6 +591,12 @@ namespace YxModDll.Patches
                 return;
             }
 
+            SendMultipart(connection, data, len, EP2PSend.k_EP2PSendReliable, 0, "reliable");
+        }
+
+        private static void SendMultipart(CSteamID connection, byte[] data, int len, EP2PSend sendType, int channel, string label)
+        {
+            int packetSize = NetStream.CalculateSizeForTier(0);
             int offset = 0;
             int chunkSize = packetSize - 4;
             int chunkCount = len / chunkSize;
@@ -577,28 +606,59 @@ namespace YxModDll.Patches
             }
 
             byte[] packet = NetStream.AllocateBuffer(0);
-            for (int i = 0; i < chunkCount; i++)
+            try
             {
-                int remaining = chunkCount - i - 1;
-                packet[0] = 0;
-                packet[1] = (byte)(remaining / 256 / 256);
-                packet[2] = (byte)(remaining / 256 % 256);
-                packet[3] = (byte)(remaining % 256);
-
-                int copyBytes = chunkSize;
-                if (offset + copyBytes > len)
+                for (int i = 0; i < chunkCount; i++)
                 {
-                    copyBytes = len - offset;
-                }
+                    int remaining = chunkCount - i - 1;
+                    packet[0] = 0;
+                    packet[1] = (byte)(remaining / 256 / 256);
+                    packet[2] = (byte)(remaining / 256 % 256);
+                    packet[3] = (byte)(remaining % 256);
 
-                Array.Copy(data, offset, packet, 4, copyBytes);
-                if (!SteamNetworking.SendP2PPacket(connection, packet, (uint)(copyBytes + 4), EP2PSend.k_EP2PSendReliable))
-                {
-                    Debug.LogErrorFormat("Failed to send packet {0} of {1}", i, chunkCount);
+                    int copyBytes = chunkSize;
+                    if (offset + copyBytes > len)
+                    {
+                        copyBytes = len - offset;
+                    }
+
+                    Array.Copy(data, offset, packet, 4, copyBytes);
+                    if (!SteamNetworking.SendP2PPacket(connection, packet, (uint)(copyBytes + 4), sendType, channel))
+                    {
+                        Debug.LogErrorFormat("Failed to send {0} packet {1} of {2}", label, i, chunkCount);
+                    }
+                    offset += copyBytes;
                 }
-                offset += copyBytes;
             }
-            NetStream.ReleaseBuffer(0, packet);
+            finally
+            {
+                NetStream.ReleaseBuffer(0, packet);
+            }
+        }
+
+        private static float lastOversizedUnreliableLogTime;
+        private static int oversizedUnreliableLogCount;
+
+        private static void LogOversizedUnreliable(int len)
+        {
+            oversizedUnreliableLogCount++;
+            float now = Time.realtimeSinceStartup;
+            if (now - lastOversizedUnreliableLogTime < 5f)
+            {
+                return;
+            }
+
+            int packetSize = NetStream.CalculateSizeForTier(0);
+            int chunkSize = packetSize - 4;
+            int chunkCount = len / chunkSize;
+            if (chunkCount * chunkSize < len)
+            {
+                chunkCount++;
+            }
+
+            Debug.LogWarningFormat("[YxMod] 超大不可靠包已改为可靠分片发送: len={0}, chunks={1}, recent={2}", len, chunkCount, oversizedUnreliableLogCount);
+            oversizedUnreliableLogCount = 0;
+            lastOversizedUnreliableLogTime = now;
         }
 
         public static void OnLobbyList(NetTransportSteam instance, LobbyMatchList_t param, bool bIOFailure)
