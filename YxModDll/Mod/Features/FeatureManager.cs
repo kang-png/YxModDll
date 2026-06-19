@@ -2578,6 +2578,10 @@ namespace YxModDll.Mod.Features
                 }
             }
             catch { }
+            if (!isLocal)
+            {
+                TryRestoreNetSkinMultiCacheForSpawn(localCoopIndex, skinUserId, skinCRC);
+            }
             return true;
         }
         //static HashSet<NetPlayer> delayedPlayers = new HashSet<NetPlayer>();
@@ -2633,6 +2637,10 @@ namespace YxModDll.Mod.Features
         private static readonly string skinTextureCacheDirectory =
             Path.Combine(Application.persistentDataPath, "YxModCache", "SkinTextureCache");
         private static readonly int[] skinTextureCacheTargetSizes = { 512, 1024 };
+        private static readonly string netSkinMultiCacheDirectory =
+            Path.Combine(Application.persistentDataPath, "YxModCache", "NetSkinCache");
+        private const int NetSkinMultiCachePerPlayerLimit = 8;
+        private const string NetSkinMultiCacheExtension = ".yxnetskin";
 
         private enum TextureDiskCacheKind
         {
@@ -2740,6 +2748,242 @@ namespace YxModDll.Mod.Features
                 return "empty";
 
             return ComputeMd5Hex(Encoding.UTF8.GetBytes(text));
+        }
+
+        private static string BytesToHex(byte[] bytes)
+        {
+            if (bytes == null || bytes.Length == 0)
+                return string.Empty;
+
+            StringBuilder builder = new StringBuilder(bytes.Length * 2);
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                builder.Append(bytes[i].ToString("x2"));
+            }
+            return builder.ToString();
+        }
+
+        private static string GetNetSkinSingleCachePath(uint localCoopIndex, string skinUserId)
+        {
+            if (string.IsNullOrEmpty(skinUserId))
+                return null;
+
+            return Path.Combine(
+                Application.persistentDataPath,
+                "net/" + skinUserId.ToLowerInvariant() + localCoopIndex.ToString()
+            );
+        }
+
+        private static bool TryGetNetSkinMultiCacheDirectory(uint localCoopIndex, string skinUserId, out string cacheDirectory)
+        {
+            cacheDirectory = null;
+            if (string.IsNullOrEmpty(skinUserId))
+                return false;
+
+            string userHash = ComputeMd5Hex(skinUserId.ToLowerInvariant());
+            cacheDirectory = Path.Combine(netSkinMultiCacheDirectory, userHash, localCoopIndex.ToString());
+            return true;
+        }
+
+        private static bool TryGetNetSkinMultiCachePath(uint localCoopIndex, string skinUserId, byte[] skinCRC, out string cachePath)
+        {
+            cachePath = null;
+            if (skinCRC == null || skinCRC.Length == 0)
+                return false;
+
+            string cacheDirectory;
+            if (!TryGetNetSkinMultiCacheDirectory(localCoopIndex, skinUserId, out cacheDirectory))
+                return false;
+
+            string crcHex = BytesToHex(skinCRC);
+            if (string.IsNullOrEmpty(crcHex))
+                return false;
+
+            cachePath = Path.Combine(cacheDirectory, crcHex + NetSkinMultiCacheExtension);
+            return true;
+        }
+
+        private static bool HasValidNetSkinSingleCache(uint localCoopIndex, string skinUserId, byte[] skinCRC)
+        {
+            if (string.IsNullOrEmpty(skinUserId) || skinCRC == null || skinCRC.Length == 0)
+                return false;
+
+            try
+            {
+                RagdollPresetMetadata skin = RagdollPresetMetadata.LoadNetSkin(localCoopIndex, skinUserId);
+                return skin != null && skin.CheckCRC(skinCRC);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static bool TryReadValidNetSkinMultiCache(
+            uint localCoopIndex,
+            string skinUserId,
+            byte[] skinCRC,
+            out byte[] skinBytes)
+        {
+            skinBytes = null;
+
+            string cachePath;
+            if (!TryGetNetSkinMultiCachePath(localCoopIndex, skinUserId, skinCRC, out cachePath) ||
+                string.IsNullOrEmpty(cachePath) ||
+                !File.Exists(cachePath))
+            {
+                return false;
+            }
+
+            try
+            {
+                byte[] cachedBytes = File.ReadAllBytes(cachePath);
+                RagdollPresetMetadata cachedSkin = RagdollPresetMetadata.Deserialize(cachedBytes);
+                if (cachedSkin == null || !cachedSkin.CheckCRC(skinCRC))
+                    return false;
+
+                File.SetLastWriteTimeUtc(cachePath, DateTime.UtcNow);
+                skinBytes = cachedBytes;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning("[YxMod] 多皮肤缓存读取失败: " + cachePath + " => " + ex.Message);
+                return false;
+            }
+        }
+
+        private static void TryRestoreNetSkinMultiCacheForSpawn(uint localCoopIndex, string skinUserId, byte[] skinCRC)
+        {
+            if (HasValidNetSkinSingleCache(localCoopIndex, skinUserId, skinCRC))
+                return;
+
+            byte[] skinBytes;
+            if (!TryReadValidNetSkinMultiCache(localCoopIndex, skinUserId, skinCRC, out skinBytes))
+                return;
+
+            string singleCachePath = GetNetSkinSingleCachePath(localCoopIndex, skinUserId);
+            if (string.IsNullOrEmpty(singleCachePath))
+                return;
+
+            try
+            {
+                string dir = Path.GetDirectoryName(singleCachePath);
+                if (!string.IsNullOrEmpty(dir))
+                    Directory.CreateDirectory(dir);
+
+                FileTools.WriteAllBytes(singleCachePath, skinBytes, true);
+                UnityEngine.Debug.Log("[YxMod] 已从多皮肤缓存恢复玩家皮肤: " + skinUserId + "/" + localCoopIndex + "/" + BytesToHex(skinCRC));
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning("[YxMod] 多皮肤缓存恢复失败: " + ex.Message);
+            }
+        }
+
+        public static void SaveNetSkinMultiCache(NetPlayer player, byte[] skinBytes)
+        {
+            if (player == null || string.IsNullOrEmpty(player.skinUserId))
+                return;
+
+            try
+            {
+                RagdollPresetMetadata skin = player.skin;
+                if (skin == null && skinBytes != null && skinBytes.Length > 0)
+                {
+                    skin = RagdollPresetMetadata.Deserialize(skinBytes);
+                }
+                if (skin == null)
+                    return;
+
+                byte[] skinCRC = skin.GetCRC();
+                if (skinCRC == null || skinCRC.Length == 0)
+                    return;
+
+                if (skinBytes == null || skinBytes.Length == 0)
+                {
+                    skinBytes = skin.GetSerialized();
+                }
+                if (skinBytes == null || skinBytes.Length == 0)
+                    return;
+
+                string cachePath;
+                if (!TryGetNetSkinMultiCachePath(player.localCoopIndex, player.skinUserId, skinCRC, out cachePath))
+                    return;
+
+                string dir = Path.GetDirectoryName(cachePath);
+                if (!string.IsNullOrEmpty(dir))
+                    Directory.CreateDirectory(dir);
+
+                File.WriteAllBytes(cachePath, skinBytes);
+                File.SetLastWriteTimeUtc(cachePath, DateTime.UtcNow);
+                TrimNetSkinMultiCache(player.skinUserId, player.localCoopIndex);
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning("[YxMod] 多皮肤缓存写入失败: " + ex.Message);
+            }
+        }
+
+        private static void TrimNetSkinMultiCache(string skinUserId, uint localCoopIndex)
+        {
+            string cacheDirectory;
+            if (!TryGetNetSkinMultiCacheDirectory(localCoopIndex, skinUserId, out cacheDirectory) ||
+                string.IsNullOrEmpty(cacheDirectory) ||
+                !Directory.Exists(cacheDirectory))
+            {
+                return;
+            }
+
+            try
+            {
+                FileInfo[] files = new DirectoryInfo(cacheDirectory)
+                    .GetFiles("*" + NetSkinMultiCacheExtension, SearchOption.TopDirectoryOnly)
+                    .OrderByDescending(file => file.LastWriteTimeUtc)
+                    .ToArray();
+
+                for (int i = NetSkinMultiCachePerPlayerLimit; i < files.Length; i++)
+                {
+                    files[i].Delete();
+                }
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning("[YxMod] 多皮肤缓存裁剪失败: " + ex.Message);
+            }
+        }
+
+        private static int ClearNetSkinMultiCache(string skinUserId, uint localCoopIndex)
+        {
+            string cacheDirectory;
+            if (!TryGetNetSkinMultiCacheDirectory(localCoopIndex, skinUserId, out cacheDirectory) ||
+                string.IsNullOrEmpty(cacheDirectory) ||
+                !Directory.Exists(cacheDirectory))
+            {
+                return 0;
+            }
+
+            int deletedCount = 0;
+            try
+            {
+                string[] files = Directory.GetFiles(cacheDirectory, "*" + NetSkinMultiCacheExtension, SearchOption.TopDirectoryOnly);
+                for (int i = 0; i < files.Length; i++)
+                {
+                    File.Delete(files[i]);
+                    deletedCount++;
+                }
+
+                if (Directory.GetFileSystemEntries(cacheDirectory).Length == 0)
+                {
+                    Directory.Delete(cacheDirectory);
+                }
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning("[YxMod] 多皮肤缓存清理失败: " + ex.Message);
+            }
+
+            return deletedCount;
         }
 
         private static byte[] EncryptCacheBytes(byte[] plainBytes)
@@ -3034,6 +3278,7 @@ namespace YxModDll.Mod.Features
             if (player == null)
                 return 0;
 
+            int deletedCount = ClearNetSkinMultiCache(player.skinUserId, player.localCoopIndex);
             RagdollPresetMetadata preset = player.skin;
             if (preset == null && !string.IsNullOrEmpty(player.skinUserId))
             {
@@ -3047,7 +3292,7 @@ namespace YxModDll.Mod.Features
                 }
             }
 
-            return ClearSkinTextureDiskCache(preset);
+            return deletedCount + ClearSkinTextureDiskCache(preset);
         }
 
         private static int ClearSkinTextureDiskCache(RagdollPresetMetadata preset)
@@ -3421,6 +3666,13 @@ namespace YxModDll.Mod.Features
                 UnityEngine.Debug.LogWarning("[YxMod] 大房间旧皮肤缓存应用失败: " + ex.Message);
                 return true;
             }
+        }
+
+        [HarmonyPatch(typeof(NetPlayer), "ApplySkin")]
+        [HarmonyPostfix]
+        public static void Postfix_ApplySkin(NetPlayer __instance, byte[] bytes)
+        {
+            SaveNetSkinMultiCache(__instance, bytes);
         }
 
         [HarmonyPatch(typeof(FileTools), "TextureFromBytes")]

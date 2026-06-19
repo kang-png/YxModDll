@@ -5,6 +5,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using UnityEngine;
+using YxModDll.Mod.Features;
 
 namespace YxModDll.Mod
 {
@@ -21,6 +22,7 @@ namespace YxModDll.Mod
         private const float SkinItemThumbSize = 90f;
         private const float SkinListHeight = 420f;
         private const string TempSkinFolderRootName = "YxModTempSkins";
+        private const string TempSkinFolderCompleteMarkerSuffix = ".complete";
 
         private void Awake()
         {
@@ -344,6 +346,7 @@ namespace YxModDll.Mod
             {
                 targetPlayer.skin = preset;
                 targetPlayer.ApplyPreset(preset, bake: false);
+                FeatureManager.SaveNetSkinMultiCache(targetPlayer, skinBytes);
 
                 netStream.WriteNetId(targetPlayer.localCoopIndex);
                 netStream.Write(targetPlayer.skinUserId);
@@ -491,13 +494,24 @@ namespace YxModDll.Mod
             Directory.CreateDirectory(cacheRoot);
 
             string targetFolder = Path.Combine(cacheRoot, BuildTempSkinFolderKey(sourceFolder, maxSize));
+            string completeMarkerPath = targetFolder + TempSkinFolderCompleteMarkerSuffix;
+            if (Directory.Exists(targetFolder) && File.Exists(completeMarkerPath))
+            {
+                return targetFolder;
+            }
+
             if (Directory.Exists(targetFolder))
             {
                 Directory.Delete(targetFolder, true);
             }
+            if (File.Exists(completeMarkerPath))
+            {
+                File.Delete(completeMarkerPath);
+            }
             Directory.CreateDirectory(targetFolder);
 
             CopySkinFolderWithDownscaledTextures(sourceFolder, targetFolder, maxSize);
+            File.WriteAllText(completeMarkerPath, DateTime.UtcNow.Ticks.ToString());
             return targetFolder;
         }
 
