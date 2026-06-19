@@ -103,6 +103,7 @@ namespace YxModDll.Mod.Features
         public static bool autoBhop;
 
         public static bool removeBugHuman;
+        public static bool safeForceGuardEnabled;
 
 
         public static bool hookMode;
@@ -426,6 +427,7 @@ namespace YxModDll.Mod.Features
             instance = this;
             xrayPlayers = false;
             removeBugHuman = PlayerPrefs.GetInt("removeBugHuman", 0) > 0;
+            safeForceGuardEnabled = PlayerPrefs.GetInt("safeForceGuardEnabled", 0) > 0;
             previewOnly = true;
             noWorkshopReload = false;
             noDelay = true;
@@ -3569,16 +3571,107 @@ namespace YxModDll.Mod.Features
 
         [HarmonyPatch(typeof(SafeForces), "SafeAddForce")]
         [HarmonyPrefix]
-        public static void SafeAddForce(Rigidbody body, ref Vector3 force)
+        public static bool SafeAddForce(Rigidbody body, ref Vector3 force)
         {
+            if (body == null)
+            {
+                return !safeForceGuardEnabled;
+            }
+
             Human componentInParent = body.GetComponentInParent<Human>();
             if ((object)componentInParent != null && humans.TryGetValue(componentInParent, out var value) && value.scale != 1f)
             {
-                force *= Mathf.Pow(humans[componentInParent].scale, 1f);
+                force *= Mathf.Pow(value.scale, 1f);
             }
+
+            if (!safeForceGuardEnabled)
+            {
+                return true;
+            }
+
+            if (IsBadForce(force, 2.5E+11f))
+            {
+                StabilizeInvalidBody(body);
+                return false;
+            }
+
+            return true;
         }
 
+        [HarmonyPatch(typeof(SafeForces), "SafeAddForceAtPosition")]
+        [HarmonyPrefix]
+        public static bool SafeAddForceAtPosition(Rigidbody body, ref Vector3 force, ref Vector3 position)
+        {
+            if (!safeForceGuardEnabled)
+            {
+                return true;
+            }
 
+            if (body == null)
+            {
+                return false;
+            }
+
+            if (IsBadForce(force, 2.5E+11f) || IsBadForce(position, 2.5E+11f))
+            {
+                StabilizeInvalidBody(body);
+                return false;
+            }
+
+            return true;
+        }
+
+        [HarmonyPatch(typeof(SafeForces), "SafeAddTorque")]
+        [HarmonyPrefix]
+        public static bool SafeAddTorque(Rigidbody body, ref Vector3 torque)
+        {
+            if (!safeForceGuardEnabled)
+            {
+                return true;
+            }
+
+            if (body == null)
+            {
+                return false;
+            }
+
+            if (IsBadForce(torque, 1E+10f))
+            {
+                StabilizeInvalidBody(body);
+                return false;
+            }
+
+            return true;
+        }
+
+        private static bool IsBadForce(Vector3 value, float maxSqrMagnitude)
+        {
+            return float.IsNaN(value.x) ||
+                   float.IsNaN(value.y) ||
+                   float.IsNaN(value.z) ||
+                   float.IsInfinity(value.x) ||
+                   float.IsInfinity(value.y) ||
+                   float.IsInfinity(value.z) ||
+                   value.sqrMagnitude > maxSqrMagnitude;
+        }
+
+        private static void StabilizeInvalidBody(Rigidbody body)
+        {
+            if (body == null)
+            {
+                return;
+            }
+
+            if (!body.isKinematic && IsBadForce(body.velocity, 2.5E+11f))
+            {
+                body.velocity = Vector3.zero;
+            }
+
+            if (!body.isKinematic && IsBadForce(body.angularVelocity, 1E+10f))
+            {
+                body.angularVelocity = Vector3.zero;
+            }
+        }
 
         [HarmonyPatch(typeof(MultiplayerSelectLobbyMenu), "RebindList")]
         [HarmonyPrefix]

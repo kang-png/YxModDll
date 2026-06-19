@@ -681,6 +681,8 @@ namespace YxModDll.Mod
                     {
                         PlayerPrefs.SetInt("removeBugHuman", FeatureManager.removeBugHuman ? 1 : 0);
                     },"移除异常玩家对象。通常因为网络问题没有正确加入房间，导致主机信息和玩家信息对不上。比如头顶ID不一致，同时接收两个房间的消息。");
+                    UI.CreatAnNiu_AnXia("安全Force保护", ref FeatureManager.safeForceGuardEnabled, false, SetSafeForceGuardEnabled,
+                        "默认关闭。开启后会拦截 NaN、Infinity 或异常大的 SafeForces 力/力矩，属于底层物理保护，遇到奇怪手感或地图机制异常时请关闭。");
                     GUILayout.Space(5);
                     UI.CreatFenGeXian();
                     GUILayout.Space(5);
@@ -1601,6 +1603,7 @@ namespace YxModDll.Mod
             skinUseRGB24Format = PlayerPrefs.GetInt("skinUseRGB24Format", 1) > 0;
             SkipTextureCompression = PlayerPrefs.GetInt("SkipTextureCompression", 1) > 0;
             //DelaySkinApply = PlayerPrefs.GetInt("DelaySkinApply", 1) > 0;
+            FeatureManager.safeForceGuardEnabled = PlayerPrefs.GetInt("safeForceGuardEnabled", 0) > 0;
             skinMaxTextureSize = NormalizeSkinMaxTextureSize(PlayerPrefs.GetInt("skinMaxTextureSize", 1024));
             splitScreenEnabled = PlayerPrefs.GetInt("splitScreenEnabled", 1) > 0;
             freeRoamCamDistance = PlayerPrefs.GetFloat("freeRoamCamDistance", 300f);
@@ -1881,6 +1884,17 @@ namespace YxModDll.Mod
             else if (NetGame.isClient)
             {
                 Chat.TiShi(NetGame.instance.local, $"大房间皮肤缓存保护已 {(largeRoomSkinCacheOnlyEnabled ? "打开" : "关闭")}，仅房主有效");
+            }
+        }
+
+        private static void SetSafeForceGuardEnabled()
+        {
+            PlayerPrefs.SetInt("safeForceGuardEnabled", FeatureManager.safeForceGuardEnabled ? 1 : 0);
+            PlayerPrefs.Save();
+
+            if (NetGame.instance != null && NetGame.instance.local != null)
+            {
+                Chat.TiShi(NetGame.instance.local, $"安全Force保护已 {(FeatureManager.safeForceGuardEnabled ? "打开" : "关闭")}");
             }
         }
 
