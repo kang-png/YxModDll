@@ -19,6 +19,13 @@ namespace YxModDll.Mod
             Workshop,
         }
 
+        private enum ActiveRegisterPurpose
+        {
+            None,
+            SequentialMapChange,
+            RequestedMapQueue,
+        }
+
         private class PendingLevelInfo
         {
             public string Title;
@@ -84,6 +91,9 @@ namespace YxModDll.Mod
         private static UGCQueryHandle_t activeRegisterQueryHandle;
         private static ulong activeRegisterLevelId;
         private static NetHost activeRegisterRequester;
+        private static ActiveRegisterPurpose activeRegisterPurpose;
+        private static MethodInfo workshopDownloadItemMethod;
+        private static bool workshopDownloadItemMethodResolved;
 
         private static GUIStyle MapRowLabelStyle
         {
@@ -295,6 +305,7 @@ namespace YxModDll.Mod
                 activeRegisterCallResult = null;
                 activeRegisterLevelId = 0UL;
                 activeRegisterRequester = null;
+                activeRegisterPurpose = ActiveRegisterPurpose.None;
                 ReleaseActiveRegisterQueryHandle();
             }
 
@@ -935,6 +946,12 @@ namespace YxModDll.Mod
 
         public static bool TryRequestOrStartMapById(ulong workshopId, NetHost requester)
         {
+            if (workshopId == 0UL)
+            {
+                return false;
+            }
+
+            EnsureSelectedLevelsLoaded();
             WorkshopLevelMetadata level = FindSubscribedLevelById(workshopId);
             if (level == null)
             {
@@ -942,16 +959,25 @@ namespace YxModDll.Mod
                 level = FindSubscribedLevelById(workshopId);
             }
 
-            if (level == null)
+            bool alreadyQueued = selectedLevelIds.Contains(workshopId);
+            if (level != null)
             {
-                if (requester != null)
-                {
-                    Chat.TiShi(requester, $"房主没找到 ID={workshopId} 对应的已订阅地图，先让房主在换图页点一次刷新");
-                }
+                AddToSelectedList(level, true);
+                TipRequestedMapQueued(requester, level.title, workshopId, alreadyQueued, false);
+                return true;
+            }
+
+            bool subscribedNow = false;
+            if (!TrySubscribeRequestedMap(workshopId, out subscribedNow))
+            {
+                TipMapChange(requester, "Steam 未运行或订阅失败，无法把请求地图加入主机换图列表：" + workshopId);
                 return false;
             }
 
-            return ChangeToLevel(level, requester, requester != null);
+            TryAddLevelIdToSelectedList(workshopId, "请求地图 " + workshopId, 0UL);
+            TipRequestedMapQueued(requester, null, workshopId, alreadyQueued, subscribedNow);
+            TryRegisterRequestedMapDetails(workshopId, requester);
+            return true;
         }
 
         public static bool TryRequestOrStartSequentialMap(NetHost requester)
@@ -1044,6 +1070,7 @@ namespace YxModDll.Mod
             {
                 activeRegisterCallResult.Cancel();
                 activeRegisterCallResult = null;
+                activeRegisterPurpose = ActiveRegisterPurpose.None;
                 ReleaseActiveRegisterQueryHandle();
             }
 
@@ -1056,6 +1083,7 @@ namespace YxModDll.Mod
                 activeRegisterLevelId = workshopId;
                 activeRegisterRequester = requester;
                 activeRegisterQueryHandle = handle;
+                activeRegisterPurpose = ActiveRegisterPurpose.SequentialMapChange;
                 activeRegisterCallResult = CallResult<SteamUGCQueryCompleted_t>.Create(OnActiveRegisterCompleted);
                 activeRegisterCallResult.Set(apiCall);
                 TipMapChange(requester, "队首地图未登记，正在主动登记：" + workshopId);
@@ -1066,6 +1094,7 @@ namespace YxModDll.Mod
                 activeRegisterLevelId = 0UL;
                 activeRegisterRequester = null;
                 activeRegisterCallResult = null;
+                activeRegisterPurpose = ActiveRegisterPurpose.None;
                 ReleaseActiveRegisterQueryHandle();
                 Debug.LogWarning("[UI_HuanTu] 主动登记队首地图失败: " + workshopId + " " + ex.Message);
                 TipMapChange(requester, "主动登记队首地图失败：" + workshopId);
@@ -1077,23 +1106,25 @@ namespace YxModDll.Mod
         {
             ulong workshopId = activeRegisterLevelId;
             NetHost requester = activeRegisterRequester;
+            ActiveRegisterPurpose purpose = activeRegisterPurpose;
             activeRegisterCallResult = null;
             activeRegisterLevelId = 0UL;
             activeRegisterRequester = null;
+            activeRegisterPurpose = ActiveRegisterPurpose.None;
             activeRegisterQueryHandle = default(UGCQueryHandle_t);
 
             try
             {
                 if (bIOFailure || result.m_eResult != EResult.k_EResultOK)
                 {
-                    TipMapChange(requester, "主动登记队首地图失败：" + workshopId);
+                    TipActiveRegisterFailed(purpose, requester, workshopId);
                     return;
                 }
 
                 SteamUGCDetails_t details;
                 if (!SteamUGC.GetQueryUGCResult(result.m_handle, 0u, out details))
                 {
-                    TipMapChange(requester, "主动登记队首地图失败：" + workshopId);
+                    TipActiveRegisterFailed(purpose, requester, workshopId);
                     return;
                 }
 
@@ -1106,6 +1137,18 @@ namespace YxModDll.Mod
                     title = string.IsNullOrEmpty(details.m_rgchTitle) ? workshopId.ToString() : details.m_rgchTitle,
                     description = details.m_rgchDescription
                 };
+
+                if (purpose == ActiveRegisterPurpose.RequestedMapQueue)
+                {
+                    ulong fileSize = details.m_nFileSize > 0 ? (ulong)details.m_nFileSize : 0UL;
+                    TryAddLevelIdToSelectedList(workshopId, level.title, fileSize);
+                    if (IsWorkshopSubscribed(new PublishedFileId_t(workshopId)))
+                    {
+                        AddRegisteredLevel(level);
+                    }
+                    TipRequestedMapQueued(requester, level.title, workshopId, true, false);
+                    return;
+                }
 
                 AddRegisteredLevel(level);
                 TipMapChange(requester, "队首地图已主动登记，准备换图：" + level.title);
@@ -1120,6 +1163,159 @@ namespace YxModDll.Mod
                 catch
                 {
                 }
+            }
+        }
+
+        private static bool TryRegisterRequestedMapDetails(ulong workshopId, NetHost requester)
+        {
+            if (workshopId == 0UL || !SteamAPI.IsSteamRunning())
+            {
+                return false;
+            }
+
+            if (activeRegisterCallResult != null && activeRegisterLevelId == workshopId)
+            {
+                TipMapChange(requester, "主机正在读取这张地图的信息，请稍候：" + workshopId);
+                return true;
+            }
+
+            if (activeRegisterCallResult != null)
+            {
+                activeRegisterCallResult.Cancel();
+                activeRegisterCallResult = null;
+                activeRegisterPurpose = ActiveRegisterPurpose.None;
+                ReleaseActiveRegisterQueryHandle();
+            }
+
+            try
+            {
+                PublishedFileId_t[] ids = { new PublishedFileId_t(workshopId) };
+                UGCQueryHandle_t handle = SteamUGC.CreateQueryUGCDetailsRequest(ids, 1u);
+                SteamAPICall_t apiCall = SteamUGC.SendQueryUGCRequest(handle);
+
+                activeRegisterLevelId = workshopId;
+                activeRegisterRequester = requester;
+                activeRegisterQueryHandle = handle;
+                activeRegisterPurpose = ActiveRegisterPurpose.RequestedMapQueue;
+                activeRegisterCallResult = CallResult<SteamUGCQueryCompleted_t>.Create(OnActiveRegisterCompleted);
+                activeRegisterCallResult.Set(apiCall);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                activeRegisterLevelId = 0UL;
+                activeRegisterRequester = null;
+                activeRegisterCallResult = null;
+                activeRegisterPurpose = ActiveRegisterPurpose.None;
+                ReleaseActiveRegisterQueryHandle();
+                Debug.LogWarning("[UI_HuanTu] 读取请求地图信息失败: " + workshopId + " " + ex.Message);
+                return false;
+            }
+        }
+
+        private static bool TrySubscribeRequestedMap(ulong workshopId, out bool subscribedNow)
+        {
+            subscribedNow = false;
+            if (!SteamAPI.IsSteamRunning())
+            {
+                return false;
+            }
+
+            PublishedFileId_t fileId = new PublishedFileId_t(workshopId);
+            try
+            {
+                if (!IsWorkshopSubscribed(fileId))
+                {
+                    SteamUGC.SubscribeItem(fileId);
+                    subscribedNow = true;
+                }
+                TryDownloadWorkshopItem(fileId);
+                RefreshSubscriptions();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[UI_HuanTu] 订阅请求地图失败: " + workshopId + " " + ex.Message);
+                return false;
+            }
+        }
+
+        private static bool IsWorkshopSubscribed(PublishedFileId_t fileId)
+        {
+            try
+            {
+                uint state = SteamUGC.GetItemState(fileId);
+                return (state & (uint)EItemState.k_EItemStateSubscribed) != 0;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void TryDownloadWorkshopItem(PublishedFileId_t fileId)
+        {
+            try
+            {
+                MethodInfo method = GetWorkshopDownloadItemMethod();
+                if (method != null)
+                {
+                    method.Invoke(null, new object[] { fileId, true });
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[UI_HuanTu] DownloadItem 调用失败: " + fileId + " " + ex.Message);
+            }
+        }
+
+        private static MethodInfo GetWorkshopDownloadItemMethod()
+        {
+            if (workshopDownloadItemMethodResolved)
+            {
+                return workshopDownloadItemMethod;
+            }
+
+            workshopDownloadItemMethodResolved = true;
+            workshopDownloadItemMethod = typeof(SteamUGC).GetMethod(
+                "DownloadItem",
+                BindingFlags.Public | BindingFlags.Static,
+                null,
+                new[] { typeof(PublishedFileId_t), typeof(bool) },
+                null);
+            return workshopDownloadItemMethod;
+        }
+
+        private static void TipActiveRegisterFailed(ActiveRegisterPurpose purpose, NetHost requester, ulong workshopId)
+        {
+            if (purpose == ActiveRegisterPurpose.RequestedMapQueue)
+            {
+                TipMapChange(requester, "地图已加入主机换图列表，但读取地图信息失败：" + workshopId);
+                return;
+            }
+
+            TipMapChange(requester, "主动登记队首地图失败：" + workshopId);
+        }
+
+        private static void TipRequestedMapQueued(NetHost requester, string title, ulong workshopId, bool alreadyQueued, bool subscribedNow)
+        {
+            string mapName = string.IsNullOrEmpty(title) ? workshopId.ToString() : title;
+            string requesterName = requester != null ? requester.name : null;
+            string result = alreadyQueued ? "已在主机换图列表" : "已加入主机换图列表";
+            if (subscribedNow)
+            {
+                result += "，主机已开始订阅";
+            }
+
+            if (requester != null)
+            {
+                Chat.TiShi(requester, result + "：" + mapName);
+            }
+
+            if (NetGame.instance != null && NetGame.instance.local != null && requester != NetGame.instance.local)
+            {
+                string prefix = string.IsNullOrEmpty(requesterName) ? "客机" : "玩家 " + requesterName;
+                Chat.TiShi(NetGame.instance.local, prefix + " 请求的地图" + result + "：" + mapName);
             }
         }
 
