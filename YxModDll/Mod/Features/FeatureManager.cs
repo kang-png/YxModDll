@@ -19,6 +19,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.Rendering;
 using static FileTools;
+using YxModDll.Patches;
 
 namespace YxModDll.Mod.Features
 {
@@ -104,6 +105,28 @@ namespace YxModDll.Mod.Features
 
         public static bool removeBugHuman;
         public static bool safeForceGuardEnabled;
+
+        private const float SafeForceJointBreakThreshold = 20000f;
+        private const float SafeForceIncidentWindowSeconds = 2f;
+        private const float SafeForceNormalizeCooldownSeconds = 2f;
+        private const float SafeForceStretchCheckIntervalSeconds = 0.25f;
+        private const int SafeForceIncidentLimit = 3;
+        private const float SafeForceBaseStretchDistance = 12f;
+        private const float SafeForceSolverLogCooldownSeconds = 5f;
+        private static readonly Dictionary<Human, SafeForceHumanState> safeForceHumanStates = new Dictionary<Human, SafeForceHumanState>();
+        private static readonly FieldInfo NetSceneManagerIdentityField = typeof(NetSceneManager).GetField("identity", BindingFlags.NonPublic | BindingFlags.Instance);
+        private static readonly FieldInfo NetIdentityScopeField = typeof(NetIdentity).GetField("scope", BindingFlags.NonPublic | BindingFlags.Instance);
+        private static float lastSafeForceStateCleanupTime;
+        private static float lastSafeForceSolverGuardLogTime;
+        private static float lastCheckpointNetGuardLogTime;
+
+        private sealed class SafeForceHumanState
+        {
+            public float incidentWindowStart;
+            public int incidentCount;
+            public float nextStretchCheckTime;
+            public float lastNormalizeTime;
+        }
 
 
         public static bool hookMode;
@@ -3821,6 +3844,85 @@ namespace YxModDll.Mod.Features
             return true;
         }
 
+        [HarmonyPatch(typeof(NetSceneManager), "EnterCheckpoint")]
+        [HarmonyPrefix]
+        public static bool Prefix_NetSceneManagerEnterCheckpoint()
+        {
+            NetSceneManager manager = NetSceneManager.instance;
+            if (manager == null)
+            {
+                return false;
+            }
+
+            NetIdentity identity = NetSceneManagerIdentityField?.GetValue(manager) as NetIdentity;
+            if (identity == null)
+            {
+                LogCheckpointNetGuard("NetSceneManager identity is null");
+                return false;
+            }
+
+            NetScope scope = NetIdentityScopeField?.GetValue(identity) as NetScope;
+            if (scope == null)
+            {
+                scope = identity.GetComponentInParent<NetScope>();
+                if (scope != null && NetIdentityScopeField != null)
+                {
+                    NetIdentityScopeField.SetValue(identity, scope);
+                }
+            }
+
+            if (scope == null)
+            {
+                LogCheckpointNetGuard("NetSceneManager identity has no NetScope");
+                return false;
+            }
+
+            return true;
+        }
+
+        private static void LogCheckpointNetGuard(string message)
+        {
+            float now = Time.unscaledTime;
+            if (now - lastCheckpointNetGuardLogTime < 5f)
+            {
+                return;
+            }
+
+            lastCheckpointNetGuardLogTime = now;
+            UnityEngine.Debug.LogWarning("[YxMod] 跳过异常检查点网络同步: " + message);
+        }
+
+        [HarmonyPatch(typeof(CollisionSensor), "OnJointBreak")]
+        [HarmonyPrefix]
+        public static bool Prefix_CollisionSensor_OnJointBreak(CollisionSensor __instance, float breakForce)
+        {
+            if (!safeForceGuardEnabled)
+            {
+                return true;
+            }
+
+            if (__instance == null)
+            {
+                return false;
+            }
+
+            if (breakForce >= SafeForceJointBreakThreshold)
+            {
+                try
+                {
+                    __instance.ReleaseGrab(0f);
+                }
+                catch (Exception ex)
+                {
+                    UnityEngine.Debug.LogWarning("[YxMod] SafeForce ReleaseGrab failed: " + ex.Message);
+                }
+
+                RegisterSafeForceIncident(__instance.human, "joint break " + breakForce.ToString("0"));
+            }
+
+            return false;
+        }
+
         [HarmonyPatch(typeof(SafeForces), "SafeAddForce")]
         [HarmonyPrefix]
         public static bool SafeAddForce(Rigidbody body, ref Vector3 force)
@@ -3844,6 +3946,7 @@ namespace YxModDll.Mod.Features
             if (IsBadForce(force, 2.5E+11f))
             {
                 StabilizeInvalidBody(body);
+                RegisterSafeForceIncident(componentInParent, "bad force");
                 return false;
             }
 
@@ -3864,9 +3967,11 @@ namespace YxModDll.Mod.Features
                 return false;
             }
 
+            Human componentInParent = body.GetComponentInParent<Human>();
             if (IsBadForce(force, 2.5E+11f) || IsBadForce(position, 2.5E+11f))
             {
                 StabilizeInvalidBody(body);
+                RegisterSafeForceIncident(componentInParent, "bad force at position");
                 return false;
             }
 
@@ -3887,13 +3992,139 @@ namespace YxModDll.Mod.Features
                 return false;
             }
 
+            Human componentInParent = body.GetComponentInParent<Human>();
             if (IsBadForce(torque, 1E+10f))
             {
                 StabilizeInvalidBody(body);
+                RegisterSafeForceIncident(componentInParent, "bad torque");
                 return false;
             }
 
             return true;
+        }
+
+        [HarmonyPatch(typeof(ConstantAccelerationControl), "Solve")]
+        [HarmonyPrefix]
+        public static bool Prefix_ConstantAccelerationControl_Solve(ref Vector3 offset, ref Vector3 velocity, ref float maxAcceleration, ref float deadZone, ref Vector3 __result)
+        {
+            if (!safeForceGuardEnabled)
+            {
+                return true;
+            }
+
+            if (IsBadForce(offset, 1E+10f) ||
+                IsBadForce(velocity, 2.5E+11f) ||
+                IsBadScalar(maxAcceleration, 1E+8f) ||
+                IsBadScalar(deadZone, 1E+8f) ||
+                maxAcceleration <= 1E-05f ||
+                deadZone <= 1E-05f)
+            {
+                __result = Vector3.zero;
+                LogSafeForceSolverGuard("Solve bad input");
+                return false;
+            }
+
+            return true;
+        }
+
+        [HarmonyPatch(typeof(ConstantAccelerationControl), "Solve")]
+        [HarmonyPostfix]
+        public static void Postfix_ConstantAccelerationControl_Solve(ref Vector3 __result)
+        {
+            if (!safeForceGuardEnabled)
+            {
+                return;
+            }
+
+            if (IsBadForce(__result, 2.5E+11f))
+            {
+                __result = Vector3.zero;
+                LogSafeForceSolverGuard("Solve bad result");
+            }
+        }
+
+        [HarmonyPatch(typeof(ConstantAccelerationControl), "AccelerationFromTime")]
+        [HarmonyPrefix]
+        public static bool Prefix_ConstantAccelerationControl_AccelerationFromTime(float v, float x, float t, ref float __result)
+        {
+            if (!safeForceGuardEnabled)
+            {
+                return true;
+            }
+
+            __result = SafeAccelerationFromTime(v, x, t);
+            return false;
+        }
+
+        private static float SafeAccelerationFromTime(float v, float x, float t)
+        {
+            if (IsBadScalar(v, 1E+8f) || IsBadScalar(x, 1E+8f) || IsBadScalar(t, 1E+8f) || Mathf.Abs(t) <= 1E-05f)
+            {
+                LogSafeForceSolverGuard("AccelerationFromTime bad input");
+                return 0f;
+            }
+
+            float tvMinus2x = t * v - 2f * x;
+            if (IsBadScalar(tvMinus2x, 1E+12f))
+            {
+                LogSafeForceSolverGuard("AccelerationFromTime overflow");
+                return 0f;
+            }
+
+            float discriminant = tvMinus2x * tvMinus2x + t * t * v * v;
+            if (discriminant < 0f || IsBadScalar(discriminant, 1E+16f))
+            {
+                LogSafeForceSolverGuard("AccelerationFromTime bad discriminant");
+                return 0f;
+            }
+
+            float root = Mathf.Sqrt(discriminant);
+            float denominator = t * t;
+            if (IsBadScalar(root, 1E+8f) || Mathf.Abs(denominator) <= 1E-05f)
+            {
+                LogSafeForceSolverGuard("AccelerationFromTime bad denominator");
+                return 0f;
+            }
+
+            float a1 = (-tvMinus2x + root) / denominator;
+            float a2 = (-tvMinus2x - root) / denominator;
+            bool a1Positive = TryGetAccelerationSwitchTime(v, t, a1, out _);
+            bool a2Positive = TryGetAccelerationSwitchTime(v, t, a2, out _);
+
+            if (a1Positive && a2Positive)
+            {
+                return Mathf.Abs(a1) < Mathf.Abs(a2) ? a1 : a2;
+            }
+
+            if (a1Positive)
+            {
+                return a1;
+            }
+
+            if (a2Positive)
+            {
+                return a2;
+            }
+
+            LogSafeForceSolverGuard("AccelerationFromTime no positive solution");
+            return 0f;
+        }
+
+        private static bool TryGetAccelerationSwitchTime(float v, float t, float acceleration, out float switchTime)
+        {
+            switchTime = 0f;
+            if (IsBadScalar(acceleration, 1E+8f) || Mathf.Abs(acceleration) <= 1E-05f)
+            {
+                return false;
+            }
+
+            switchTime = t / 2f - v / (2f * acceleration);
+            return !IsBadScalar(switchTime, 1E+8f) && switchTime >= 0f;
+        }
+
+        private static bool IsBadScalar(float value, float maxAbs)
+        {
+            return float.IsNaN(value) || float.IsInfinity(value) || Mathf.Abs(value) > maxAbs;
         }
 
         private static bool IsBadForce(Vector3 value, float maxSqrMagnitude)
@@ -3905,6 +4136,18 @@ namespace YxModDll.Mod.Features
                    float.IsInfinity(value.y) ||
                    float.IsInfinity(value.z) ||
                    value.sqrMagnitude > maxSqrMagnitude;
+        }
+
+        private static void LogSafeForceSolverGuard(string message)
+        {
+            float now = Time.unscaledTime;
+            if (now - lastSafeForceSolverGuardLogTime < SafeForceSolverLogCooldownSeconds)
+            {
+                return;
+            }
+
+            lastSafeForceSolverGuardLogTime = now;
+            UnityEngine.Debug.LogWarning("[YxMod] 安全Force已拦截异常加速度求解: " + message);
         }
 
         private static void StabilizeInvalidBody(Rigidbody body)
@@ -3922,6 +4165,264 @@ namespace YxModDll.Mod.Features
             if (!body.isKinematic && IsBadForce(body.angularVelocity, 1E+10f))
             {
                 body.angularVelocity = Vector3.zero;
+            }
+        }
+
+        public static void CheckHumanRagdollGuard(Human human)
+        {
+            if (!safeForceGuardEnabled || human == null || human.rigidbodies == null || human.ragdoll == null)
+            {
+                return;
+            }
+
+            if (human.state == HumanState.Dead || human.state == HumanState.Spawning)
+            {
+                return;
+            }
+
+            SafeForceHumanState state = GetSafeForceHumanState(human);
+            float now = Time.unscaledTime;
+            if (now < state.nextStretchCheckTime)
+            {
+                return;
+            }
+
+            state.nextStretchCheckTime = now + SafeForceStretchCheckIntervalSeconds;
+            float maxDistanceSqr;
+            if (IsHumanRagdollStretched(human, out maxDistanceSqr))
+            {
+                RegisterSafeForceIncident(human, "ragdoll stretch " + Mathf.Sqrt(maxDistanceSqr).ToString("0.0"));
+            }
+        }
+
+        private static void RegisterSafeForceIncident(Human human, string reason)
+        {
+            if (!safeForceGuardEnabled || human == null)
+            {
+                return;
+            }
+
+            SafeForceHumanState state = GetSafeForceHumanState(human);
+            float now = Time.unscaledTime;
+            if (now - state.incidentWindowStart > SafeForceIncidentWindowSeconds)
+            {
+                state.incidentWindowStart = now;
+                state.incidentCount = 0;
+            }
+
+            state.incidentCount++;
+            if (state.incidentCount < SafeForceIncidentLimit || now - state.lastNormalizeTime < SafeForceNormalizeCooldownSeconds)
+            {
+                return;
+            }
+
+            state.incidentCount = 0;
+            state.incidentWindowStart = now;
+            state.lastNormalizeTime = now;
+            NormalizeHumanRagdoll(human, reason);
+        }
+
+        private static SafeForceHumanState GetSafeForceHumanState(Human human)
+        {
+            CleanupSafeForceHumanStates();
+
+            SafeForceHumanState state;
+            if (!safeForceHumanStates.TryGetValue(human, out state))
+            {
+                state = new SafeForceHumanState
+                {
+                    incidentWindowStart = Time.unscaledTime
+                };
+                safeForceHumanStates[human] = state;
+            }
+
+            return state;
+        }
+
+        private static void CleanupSafeForceHumanStates()
+        {
+            float now = Time.unscaledTime;
+            if (now - lastSafeForceStateCleanupTime < 10f)
+            {
+                return;
+            }
+
+            lastSafeForceStateCleanupTime = now;
+            List<Human> deadKeys = null;
+            foreach (KeyValuePair<Human, SafeForceHumanState> entry in safeForceHumanStates)
+            {
+                if (entry.Key == null)
+                {
+                    if (deadKeys == null)
+                    {
+                        deadKeys = new List<Human>();
+                    }
+                    deadKeys.Add(entry.Key);
+                }
+            }
+
+            if (deadKeys == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < deadKeys.Count; i++)
+            {
+                safeForceHumanStates.Remove(deadKeys[i]);
+            }
+        }
+
+        private static bool IsHumanRagdollStretched(Human human, out float maxDistanceSqr)
+        {
+            maxDistanceSqr = 0f;
+            Vector3 center;
+            if (!TryGetHumanCenter(human, out center))
+            {
+                return false;
+            }
+
+            float limit = GetSafeForceStretchDistance(human);
+            float limitSqr = limit * limit;
+            Rigidbody[] rigidbodies = human.rigidbodies;
+            for (int i = 0; i < rigidbodies.Length; i++)
+            {
+                Rigidbody rb = rigidbodies[i];
+                if (rb == null)
+                {
+                    continue;
+                }
+
+                if (IsBadForce(rb.position, 1E+10f) || IsBadForce(rb.velocity, 2.5E+11f) || IsBadForce(rb.angularVelocity, 1E+10f))
+                {
+                    maxDistanceSqr = limitSqr;
+                    return true;
+                }
+
+                float distanceSqr = (rb.position - center).sqrMagnitude;
+                if (distanceSqr > maxDistanceSqr)
+                {
+                    maxDistanceSqr = distanceSqr;
+                }
+
+                if (distanceSqr > limitSqr)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void NormalizeHumanRagdoll(Human human, string reason)
+        {
+            try
+            {
+                if (human == null || human.rigidbodies == null || human.rigidbodies.Length == 0)
+                {
+                    return;
+                }
+
+                Vector3 center;
+                if (!TryGetHumanCenter(human, out center))
+                {
+                    center = human.transform.position;
+                }
+
+                float limit = GetSafeForceStretchDistance(human);
+                float limitSqr = limit * limit;
+                float clampDistance = Mathf.Max(3f, limit * 0.35f);
+
+                human.ReleaseGrab(0.25f);
+                Rigidbody[] rigidbodies = human.rigidbodies;
+                for (int i = 0; i < rigidbodies.Length; i++)
+                {
+                    Rigidbody rb = rigidbodies[i];
+                    if (rb == null)
+                    {
+                        continue;
+                    }
+
+                    rb.isKinematic = false;
+                    rb.useGravity = true;
+                    rb.detectCollisions = true;
+
+                    Vector3 offset = rb.position - center;
+                    if (IsBadForce(rb.position, 1E+10f) || IsBadForce(offset, 1E+10f))
+                    {
+                        rb.position = center + Vector3.up * 0.1f;
+                    }
+                    else if (offset.sqrMagnitude > limitSqr)
+                    {
+                        rb.position = center + Vector3.ClampMagnitude(offset, clampDistance);
+                    }
+
+                    rb.velocity = Vector3.zero;
+                    rb.angularVelocity = Vector3.zero;
+                    rb.WakeUp();
+                }
+
+                human.controls.leftGrab = false;
+                human.controls.rightGrab = false;
+                human.hasGrabbed = false;
+                human.isClimbing = false;
+                human.jump = false;
+                human.unconsciousTime = 0f;
+                human.wakeUpTime = 0f;
+                if (human.state != HumanState.Dead && human.state != HumanState.Spawning)
+                {
+                    human.state = HumanState.Fall;
+                }
+
+                HumanStateExt.RestoreGameplayDrag(human);
+                human.ragdoll?.ReleaseHeavyArms();
+                human.Reset();
+                UnityEngine.Debug.LogWarning("[YxMod] 安全Force保护已恢复拉丝玩家: " + GetSafeForceHumanName(human) + " (" + reason + ")");
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning("[YxMod] 安全Force恢复玩家失败: " + ex.Message);
+            }
+        }
+
+        private static bool TryGetHumanCenter(Human human, out Vector3 center)
+        {
+            center = Vector3.zero;
+            if (human == null)
+            {
+                return false;
+            }
+
+            if (human.ragdoll != null && human.ragdoll.partBall != null && human.ragdoll.partBall.rigidbody != null)
+            {
+                center = human.ragdoll.partBall.rigidbody.position;
+                return !IsBadForce(center, 1E+10f);
+            }
+
+            center = human.transform.position;
+            return !IsBadForce(center, 1E+10f);
+        }
+
+        private static float GetSafeForceStretchDistance(Human human)
+        {
+            float scale = 1f;
+            HumanAttribute attribute;
+            if (human != null && humans.TryGetValue(human, out attribute) && attribute != null)
+            {
+                scale = Mathf.Max(1f, attribute.scale);
+            }
+
+            return SafeForceBaseStretchDistance * scale;
+        }
+
+        private static string GetSafeForceHumanName(Human human)
+        {
+            try
+            {
+                return human?.player?.host?.name ?? human?.name ?? "玩家";
+            }
+            catch
+            {
+                return human != null ? human.name : "玩家";
             }
         }
 

@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using UnityEngine;
 using YxModDll.Mod;
+using YxModDll.Mod.Features;
 using YxModDll.Patches;
 
 
@@ -172,6 +173,7 @@ namespace YxModDll.Patches
             {
                 return;
             }
+            FeatureManager.CheckHumanRagdollGuard(instance);
             if (instance.state == HumanState.Dead || instance.state == HumanState.Unconscious || instance.state == HumanState.Spawning)
             {
                 instance.controls.leftGrab = (instance.controls.rightGrab = false);
