@@ -405,8 +405,13 @@ namespace YxModDll.Mod
         private static string[] BuildDownloadUrls(string fileName)
         {
             string relativePath = RemoteFolderName + "/" + fileName;
+            string githubRawPath = "https://github.com/kang-png/YxModDll-Static/raw/refs/heads/main/" + relativePath;
             return new[]
             {
+                "https://gh.llkk.cc/" + githubRawPath,
+                "https://gh-proxy.com/" + githubRawPath,
+                "https://edgeone.gh-proxy.com/" + githubRawPath,
+                "https://hk.gh-proxy.com/" + githubRawPath,
                 "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/" + relativePath,
                 "https://raw.githubusercontent.com/kang-png/YxModDll-Static/main/" + relativePath,
                 "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/" + relativePath,
