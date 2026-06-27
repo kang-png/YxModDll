@@ -105,6 +105,7 @@ namespace YxModDll.Mod.Features
 
         public static bool removeBugHuman;
         public static bool safeForceGuardEnabled;
+        public static bool safeForceHeadRescueEnabled;
 
         private const float SafeForceJointBreakThreshold = 20000f;
         private const float SafeForceIncidentWindowSeconds = 2f;
@@ -113,7 +114,12 @@ namespace YxModDll.Mod.Features
         private const int SafeForceIncidentLimit = 3;
         private const float SafeForceBaseStretchDistance = 12f;
         private const float SafeForceSolverLogCooldownSeconds = 5f;
+        private const int SafeForceHeadRescueHoldFrames = 4;
+        private const float SafeForceHeadRescueLift = 2f;
+        private const float SafeForceHeadRescueDropSide = 1.2f;
+        private const float SafeForceHeadRescueDropUp = 0.6f;
         private static readonly Dictionary<Human, SafeForceHumanState> safeForceHumanStates = new Dictionary<Human, SafeForceHumanState>();
+        private static readonly HashSet<Human> safeForceHeadRescueHumans = new HashSet<Human>();
         private static readonly FieldInfo NetSceneManagerIdentityField = typeof(NetSceneManager).GetField("identity", BindingFlags.NonPublic | BindingFlags.Instance);
         private static readonly FieldInfo NetIdentityScopeField = typeof(NetIdentity).GetField("scope", BindingFlags.NonPublic | BindingFlags.Instance);
         private static float lastSafeForceStateCleanupTime;
@@ -126,6 +132,11 @@ namespace YxModDll.Mod.Features
             public int incidentCount;
             public float nextStretchCheckTime;
             public float lastNormalizeTime;
+        }
+
+        private static bool IsSafeForceIncidentDetectionEnabled()
+        {
+            return safeForceGuardEnabled || (safeForceHeadRescueEnabled && (NetGame.isServer || NetGame.isLocal));
         }
 
 
@@ -451,6 +462,7 @@ namespace YxModDll.Mod.Features
             xrayPlayers = false;
             removeBugHuman = PlayerPrefs.GetInt("removeBugHuman", 0) > 0;
             safeForceGuardEnabled = PlayerPrefs.GetInt("safeForceGuardEnabled", 0) > 0;
+            safeForceHeadRescueEnabled = PlayerPrefs.GetInt("safeForceHeadRescueEnabled", 0) > 0;
             previewOnly = true;
             noWorkshopReload = false;
             noDelay = true;
@@ -3896,30 +3908,31 @@ namespace YxModDll.Mod.Features
         [HarmonyPrefix]
         public static bool Prefix_CollisionSensor_OnJointBreak(CollisionSensor __instance, float breakForce)
         {
-            if (!safeForceGuardEnabled)
+            if (!IsSafeForceIncidentDetectionEnabled())
             {
                 return true;
             }
 
             if (__instance == null)
             {
-                return false;
+                return true;
             }
 
-            if (breakForce >= SafeForceJointBreakThreshold)
+            if (breakForce < SafeForceJointBreakThreshold)
             {
-                try
-                {
-                    __instance.ReleaseGrab(0f);
-                }
-                catch (Exception ex)
-                {
-                    UnityEngine.Debug.LogWarning("[YxMod] SafeForce ReleaseGrab failed: " + ex.Message);
-                }
-
-                RegisterSafeForceIncident(__instance.human, "joint break " + breakForce.ToString("0"));
+                return true;
             }
 
+            try
+            {
+                __instance.ReleaseGrab(0f);
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning("[YxMod] SafeForce ReleaseGrab failed: " + ex.Message);
+            }
+
+            RegisterSafeForceIncident(__instance.human, "joint break " + breakForce.ToString("0"));
             return false;
         }
 
@@ -3929,7 +3942,7 @@ namespace YxModDll.Mod.Features
         {
             if (body == null)
             {
-                return !safeForceGuardEnabled;
+                return !IsSafeForceIncidentDetectionEnabled();
             }
 
             Human componentInParent = body.GetComponentInParent<Human>();
@@ -3938,7 +3951,7 @@ namespace YxModDll.Mod.Features
                 force *= Mathf.Pow(value.scale, 1f);
             }
 
-            if (!safeForceGuardEnabled)
+            if (!IsSafeForceIncidentDetectionEnabled())
             {
                 return true;
             }
@@ -3957,7 +3970,7 @@ namespace YxModDll.Mod.Features
         [HarmonyPrefix]
         public static bool SafeAddForceAtPosition(Rigidbody body, ref Vector3 force, ref Vector3 position)
         {
-            if (!safeForceGuardEnabled)
+            if (!IsSafeForceIncidentDetectionEnabled())
             {
                 return true;
             }
@@ -3982,7 +3995,7 @@ namespace YxModDll.Mod.Features
         [HarmonyPrefix]
         public static bool SafeAddTorque(Rigidbody body, ref Vector3 torque)
         {
-            if (!safeForceGuardEnabled)
+            if (!IsSafeForceIncidentDetectionEnabled())
             {
                 return true;
             }
@@ -4052,74 +4065,30 @@ namespace YxModDll.Mod.Features
                 return true;
             }
 
-            __result = SafeAccelerationFromTime(v, x, t);
-            return false;
-        }
-
-        private static float SafeAccelerationFromTime(float v, float x, float t)
-        {
-            if (IsBadScalar(v, 1E+8f) || IsBadScalar(x, 1E+8f) || IsBadScalar(t, 1E+8f) || Mathf.Abs(t) <= 1E-05f)
+            if (IsBadScalar(v, 1E+8f) || IsBadScalar(x, 1E+8f) || IsBadScalar(t, 1E+8f) || Mathf.Abs(t) <= 1E-08f)
             {
                 LogSafeForceSolverGuard("AccelerationFromTime bad input");
-                return 0f;
-            }
-
-            float tvMinus2x = t * v - 2f * x;
-            if (IsBadScalar(tvMinus2x, 1E+12f))
-            {
-                LogSafeForceSolverGuard("AccelerationFromTime overflow");
-                return 0f;
-            }
-
-            float discriminant = tvMinus2x * tvMinus2x + t * t * v * v;
-            if (discriminant < 0f || IsBadScalar(discriminant, 1E+16f))
-            {
-                LogSafeForceSolverGuard("AccelerationFromTime bad discriminant");
-                return 0f;
-            }
-
-            float root = Mathf.Sqrt(discriminant);
-            float denominator = t * t;
-            if (IsBadScalar(root, 1E+8f) || Mathf.Abs(denominator) <= 1E-05f)
-            {
-                LogSafeForceSolverGuard("AccelerationFromTime bad denominator");
-                return 0f;
-            }
-
-            float a1 = (-tvMinus2x + root) / denominator;
-            float a2 = (-tvMinus2x - root) / denominator;
-            bool a1Positive = TryGetAccelerationSwitchTime(v, t, a1, out _);
-            bool a2Positive = TryGetAccelerationSwitchTime(v, t, a2, out _);
-
-            if (a1Positive && a2Positive)
-            {
-                return Mathf.Abs(a1) < Mathf.Abs(a2) ? a1 : a2;
-            }
-
-            if (a1Positive)
-            {
-                return a1;
-            }
-
-            if (a2Positive)
-            {
-                return a2;
-            }
-
-            LogSafeForceSolverGuard("AccelerationFromTime no positive solution");
-            return 0f;
-        }
-
-        private static bool TryGetAccelerationSwitchTime(float v, float t, float acceleration, out float switchTime)
-        {
-            switchTime = 0f;
-            if (IsBadScalar(acceleration, 1E+8f) || Mathf.Abs(acceleration) <= 1E-05f)
-            {
+                __result = 0f;
                 return false;
             }
 
-            switchTime = t / 2f - v / (2f * acceleration);
-            return !IsBadScalar(switchTime, 1E+8f) && switchTime >= 0f;
+            return true;
+        }
+
+        [HarmonyPatch(typeof(ConstantAccelerationControl), "AccelerationFromTime")]
+        [HarmonyPostfix]
+        public static void Postfix_ConstantAccelerationControl_AccelerationFromTime(ref float __result)
+        {
+            if (!safeForceGuardEnabled)
+            {
+                return;
+            }
+
+            if (IsBadScalar(__result, 1E+8f))
+            {
+                LogSafeForceSolverGuard("AccelerationFromTime bad result");
+                __result = 0f;
+            }
         }
 
         private static bool IsBadScalar(float value, float maxAbs)
@@ -4170,7 +4139,7 @@ namespace YxModDll.Mod.Features
 
         public static void CheckHumanRagdollGuard(Human human)
         {
-            if (!safeForceGuardEnabled || human == null || human.rigidbodies == null || human.ragdoll == null)
+            if (!IsSafeForceIncidentDetectionEnabled() || human == null || human.rigidbodies == null || human.ragdoll == null)
             {
                 return;
             }
@@ -4197,7 +4166,7 @@ namespace YxModDll.Mod.Features
 
         private static void RegisterSafeForceIncident(Human human, string reason)
         {
-            if (!safeForceGuardEnabled || human == null)
+            if (!IsSafeForceIncidentDetectionEnabled() || human == null)
             {
                 return;
             }
@@ -4219,7 +4188,14 @@ namespace YxModDll.Mod.Features
             state.incidentCount = 0;
             state.incidentWindowStart = now;
             state.lastNormalizeTime = now;
-            NormalizeHumanRagdoll(human, reason);
+            if (safeForceHeadRescueEnabled && (NetGame.isServer || NetGame.isLocal))
+            {
+                RescueStretchedHumanOnHostHead(human, reason);
+            }
+            else
+            {
+                NormalizeHumanRagdoll(human, reason);
+            }
         }
 
         private static SafeForceHumanState GetSafeForceHumanState(Human human)
@@ -4382,6 +4358,303 @@ namespace YxModDll.Mod.Features
             {
                 UnityEngine.Debug.LogWarning("[YxMod] 安全Force恢复玩家失败: " + ex.Message);
             }
+        }
+
+        private static void RescueStretchedHumanOnHostHead(Human human, string reason)
+        {
+            if (!(NetGame.isServer || NetGame.isLocal))
+            {
+                return;
+            }
+
+            if (human == null || human.rigidbodies == null || human.rigidbodies.Length == 0)
+            {
+                return;
+            }
+
+            Human hostHuman = ResolveSafeForceHostHuman();
+            if (hostHuman == null || hostHuman.rigidbodies == null || hostHuman.rigidbodies.Length == 0)
+            {
+                return;
+            }
+
+            if (human == hostHuman)
+            {
+                NormalizeHumanRagdoll(human, reason);
+                return;
+            }
+
+            if (safeForceHeadRescueHumans.Contains(human))
+            {
+                return;
+            }
+
+            if (instance != null)
+            {
+                instance.StartCoroutine(SafeForceHeadRescueCoroutine(human, hostHuman, reason));
+                return;
+            }
+
+            PrepareHumanForSafeForceHeadRescue(human);
+            SnapHumanToHostHuman(human, hostHuman, GetSafeForceDropOffset(hostHuman), false);
+            RestoreHumanAfterSafeForceHeadRescue(human);
+            UnityEngine.Debug.LogWarning("[YxMod] 安全Force自动拉丝救援完成: " + GetSafeForceHumanName(human) + " (" + reason + ")");
+        }
+
+        private static IEnumerator SafeForceHeadRescueCoroutine(Human human, Human hostHuman, string reason)
+        {
+            safeForceHeadRescueHumans.Add(human);
+
+            try
+            {
+                PrepareHumanForSafeForceHeadRescue(human);
+                NormalizeHumanRagdoll(human, reason);
+
+                for (int frame = 0; frame < SafeForceHeadRescueHoldFrames; frame++)
+                {
+                    if (human == null || hostHuman == null)
+                    {
+                        yield break;
+                    }
+
+                    SnapHumanToHostHuman(human, hostHuman, Vector3.up * SafeForceHeadRescueLift, true);
+                    yield return new WaitForFixedUpdate();
+                }
+
+                Vector3 dropOffset = GetSafeForceDropOffset(hostHuman);
+                SnapHumanToHostHuman(human, hostHuman, dropOffset, false);
+                RestoreHumanAfterSafeForceHeadRescue(human);
+
+                yield return new WaitForFixedUpdate();
+
+                if (human != null && hostHuman != null)
+                {
+                    SnapHumanToHostHuman(human, hostHuman, dropOffset, false);
+                    RestoreHumanAfterSafeForceHeadRescue(human);
+                    UnityEngine.Debug.LogWarning("[YxMod] 安全Force自动拉丝救援完成: " + GetSafeForceHumanName(human) + " (" + reason + ")");
+                }
+            }
+            finally
+            {
+                safeForceHeadRescueHumans.Remove(human);
+            }
+        }
+
+        private static void PrepareHumanForSafeForceHeadRescue(Human human)
+        {
+            if (human == null)
+            {
+                return;
+            }
+
+            try
+            {
+                human.ReleaseGrab(0f);
+            }
+            catch { }
+
+            try
+            {
+                YxMod.QuXiaoGuaJian(human);
+                YxMod.QuXiaoQianShou(human);
+                YxMod.QuXiaoQinQin(human);
+            }
+            catch { }
+
+            try
+            {
+                YxMod.ReleaseLeftWebs(human);
+                YxMod.ReleaseRightWebs(human);
+            }
+            catch { }
+
+            try
+            {
+                if (human.ragdoll != null)
+                {
+                    SpringJoint[] joints = human.ragdoll.GetComponentsInChildren<SpringJoint>();
+                    for (int i = 0; i < joints.Length; i++)
+                    {
+                        if (joints[i] != null)
+                        {
+                            UnityEngine.Object.Destroy(joints[i]);
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                HumanStateExt ext = human.GetExt();
+                ext.Webs.Clear();
+                ext.ntp = false;
+                ext.ntp_human = null;
+                ext.ntp_Offset = Vector3.zero;
+                ext.ntp_FormationOffset = Vector3.zero;
+                ext.ntp_UseFormationOffset = false;
+                ext.bei_human = null;
+            }
+            catch { }
+        }
+
+        private static void SnapHumanToHostHuman(Human human, Human hostHuman, Vector3 offset, bool keepKinematic)
+        {
+            if (human == null || hostHuman == null || human.rigidbodies == null || hostHuman.rigidbodies == null)
+            {
+                return;
+            }
+
+            Vector3 fallback = GetSafeForceHumanAnchor(hostHuman);
+            Rigidbody[] targetBodies = human.rigidbodies;
+            Rigidbody[] hostBodies = hostHuman.rigidbodies;
+
+            for (int i = 0; i < targetBodies.Length; i++)
+            {
+                Rigidbody rb = targetBodies[i];
+                if (rb == null)
+                {
+                    continue;
+                }
+
+                Rigidbody anchor = i < hostBodies.Length ? hostBodies[i] : null;
+                Vector3 anchorPosition = fallback;
+                Quaternion anchorRotation = Quaternion.identity;
+                Vector3 anchorVelocity = Vector3.zero;
+
+                if (anchor != null && !IsBadForce(anchor.position, 1E+10f))
+                {
+                    anchorPosition = anchor.position;
+                    anchorVelocity = IsBadForce(anchor.velocity, 2.5E+11f) ? Vector3.zero : anchor.velocity;
+                    if (!IsBadQuaternion(anchor.rotation))
+                    {
+                        anchorRotation = anchor.rotation;
+                    }
+                }
+
+                rb.isKinematic = keepKinematic;
+                rb.useGravity = !keepKinematic;
+                rb.detectCollisions = !keepKinematic;
+                rb.position = anchorPosition + offset;
+                rb.rotation = anchorRotation;
+                rb.velocity = keepKinematic ? anchorVelocity : Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
+                rb.WakeUp();
+            }
+
+            human.transform.position = fallback + offset;
+        }
+
+        private static void RestoreHumanAfterSafeForceHeadRescue(Human human)
+        {
+            if (human == null || human.rigidbodies == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < human.rigidbodies.Length; i++)
+            {
+                Rigidbody rb = human.rigidbodies[i];
+                if (rb == null)
+                {
+                    continue;
+                }
+
+                rb.isKinematic = false;
+                rb.useGravity = true;
+                rb.detectCollisions = true;
+                rb.velocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
+                rb.WakeUp();
+            }
+
+            if (human.controls != null)
+            {
+                human.controls.leftGrab = false;
+                human.controls.rightGrab = false;
+                human.controls.shootingFirework = false;
+            }
+
+            human.hasGrabbed = false;
+            human.isClimbing = false;
+            human.jump = false;
+            human.unconsciousTime = 0f;
+            human.wakeUpTime = 0f;
+            if (human.state != HumanState.Dead && human.state != HumanState.Spawning)
+            {
+                human.state = HumanState.Fall;
+            }
+
+            HumanStateExt.RestoreGameplayDrag(human);
+            human.ragdoll?.ReleaseHeavyArms();
+            human.Reset();
+        }
+
+        private static Vector3 GetSafeForceDropOffset(Human hostHuman)
+        {
+            Vector3 side = Vector3.right;
+            if (hostHuman != null && hostHuman.transform != null && !IsBadForce(hostHuman.transform.right, 1E+6f) && hostHuman.transform.right.sqrMagnitude > 0.1f)
+            {
+                side = hostHuman.transform.right.normalized;
+            }
+
+            return side * SafeForceHeadRescueDropSide + Vector3.up * SafeForceHeadRescueDropUp;
+        }
+
+        private static Vector3 GetSafeForceHumanAnchor(Human human)
+        {
+            if (human != null && human.ragdoll != null && human.ragdoll.partBall != null && human.ragdoll.partBall.rigidbody != null && !IsBadForce(human.ragdoll.partBall.rigidbody.position, 1E+10f))
+            {
+                return human.ragdoll.partBall.rigidbody.position;
+            }
+
+            if (human != null && !IsBadForce(human.transform.position, 1E+10f))
+            {
+                return human.transform.position;
+            }
+
+            return Vector3.zero;
+        }
+
+        private static Human ResolveSafeForceHostHuman()
+        {
+            try
+            {
+                if (NetGame.instance != null && NetGame.instance.server != null && NetGame.instance.server.players != null && NetGame.instance.server.players.Count > 0)
+                {
+                    Human human = NetGame.instance.server.players[0].human;
+                    if (human != null)
+                    {
+                        return human;
+                    }
+                }
+
+                if (NetGame.instance != null && NetGame.instance.local != null && NetGame.instance.local.players != null && NetGame.instance.local.players.Count > 0)
+                {
+                    Human human = NetGame.instance.local.players[0].human;
+                    if (human != null)
+                    {
+                        return human;
+                    }
+                }
+            }
+            catch { }
+
+            return Human.Localplayer;
+        }
+
+        private static bool IsBadQuaternion(Quaternion value)
+        {
+            if (float.IsNaN(value.x) || float.IsInfinity(value.x) ||
+                float.IsNaN(value.y) || float.IsInfinity(value.y) ||
+                float.IsNaN(value.z) || float.IsInfinity(value.z) ||
+                float.IsNaN(value.w) || float.IsInfinity(value.w))
+            {
+                return true;
+            }
+
+            float sqrMagnitude = value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w;
+            return sqrMagnitude < 0.5f || sqrMagnitude > 1.5f;
         }
 
         private static bool TryGetHumanCenter(Human human, out Vector3 center)
