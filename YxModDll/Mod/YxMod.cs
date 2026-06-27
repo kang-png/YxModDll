@@ -1242,11 +1242,19 @@ namespace YxModDll.Mod
                 return;
             }
             human.SetPosition(human.transform.position + 3f * Vector3.up);
-            Rigidbody ballRigidbody = human.ragdoll.partBall.rigidbody;
-            Vector3 velocity = ballRigidbody.velocity;
-            if (velocity.y < 0f)
+            for (int i = 0; i < human.rigidbodies.Length; i++)
             {
-                ballRigidbody.velocity = new Vector3(velocity.x, 0f, velocity.z);
+                Rigidbody rigidbody = human.rigidbodies[i];
+                if (rigidbody == null)
+                {
+                    continue;
+                }
+
+                Vector3 velocity = rigidbody.velocity;
+                if (velocity.y < 0f)
+                {
+                    rigidbody.velocity = new Vector3(velocity.x, 0f, velocity.z);
+                }
             }
             //Chat.TiShi($"玩家 {human.player.host.name} 向上跳了3米");
 
