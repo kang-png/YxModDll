@@ -8,8 +8,20 @@ namespace YxModDll.Mod
         private static Vector2 wuti_scrollPosition;
         public static int humanID = -1;
         public static int yuan_humanID =1;
+        public static string yuan_humanToken = "";
         public static int left = UI_Main.chuansongUI_left;
         public static int top = UI_Main.chuansongUI_top;
+
+        public static void SetSourceHuman(Human sourceHuman, int fallbackIndex)
+        {
+            yuan_humanID = fallbackIndex;
+            yuan_humanToken = Chat.GetHumanTargetToken(sourceHuman);
+        }
+
+        public static void SetSourceHumanByListIndex(int sourceIndex)
+        {
+            SetSourceHuman(UI.GetHumanByListIndex(sourceIndex, true), sourceIndex);
+        }
 
         public static void CreatUI()//创建菜单功能区
         {
@@ -22,11 +34,12 @@ namespace YxModDll.Mod
             wuti_scrollPosition = GUILayout.BeginScrollView(wuti_scrollPosition, GUILayout.ExpandWidth(true)); //开始滚动视图区域
             if (NetGame.isServer || NetGame.isClient)
             {
-                int i = UI.CreatHumanList(humanID,false);
-                if (humanID != i)
+                int i = humanID;
+                string targetToken;
+                if (UI.TryCreatHumanListTargetToken(ref i, false, out targetToken) && humanID != i)
                 {
                     humanID = i;
-                    ChuanSongZhi(yuan_humanID, humanID);
+                    ChuanSongZhi(yuan_humanToken, targetToken, yuan_humanID, humanID);
                     humanID = -1;
 
                 }
@@ -36,8 +49,13 @@ namespace YxModDll.Mod
         }
         public static void ChuanSongZhi(int yuanhuman, int inthuman)//传送至 human编号
         {
-            Human sourceHuman = UI.GetHumanByListIndex(yuanhuman, true);
-            Human targetHuman = UI.GetHumanByListIndex(inthuman, false);
+            ChuanSongZhi(UI.GetHumanTargetTokenByListIndex(yuanhuman, true), UI.GetHumanTargetTokenByListIndex(inthuman, false), yuanhuman, inthuman);
+        }
+
+        private static void ChuanSongZhi(string sourceToken, string targetToken, int sourceIndex, int targetIndex)
+        {
+            Human sourceHuman = UI.GetHumanByTargetTokenOrListIndex(sourceToken, sourceIndex, true);
+            Human targetHuman = UI.GetHumanByTargetTokenOrListIndex(targetToken, targetIndex, false);
             if (sourceHuman == null || targetHuman == null)
             {
                 return;

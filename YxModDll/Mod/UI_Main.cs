@@ -359,7 +359,7 @@ namespace YxModDll.Mod
             if (ShowChuanSongUI)
             {
                 ShowXuanFuUI = ShowQianShouUI = ShowQinQinUI = ShowBeiUI = false;
-                UI_ChuanSong.yuan_humanID = UI.GetLocalHumanListIndex(true);
+                UI_ChuanSong.SetSourceHumanByListIndex(UI.GetLocalHumanListIndex(true));
             }
 
             HideMouseWhenNoWindowOpen();
@@ -371,7 +371,7 @@ namespace YxModDll.Mod
             if (ShowXuanFuUI)
             {
                 ShowChuanSongUI = ShowQianShouUI = ShowQinQinUI = false;
-                UI_XuanFu.yuan_humanID = UI.GetLocalHumanListIndex(true);
+                UI_XuanFu.SetSourceHumanByListIndex(UI.GetLocalHumanListIndex(true));
             }
 
             HideMouseWhenNoWindowOpen();
@@ -383,7 +383,7 @@ namespace YxModDll.Mod
             if (ShowQianShouUI)
             {
                 ShowChuanSongUI = ShowXuanFuUI = ShowQinQinUI = false;
-                UI_QianShou.yuan_humanID = UI.GetLocalHumanListIndex(true);
+                UI_QianShou.SetSourceHumanByListIndex(UI.GetLocalHumanListIndex(true));
             }
 
             HideMouseWhenNoWindowOpen();
@@ -395,7 +395,7 @@ namespace YxModDll.Mod
             if (ShowQinQinUI)
             {
                 ShowChuanSongUI = ShowXuanFuUI = ShowQianShouUI = ShowBeiUI = false;
-                UI_QinQin.yuan_humanID = UI.GetLocalHumanListIndex(true);
+                UI_QinQin.SetSourceHumanByListIndex(UI.GetLocalHumanListIndex(true));
             }
 
             HideMouseWhenNoWindowOpen();

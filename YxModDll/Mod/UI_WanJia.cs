@@ -1270,7 +1270,7 @@ namespace YxModDll.Mod
                 UI_Main.chuansongUiRect.yMin = UI_Main.wanjiaUiRect.yMin ;
             }
 
-            UI_ChuanSong.yuan_humanID = humanID;
+            UI_ChuanSong.SetSourceHuman(human, humanID);
         
         }
 
@@ -1284,7 +1284,7 @@ namespace YxModDll.Mod
                 UI_Main.xuanfuUiRect.xMin = UI_Main.wanjiaUiRect.xMin + 150;
                 UI_Main.xuanfuUiRect.yMin = UI_Main.wanjiaUiRect.yMin;
             }
-            UI_XuanFu.yuan_humanID = humanID;
+            UI_XuanFu.SetSourceHuman(human, humanID);
         }
         private static void YinZiGenSui()//影子跟随
         {
@@ -1295,7 +1295,7 @@ namespace YxModDll.Mod
                 UI_Main.shadowFollowUiRect.xMin = UI_Main.wanjiaUiRect.xMin + 150;
                 UI_Main.shadowFollowUiRect.yMin = UI_Main.wanjiaUiRect.yMin;
             }
-            UI_ShadowFollow.yuan_humanID = humanID;
+            UI_ShadowFollow.SetSourceHuman(human, humanID);
         }
         private static void QianShou()//牵手
         {
@@ -1307,7 +1307,7 @@ namespace YxModDll.Mod
                 UI_Main.qianshouUiRect.xMin = UI_Main.wanjiaUiRect.xMin + 150;
                 UI_Main.qianshouUiRect.yMin = UI_Main.wanjiaUiRect.yMin;
             }
-            UI_QianShou.yuan_humanID = humanID;
+            UI_QianShou.SetSourceHuman(human, humanID);
         }
         private static void QinQin()
         {
@@ -1319,7 +1319,7 @@ namespace YxModDll.Mod
                 UI_Main.qinqinUiRect.xMin = UI_Main.wanjiaUiRect.xMin + 150;
                 UI_Main.qinqinUiRect.yMin = UI_Main.wanjiaUiRect.yMin;
             }
-            UI_QinQin.yuan_humanID = humanID;
+            UI_QinQin.SetSourceHuman(human, humanID);
         }
         private static void Bei()//背
         {
@@ -1331,7 +1331,7 @@ namespace YxModDll.Mod
                 UI_Main.beiUiRect.xMin = UI_Main.wanjiaUiRect.xMin + 150;
                 UI_Main.beiUiRect.yMin = UI_Main.wanjiaUiRect.yMin;
             }
-            UI_Bei.yuan_humanID = humanID;
+            UI_Bei.SetSourceHuman(human, humanID);
         }
         private static void GeRenZiLiao()
         {

@@ -237,7 +237,7 @@ namespace YxModDll.Mod
         // 缓存上一次生成的玩家名字，用于比较是否变化
         private static List<string> lastHumanNames = new List<string>();
 
-        private static void AppendHostHumans(List<string> tempNames, NetHost host, ref int displayNo)
+        private static void AppendHostHumans(List<string> tempNames, List<string> tempTokens, NetHost host, ref int displayNo)
         {
             if (host == null || host.players == null)
             {
@@ -257,7 +257,43 @@ namespace YxModDll.Mod
                 string suffix = (!hasMultiplePlayers || coopIndex == 0) ? "" : $"分身{coopIndex}";
                 string name = $"{displayNo}.{host.name}{suffix}";
                 tempNames.Add(ColorfulSpeek.colorshows(name));
+                if (tempTokens != null)
+                {
+                    tempTokens.Add(Chat.GetHumanTargetToken(player.human));
+                }
                 displayNo++;
+            }
+        }
+
+        private static void BuildHumanListEntries(List<string> tempNames, List<string> tempTokens, bool quanyuankongzhi)
+        {
+            if (quanyuankongzhi)
+            {
+                string quanyuan = UI.TranslateButtonText("全员控制");
+                tempNames.Add(ColorfulSpeek.colorshows(quanyuan));
+                if (tempTokens != null)
+                {
+                    tempTokens.Add(Chat.AllTargetsToken);
+                }
+            }
+
+            if (NetGame.instance == null)
+            {
+                return;
+            }
+
+            int displayNo = 1;
+            AppendHostHumans(tempNames, tempTokens, NetGame.instance.server, ref displayNo);
+
+            List<NetHost> hosts = NetGame.instance.readyclients;
+            if (hosts == null)
+            {
+                return;
+            }
+
+            for (int j = 0; j < hosts.Count; j++)
+            {
+                AppendHostHumans(tempNames, tempTokens, hosts[j], ref displayNo);
             }
         }
 
@@ -360,6 +396,32 @@ namespace YxModDll.Mod
             return null;
         }
 
+        public static string GetHumanTargetTokenByListIndex(int index, bool quanyuankongzhi = true)
+        {
+            return Chat.GetHumanTargetToken(GetHumanByListIndex(index, quanyuankongzhi));
+        }
+
+        public static Human GetHumanByTargetTokenOrListIndex(string targetToken, int index, bool quanyuankongzhi = true)
+        {
+            if (targetToken == Chat.AllTargetsToken)
+            {
+                return null;
+            }
+
+            Human target = Chat.ResolveRepresentativeHumanByTargetToken(targetToken);
+            if (target != null)
+            {
+                return target;
+            }
+
+            if (!string.IsNullOrEmpty(targetToken))
+            {
+                return null;
+            }
+
+            return GetHumanByListIndex(index, quanyuankongzhi);
+        }
+
         public static int GetHumanListIndex(Human targetHuman, bool quanyuankongzhi = true)
         {
             if (targetHuman == null)
@@ -402,52 +464,36 @@ namespace YxModDll.Mod
             return quanyuankongzhi ? 1 : 0;
         }
 
+        private static void UpdateHumanListCache(List<string> tempNames)
+        {
+            bool listChanged = lastHumanNames.Count != tempNames.Count;
+            if (!listChanged)
+            {
+                for (int i = 0; i < tempNames.Count; i++)
+                {
+                    if (lastHumanNames[i] != tempNames[i])
+                    {
+                        listChanged = true;
+                        break;
+                    }
+                }
+            }
+
+            if (listChanged)
+            {
+                humanNames = tempNames.ToArray();
+                lastHumanNames = new List<string>(tempNames);
+                GUI.changed = true;
+            }
+        }
+
         public static int CreatHumanList(int index, bool quanyuankongzhi = true)
         {
             try
             {
                 List<string> tempNames = new List<string>();
-
-                // 全员控制按钮
-                if (quanyuankongzhi)
-                {
-                    string quanyuan = UI.TranslateButtonText("全员控制");
-                    tempNames.Add(ColorfulSpeek.colorshows(quanyuan));
-                }
-
-                int displayNo = 1;
-
-                // 房主及其分身
-                AppendHostHumans(tempNames, NetGame.instance.server, ref displayNo);
-
-                // 客户机及其分身（包含本地客机和其他客机）
-                List<NetHost> hosts = NetGame.instance.readyclients;
-                for (int j = 0; j < hosts.Count; j++)
-                {
-                    AppendHostHumans(tempNames, hosts[j], ref displayNo);
-                }
-
-                // 检查是否与上一次相同
-                bool listChanged = lastHumanNames.Count != tempNames.Count;
-                if (!listChanged)
-                {
-                    for (int i = 0; i < tempNames.Count; i++)
-                    {
-                        if (lastHumanNames[i] != tempNames[i])
-                        {
-                            listChanged = true;
-                            break;
-                        }
-                    }
-                }
-
-                // 仅在变化时更新数组并触发 GUI 刷新
-                if (listChanged)
-                {
-                    humanNames = tempNames.ToArray();
-                    lastHumanNames = new List<string>(tempNames); // 缓存最新列表
-                    GUI.changed = true; // 只刷新一次
-                }
+                BuildHumanListEntries(tempNames, null, quanyuankongzhi);
+                UpdateHumanListCache(tempNames);
 
                 // 绘制 SelectionGrid
                 index = GUILayout.SelectionGrid(index, humanNames, 1, styleSelectionGrid());
@@ -462,6 +508,35 @@ namespace YxModDll.Mod
             {
                 Debug.LogError("CreatHumanList 出错: " + e);
                 return 0;
+            }
+        }
+
+        public static bool TryCreatHumanListTargetToken(ref int index, bool quanyuankongzhi, out string targetToken)
+        {
+            targetToken = string.Empty;
+            try
+            {
+                List<string> tempNames = new List<string>();
+                List<string> tempTokens = new List<string>();
+                BuildHumanListEntries(tempNames, tempTokens, quanyuankongzhi);
+                UpdateHumanListCache(tempNames);
+
+                index = GUILayout.SelectionGrid(index, humanNames, 1, styleSelectionGrid());
+
+                int totalCount = humanNames.Length;
+                index = (index >= totalCount) ? 0 : index;
+                if (index < 0 || index >= tempTokens.Count)
+                {
+                    return false;
+                }
+
+                targetToken = tempTokens[index];
+                return !string.IsNullOrEmpty(targetToken);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError("CreatHumanListTargetToken 出错: " + e);
+                return false;
             }
         }
 
@@ -1632,6 +1707,7 @@ namespace YxModDll.Mod
             ["显示私密房间(用 * 标识)"] = new() { ["English"] = "ShowPrivateRoom(*)", ["Korean"] = "비밀방표시(*)" },
             ["显示鼠标时人物不可控"] = new() { ["English"] = "LockCharWMouse", ["Korean"] = "마우스시캐릭잠금" },
             ["清除Bug玩家"] = new() { ["English"] = "ClearBugPlayer", ["Korean"] = "버그플레이어제거" },
+            ["拉丝自动救援"] = new() { ["English"] = "AutoStretchFix", ["Korean"] = "늘어남자동복구" },
             ["游戏中禁止加入"] = new() { ["English"] = "NoJoinInGame", ["Korean"] = "게임중참여금지" },
             ["换图后30秒禁止加入"] = new() { ["English"] = "NoJoin30sAfterMap", ["Korean"] = "맵후30초참여금지" },
             ["新图加载完成后临时关闭加入30秒，降低换图后玩家皮肤加载的内存峰值。"] = new() { ["English"] = "Temporarily closes joining for 30 seconds after a new map loads to reduce skin-loading memory spikes.", ["Korean"] = "새 맵 로드 후 30초 동안 참여를 막아 스킨 로딩 메모리 피크를 낮춥니다." },

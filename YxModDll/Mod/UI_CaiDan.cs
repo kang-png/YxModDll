@@ -528,11 +528,11 @@ namespace YxModDll.Mod
 
                 if (NetGame.isServer)
                 {
-                    UI_ChuanSong.yuan_humanID = 1;
+                    UI_ChuanSong.SetSourceHumanByListIndex(1);
                 }
                 else if (NetGame.isClient)
                 {
-                    UI_ChuanSong.yuan_humanID = UI_WanJia.GetClientHumanID();
+                    UI_ChuanSong.SetSourceHumanByListIndex(UI_WanJia.GetClientHumanID());
                 }
 
             }
@@ -546,11 +546,11 @@ namespace YxModDll.Mod
                 UI_Main.xuanfuUiRect.yMin = UI_Main.caidanUiRect.yMin + xuanfuyuTop + 35;
                 if (NetGame.isServer)
                 {
-                    UI_XuanFu.yuan_humanID = 1;
+                    UI_XuanFu.SetSourceHumanByListIndex(1);
                 }
                 else if (NetGame.isClient)
                 {
-                    UI_XuanFu.yuan_humanID = UI_WanJia.GetClientHumanID();
+                    UI_XuanFu.SetSourceHumanByListIndex(UI_WanJia.GetClientHumanID());
                 }
             }
         }
@@ -563,11 +563,11 @@ namespace YxModDll.Mod
                 UI_Main.qianshouUiRect.yMin = UI_Main.caidanUiRect.yMin + qianshouTop + 35;
                 if (NetGame.isServer)
                 {
-                    UI_QianShou.yuan_humanID = 1;
+                    UI_QianShou.SetSourceHumanByListIndex(1);
                 }
                 else if (NetGame.isClient)
                 {
-                    UI_QianShou.yuan_humanID = UI_WanJia.GetClientHumanID();
+                    UI_QianShou.SetSourceHumanByListIndex(UI_WanJia.GetClientHumanID());
                 }
             }
         }
@@ -580,11 +580,11 @@ namespace YxModDll.Mod
                 UI_Main.qinqinUiRect.yMin = UI_Main.caidanUiRect.yMin + qinqinTop + 35;
                 if (NetGame.isServer)
                 {
-                    UI_QinQin.yuan_humanID = 1;
+                    UI_QinQin.SetSourceHumanByListIndex(1);
                 }
                 else if (NetGame.isClient)
                 {
-                    UI_QinQin.yuan_humanID = UI_WanJia.GetClientHumanID();
+                    UI_QinQin.SetSourceHumanByListIndex(UI_WanJia.GetClientHumanID());
                 }
             }
         }

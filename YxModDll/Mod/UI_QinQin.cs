@@ -8,6 +8,18 @@ namespace YxModDll.Mod
         private static Vector2 wuti_scrollPosition;
         public static int humanID = -1;
         public static int yuan_humanID = 1;
+        public static string yuan_humanToken = "";
+
+        public static void SetSourceHuman(Human sourceHuman, int fallbackIndex)
+        {
+            yuan_humanID = fallbackIndex;
+            yuan_humanToken = Chat.GetHumanTargetToken(sourceHuman);
+        }
+
+        public static void SetSourceHumanByListIndex(int sourceIndex)
+        {
+            SetSourceHuman(UI.GetHumanByListIndex(sourceIndex, true), sourceIndex);
+        }
 
         public static void CreatUI()
         {
@@ -23,11 +35,12 @@ namespace YxModDll.Mod
 
             wuti_scrollPosition = GUILayout.BeginScrollView(wuti_scrollPosition, GUILayout.ExpandWidth(true));
 
-            int i = UI.CreatHumanList(humanID, false);
-            if (humanID != i)
+            int i = humanID;
+            string targetToken;
+            if (UI.TryCreatHumanListTargetToken(ref i, false, out targetToken) && humanID != i)
             {
                 humanID = i;
-                QinQin(yuan_humanID, humanID);
+                QinQin(yuan_humanToken, targetToken, yuan_humanID, humanID);
                 humanID = -1;
             }
 
@@ -37,8 +50,13 @@ namespace YxModDll.Mod
 
         public static void QinQin(int yuanhuman, int inthuman)
         {
-            Human sourceHuman = UI.GetHumanByListIndex(yuanhuman, true);
-            Human targetHuman = UI.GetHumanByListIndex(inthuman, false);
+            QinQin(UI.GetHumanTargetTokenByListIndex(yuanhuman, true), UI.GetHumanTargetTokenByListIndex(inthuman, false), yuanhuman, inthuman);
+        }
+
+        private static void QinQin(string sourceToken, string targetToken, int sourceIndex, int targetIndex)
+        {
+            Human sourceHuman = UI.GetHumanByTargetTokenOrListIndex(sourceToken, sourceIndex, true);
+            Human targetHuman = UI.GetHumanByTargetTokenOrListIndex(targetToken, targetIndex, false);
             if (sourceHuman == null || targetHuman == null)
             {
                 return;
@@ -62,7 +80,7 @@ namespace YxModDll.Mod
 
         public static void QuXiaoQinQin()
         {
-            Human sourceHuman = UI.GetHumanByListIndex(yuan_humanID, true);
+            Human sourceHuman = UI.GetHumanByTargetTokenOrListIndex(yuan_humanToken, yuan_humanID, true);
             if (sourceHuman == null)
             {
                 return;
