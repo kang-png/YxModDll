@@ -1465,7 +1465,7 @@ namespace YxModDll.Mod
             [Tip.PanoramaRefresh] = "重新读取本地全景截图目录。",
             [Tip.PanoramaHotkey] = "开启后可按F9截图。此快捷键默认关闭，因为全景截图会临时占用较多内存，部分地图上容易崩溃。",
             [Tip.PanoramaQuality] = "清晰度越高，生成时占用内存越多。建议先用1024，需要更清晰再提高。",
-            [Tip.PanoramaCopyPath] = "复制当前选中PNG的本地路径，方便手动上传到全景分享网站。",
+            [Tip.PanoramaCopyPath] = "复制当前选中PNG的本地路径。",
             [Tip.PanoramaOpenFolder] = "打开本地全景截图保存目录。",
         };
 
@@ -1522,7 +1522,7 @@ namespace YxModDll.Mod
             [Tip.PanoramaRefresh] = new() { ["English"] = "Reloads the local panorama screenshot folder.", ["Korean"] = "로컬 파노라마 스크린샷 폴더를 다시 읽습니다." },
             [Tip.PanoramaHotkey] = new() { ["English"] = "When enabled, F9 captures a panorama. It is off by default because capture temporarily uses a lot of memory and may crash on some maps.", ["Korean"] = "켜면 F9로 파노라마를 촬영합니다. 촬영 중 메모리를 많이 사용하고 일부 맵에서 튕길 수 있어 기본값은 꺼짐입니다." },
             [Tip.PanoramaQuality] = new() { ["English"] = "Higher quality uses more memory while generating. Start with 1024 and increase only if needed.", ["Korean"] = "품질이 높을수록 생성 중 메모리를 더 사용합니다. 먼저 1024로 사용하고 필요할 때만 올리세요." },
-            [Tip.PanoramaCopyPath] = new() { ["English"] = "Copies the selected PNG path so you can upload it manually to a panorama sharing site.", ["Korean"] = "선택한 PNG 경로를 복사해 파노라마 공유 사이트에 직접 업로드할 수 있게 합니다." },
+            [Tip.PanoramaCopyPath] = new() { ["English"] = "Copies the selected PNG path.", ["Korean"] = "선택한 PNG 경로를 복사합니다." },
             [Tip.PanoramaOpenFolder] = new() { ["English"] = "Opens the local panorama screenshot folder.", ["Korean"] = "로컬 파노라마 스크린샷 폴더를 엽니다." },
         };
 
@@ -1779,7 +1779,7 @@ namespace YxModDll.Mod
             ["复制路径"] = new() { ["English"] = "Copy Path", ["Korean"] = "경로복사" },
             ["打开目录"] = new() { ["English"] = "Folder", ["Korean"] = "폴더" },
             ["全景截图会临时占用较多内存。F9快捷键默认关闭，建议需要时手动点击截图。"] = new() { ["English"] = "Panorama capture temporarily uses a lot of memory. F9 is off by default; click Capture only when needed.", ["Korean"] = "파노라마 촬영은 일시적으로 메모리를 많이 사용합니다. F9는 기본으로 꺼져 있으니 필요할 때만 촬영 버튼을 누르세요." },
-            ["游戏内不再自动上传分享。需要分享时，请把PNG上传到 Momento360、Kuula、Panoee 等全景网站。"] = new() { ["English"] = "In-game auto upload is disabled. To share, upload the PNG to panorama sites such as Momento360, Kuula, or Panoee.", ["Korean"] = "게임 안 자동 업로드는 비활성화되었습니다. 공유하려면 PNG를 Momento360, Kuula, Panoee 같은 파노라마 사이트에 업로드하세요." },
+            ["全景图只保存到本地。需要分享时，请自行选择合适的网站或方式。"] = new() { ["English"] = "Panoramas are saved locally only. Choose your own site or method if you want to share them.", ["Korean"] = "파노라마는 로컬에만 저장됩니다. 공유하려면 원하는 사이트나 방식을 직접 선택하세요." },
             ["YxMod设置"] = new() { ["English"] = "YxModSet", ["Korean"] = "YxMod설정" },
             ["权限记忆"] = new() { ["English"] = "PermMem", ["Japanese"] = "権限記憶", ["Korean"] = "권한기억", ["Russian"] = "Память прав", ["Spanish"] = "Permisos" },
             ["娱乐模式"] = new() { ["English"] = "FunModes", ["Japanese"] = "遊びモード", ["Korean"] = "재미모드", ["Russian"] = "Развлечения", ["Spanish"] = "Diversión" },

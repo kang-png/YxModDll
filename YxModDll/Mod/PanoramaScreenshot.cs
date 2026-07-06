@@ -135,7 +135,7 @@ namespace YxModDll.Mod
             faceSize = NormalizeFaceSize(faceSize);
             GUILayout.Label($"当前输出: {faceSize * 4}x{faceSize * 2}。2048档会占用较高内存，地图很大或皮肤很多时建议用1024/1536。", UI.SetLabelStyle_JuZhong());
             GUILayout.Label(UI.TranslateButtonText("全景截图会临时占用较多内存。F9快捷键默认关闭，建议需要时手动点击截图。"), UI.SetLabelStyle_JuZhong());
-            GUILayout.Label(UI.TranslateButtonText("游戏内不再自动上传分享。需要分享时，请把PNG上传到 Momento360、Kuula、Panoee 等全景网站。"), UI.SetLabelStyle_JuZhong());
+            GUILayout.Label(UI.TranslateButtonText("全景图只保存到本地。需要分享时，请自行选择合适的网站或方式。"), UI.SetLabelStyle_JuZhong());
 
             GUILayout.Space(5);
             UI.CreatFenGeXian();
@@ -577,7 +577,6 @@ namespace YxModDll.Mod
             }
         }
 
-        // 游戏内自动上传分享已停用。分享请把生成的 PNG 手动上传到专门的 360 全景网站。
         private static void CopySelectedFilePath(FileInfo selectedFile)
         {
             if (selectedFile == null || !selectedFile.Exists)
