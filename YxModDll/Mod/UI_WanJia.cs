@@ -1337,15 +1337,76 @@ namespace YxModDll.Mod
         {
             ulong ulSteamID = 0UL;
             ulong.TryParse(human.player.skinUserId, out ulSteamID);
-            //YxMod.TryGetPlayerIPAddress(new CSteamID(ulSteamID));
-            SteamFriends.ActivateGameOverlayToUser("steamid", new CSteamID(ulSteamID));
+            OpenSteamProfile(ulSteamID);
         }
         private static void JiaHaoYou()
         {
             ulong ulSteamID2 = 0UL;
             ulong.TryParse(human.player.skinUserId, out ulSteamID2);
-            SteamFriends.ActivateGameOverlayToUser("friendadd", new CSteamID(ulSteamID2));
+            OpenSteamFriendAdd(ulSteamID2);
         }
+
+        private static bool IsSteamOverlayAvailable()
+        {
+            try
+            {
+                return SteamAPI.IsSteamRunning() && SteamUtils.IsOverlayEnabled();
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void OpenSteamProfile(ulong steamId)
+        {
+            if (steamId == 0UL)
+            {
+                Chat.TiShi("打开资料失败：SteamID无效", TiShiMsgId.XiTongTiShi);
+                return;
+            }
+
+            if (IsSteamOverlayAvailable())
+            {
+                SteamFriends.ActivateGameOverlayToUser("steamid", new CSteamID(steamId));
+                return;
+            }
+
+            OpenSteamUrl("steam://url/SteamIDPage/" + steamId, "https://steamcommunity.com/profiles/" + steamId, "已打开玩家主页");
+        }
+
+        private static void OpenSteamFriendAdd(ulong steamId)
+        {
+            if (steamId == 0UL)
+            {
+                Chat.TiShi("加好友失败：SteamID无效", TiShiMsgId.XiTongTiShi);
+                return;
+            }
+
+            if (IsSteamOverlayAvailable())
+            {
+                SteamFriends.ActivateGameOverlayToUser("friendadd", new CSteamID(steamId));
+                return;
+            }
+
+            OpenSteamUrl("steam://friends/add/" + steamId, "https://steamcommunity.com/profiles/" + steamId, "已打开Steam加好友窗口");
+        }
+
+        private static void OpenSteamUrl(string steamUrl, string fallbackUrl, string successMessage)
+        {
+            try
+            {
+                Application.OpenURL(steamUrl);
+                Chat.TiShi(successMessage, TiShiMsgId.XiTongTiShi);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[YxMod] 打开Steam链接失败: " + ex.Message);
+                Application.OpenURL(fallbackUrl);
+                Chat.TiShi("Steam链接打开失败，已打开网页", TiShiMsgId.XiTongTiShi);
+            }
+        }
+
         private static void JiaRuHeiMingDan()
         {
             if (human == null || human.player == null) return;
