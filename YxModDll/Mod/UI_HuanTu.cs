@@ -45,6 +45,8 @@ namespace YxModDll.Mod
         private const string MissingMapColor = "#B0B0B0";
         private const float MapChangeCooldownSeconds = 10f;
         private const float AutoChangeAfterLastCheckpointDelaySeconds = 30f;
+        private const float RequestedMapDownloadPollSeconds = 5f;
+        private const float RequestedMapDownloadTimeoutSeconds = 600f;
         private const float MapPreviewWidth = 160f;
         private const float MapPreviewHeight = 90f;
 
@@ -94,6 +96,10 @@ namespace YxModDll.Mod
         private static ActiveRegisterPurpose activeRegisterPurpose;
         private static MethodInfo workshopDownloadItemMethod;
         private static bool workshopDownloadItemMethodResolved;
+        private static ulong pendingRequestedMapId;
+        private static NetHost pendingRequestedMapRequester;
+        private static float pendingRequestedMapStartedAt;
+        private static float nextRequestedMapDownloadPollTime;
 
         private static GUIStyle MapRowLabelStyle
         {
@@ -298,6 +304,12 @@ namespace YxModDll.Mod
                 pendingAutoChangeCheckpoint = -1;
             }
 
+            if (pendingRequestedMapId != 0UL)
+            {
+                hadPending = true;
+                ClearPendingRequestedMapChange();
+            }
+
             if (activeRegisterCallResult != null)
             {
                 hadPending = true;
@@ -332,6 +344,7 @@ namespace YxModDll.Mod
             EnsureToggleSettingsLoaded();
             WorkshopAutoMap.Update();
             ProcessPendingAutoChangeAtMapEnd();
+            ProcessPendingRequestedMapChange();
 
             if (subscribedLevels.Count == 0 && pendingLevelInfos.Count == 0 && Time.unscaledTime >= nextAutoRefreshTime)
             {
@@ -475,6 +488,21 @@ namespace YxModDll.Mod
             {
                 Chat.TiShi(NetGame.instance.local, $"已添加到换图列表：{level.title}");
             }
+        }
+
+        private static bool PutLevelAtFront(ulong workshopId, string title, ulong fileSize)
+        {
+            if (workshopId == 0UL)
+            {
+                return false;
+            }
+
+            EnsureSelectedLevelsLoaded();
+            CachePendingLevelInfo(workshopId, title, fileSize);
+            selectedLevelIds.Remove(workshopId);
+            selectedLevelIds.Insert(0, workshopId);
+            SaveSelectedLevels();
+            return true;
         }
 
         public static bool TryAddSubscribedLevelToSelectedList(ulong workshopId, bool silent)
@@ -797,7 +825,7 @@ namespace YxModDll.Mod
             }
 
             ulong sizeBytes = CacheLevelSize(level);
-            bool alreadyAdded = selectedLevelIds.Contains(level.workshopId);
+            bool alreadyAdded = !NetGame.isClient && selectedLevelIds.Contains(level.workshopId);
 
             GUILayout.BeginVertical(GUI.skin.box);
             GUILayout.Label(BuildLevelLabel(level, sizeBytes), MapRowLabelStyle, GUILayout.ExpandWidth(true));
@@ -813,7 +841,7 @@ namespace YxModDll.Mod
             string addButtonText = alreadyAdded ? "已添加" : "添加";
             if (UI.Button(addButtonText, GUILayout.Width(GetTranslatedButtonWidth(addButtonText, 70f))))
             {
-                AddToSelectedList(level);
+                TriggerAddLevel(level);
             }
             GUI.enabled = true;
             GUILayout.FlexibleSpace();
@@ -944,6 +972,23 @@ namespace YxModDll.Mod
             }
         }
 
+        private static void TriggerAddLevel(WorkshopLevelMetadata level)
+        {
+            if (level == null)
+            {
+                return;
+            }
+
+            if (NetGame.isClient)
+            {
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("huantutianjia"), level.workshopId.ToString());
+                Chat.TiShi(NetGame.instance.local, $"已申请添加到房主换图列表末尾：{level.title}");
+                return;
+            }
+
+            AddToSelectedList(level);
+        }
+
         public static bool TryRequestOrStartMapById(ulong workshopId, NetHost requester)
         {
             if (workshopId == 0UL)
@@ -960,23 +1005,82 @@ namespace YxModDll.Mod
             }
 
             bool alreadyQueued = selectedLevelIds.Contains(workshopId);
-            if (level != null)
+            string title = level != null ? level.title : "请求地图 " + workshopId;
+            ulong fileSize = level != null ? CacheLevelSize(level) : 0UL;
+            PutLevelAtFront(workshopId, title, fileSize);
+
+            if (pendingRequestedMapId != 0UL)
             {
-                AddToSelectedList(level, true);
-                TipRequestedMapQueued(requester, level.title, workshopId, alreadyQueued, false);
-                return true;
+                if (pendingRequestedMapId != workshopId)
+                {
+                    TipMapChange(pendingRequestedMapRequester, "新的换图请求已替换上一张等待下载的地图");
+                }
+                ClearPendingRequestedMapChange();
+            }
+
+            PublishedFileId_t fileId = new PublishedFileId_t(workshopId);
+            if (level != null && IsWorkshopInstalled(fileId))
+            {
+                TipRequestedMapQueued(requester, level.title, workshopId, alreadyQueued, false, true, true);
+                if (ChangeToLevel(level, requester, requester != null))
+                {
+                    return true;
+                }
+
+                TipRequestedMapAutoChangeFailed(requester, level.title);
+                return false;
             }
 
             bool subscribedNow = false;
             if (!TrySubscribeRequestedMap(workshopId, out subscribedNow))
             {
-                TipMapChange(requester, "Steam 未运行或订阅失败，无法把请求地图加入主机换图列表：" + workshopId);
+                TipMapChange(requester, "Steam 未运行或订阅失败，自动换图未能开始。可以稍等 Steam 下载完成后，再手动点“请求”申请换图：" + workshopId);
                 return false;
             }
 
-            TryAddLevelIdToSelectedList(workshopId, "请求地图 " + workshopId, 0UL);
-            TipRequestedMapQueued(requester, null, workshopId, alreadyQueued, subscribedNow);
+            TipRequestedMapQueued(requester, level != null ? level.title : null, workshopId, alreadyQueued, subscribedNow, true, false);
+            BeginPendingRequestedMapChange(workshopId, requester);
             TryRegisterRequestedMapDetails(workshopId, requester);
+            return true;
+        }
+
+        public static bool TryAddClientMapToQueue(ulong workshopId, NetHost requester)
+        {
+            if (workshopId == 0UL)
+            {
+                return false;
+            }
+
+            EnsureSelectedLevelsLoaded();
+            WorkshopLevelMetadata level = FindSubscribedLevelById(workshopId);
+            if (level == null)
+            {
+                RefreshSubscriptions();
+                level = FindSubscribedLevelById(workshopId);
+            }
+
+            bool alreadyQueued = selectedLevelIds.Contains(workshopId);
+            bool subscribedNow = false;
+            if ((level == null || !IsWorkshopInstalled(new PublishedFileId_t(workshopId))) &&
+                !TrySubscribeRequestedMap(workshopId, out subscribedNow))
+            {
+                TipMapChange(requester, "Steam 未运行或订阅失败，无法添加到房主换图列表：" + workshopId);
+                return false;
+            }
+
+            if (!alreadyQueued)
+            {
+                TryAddLevelIdToSelectedList(
+                    workshopId,
+                    level != null ? level.title : "客机添加地图 " + workshopId,
+                    level != null ? CacheLevelSize(level) : 0UL);
+            }
+
+            TipRequestedMapQueued(requester, level != null ? level.title : null, workshopId, alreadyQueued, subscribedNow, false, false);
+            if (level == null)
+            {
+                TryRegisterRequestedMapDetails(workshopId, requester);
+            }
             return true;
         }
 
@@ -1146,7 +1250,6 @@ namespace YxModDll.Mod
                     {
                         AddRegisteredLevel(level);
                     }
-                    TipRequestedMapQueued(requester, level.title, workshopId, true, false);
                     return;
                 }
 
@@ -1253,6 +1356,83 @@ namespace YxModDll.Mod
             }
         }
 
+        private static bool IsWorkshopInstalled(PublishedFileId_t fileId)
+        {
+            try
+            {
+                uint state = SteamUGC.GetItemState(fileId);
+                return (state & (uint)EItemState.k_EItemStateInstalled) != 0;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void BeginPendingRequestedMapChange(ulong workshopId, NetHost requester)
+        {
+            if (pendingRequestedMapId != 0UL && pendingRequestedMapId != workshopId)
+            {
+                TipMapChange(pendingRequestedMapRequester, "新的换图请求已替换上一张等待下载的地图");
+            }
+
+            pendingRequestedMapId = workshopId;
+            pendingRequestedMapRequester = requester;
+            pendingRequestedMapStartedAt = Time.unscaledTime;
+            nextRequestedMapDownloadPollTime = Time.unscaledTime + RequestedMapDownloadPollSeconds;
+        }
+
+        private static void ProcessPendingRequestedMapChange()
+        {
+            if (pendingRequestedMapId == 0UL || Time.unscaledTime < nextRequestedMapDownloadPollTime)
+            {
+                return;
+            }
+
+            nextRequestedMapDownloadPollTime = Time.unscaledTime + RequestedMapDownloadPollSeconds;
+            ulong workshopId = pendingRequestedMapId;
+            NetHost requester = pendingRequestedMapRequester;
+            if (Time.unscaledTime - pendingRequestedMapStartedAt >= RequestedMapDownloadTimeoutSeconds)
+            {
+                ClearPendingRequestedMapChange();
+                TipRequestedMapAutoChangeFailed(requester, workshopId.ToString());
+                return;
+            }
+
+            PublishedFileId_t fileId = new PublishedFileId_t(workshopId);
+            if (!IsWorkshopInstalled(fileId))
+            {
+                return;
+            }
+
+            RefreshSubscriptions();
+            WorkshopLevelMetadata level = FindSubscribedLevelById(workshopId);
+            if (level == null)
+            {
+                return;
+            }
+
+            ClearPendingRequestedMapChange();
+            Chat.TiShi("Steam 已下载完成，正在自动换图：" + level.title);
+            if (!ChangeToLevel(level, requester, requester != null))
+            {
+                TipRequestedMapAutoChangeFailed(requester, level.title);
+            }
+        }
+
+        private static void ClearPendingRequestedMapChange()
+        {
+            pendingRequestedMapId = 0UL;
+            pendingRequestedMapRequester = null;
+            pendingRequestedMapStartedAt = 0f;
+            nextRequestedMapDownloadPollTime = 0f;
+        }
+
+        private static void TipRequestedMapAutoChangeFailed(NetHost requester, string mapName)
+        {
+            TipMapChange(requester, "自动换图失败：" + mapName + "。可以稍等 Steam 下载完成后，再手动点“请求”申请换图");
+        }
+
         private static void TryDownloadWorkshopItem(PublishedFileId_t fileId)
         {
             try
@@ -1297,25 +1477,37 @@ namespace YxModDll.Mod
             TipMapChange(requester, "主动登记队首地图失败：" + workshopId);
         }
 
-        private static void TipRequestedMapQueued(NetHost requester, string title, ulong workshopId, bool alreadyQueued, bool subscribedNow)
+        private static void TipRequestedMapQueued(NetHost requester, string title, ulong workshopId, bool alreadyQueued, bool subscribedNow, bool moveToFront, bool downloadReady)
         {
             string mapName = string.IsNullOrEmpty(title) ? workshopId.ToString() : title;
             string requesterName = requester != null ? requester.name : null;
-            string result = alreadyQueued ? "已在主机换图列表" : "已加入主机换图列表";
+            string result;
+            if (moveToFront)
+            {
+                result = alreadyQueued ? "已移到主机换图列表最前面" : "已加入主机换图列表最前面";
+            }
+            else
+            {
+                result = alreadyQueued ? "已在主机换图列表中" : "已添加到主机换图列表末尾";
+            }
             if (subscribedNow)
             {
                 result += "，主机已开始订阅";
             }
+            if (moveToFront)
+            {
+                result += downloadReady ? "，正在自动换图" : "，下载完成后会自动换图";
+            }
 
             if (requester != null)
             {
-                Chat.TiShi(requester, result + "：" + mapName);
-            }
-
-            if (NetGame.instance != null && NetGame.instance.local != null && requester != NetGame.instance.local)
-            {
                 string prefix = string.IsNullOrEmpty(requesterName) ? "客机" : "玩家 " + requesterName;
-                Chat.TiShi(NetGame.instance.local, prefix + " 请求的地图" + result + "：" + mapName);
+                string action = moveToFront ? " 请求的地图" : " 添加的地图";
+                Chat.TiShi(prefix + action + result + "：" + mapName);
+            }
+            else
+            {
+                Chat.TiShi(result + "：" + mapName);
             }
         }
 

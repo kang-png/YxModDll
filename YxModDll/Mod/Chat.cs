@@ -741,6 +741,31 @@ namespace YxModDll.Mod
                 UI_HuanTu.TryRequestOrStartSequentialMap(netHost);
                 return;
             }
+            else if (nick == YxModMsgStr("huantutianjia") && msg.Length != 0)
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                {
+                    TiShi(netHost, $"客机权限系统已关闭");
+                    return;
+                }
+                if (!isDev && !human.GetExt().kejiquanxian)
+                {
+                    TiShi(netHost, $"你没有客机权限，不能添加房主换图列表");
+                    return;
+                }
+                if (!isDev && !UI_HuanTu.AllowClientMapChange)
+                {
+                    TiShi(netHost, $"房主已关闭客机换图");
+                    return;
+                }
+                if (!ulong.TryParse(msg, out ulong workshopId))
+                {
+                    TiShi(netHost, $"添加地图请求格式无效");
+                    return;
+                }
+                UI_HuanTu.TryAddClientMapToQueue(workshopId, netHost);
+                return;
+            }
             else if (nick == YxModMsgStr("huantusuiji") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
