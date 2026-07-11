@@ -261,10 +261,10 @@ namespace YxModDll.Mod
             gameObject.AddComponent<SkinModule>();//皮肤管理模块
             gameObject.AddComponent<WuTiGuaJian>();
             //Debug.Log($"{SteamUser.GetSteamID().m_SteamID}");
-            if (Chat.IsDeveloper(SteamUser.GetSteamID().m_SteamID.ToString()))
-            {
-                gameObject.AddComponent<YxModScriptManager.YxModScriptManager>();
-            }
+            //if (Chat.IsDeveloper(SteamUser.GetSteamID().m_SteamID.ToString()))
+            //{
+            //    gameObject.AddComponent<YxModScriptManager.YxModScriptManager>();
+            //}
 
             //gameObject.AddComponent<AssetBundleLoader>();
             gameObject.AddComponent<c_BeiRen>();
@@ -276,6 +276,9 @@ namespace YxModDll.Mod
 
             gameObject.AddComponent<HideAndSeekChange>();
             gameObject.AddComponent<WutiChange>();
+
+            gameObject.AddComponent<ImageChat>();
+            gameObject.AddComponent<ImageManager>();
 
             // 启动协程下载并解压
             //StartCoroutine(JianChaGengXin());

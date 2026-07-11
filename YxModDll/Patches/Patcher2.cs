@@ -15,8 +15,8 @@ namespace YxModDll.Patches
         {
             // 查找原方法（包括无参数方法）
             MethodInfo original = oldtypes == null || oldtypes.Length == 0
-                ? oldcls.GetMethod(oldMethodName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
-                : oldcls.GetMethod(oldMethodName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly, null, oldtypes, null);
+                ? oldcls.GetMethod(oldMethodName, BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+                : oldcls.GetMethod(oldMethodName, BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly, null, oldtypes, null);
 
             if (original == null)
             {
