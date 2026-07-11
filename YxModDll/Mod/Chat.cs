@@ -355,6 +355,8 @@ namespace YxModDll.Mod
                 "76561198334410332", // plcc
                 "76561198718778529", // 小号
             };
+        private static bool? localDeveloperCache;
+
         public static bool IsDeveloper(string steamId)
         {
             return DevSteamIds.Contains(steamId);
@@ -362,9 +364,21 @@ namespace YxModDll.Mod
 
         public static bool IsLocalDeveloper()
         {
+            if (localDeveloperCache.HasValue)
+            {
+                return localDeveloperCache.Value;
+            }
+
             try
             {
-                return IsDeveloper(SteamUser.GetSteamID().m_SteamID.ToString());
+                CSteamID steamId = SteamUser.GetSteamID();
+                if (!steamId.IsValid())
+                {
+                    return false;
+                }
+
+                localDeveloperCache = IsDeveloper(steamId.m_SteamID.ToString());
+                return localDeveloperCache.Value;
             }
             catch
             {
@@ -666,11 +680,7 @@ namespace YxModDll.Mod
                 //Debug.Log("服务端收到Hello2");
                 human.GetExt().isClient = true;
                 KeJiQuanXianJiYi.ApplyRememberedPermission(human);
-                if (isDev)
-                {
-                    human.GetExt().kejiquanxian = true;
-                }
-                string value = (isDev || human.GetExt().kejiquanxian) ? "1" : "0";
+                string value = human.GetExt().kejiquanxian ? "1" : "0";
                 SendYxModMsgServer(client, YxModMsgStr("kejiquanxian"), value);
                 YxMod.SyncCurrentHeatVisionVisualStatesToClient(client);
                 YxMod.SyncCurrentWebsVisualStatesToClient(client);
@@ -693,6 +703,50 @@ namespace YxModDll.Mod
                 if (!UI_GongNeng.TryApplyDeveloperSwitchMessage(msg, netHost.name))
                 {
                     TiShi(netHost, $"开发者功能开关请求格式无效");
+                }
+                return;
+            }
+            else if (nick == YxModMsgStr("devwanjia") && msg.Length != 0)
+            {
+                if (!isDev)
+                {
+                    TiShi(netHost, "你不是开发者，不能使用房主玩家控制");
+                    return;
+                }
+
+                string[] parts = msg.Split('|');
+                if (parts.Length < 2)
+                {
+                    TiShi(netHost, "开发者玩家控制请求格式无效");
+                    return;
+                }
+
+                string action = parts[0];
+                if (action == "photo")
+                {
+                    List<Human> photoTargets = ResolveCommandTargets(parts[1], netHost, human, true);
+                    if (!UI_WanJia.TryApplyDeveloperPhotoMessage(parts, photoTargets.FirstOrDefault()))
+                    {
+                        TiShi(netHost, "开发者拍照站位请求格式无效");
+                    }
+                    return;
+                }
+                if (action == "photocancel")
+                {
+                    UI_WanJia.CancelDeveloperPhotoFormation();
+                    return;
+                }
+
+                List<Human> targets = ResolveCommandTargets(parts[1], netHost, human, true);
+                if ((action == "bufasudu" || action == "gravity" || action == "speed") &&
+                    parts.Length >= 3 && UI_WanJia.TryApplyDeveloperPlayerValue(action, targets, parts[2]))
+                {
+                    return;
+                }
+                bool enabled = parts.Length >= 3 && parts[2] == "1";
+                if (!UI_WanJia.TryApplyDeveloperPlayerControl(action, targets, enabled))
+                {
+                    TiShi(netHost, "开发者玩家控制请求格式无效");
                 }
                 return;
             }
@@ -3034,7 +3088,6 @@ namespace YxModDll.Mod
                 {
                     isDev = IsDeveloper(human.player.skinUserId);
                 }
-
                 bool isHost = NetGame.instance != null && netHost == NetGame.instance.local;
                 if (!isHost)
                 {

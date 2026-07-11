@@ -169,7 +169,7 @@ namespace YxModDll.Mod
 
         private static bool TryRequestDeveloperSwitch(string key, bool enabled)
         {
-            if (!(NetGame.isClient && !NetGame.isServer && !NetGame.isLocal && YxMod.YxModServer && Chat.IsLocalDeveloper()))
+            if (!(NetGame.isClient && !NetGame.isServer && !NetGame.isLocal && YxMod.YxModServer && UI_SheZhi.HasDeveloperUiPrivileges()))
             {
                 return false;
             }

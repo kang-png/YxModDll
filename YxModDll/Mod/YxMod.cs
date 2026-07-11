@@ -61,7 +61,15 @@ namespace YxModDll.Mod
         public static DateTime startTime = DateTime.Now;
 
         public static bool YxModServer = false;
-        public static bool KeJiQuanXian = false;
+        private static bool keJiQuanXian;
+        public static bool KeJiQuanXian
+        {
+            get
+            {
+                return keJiQuanXian || (NetGame.isClient && UI_SheZhi.HasDeveloperUiPrivileges());
+            }
+            set { keJiQuanXian = value; }
+        }
         public static bool IsHideAndSeek = false;
         public static int fenshen_cam;//分身相机
         public static bool SuperJumpEnabled = false; // 超级跳是否启用

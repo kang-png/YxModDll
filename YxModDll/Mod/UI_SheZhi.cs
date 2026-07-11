@@ -597,6 +597,12 @@ namespace YxModDll.Mod
                     HotKey.Draw();
                     break;
                 case "YxMod设置":
+                    if (Chat.IsLocalDeveloper())
+                    {
+                        UI.CreatAnNiu_AnXia("以普通玩家身份显示UI", ref developerNormalPlayerUi, false, SetDeveloperNormalPlayerUi,
+                            "仅开发者可见。开启后只关闭开发者额外的UI权限，客机权限仍按房主设置正常生效；不会改变主机端对开发者身份的验证。");
+                        DrawSettingsDivider();
+                    }
                     UI.CreatAnNiu_AnXia("一直显示名字", ref xianshimingzi, false,XianShiMingZi);
                     //UI.CreatAnNiu_AnXia("头显聊天内容", ref touxianliaotian, false);
                     //if (touxianliaotian)
@@ -1458,6 +1464,17 @@ namespace YxModDll.Mod
         {
             PlayerPrefs.SetInt("morenkejiquanxian", morenkejiquanxian ? 1 : 0);
         }
+
+        public static bool HasDeveloperUiPrivileges()
+        {
+            return Chat.IsLocalDeveloper() && !developerNormalPlayerUi;
+        }
+
+        private static void SetDeveloperNormalPlayerUi()
+        {
+            PlayerPrefs.SetInt("developerNormalPlayerUi", developerNormalPlayerUi ? 1 : 0);
+            PlayerPrefs.Save();
+        }
         //public static void KongZhiZiji()
         //{
         //    PlayerPrefs.SetInt("kongzhiziji", kongzhiziji ? 1 : 0);
@@ -1628,6 +1645,7 @@ namespace YxModDll.Mod
             //noKong_huchu = PlayerPrefs.GetInt("noKong_huchu", 1) > 0;
             noKong_xianshishubiao = PlayerPrefs.GetInt("noKong_xianshishubiao", 1) > 0;
             morenkejiquanxian = PlayerPrefs.GetInt("morenkejiquanxian", 1) > 0;
+            developerNormalPlayerUi = PlayerPrefs.GetInt("developerNormalPlayerUi", 0) > 0;
             //kongzhiziji = PlayerPrefs.GetInt("kongzhiziji", 1) > 0;
             jinzhibeikong = PlayerPrefs.GetInt("jinzhibeikong", 0) > 0;
             fangzhububeikong = PlayerPrefs.GetInt("fangzhububeikong", 0) > 0;
@@ -1641,6 +1659,7 @@ namespace YxModDll.Mod
         //public static bool noKong_huchu = true;
         public static bool noKong_xianshishubiao = true;
         public static bool morenkejiquanxian = true;
+        public static bool developerNormalPlayerUi;
         //public static bool kongzhiziji = true;
         public static bool jinzhibeikong;
         public static bool fangzhububeikong;

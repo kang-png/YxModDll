@@ -281,6 +281,193 @@ namespace YxModDll.Mod
             }
         }
 
+        private static bool IsDeveloperClient()
+        {
+            return NetGame.isClient && YxMod.YxModServer && UI_SheZhi.HasDeveloperUiPrivileges();
+        }
+
+        private static bool SendDeveloperPlayerControl(string action, string targetToken, bool enabled)
+        {
+            if (!IsDeveloperClient())
+            {
+                return false;
+            }
+
+            Chat.SendYxModMsgClient(Chat.YxModMsgStr("devwanjia"), $"{action}|{targetToken}|{(enabled ? "1" : "0")}");
+            return true;
+        }
+
+        private static bool SendDeveloperPlayerValue(string action, string targetToken, float value)
+        {
+            if (!IsDeveloperClient())
+            {
+                return false;
+            }
+
+            Chat.SendYxModMsgClient(Chat.YxModMsgStr("devwanjia"), $"{action}|{targetToken}|{value.ToString(CultureInfo.InvariantCulture)}");
+            return true;
+        }
+
+        private static void SendDeveloperPhotoFormation()
+        {
+            if (!IsDeveloperClient())
+            {
+                return;
+            }
+
+            NormalizePhotoSettings();
+            Human leader = ResolvePhotoLeader();
+            string leaderToken = GetTargetToken(leader);
+            string payload = string.Join("|", new[]
+            {
+                "photo",
+                leaderToken,
+                photoMode.ToString(CultureInfo.InvariantCulture),
+                photoSpacing.ToString(CultureInfo.InvariantCulture),
+                photoBaseHeight.ToString(CultureInfo.InvariantCulture),
+                photoRowHeightStep.ToString(CultureInfo.InvariantCulture),
+                photoLineSpacing.ToString(CultureInfo.InvariantCulture),
+                photoEachLineNum.ToString(CultureInfo.InvariantCulture),
+                photoRingExtraSlots.ToString(CultureInfo.InvariantCulture),
+                photoYawOffset.ToString(CultureInfo.InvariantCulture)
+            });
+            Chat.SendYxModMsgClient(Chat.YxModMsgStr("devwanjia"), payload);
+        }
+
+        internal static bool TryApplyDeveloperPlayerControl(string action, List<Human> targets, bool enabled)
+        {
+            if (targets == null)
+            {
+                return false;
+            }
+
+            switch (action)
+            {
+                case "permission":
+                    HashSet<uint> notifiedHosts = new HashSet<uint>();
+                    foreach (Human target in targets)
+                    {
+                        if (target == null || target.player == null || !target.GetExt().isClient)
+                        {
+                            continue;
+                        }
+
+                        target.GetExt().kejiquanxian = enabled;
+                        KeJiQuanXianJiYi.SetPlayerEnabled(target.player.skinUserId, enabled);
+                        if (target.player.host != null)
+                        {
+                            SendKeJiQuanXianToClient(target, enabled, notifiedHosts.Add(target.player.host.hostId));
+                        }
+                    }
+                    UI_SheZhi.RefreshKeJiQuanXianJiYiList();
+                    return true;
+                case "chatpermission":
+                    foreach (Human target in targets)
+                    {
+                        if (target != null)
+                        {
+                            target.GetExt().liaotiankuangquanxian = enabled;
+                        }
+                    }
+                    return true;
+                case "customy":
+                    foreach (Human target in targets)
+                    {
+                        if (target != null)
+                        {
+                            target.GetExt().ZiDingYiY = enabled;
+                        }
+                    }
+                    return true;
+                case "modifyspeed":
+                    FeatureManager.modifySpeed = enabled;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        internal static bool TryApplyDeveloperPlayerValue(string action, List<Human> targets, string valueText)
+        {
+            if (targets == null || !float.TryParse(valueText, NumberStyles.Float, CultureInfo.InvariantCulture, out float value))
+            {
+                return false;
+            }
+
+            switch (action)
+            {
+                case "bufasudu":
+                    value = Mathf.Clamp(value, 1f, 3f);
+                    foreach (Human target in targets)
+                    {
+                        if (target == null)
+                        {
+                            continue;
+                        }
+                        target.GetExt().bufasudu = value;
+                        if (target.GetExt().isClient && target.player != null && target.player.host != null)
+                        {
+                            Chat.SendYxModMsgServer(target.player.host, Chat.YxModMsgStr("bufasudu"), value.ToString(CultureInfo.InvariantCulture));
+                        }
+                    }
+                    return true;
+                case "gravity":
+                    Physics.gravity = new Vector3(0f, Mathf.Clamp(value, -50f, 0f), 0f);
+                    return true;
+                case "speed":
+                    FeatureManager.curSpeed = Mathf.Clamp(value, 0f, 5f).ToString("0.00", CultureInfo.InvariantCulture);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        internal static bool TryApplyDeveloperPhotoMessage(string[] parts, Human leader)
+        {
+            if (parts == null || parts.Length != 10 || leader == null ||
+                !int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int mode) ||
+                !float.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out float spacing) ||
+                !float.TryParse(parts[4], NumberStyles.Float, CultureInfo.InvariantCulture, out float baseHeight) ||
+                !float.TryParse(parts[5], NumberStyles.Float, CultureInfo.InvariantCulture, out float rowHeightStep) ||
+                !float.TryParse(parts[6], NumberStyles.Float, CultureInfo.InvariantCulture, out float lineSpacing) ||
+                !int.TryParse(parts[7], NumberStyles.Integer, CultureInfo.InvariantCulture, out int eachLineNum) ||
+                !int.TryParse(parts[8], NumberStyles.Integer, CultureInfo.InvariantCulture, out int ringExtraSlots) ||
+                !float.TryParse(parts[9], NumberStyles.Float, CultureInfo.InvariantCulture, out float yawOffset))
+            {
+                return false;
+            }
+
+            photoMode = mode;
+            photoSpacing = spacing;
+            photoBaseHeight = baseHeight;
+            photoRowHeightStep = rowHeightStep;
+            photoLineSpacing = lineSpacing;
+            photoEachLineNum = eachLineNum;
+            photoRingExtraSlots = ringExtraSlots;
+            photoYawOffset = yawOffset;
+            photoLeaderHumanID = UI.GetHumanListIndex(leader, true);
+            NormalizePhotoSettings();
+            ArrangeAllHumansFacing(leader, true);
+            return true;
+        }
+
+        internal static void CancelDeveloperPhotoFormation()
+        {
+            DisablePhotoFormation();
+            if (Human.all == null)
+            {
+                return;
+            }
+
+            foreach (Human target in Human.all)
+            {
+                if (target != null)
+                {
+                    YxMod.QuXiaoGuaJian(target);
+                }
+            }
+        }
+
         private static string GetSelectedTargetToken()
         {
             if (humanID == 0)
@@ -667,16 +854,20 @@ namespace YxModDll.Mod
 
             if (humanID == 0)
             {
-                if (NetGame.isServer)
+                bool developerClient = IsDeveloperClient();
+                if (NetGame.isServer || developerClient)
                 {
-                    GUILayout.BeginHorizontal();
-                    UI.CreatAnNiu_AnXia("客机权限", ref allkejiquanxian, false, KeJiQuanXian);
-                    UI.CreatAnNiu_AnXia("聊天框权限", ref allliaotiankuangquanxian, false, AllLiaoTianKuangQuanXian);
-                    GUILayout.EndHorizontal();
+                    if (NetGame.isServer || developerClient)
+                    {
+                        GUILayout.BeginHorizontal();
+                        UI.CreatAnNiu_AnXia("客机权限", ref allkejiquanxian, false, KeJiQuanXian);
+                        UI.CreatAnNiu_AnXia("聊天框权限", ref allliaotiankuangquanxian, false, AllLiaoTianKuangQuanXian);
+                        GUILayout.EndHorizontal();
 
-                    GUILayout.BeginHorizontal();
-                    UI.CreatAnNiu_AnXia("自定义Y权限", ref allZiDingYiY, false, ZiDingYiY);
-                    GUILayout.EndHorizontal();
+                        GUILayout.BeginHorizontal();
+                        UI.CreatAnNiu_AnXia("自定义Y权限", ref allZiDingYiY, false, ZiDingYiY);
+                        GUILayout.EndHorizontal();
+                    }
 
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu_AnXia("个人定点", ref alldingdian, false, GeRenDingDian);
@@ -751,44 +942,51 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu_AnXia("御剑飞行", ref allControlSword, false, ControlSword);
                     GUILayout.EndHorizontal();
 
-                    GUILayout.Space(5);
-                    UI.CreatFenGeXian();//分割线
-                    GUILayout.Space(5);
-
-                    UI.CreatAnNiu_AnXia("拍照站位设置", ref photoSettingsExpanded, false);
-                    if (photoSettingsExpanded)
+                    if (NetGame.isServer || developerClient)
                     {
-                        int maxPhotoLeaderId = Mathf.Max(1, Human.all == null ? 1 : Human.all.Count);
-                        UI.CreatShuZhi("拍照参照人", ref photoLeaderHumanID, 1, maxPhotoLeaderId, 1, SavePhotoSettings, yuan: 1);
-                        UI.CreatShuZhi("拍照模式", ref photoMode, 0, 2, 1, SavePhotoSettings, yuan: 0);
-                        GUILayout.Label(ColorfulSpeek.colorshows("模式 0=交错双排 1=多排直线 2=环形站位"));
-                        UI.CreatShuZhi("人物间距", ref photoSpacing, 0.1f, 3f, 0.1f, SavePhotoSettings, yuan: 0.5f);
-                        UI.CreatShuZhi("基础高度", ref photoBaseHeight, -5f, 5f, 0.1f, SavePhotoSettings, yuan: -2f);
-                        UI.CreatShuZhi("每排抬高", ref photoRowHeightStep, -3f, 3f, 0.1f, SavePhotoSettings, yuan: 0f);
-                        UI.CreatShuZhi("排距", ref photoLineSpacing, 0.1f, 5f, 0.1f, SavePhotoSettings, yuan: 1f);
-                        UI.CreatShuZhi("每排人数", ref photoEachLineNum, 1, 20, 1, SavePhotoSettings, yuan: 4);
-                        UI.CreatShuZhi("环形占位", ref photoRingExtraSlots, 0, 20, 1, SavePhotoSettings, yuan: 0);
-                        UI.CreatShuZhi("朝向偏移", ref photoYawOffset, -180f, 180f, 5f, SavePhotoSettings, yuan: 0f);
+                        GUILayout.Space(5);
+                        UI.CreatFenGeXian();//分割线
+                        GUILayout.Space(5);
 
-                        GUILayout.Label(ColorfulSpeek.colorshows("预设"));
-                        GUILayout.BeginHorizontal();
-                        UI.CreatAnNiu("三人交错", false, () => ApplyPhotoPreset(0, 0.6f, -2f, 0.4f, 0.8f, 3, 0, 0f), UI.Tip.PhotoThreeAlt);
-                        UI.CreatAnNiu("三人直线", false, () => ApplyPhotoPreset(1, 0.6f, -2f, 0.4f, 0.8f, 3, 0, 0f), UI.Tip.PhotoThreeLine);
-                        GUILayout.EndHorizontal();
+                        UI.CreatAnNiu_AnXia("拍照站位设置", ref photoSettingsExpanded, false);
+                        if (photoSettingsExpanded)
+                        {
+                            int maxPhotoLeaderId = Mathf.Max(1, Human.all == null ? 1 : Human.all.Count);
+                            UI.CreatShuZhi("拍照参照人", ref photoLeaderHumanID, 1, maxPhotoLeaderId, 1, SavePhotoSettings, yuan: 1);
+                            UI.CreatShuZhi("拍照模式", ref photoMode, 0, 2, 1, SavePhotoSettings, yuan: 0);
+                            GUILayout.Label(ColorfulSpeek.colorshows("模式 0=交错双排 1=多排直线 2=环形站位"));
+                            UI.CreatShuZhi("人物间距", ref photoSpacing, 0.1f, 3f, 0.1f, SavePhotoSettings, yuan: 0.5f);
+                            UI.CreatShuZhi("基础高度", ref photoBaseHeight, -5f, 5f, 0.1f, SavePhotoSettings, yuan: -2f);
+                            UI.CreatShuZhi("每排抬高", ref photoRowHeightStep, -3f, 3f, 0.1f, SavePhotoSettings, yuan: 0f);
+                            UI.CreatShuZhi("排距", ref photoLineSpacing, 0.1f, 5f, 0.1f, SavePhotoSettings, yuan: 1f);
+                            UI.CreatShuZhi("每排人数", ref photoEachLineNum, 1, 20, 1, SavePhotoSettings, yuan: 4);
+                            UI.CreatShuZhi("环形占位", ref photoRingExtraSlots, 0, 20, 1, SavePhotoSettings, yuan: 0);
+                            UI.CreatShuZhi("朝向偏移", ref photoYawOffset, -180f, 180f, 5f, SavePhotoSettings, yuan: 0f);
 
-                        GUILayout.BeginHorizontal();
-                        UI.CreatAnNiu("五人宽排", false, () => ApplyPhotoPreset(0, 0.8f, -2f, 0.3f, 0.9f, 5, 0, 0f), UI.Tip.PhotoFiveWide);
-                        UI.CreatAnNiu("台阶合影", false, () => ApplyPhotoPreset(0, 0.6f, -2f, 0.6f, 0.8f, 3, 0, 0f), UI.Tip.PhotoStep);
-                        GUILayout.EndHorizontal();
+                            GUILayout.Label(ColorfulSpeek.colorshows("预设"));
+                            GUILayout.BeginHorizontal();
+                            UI.CreatAnNiu("三人交错", false, () => ApplyPhotoPreset(0, 0.6f, -2f, 0.4f, 0.8f, 3, 0, 0f), UI.Tip.PhotoThreeAlt);
+                            UI.CreatAnNiu("三人直线", false, () => ApplyPhotoPreset(1, 0.6f, -2f, 0.4f, 0.8f, 3, 0, 0f), UI.Tip.PhotoThreeLine);
+                            GUILayout.EndHorizontal();
 
-                        GUILayout.BeginHorizontal();
-                        UI.CreatAnNiu("环形围拍", false, () => ApplyPhotoPreset(2, 0.2f, -2f, 0f, 1f, 4, 0, 0f), UI.Tip.PhotoCircle);
-                        GUILayout.EndHorizontal();
-                    }
+                            GUILayout.BeginHorizontal();
+                            UI.CreatAnNiu("五人宽排", false, () => ApplyPhotoPreset(0, 0.8f, -2f, 0.3f, 0.9f, 5, 0, 0f), UI.Tip.PhotoFiveWide);
+                            UI.CreatAnNiu("台阶合影", false, () => ApplyPhotoPreset(0, 0.6f, -2f, 0.6f, 0.8f, 3, 0, 0f), UI.Tip.PhotoStep);
+                            GUILayout.EndHorizontal();
+
+                            GUILayout.BeginHorizontal();
+                            UI.CreatAnNiu("环形围拍", false, () => ApplyPhotoPreset(2, 0.2f, -2f, 0f, 1f, 4, 0, 0f), UI.Tip.PhotoCircle);
+                            GUILayout.EndHorizontal();
+                        }
 
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu("悬浮列队", false, () =>
                     {
+                        if (IsDeveloperClient())
+                        {
+                            SendDeveloperPhotoFormation();
+                            return;
+                        }
                         if (!(NetGame.isServer || NetGame.isLocal))
                         {
                             Chat.TiShi(NetGame.instance.local, "拍照站位仅房主有效");
@@ -800,6 +998,11 @@ namespace YxModDll.Mod
                     }, UI.Tip.HostPhotoLineup);
                     UI.CreatAnNiu("取消悬浮", false, () =>
                     {
+                        if (IsDeveloperClient())
+                        {
+                            Chat.SendYxModMsgClient(Chat.YxModMsgStr("devwanjia"), "photocancel|*");
+                            return;
+                        }
                         DisablePhotoFormation();
                         foreach (Human human in Human.all)
                         {
@@ -816,10 +1019,15 @@ namespace YxModDll.Mod
                     GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("所有人属性>>")));
                     float gravityY = Physics.gravity.y;
                     UI.CreatShuZhi("修改重力", ref gravityY, -50f, 0f, 0.5f, () => {
+                        if (SendDeveloperPlayerValue("gravity", Chat.AllTargetsToken, gravityY))
+                        {
+                            return;
+                        }
                         Physics.gravity = new Vector3(0f, gravityY, 0f);
                     }, yuan: -9.81f);
 
-                    UI.CreatAnNiu_AnXia("修改速度", ref FeatureManager.modifySpeed, false, null, UI.Tip.Toggle);
+                    UI.CreatAnNiu_AnXia("修改速度", ref FeatureManager.modifySpeed, false,
+                        () => SendDeveloperPlayerControl("modifyspeed", Chat.AllTargetsToken, FeatureManager.modifySpeed), UI.Tip.Toggle);
                     if (FeatureManager.modifySpeed)
                     {
                         float tempSpeed = 1f;
@@ -827,6 +1035,10 @@ namespace YxModDll.Mod
 
                         UI.CreatShuZhi("倍速", ref tempSpeed, 0f, 5f, 0.1f, () =>
                         {
+                            if (SendDeveloperPlayerValue("speed", Chat.AllTargetsToken, tempSpeed))
+                            {
+                                return;
+                            }
                             FeatureManager.curSpeed = tempSpeed.ToString("0.00");
                         }, yuan: 1f);
                     }
@@ -861,13 +1073,14 @@ namespace YxModDll.Mod
                     });
                     GUILayout.EndHorizontal();
 
-                    UI.CreatAnNiu("重置", false, () =>
-                    {
-                        foreach (Human human in Human.all)
+                        UI.CreatAnNiu("重置", false, () =>
                         {
-                            ScaleSync(human, head: 1.0f, torso: 1.0f, leftArm: 1.0f, rightArm: 1.0f, leftLeg: 1.0f, rightLeg: 1.0f, ball: 1.0f);
-                        }
-                    });
+                            foreach (Human human in Human.all)
+                            {
+                                ScaleSync(human, head: 1.0f, torso: 1.0f, leftArm: 1.0f, rightArm: 1.0f, leftLeg: 1.0f, rightLeg: 1.0f, ball: 1.0f);
+                            }
+                        });
+                    }
 
                 }
 
@@ -909,7 +1122,7 @@ namespace YxModDll.Mod
                 }
                 GUILayout.EndHorizontal();
 
-                if ((NetGame.isServer) || (NetGame.isClient && YxMod.YxModServer && KeJiZiJi())) 
+                if ((NetGame.isServer) || (NetGame.isClient && YxMod.YxModServer && (KeJiZiJi() || IsDeveloperClient())))
                 {
                     if (NetGame.isServer)
                     {
@@ -921,6 +1134,13 @@ namespace YxModDll.Mod
                                 Chat.SendYxModMsgServer(human.player.host, Chat.YxModMsgStr("bufasudu"), $"{human.GetExt().bufasudu}");
                             }
                             
+                        }, yuan: 1.5f);
+                    }
+                    else if (IsDeveloperClient())
+                    {
+                        UI.CreatShuZhi("步伐速度", ref human.GetExt().bufasudu, 1f, 3f, 0.1f, () =>
+                        {
+                            SendDeveloperPlayerValue("bufasudu", GetSelectedTargetToken(), human.GetExt().bufasudu);
                         }, yuan: 1.5f);
                     }
                     else if(NetGame.isClient)
@@ -943,13 +1163,13 @@ namespace YxModDll.Mod
                 GUILayout.EndHorizontal();
 
                 GUILayout.BeginHorizontal();
-                if (NetGame.isServer)
+                if (NetGame.isServer || IsDeveloperClient())
                 {
                     if (human.GetExt().isClient && humanID != 1)
                     {
                         UI.CreatAnNiu_AnXia("客机权限", ref human.GetExt().kejiquanxian, false, KeJiQuanXian);
                     }
-                    UI.CreatAnNiu_AnXia("聊天框权限", ref human.GetExt().liaotiankuangquanxian, false);
+                    UI.CreatAnNiu_AnXia("聊天框权限", ref human.GetExt().liaotiankuangquanxian, false, LiaoTianKuangQuanXian);
                 }
                 GUILayout.EndHorizontal();
 
@@ -1647,6 +1867,11 @@ namespace YxModDll.Mod
 
         private static void KeJiQuanXian()//客机权限
         {
+            if (SendDeveloperPlayerControl("permission", GetSelectedTargetToken(), humanID == 0 ? allkejiquanxian : human.GetExt().kejiquanxian))
+            {
+                return;
+            }
+
             if (NetGame.isServer)
             {
                 if(humanID ==0)
@@ -1691,6 +1916,11 @@ namespace YxModDll.Mod
 
         private static void AllLiaoTianKuangQuanXian()
         {
+            if (SendDeveloperPlayerControl("chatpermission", Chat.AllTargetsToken, allliaotiankuangquanxian))
+            {
+                return;
+            }
+
             if (NetGame.isServer)
             {
                 if (humanID == 0)
@@ -1701,6 +1931,14 @@ namespace YxModDll.Mod
                     }
                     Chat.TiShi($"所有玩家 的 聊天框权限 已 {(allliaotiankuangquanxian ? "打开" : "关闭")}");
                 }
+            }
+        }
+
+        private static void LiaoTianKuangQuanXian()
+        {
+            if (human != null)
+            {
+                SendDeveloperPlayerControl("chatpermission", GetSelectedTargetToken(), human.GetExt().liaotiankuangquanxian);
             }
         }
 
@@ -1739,6 +1977,11 @@ namespace YxModDll.Mod
 
         private static void ZiDingYiY() //自定义Y
         {
+            if (SendDeveloperPlayerControl("customy", GetSelectedTargetToken(), humanID == 0 ? allZiDingYiY : human.GetExt().ZiDingYiY))
+            {
+                return;
+            }
+
             if (NetGame.isServer)
             {
                 if (!UI_GongNeng.Y_KaiGuan)
