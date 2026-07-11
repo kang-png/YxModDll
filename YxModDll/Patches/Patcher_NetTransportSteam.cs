@@ -74,6 +74,17 @@ namespace YxModDll.Patches
         private static readonly Dictionary<NetTransportSteam, LobbySearchState> lobbySearchStates =
             new Dictionary<NetTransportSteam, LobbySearchState>();
 
+        private sealed class BigPacketState
+        {
+            public float windowStart;
+            public int count;
+        }
+
+        private const float BigPacketWindowSeconds = 10f;
+        private const int BigPacketKickLimit = 20;
+        private static readonly Dictionary<ulong, BigPacketState> bigPacketStates =
+            new Dictionary<ulong, BigPacketState>();
+
 
         //public static string fangjianmingzi = SteamFriends.GetPersonaName();
         //public static int xujiarenshu = 0;
@@ -367,6 +378,13 @@ namespace YxModDll.Patches
                             continue;
                         }
 
+                        if (channel == 1 && bytesRead > NetStream.CalculateSizeForTier(0) && HandleIncomingBigPacket(steamIDRemote, bytesRead))
+                        {
+                            NetStream.ReleaseBuffer(bufferTier, buffer);
+                            packetBufferReleased = true;
+                            continue;
+                        }
+
                         byte[] payload = buffer;
                         int payloadTier = bufferTier;
                         int payloadBytes = (int)bytesRead;
@@ -403,6 +421,105 @@ namespace YxModDll.Patches
             }
 
             NetGame.instance.Flush();
+        }
+
+        private static bool HandleIncomingBigPacket(CSteamID steamIDRemote, uint bytesRead)
+        {
+            if (!UI_SheZhi.bigPacketGuardEnabled || !NetGame.isServer || NetGame.instance == null)
+            {
+                return false;
+            }
+
+            ulong steamId = steamIDRemote.m_SteamID;
+            NetHost sender = FindClientBySteamId(steamIDRemote);
+            string playerName = sender != null && !string.IsNullOrEmpty(sender.name)
+                ? sender.name
+                : steamId.ToString();
+
+            float now = Time.unscaledTime;
+            if (!bigPacketStates.TryGetValue(steamId, out BigPacketState state) || now - state.windowStart > BigPacketWindowSeconds)
+            {
+                state = new BigPacketState
+                {
+                    windowStart = now,
+                    count = 0
+                };
+                bigPacketStates[steamId] = state;
+            }
+
+            state.count++;
+            Debug.LogWarning($"[YxMod] 拦截超大不可靠包: {playerName} ({steamId}), {bytesRead} bytes, {state.count}/{BigPacketKickLimit}");
+            Chat.TiShi($"检测到 {playerName} 发送超大包（{bytesRead} 字节） {state.count}/{BigPacketKickLimit}", TiShiMsgId.XiTongTiShi);
+
+            if (state.count >= BigPacketKickLimit && sender != null && !sender.isLocal)
+            {
+                Chat.TiShi($"玩家 {playerName} 连续发送超大包，已自动踢出", TiShiMsgId.XiTongTiShi);
+                ForceKickAndAllowRejoin(sender, steamIDRemote);
+                bigPacketStates.Remove(steamId);
+            }
+
+            return true;
+        }
+
+        private static void ForceKickAndAllowRejoin(NetHost sender, CSteamID steamID)
+        {
+            Human targetHuman = null;
+            for (int i = 0; i < sender.players.Count; i++)
+            {
+                NetPlayer player = sender.players[i];
+                if (player != null && player.human != null)
+                {
+                    targetHuman = player.human;
+                    break;
+                }
+            }
+
+            if (targetHuman != null)
+            {
+                UI_WanJia.TiChuFangJian(targetHuman, false);
+            }
+            else
+            {
+                NetGame.instance.Kick(sender);
+                if (sender.connection != null)
+                {
+                    NetGame.instance.OnDisconnect(sender.connection, false);
+                }
+            }
+
+            if (NetGame.kickedUsers == null)
+            {
+                return;
+            }
+
+            for (int i = NetGame.kickedUsers.Count - 1; i >= 0; i--)
+            {
+                object kickedUser = NetGame.kickedUsers[i];
+                if ((kickedUser is CSteamID kickedSteamID && kickedSteamID == steamID) ||
+                    (kickedUser != null && kickedUser.ToString() == steamID.m_SteamID.ToString()))
+                {
+                    NetGame.kickedUsers.RemoveAt(i);
+                }
+            }
+        }
+
+        private static NetHost FindClientBySteamId(CSteamID steamID)
+        {
+            if (NetGame.instance == null || NetGame.instance.allclients == null)
+            {
+                return null;
+            }
+
+            for (int i = 0; i < NetGame.instance.allclients.Count; i++)
+            {
+                NetHost client = NetGame.instance.allclients[i];
+                if (client != null && client.connection is CSteamID clientSteamId && clientSteamId == steamID)
+                {
+                    return client;
+                }
+            }
+
+            return null;
         }
 
         private static bool TryReadMultipart(

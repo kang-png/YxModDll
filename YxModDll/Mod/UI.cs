@@ -1687,6 +1687,7 @@ namespace YxModDll.Mod
             ["发Q定点"] = new() { ["English"] = "SendQpoint", ["Korean"] = "Q지점전송" },
             ["发言设置>>"] = new() { ["English"] = "SpeechSettings>>", ["Korean"] = "채팅설정>>" },
             ["发言限制"] = new() { ["English"] = "SpeechLimit", ["Korean"] = "채팅제한" },
+            ["超大包保护"] = new() { ["English"] = "Big Packet Guard", ["Korean"] = "대용량 패킷 보호" },
             ["名字设置>>"] = new() { ["English"] = "NameSettings>>", ["Korean"] = "이름설정>>" },
             ["回溯"] = new() { ["English"] = "Rewind", ["Korean"] = "되감기" },
             ["回车聊天"] = new() { ["English"] = "EnterToChat", ["Korean"] = "엔터채팅" },

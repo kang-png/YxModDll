@@ -162,6 +162,7 @@ namespace YxModDll.Mod
         public static bool suodingguanqia;
         public static bool pingbizhafang;
         public static bool largeRoomSkinCacheOnlyEnabled;
+        public static bool bigPacketGuardEnabled;
 
         public static string pingbici;
         public static int pingbizishu;
@@ -542,6 +543,8 @@ namespace YxModDll.Mod
                     GUILayout.EndHorizontal();
                     UI.CreatAnNiu_AnXia("大房间仅用皮肤缓存", ref largeRoomSkinCacheOnlyEnabled, false, SetLargeRoomSkinCacheOnly,
                         "房主且房间人数大于10时生效。只加载已有512皮肤缓存；新皮肤没有缓存时优先沿用该玩家旧皮肤，降低32位内存崩溃风险。");
+                    UI.CreatAnNiu_AnXia("超大包保护", ref bigPacketGuardEnabled, false, SetBigPacketGuardEnabled,
+                        "默认关闭，仅房主有效。检测玩家发来的超大不可靠包，提示玩家名；10秒内达到20次后强踢，但允许重新加入。不会修改或分片数据包。");
                     GUILayout.Space(5);
                     UI.CreatFenGeXian();
                     GUILayout.Space(5);
@@ -1577,6 +1580,7 @@ namespace YxModDll.Mod
             blockJoinAfterMapLoad = PlayerPrefs.GetInt("blockJoinAfterMapLoad", 0) > 0;
             pingbizhafang = PlayerPrefs.GetInt("pingbizhafang", 0) > 0;
             largeRoomSkinCacheOnlyEnabled = PlayerPrefs.GetInt("largeRoomSkinCacheOnlyEnabled", 0) > 0;
+            bigPacketGuardEnabled = PlayerPrefs.GetInt("bigPacketGuardEnabled", 0) > 0;
             pingbici = PlayerPrefs.GetString("pingbici", "大佬炸房|闲人速退|■");
             pingbizishu = PlayerPrefs.GetInt("pingbizishu", 150);
             pingbicishu = PlayerPrefs.GetInt("pingbicishu", 5);
@@ -1892,6 +1896,17 @@ namespace YxModDll.Mod
             else if (NetGame.isClient)
             {
                 Chat.TiShi(NetGame.instance.local, $"大房间皮肤缓存保护已 {(largeRoomSkinCacheOnlyEnabled ? "打开" : "关闭")}，仅房主有效");
+            }
+        }
+
+        private static void SetBigPacketGuardEnabled()
+        {
+            PlayerPrefs.SetInt("bigPacketGuardEnabled", bigPacketGuardEnabled ? 1 : 0);
+            PlayerPrefs.Save();
+
+            if (NetGame.instance != null && NetGame.instance.local != null)
+            {
+                Chat.TiShi(NetGame.instance.local, $"超大包保护已 {(bigPacketGuardEnabled ? "打开" : "关闭")}，仅房主有效");
             }
         }
 
