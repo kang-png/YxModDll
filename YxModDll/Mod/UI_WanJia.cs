@@ -1582,7 +1582,10 @@ namespace YxModDll.Mod
         {
             if (steamId == 0UL)
             {
-                Chat.TiShi("打开资料失败：SteamID无效", TiShiMsgId.XiTongTiShi);
+                if (NetGame.instance != null && NetGame.instance.local != null)
+                {
+                    Chat.TiShi(NetGame.instance.local, "打开资料失败：SteamID无效", TiShiMsgId.Null);
+                }
                 return;
             }
 
@@ -1592,14 +1595,17 @@ namespace YxModDll.Mod
                 return;
             }
 
-            OpenSteamUrl("steam://url/SteamIDPage/" + steamId, "https://steamcommunity.com/profiles/" + steamId, "已打开玩家主页");
+            OpenSteamUrl("steam://url/SteamIDPage/" + steamId, "https://steamcommunity.com/profiles/" + steamId);
         }
 
         private static void OpenSteamFriendAdd(ulong steamId)
         {
             if (steamId == 0UL)
             {
-                Chat.TiShi("加好友失败：SteamID无效", TiShiMsgId.XiTongTiShi);
+                if (NetGame.instance != null && NetGame.instance.local != null)
+                {
+                    Chat.TiShi(NetGame.instance.local, "加好友失败：SteamID无效", TiShiMsgId.Null);
+                }
                 return;
             }
 
@@ -1609,21 +1615,30 @@ namespace YxModDll.Mod
                 return;
             }
 
-            OpenSteamUrl("steam://friends/add/" + steamId, "https://steamcommunity.com/profiles/" + steamId, "已打开Steam加好友窗口");
+            OpenSteamUrl("steam://friends/add/" + steamId, "https://steamcommunity.com/profiles/" + steamId);
         }
 
-        private static void OpenSteamUrl(string steamUrl, string fallbackUrl, string successMessage)
+        private static void OpenSteamUrl(string steamUrl, string fallbackUrl)
         {
             try
             {
                 Application.OpenURL(steamUrl);
-                Chat.TiShi(successMessage, TiShiMsgId.XiTongTiShi);
             }
             catch (Exception ex)
             {
                 Debug.LogWarning("[YxMod] 打开Steam链接失败: " + ex.Message);
-                Application.OpenURL(fallbackUrl);
-                Chat.TiShi("Steam链接打开失败，已打开网页", TiShiMsgId.XiTongTiShi);
+                try
+                {
+                    Application.OpenURL(fallbackUrl);
+                }
+                catch (Exception fallbackEx)
+                {
+                    Debug.LogWarning("[YxMod] 打开Steam网页失败: " + fallbackEx.Message);
+                    if (NetGame.instance != null && NetGame.instance.local != null)
+                    {
+                        Chat.TiShi(NetGame.instance.local, "Steam链接打开失败", TiShiMsgId.Null);
+                    }
+                }
             }
         }
 
