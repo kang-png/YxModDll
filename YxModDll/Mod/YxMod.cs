@@ -10,6 +10,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using UnityEngine;
 using UnityEngine.Rendering;
+using YxModDll.Mod.Emoji;
 using YxModDll.Mod.Features;
 using YxModDll.Mod.HumanAnimator;
 using YxModDll.Patches;
@@ -277,8 +278,8 @@ namespace YxModDll.Mod
             gameObject.AddComponent<HideAndSeekChange>();
             gameObject.AddComponent<WutiChange>();
 
-            gameObject.AddComponent<ImageChat>();
-            gameObject.AddComponent<ImageManager>();
+            gameObject.AddComponent<HookNetChat>();
+            gameObject.AddComponent<EmojiManager>();
 
             // 启动协程下载并解压
             //StartCoroutine(JianChaGengXin());

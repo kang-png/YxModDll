@@ -1,0 +1,435 @@
+﻿using Multiplayer;
+using System;
+using System.Collections;
+using System.IO;
+using System.Reflection;
+using UnityEngine;
+using UnityEngine.UI;
+using static YxModDll.Mod.Emoji.UrlImage;
+
+
+
+namespace YxModDll.Mod.Emoji
+{
+    public class HookNetChat:MonoBehaviour
+    {
+        private Transform oldParent;
+        private GameObject chatRoot;
+        private GameObject content;
+        private GameObject viewport;
+        public static HookNetChat instance;
+        private static FieldInfo muteField = typeof(NetHost).GetField("mute", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+        private static FieldInfo dismissInField = typeof(NetChat).GetField("dismissIn", 
+                                                                           BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+        public static MethodInfo showMethod = typeof(NetChat).GetMethod("Show",
+                                                                         BindingFlags.Instance | BindingFlags.NonPublic,
+                                                                         Type.DefaultBinder,
+                                                                         new Type[] { typeof(bool), typeof(bool) },  
+                                                                         null);
+
+
+        private void Start()
+        {
+            instance = this;
+            oldParent = NetChat.instance.text.transform.parent;
+            if (oldParent == null)
+            {
+                return;
+            }
+
+            
+            Patches.Patcher2.MethodPatch(typeof(NetChat), "Print", new Type[] { typeof(string) }, typeof(HookNetChat), "Print", new Type[] { typeof(string) });
+            Patches.Patcher2.MethodPatch(typeof(NetChat), "OnReceive", new Type[] { typeof(uint), typeof(string), typeof(string) },
+                                 typeof(HookNetChat), "OnReceive", new Type[] { typeof(uint), typeof(string), typeof(string) });
+
+            //隐藏原版聊天消息窗口
+            if (NetChat.instance.text != null)
+            {
+                NetChat.instance.text.gameObject.SetActive(false);
+            }
+            删除旧的();//测试的时候用
+            InitUI();
+
+        }
+        void Update()
+        {
+            if(NetGame.isLocal && content !=null)
+            {
+                foreach (Transform child in content.transform)
+                {
+                    Destroy(child.gameObject);
+                }
+
+            }
+        }
+
+        private void InitUI()
+        {
+
+            Debug.Log("开始创建新UI");
+
+            //根节点
+            chatRoot = new GameObject("CustomChatRoot");
+            chatRoot.transform.SetParent(oldParent, false);
+            RectTransform rootRt = chatRoot.AddComponent<RectTransform>();
+            rootRt.anchorMin = Vector2.zero;
+            rootRt.anchorMax = Vector2.one;
+            rootRt.offsetMin = Vector2.zero;
+            rootRt.offsetMax = Vector2.zero;
+
+            // 2. 视口容器（核心：裁剪超出内容，限制显示区域）
+            viewport = new GameObject("ChatViewport");
+            viewport.transform.SetParent(chatRoot.transform, false);
+            RectTransform vpRt = viewport.AddComponent<RectTransform>();
+            vpRt.anchorMin = Vector2.zero;
+            vpRt.anchorMax = Vector2.one;
+            vpRt.offsetMin = Vector2.zero;
+            vpRt.offsetMax = Vector2.zero;
+            // 矩形裁剪：超出视口的内容直接隐藏，彻底解决溢出
+            viewport.AddComponent<RectMask2D>();
+
+
+            // 内容容器（直接挂在根节点，无需滚动组件、视口、遮罩）
+            content = new GameObject("Content");
+            content.transform.SetParent(viewport.transform, false);
+            RectTransform contentRt = content.AddComponent<RectTransform>();
+            contentRt.anchorMin = new Vector2(0, 1);
+            contentRt.anchorMax = new Vector2(1, 1);
+            contentRt.pivot = new Vector2(0.5f, 1f);
+            contentRt.anchoredPosition = Vector2.zero;
+            contentRt.sizeDelta = Vector2.zero;
+
+            // 自动适配文本布局
+            VerticalLayoutGroup layout = content.AddComponent<VerticalLayoutGroup>();
+            layout.childAlignment = TextAnchor.UpperLeft;
+            layout.childControlHeight = true;
+            layout.childControlWidth = true;
+            layout.childForceExpandHeight = false;
+            layout.childForceExpandWidth = true;
+            layout.spacing = 2f;
+            layout.padding = new RectOffset(6, 6, 6, 6);
+
+            ContentSizeFitter fitter = content.AddComponent<ContentSizeFitter>();
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            Debug.Log("[Chat] 自定义聊天UI初始化完成");
+        }
+
+        public static void OnReceive(uint clientId, string nick, string msg)
+        {
+            Debug.Log(nick + " " + msg);
+            try
+            {
+                NetHost netHost = NetGame.instance.FindReadyHost(clientId);
+                if (netHost != null && !(bool)muteField.GetValue(netHost))
+                {
+                    instance.YxPrint(clientId, nick, msg);
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogError("[Chat] OnReceive 处理消息时发生错误: " + e.Message);
+            }
+        }
+        private void YxPrint(uint clientId, string nick, string msg)
+        {
+            if (!NetChat.visible)
+            {
+                showMethod.Invoke(NetChat.instance, new object[] { true, NetChat.typing });
+            }
+            dismissInField.SetValue(NetChat.instance, 3f);
+
+            nick = $"<color=#{HexConverter.ColorToHex(NetChat.instance.colors[clientId % NetChat.instance.colors.Length])}>{nick}</color>";
+
+            // 图片协议： [PIC]picurl[/PIC]
+            if ((msg.StartsWith("[pic]") && msg.EndsWith("[/pic]")) ||
+                (msg.StartsWith("[PIC]") && msg.EndsWith("[/PIC]")))
+            {
+                string picUrl = msg.Substring(5, msg.Length - 11);
+                string ext = Path.GetExtension(picUrl).ToLower();
+
+                bool isGif = ext == ".gif";
+
+                if (isGif)
+                {
+
+                }
+                else
+                {
+                    AddImageMessage(nick, picUrl);
+                }
+                return;
+            }
+
+            // 普通文字
+            Print(nick + " " + msg);
+        }
+        public static void Print(string str)
+        {
+            if (!NetChat.visible)
+            {
+                showMethod.Invoke(NetChat.instance, new object[] { true, NetChat.typing });
+            }
+            dismissInField.SetValue(NetChat.instance, 3f);
+            str = str.Replace("<#", "<color=#");
+
+            instance.AddTextMessage("", str);
+            instance.ScrollToBottom();
+        }
+
+        public void AddTextMessage(string sender, string msg)
+        {
+            if (content == null) return;
+
+            GameObject item = new GameObject("YxTextMsg");
+            item.transform.SetParent(content.transform, false);
+
+            LayoutElement le = item.AddComponent<LayoutElement>();
+            le.minHeight = 16;
+            le.preferredHeight = -1;
+
+            Text txt = item.AddComponent<Text>();
+            txt.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            txt.fontSize = 16;
+            txt.color = Color.white;
+            txt.alignment = TextAnchor.UpperLeft;
+            txt.horizontalOverflow = HorizontalWrapMode.Wrap;
+            txt.verticalOverflow = VerticalWrapMode.Overflow;
+            txt.supportRichText = true;
+            txt.text = string.IsNullOrEmpty(sender) ? msg : $"{sender} {msg}";
+
+            ContentSizeFitter fitter = item.AddComponent<ContentSizeFitter>();
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(item.GetComponent<RectTransform>());
+
+        }
+
+        private void AddImageMessage(string sender, string picUrl)
+        {
+            if (content == null || string.IsNullOrEmpty(picUrl))
+                return;
+
+            GameObject item = new GameObject("ImageMsg");
+            item.transform.SetParent(content.transform, false);
+
+            VerticalLayoutGroup group = item.AddComponent<VerticalLayoutGroup>();
+            group.childAlignment = TextAnchor.UpperLeft;
+            group.childControlHeight = true;
+            group.childControlWidth = true;
+            group.childForceExpandHeight = false;
+            group.childForceExpandWidth = false;
+            group.spacing = 2f;
+
+            // 昵称
+            GameObject nameObj = new GameObject("Sender");
+            nameObj.transform.SetParent(item.transform, false);
+            Text nameText = nameObj.AddComponent<Text>();
+            nameText.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            nameText.fontSize = 16;
+            nameText.color = Color.white;
+            nameText.text = sender;
+            LayoutElement nameLE = nameObj.AddComponent<LayoutElement>();
+            nameLE.preferredHeight = 22;
+
+            // 图片容器
+            GameObject picObj = new GameObject("Pic");
+            picObj.transform.SetParent(item.transform, false);
+            RawImage img = picObj.AddComponent<RawImage>();
+            Texture2D placeholder = UrlImage. GetPlaceholderTex();
+            img.texture = placeholder;
+
+            RectTransform rt = img.rectTransform;
+            float maxSize = 100f;//图片尺寸
+            rt.sizeDelta = new Vector2(maxSize, maxSize);
+
+            LayoutElement picLE = picObj.AddComponent<LayoutElement>();
+            picLE.preferredWidth = maxSize;
+            picLE.preferredHeight = maxSize;
+
+
+
+            // 居中提示文字：加载中..
+            GameObject tipTextObj = new GameObject("TipText");
+            tipTextObj.transform.SetParent(picObj.transform, false);
+            RectTransform tipRt = tipTextObj.AddComponent<RectTransform>();
+            tipRt.anchorMin = Vector2.zero;
+            tipRt.anchorMax = Vector2.one;
+            tipRt.sizeDelta = Vector2.zero;
+
+            Text tipText = tipTextObj.AddComponent<Text>();
+            tipText.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            tipText.fontSize = 18;
+            tipText.color = Color.black;
+            tipText.alignment = TextAnchor.MiddleCenter;
+            tipText.text = "加载中..";
+
+
+            // 绑定标记：记录这条消息的URL和RawImage，用于后续替换
+            ImageMsgTag tag = item.AddComponent<ImageMsgTag>();
+            tag.picUrl = picUrl;
+            tag.rawImage = img;
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(item.GetComponent<RectTransform>());
+
+            ScrollToBottom();
+
+            // 2. 异步后台下载图片，完成后替换贴图
+            StartCoroutine(LoadPic(picUrl, (loadedTex) =>
+            {
+                // 查找当前场景内 对应URL 的图片消息条目
+                ImageMsgTag[] allImageTags = GameObject.FindObjectsOfType<ImageMsgTag>();
+                foreach (var t in allImageTags)
+                {
+                    // 关键：物体已销毁直接跳过
+                    if (t.isDestroyed || t.picUrl != picUrl || t.rawImage == null)
+                        continue;
+
+
+                    if (t.picUrl == picUrl && t.rawImage != null)
+                    {
+                        if (loadedTex != null)
+                        {
+                            // 下载成功：替换为真实图片，重新等比缩放尺寸
+                            int originW = loadedTex.width;
+                            int originH = loadedTex.height;
+                            float finalW, finalH;
+                            if (originW <= maxSize && originH <= maxSize)
+                            {
+                                finalW = originW;
+                                finalH = originH;
+                            }
+                            else
+                            {
+                                float scale = Mathf.Min(maxSize / originW, maxSize / originH);
+                                finalW = originW * scale;
+                                finalH = originH * scale;
+                            }
+                            t.loadedTex = loadedTex; // 保存纹理到tag
+                            t.rawImage.texture = loadedTex;
+                            t.rawImage.rectTransform.sizeDelta = new Vector2(finalW, finalH);
+                            LayoutElement le = t.rawImage.GetComponent<LayoutElement>();
+                            le.preferredWidth = finalW;
+                            le.preferredHeight = finalH;
+                            LayoutRebuilder.ForceRebuildLayoutImmediate(t.transform.parent.GetComponent<RectTransform>());
+
+                            tipText.text = "";
+                            //ScrollToBottom();
+                        }
+                        else
+                        {
+                            // 下载失败：替换灰色失败图
+                            t.rawImage.texture = GetFailTex();
+                            tipText.text = "加载失败";
+                        }
+                        break;
+                    }
+                }
+            }));
+        }
+
+
+        private void ScrollToBottom()
+        {
+            if (content == null || viewport == null) return;
+            RectTransform contentRt = content.GetComponent<RectTransform>();
+            RectTransform viewRt = viewport.GetComponent<RectTransform>();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(contentRt);
+            StartCoroutine(DoScrollBottom(contentRt, viewRt));
+        }
+
+        private IEnumerator DoScrollBottom(RectTransform contentRt, RectTransform viewRt)
+        {
+            yield return null; // 等待当前帧布局计算完成
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(contentRt);
+            float contentH = contentRt.sizeDelta.y;
+            float viewH = viewRt.rect.height;
+            Vector2 pos = contentRt.anchoredPosition;
+            if (contentH > viewH)
+            {
+                // 轴心在顶部，向上偏移 contentH-viewH，让底部对齐视口底部
+                pos.y = contentH - viewH;
+            }
+            else
+            {
+                pos.y = 0;
+            }
+            contentRt.anchoredPosition = pos;
+            // 滚动完成后再清理超出顶部的旧消息
+            ClearOutOfViewportMessages();
+
+
+            // 清理后布局又会变化，再修正一次位置
+            yield return null;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(contentRt);
+            contentH = contentRt.sizeDelta.y;
+            if (contentH > viewH)
+                contentRt.anchoredPosition = new Vector2(0, contentH - viewH);
+        }
+
+        /// <summary>
+        /// 销毁完全超出视口上方的旧聊天消息
+        /// </summary>
+        private void ClearOutOfViewportMessages()
+        {
+            if (content == null || viewport == null) return;
+
+            RectTransform viewRt = viewport.GetComponent<RectTransform>();
+            Rect viewRect = viewRt.rect;
+            float viewTop = viewRect.yMax;
+
+            int childCount = content.transform.childCount;
+            // 正序遍历所有旧消息
+            for (int i = 0; i < childCount; i++)
+            {
+                Transform childTrans = content.transform.GetChild(i);
+                RectTransform childRt = childTrans.GetComponent<RectTransform>();
+                if (childRt == null) continue;
+
+                Vector3 bl = viewRt.InverseTransformPoint(childRt.TransformPoint(childRt.rect.min));
+                Vector3 tl = viewRt.InverseTransformPoint(childRt.TransformPoint(new Vector2(childRt.rect.min.x, childRt.rect.max.y)));
+                float childMaxY = Mathf.Max(bl.y, tl.y);
+
+                // 只要超出缓冲阈值就直接删除，不限制保留条数
+                if (childMaxY > viewTop + 150)
+                {
+                    Debug.Log("[Chat] 删除超出视口旧消息：" + childTrans.name);
+                    MonoBehaviour mono = childTrans.GetComponent<MonoBehaviour>();
+                    if (mono != null)
+                    {
+                        mono.StopAllCoroutines();
+                    }
+                    Destroy(childTrans.gameObject);
+                }
+            }
+        }
+
+
+        private void 删除旧的()
+        {
+            // 全局查找名为 CustomChatRoot 的物体
+            GameObject target = GameObject.Find("CustomChatRoot");
+            if (target != null)
+            {
+
+                foreach (Transform child in target.transform)
+                {
+                    Destroy(child.gameObject);
+                }
+
+                Destroy(target);
+                Debug.Log("[Chat] 通过名称找到聊天UI并销毁");
+            }
+
+            // 清空脚本缓存引用，避免空报错
+            chatRoot = null;
+            viewport = null;
+            content = null;
+        
+
+        }
+
+    }
+}

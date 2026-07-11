@@ -174,8 +174,9 @@
   <ItemGroup>
     <Compile Include="EntryPoint.cs" />
     <Compile Include="Mod\AiBot.cs" />
-    <Compile Include="Mod\ImageChat.cs" />
-    <Compile Include="Mod\ImageManager.cs" />
+    <Compile Include="Mod\Emoji\EmojiConfig.cs" />
+    <Compile Include="Mod\Emoji\EmojiManager.cs" />
+    <Compile Include="Mod\Emoji\HookNetChat.cs" />
     <Compile Include="Mod\SteamOverlayFallbackScreenshot.cs" />
     <Compile Include="Mod\ChatLevel.cs" />
     <Compile Include="Mod\ChatRecordsUI.cs" />
@@ -197,6 +198,7 @@
     <Compile Include="Mod\KeJiQuanXianJoinPatch.cs" />
     <Compile Include="Mod\MapLoadJoinGuard.cs" />
     <Compile Include="Mod\UI_QinQin.cs" />
+    <Compile Include="Mod\Emoji\UrlImage.cs" />
     <Compile Include="Mod\WorkshopAudioRiskScanner.cs" />
     <Compile Include="Mod\WorkshopAutoMap.cs" />
     <Compile Include="Mod\UI_WorkShop.cs" />
