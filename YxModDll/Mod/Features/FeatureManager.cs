@@ -507,6 +507,8 @@ namespace YxModDll.Mod.Features
             Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_NetGameSendChatMessage), "com.plcc.hff.humanmod");
             Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_NetChatHistory_OnReceive), "com.plcc.hff.humanmod");
             Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_NetChatHistory_Print), "com.plcc.hff.humanmod");
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_NetChatEmoji_OnReceive), "com.plcc.hff.humanmod");
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_NetChatEmoji_Print), "com.plcc.hff.humanmod");
         }
 
         private static void CleanupHumanCache()

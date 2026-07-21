@@ -37,10 +37,10 @@ namespace YxModDll.Mod.Emoji
                 return;
             }
 
-            
-            Patches.Patcher2.MethodPatch(typeof(NetChat), "Print", new Type[] { typeof(string) }, typeof(HookNetChat), "Print", new Type[] { typeof(string) });
-            Patches.Patcher2.MethodPatch(typeof(NetChat), "OnReceive", new Type[] { typeof(uint), typeof(string), typeof(string) },
-                                 typeof(HookNetChat), "OnReceive", new Type[] { typeof(uint), typeof(string), typeof(string) });
+            // 保留原生入口替换作为回退；当前使用可与其他补丁共存的 Harmony 补丁。
+            //Patches.Patcher2.MethodPatch(typeof(NetChat), "Print", new Type[] { typeof(string) }, typeof(HookNetChat), "Print", new Type[] { typeof(string) });
+            //Patches.Patcher2.MethodPatch(typeof(NetChat), "OnReceive", new Type[] { typeof(uint), typeof(string), typeof(string) },
+            //                     typeof(HookNetChat), "OnReceive", new Type[] { typeof(uint), typeof(string), typeof(string) });
 
             //隐藏原版聊天消息窗口
             if (NetChat.instance.text != null)
@@ -139,13 +139,15 @@ namespace YxModDll.Mod.Emoji
             }
             dismissInField.SetValue(NetChat.instance, 3f);
 
-            nick = $"<color=#{HexConverter.ColorToHex(NetChat.instance.colors[clientId % NetChat.instance.colors.Length])}>{nick}</color>";
+            string imageNick = nick;
+            string imageMessage = msg;
+            Chat.TrySeparateMarkedChatFields(ref imageNick, ref imageMessage);
+            string normalizedImageMessage = Chat.QuDiaoDaiMa(imageMessage, string.Empty);
 
-            // 图片协议： [PIC]picurl[/PIC]
-            if ((msg.StartsWith("[pic]") && msg.EndsWith("[/pic]")) ||
-                (msg.StartsWith("[PIC]") && msg.EndsWith("[/PIC]")))
+            // 图片协议：[pic]URL[/pic]，也兼容富文本名字边界内携带的协议。
+            if (TryExtractImageUrl(normalizedImageMessage, out string picUrl))
             {
-                string picUrl = msg.Substring(5, msg.Length - 11);
+                imageNick = $"<color=#{HexConverter.ColorToHex(NetChat.instance.colors[clientId % NetChat.instance.colors.Length])}>{imageNick}</color>";
                 string ext = Path.GetExtension(picUrl).ToLower();
 
                 bool isGif = ext == ".gif";
@@ -156,14 +158,33 @@ namespace YxModDll.Mod.Emoji
                 }
                 else
                 {
-                    AddImageMessage(nick, picUrl);
+                    AddImageMessage(imageNick, picUrl);
                 }
                 return;
             }
 
             // 普通文字
-            Print(nick + " " + msg);
+            nick = $"<color=#{HexConverter.ColorToHex(NetChat.instance.colors[clientId % NetChat.instance.colors.Length])}>{nick}</color>";
+            NetChat.Print(nick + " " + msg);
         }
+
+        private static bool TryExtractImageUrl(string message, out string imageUrl)
+        {
+            imageUrl = string.Empty;
+            string text = (message ?? string.Empty).Trim();
+            const string startTag = "[pic]";
+            const string endTag = "[/pic]";
+            if (text.Length <= startTag.Length + endTag.Length
+                || !text.StartsWith(startTag, StringComparison.OrdinalIgnoreCase)
+                || !text.EndsWith(endTag, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            imageUrl = text.Substring(startTag.Length, text.Length - startTag.Length - endTag.Length).Trim();
+            return imageUrl.Length > 0;
+        }
+
         public static void Print(string str)
         {
             if (!NetChat.visible)
@@ -230,8 +251,11 @@ namespace YxModDll.Mod.Emoji
             nameText.fontSize = 16;
             nameText.color = Color.white;
             nameText.text = sender;
+            nameText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            nameText.verticalOverflow = VerticalWrapMode.Overflow;
             LayoutElement nameLE = nameObj.AddComponent<LayoutElement>();
-            nameLE.preferredHeight = 22;
+            nameLE.minHeight = 22f;
+            nameLE.preferredHeight = Mathf.Max(32f, Mathf.Ceil(nameText.preferredHeight));
 
             // 图片容器
             GameObject picObj = new GameObject("Pic");

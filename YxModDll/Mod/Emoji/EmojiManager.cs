@@ -152,8 +152,7 @@ namespace YxModDll.Mod.Emoji
 
 
             //EmojiConfig.instance.AddRecentEmoji(emoji);
-            string tag = $"[pic]{emoji.emojiUrl}[/pic]";
-            NetGame.instance.SendChatMessage(tag);
+            Chat.SendImage(emoji.emojiUrl);
 
             showPanel = false;
             //UI_Main.ShowShuBiao = false;
