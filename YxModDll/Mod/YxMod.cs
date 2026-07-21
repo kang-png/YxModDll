@@ -234,10 +234,7 @@ namespace YxModDll.Mod
             gameObject.AddComponent<KeyDisplayUI>();//键盘UI
             gameObject.AddComponent<ChatRecordsUI>();//聊天记录与表情扩展
             gameObject.AddComponent<ColorfulSpeek>();//颜色发言
-            if (SteamOverlayFallbackScreenshot.ShouldLoad())
-            {
-                gameObject.AddComponent<SteamOverlayFallbackScreenshot>();//无Steam覆盖层时启用F12相机截图
-            }
+            gameObject.AddComponent<SteamOverlayFallbackScreenshot>();//每次F12时判断Steam覆盖层，不可用才相机截图
             HeiMingDan.Initialize();
             KeJiQuanXianJiYi.Initialize();
             gameObject.AddComponent<FPSCounter>();//FPS

@@ -18,10 +18,11 @@ namespace YxModDll.Mod
         private static readonly byte[] PngSignature = { 137, 80, 78, 71, 13, 10, 26, 10 };
         private static readonly uint[] CrcTable = BuildCrcTable();
         private bool capturing;
+        private bool overlayAvailableLogged;
 
         private void Awake()
         {
-            UnityEngine.Debug.Log(LogPrefix + "已启用，未检测到Steam覆盖层");
+            UnityEngine.Debug.Log(LogPrefix + "已加载，将在每次按下F12时检查Steam覆盖层");
         }
 
         private void Update()
@@ -33,15 +34,33 @@ namespace YxModDll.Mod
 
             if (Input.GetKeyDown(KeyCode.F12))
             {
+                if (IsSteamOverlayAvailable())
+                {
+                    if (!overlayAvailableLogged)
+                    {
+                        UnityEngine.Debug.Log(LogPrefix + "检测到Steam覆盖层，F12交由Steam原生截图处理");
+                        overlayAvailableLogged = true;
+                    }
+
+                    return;
+                }
+
+                overlayAvailableLogged = false;
                 CaptureNow();
             }
         }
 
-        internal static bool ShouldLoad()
+        private static bool IsSteamOverlayAvailable()
         {
-            bool overlayEnabled = SteamAPI.IsSteamRunning() && SteamUtils.IsOverlayEnabled();
-            UnityEngine.Debug.Log(LogPrefix + (overlayEnabled ? "Steam覆盖层可用，使用Steam原生F12" : "Steam覆盖层不可用，启用相机F12"));
-            return !overlayEnabled;
+            try
+            {
+                return SteamAPI.IsSteamRunning() && SteamUtils.IsOverlayEnabled();
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning(LogPrefix + "Steam覆盖层状态读取失败，将使用相机截图: " + ex.Message);
+                return false;
+            }
         }
 
         private void CaptureNow()
