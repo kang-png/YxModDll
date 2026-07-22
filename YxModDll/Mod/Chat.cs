@@ -2773,7 +2773,6 @@ namespace YxModDll.Mod
             }
             string displayNick = nick;
             string displayMsg = msg;
-            TrySeparateMarkedChatFields(ref displayNick, ref displayMsg);
             StripPlayerChatRichTextForDisplay(ref displayNick, ref displayMsg, ChatRecordEntryKind.PlayerChat);
 
             ChatRecordContext.MarkNextChatLine(ChatRecordEntryKind.PlayerChat);
@@ -2807,7 +2806,6 @@ namespace YxModDll.Mod
                 Human currentHuman = Human.all.Find(human => human.player.host == netHost);
                 string sendNick = nick;
                 string sendMsg = msg;
-                TrySeparateMarkedChatFields(ref sendNick, ref sendMsg);
                 if (currentHuman != null)
                 {
                     string stage = ChatLevel.GetCurrentStage(currentHuman);
@@ -2948,12 +2946,6 @@ namespace YxModDll.Mod
 
         private static bool TryExtractMarkedChatText(string text, out string chatText)
         {
-            return TrySplitMarkedChatMessage(text, out _, out chatText);
-        }
-
-        private static bool TrySplitMarkedChatMessage(string text, out string displayName, out string chatText)
-        {
-            displayName = string.Empty;
             chatText = string.Empty;
             if (string.IsNullOrEmpty(text))
             {
@@ -2973,26 +2965,7 @@ namespace YxModDll.Mod
                 return false;
             }
 
-            displayName = text.Substring(0, startIndex)
-                + text.Substring(contentStart, endIndex - contentStart);
             chatText = text.Substring(endIndex + ChatNameMarkerEnd.Length);
-            if (chatText.StartsWith(" ", StringComparison.Ordinal))
-            {
-                chatText = chatText.Substring(1);
-            }
-            return true;
-        }
-
-        internal static bool TrySeparateMarkedChatFields(ref string nick, ref string msg)
-        {
-            if (!string.IsNullOrEmpty(msg)
-                || !TrySplitMarkedChatMessage(nick, out string displayName, out string chatText))
-            {
-                return false;
-            }
-
-            nick = displayName;
-            msg = chatText;
             return true;
         }
 
@@ -4868,16 +4841,6 @@ namespace YxModDll.Mod
             }
         }
 
-        internal static void SendImage(string imageUrl)
-        {
-            if (!NetGame.isNetStarted || string.IsNullOrWhiteSpace(imageUrl))
-            {
-                return;
-            }
-
-            SendSingleLine($"[pic]{imageUrl.Trim()}[/pic]", false, ChatRecordEntryKind.PlayerChat, false);
-        }
-
         internal static void SendSingleLine(string msg, bool formatMsg, ChatRecordEntryKind recordKind, bool runServerCommandCheck)
         {
             if (!UI_SheZhi.MingZiSheZhi && !UI_SheZhi.FaYanSheZhi)
@@ -5129,18 +5092,15 @@ namespace YxModDll.Mod
                 string stage = ChatLevel.GetCurrentStageByTime(YxMod.startTime);
                 nameNew = $"{((msg != null && isFaYan) ? stage : "")}{name}";
             }
-            string displayName = nameNew;
-            string displayMsg = msg;
-            TrySeparateMarkedChatFields(ref displayName, ref displayMsg);
-            displayName = StripChatNameMarkers(displayName);
+            string displayName = StripChatNameMarkers(nameNew);
             bool silentAction = recordKind == ChatRecordEntryKind.PlayerChat && IsSilentActionChat(nameNew, msg, friendPersonaName);
             if (!silentAction)
             {
                 string localDisplayName = displayName;
-                string localDisplayMsg = displayMsg;
-                StripPlayerChatRichTextForDisplay(ref localDisplayName, ref localDisplayMsg, recordKind);
+                string displayMsg = msg;
+                StripPlayerChatRichTextForDisplay(ref localDisplayName, ref displayMsg, recordKind);
                 ChatRecordContext.MarkNextChatLine(recordKind);
-                NetChat.OnReceive(NetGame.instance.local.hostId, localDisplayName, localDisplayMsg);
+                NetChat.OnReceive(NetGame.instance.local.hostId, localDisplayName, displayMsg);
             }
             NetStream netStream = NetGame.BeginMessage(NetMsgId.Chat);
             try
@@ -5149,7 +5109,7 @@ namespace YxModDll.Mod
                 if (NetGame.isServer)
                 {
                     netStream.Write(displayName);
-                    netStream.Write(displayMsg);
+                    netStream.Write(msg);
                     if (!silentAction)
                     {
                         for (int i = 0; i < NetGame.instance.readyclients.Count; i++)

@@ -139,13 +139,8 @@ namespace YxModDll.Mod.Emoji
             }
             dismissInField.SetValue(NetChat.instance, 3f);
 
-            string imageNick = nick;
-            string imageMessage = msg;
-            Chat.TrySeparateMarkedChatFields(ref imageNick, ref imageMessage);
-            string normalizedImageMessage = Chat.QuDiaoDaiMa(imageMessage, string.Empty);
-
-            // 图片协议：[pic]URL[/pic]，也兼容富文本名字边界内携带的协议。
-            if (TryExtractImageUrl(normalizedImageMessage, out string picUrl))
+            // 图片协议：[pic]URL[/pic]，兼容正文独立传输和富文本内容拼接到 nick 的现有协议。
+            if (TryResolveImageMessage(nick, msg, out string imageNick, out string picUrl))
             {
                 imageNick = $"<color=#{HexConverter.ColorToHex(NetChat.instance.colors[clientId % NetChat.instance.colors.Length])}>{imageNick}</color>";
                 string ext = Path.GetExtension(picUrl).ToLower();
@@ -166,6 +161,74 @@ namespace YxModDll.Mod.Emoji
             // 普通文字
             nick = $"<color=#{HexConverter.ColorToHex(NetChat.instance.colors[clientId % NetChat.instance.colors.Length])}>{nick}</color>";
             NetChat.Print(nick + " " + msg);
+        }
+
+        private const string ChatNameMarkerStart = "<b></b><i></i>";
+        private const string ChatNameMarkerEnd = "<i></i><b></b>";
+
+        private static bool TryResolveImageMessage(string nick, string msg, out string imageNick, out string imageUrl)
+        {
+            imageNick = nick ?? string.Empty;
+            if (TryExtractImageUrl(Chat.QuDiaoDaiMa(msg, string.Empty), out imageUrl))
+            {
+                return true;
+            }
+
+            if (TrySplitMarkedImageMessage(nick, out string markedName, out string markedMessage)
+                && TryExtractImageUrl(Chat.QuDiaoDaiMa(markedMessage, string.Empty), out imageUrl))
+            {
+                imageNick = markedName;
+                return true;
+            }
+
+            string combined = nick ?? string.Empty;
+            for (int i = combined.Length - 1; i >= 0; i--)
+            {
+                if (combined[i] != ' ')
+                {
+                    continue;
+                }
+
+                string candidate = combined.Substring(i + 1);
+                if (!TryExtractImageUrl(Chat.QuDiaoDaiMa(candidate, string.Empty), out imageUrl))
+                {
+                    continue;
+                }
+
+                imageNick = combined.Substring(0, i);
+                return true;
+            }
+
+            imageUrl = string.Empty;
+            return false;
+        }
+
+        private static bool TrySplitMarkedImageMessage(string text, out string displayName, out string imageMessage)
+        {
+            displayName = string.Empty;
+            imageMessage = string.Empty;
+            if (string.IsNullOrEmpty(text))
+            {
+                return false;
+            }
+
+            int startIndex = text.IndexOf(ChatNameMarkerStart, StringComparison.Ordinal);
+            if (startIndex < 0)
+            {
+                return false;
+            }
+
+            int nameStart = startIndex + ChatNameMarkerStart.Length;
+            int endIndex = text.IndexOf(ChatNameMarkerEnd, nameStart, StringComparison.Ordinal);
+            if (endIndex < 0)
+            {
+                return false;
+            }
+
+            displayName = text.Substring(0, startIndex)
+                + text.Substring(nameStart, endIndex - nameStart);
+            imageMessage = text.Substring(endIndex + ChatNameMarkerEnd.Length).TrimStart();
+            return true;
         }
 
         private static bool TryExtractImageUrl(string message, out string imageUrl)
