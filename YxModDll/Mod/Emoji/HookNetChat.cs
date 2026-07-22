@@ -482,7 +482,7 @@ namespace YxModDll.Mod.Emoji
                 // 只要超出缓冲阈值就直接删除，不限制保留条数
                 if (childMaxY > viewTop + 150)
                 {
-                    Debug.Log("[Chat] 删除超出视口旧消息：" + childTrans.name);
+                    //Debug.Log("[Chat] 删除超出视口旧消息：" + childTrans.name);
                     MonoBehaviour mono = childTrans.GetComponent<MonoBehaviour>();
                     if (mono != null)
                     {

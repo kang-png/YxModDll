@@ -3480,6 +3480,73 @@ namespace YxModDll.Mod.Features
                    HasSkinPartTextureCache("ModelLowerBody", preset.lowerBody);
         }
 
+        private static bool TryFindLargeRoomCachedNetSkin(
+            uint localCoopIndex,
+            string skinUserId,
+            out RagdollPresetMetadata cachedSkin)
+        {
+            cachedSkin = null;
+            if (string.IsNullOrEmpty(skinUserId))
+                return false;
+
+            try
+            {
+                RagdollPresetMetadata singleCachedSkin = RagdollPresetMetadata.LoadNetSkin(localCoopIndex, skinUserId);
+                if (HasAllSkinTextureCaches(singleCachedSkin))
+                {
+                    cachedSkin = singleCachedSkin;
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning("[YxMod] 大房间单皮肤缓存读取失败: " + skinUserId + "/" + localCoopIndex + " => " + ex.Message);
+            }
+
+            string cacheDirectory;
+            if (!TryGetNetSkinMultiCacheDirectory(localCoopIndex, skinUserId, out cacheDirectory) ||
+                string.IsNullOrEmpty(cacheDirectory) ||
+                !Directory.Exists(cacheDirectory))
+            {
+                return false;
+            }
+
+            FileInfo[] cacheFiles;
+            try
+            {
+                cacheFiles = new DirectoryInfo(cacheDirectory)
+                    .GetFiles("*" + NetSkinMultiCacheExtension, SearchOption.TopDirectoryOnly)
+                    .OrderByDescending(file => file.LastWriteTimeUtc)
+                    .ToArray();
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning("[YxMod] 大房间多皮肤缓存枚举失败: " + skinUserId + "/" + localCoopIndex + " => " + ex.Message);
+                return false;
+            }
+
+            for (int i = 0; i < cacheFiles.Length; i++)
+            {
+                try
+                {
+                    byte[] cachedBytes = File.ReadAllBytes(cacheFiles[i].FullName);
+                    RagdollPresetMetadata candidate = RagdollPresetMetadata.Deserialize(cachedBytes);
+                    if (!HasAllSkinTextureCaches(candidate))
+                        continue;
+
+                    File.SetLastWriteTimeUtc(cacheFiles[i].FullName, DateTime.UtcNow);
+                    cachedSkin = candidate;
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    UnityEngine.Debug.LogWarning("[YxMod] 大房间旧皮肤缓存读取失败: " + cacheFiles[i].FullName + " => " + ex.Message);
+                }
+            }
+
+            return false;
+        }
+
         private static bool TryGetReceiveSkinInfo(NetStream stream, out uint localCoopIndex, out string skinUserId, out byte[] skinBytes)
         {
             localCoopIndex = 0;
@@ -3677,8 +3744,8 @@ namespace YxModDll.Mod.Features
             if (HasAllSkinTextureCaches(incomingSkin))
                 return true;
 
-            RagdollPresetMetadata previousSkin = RagdollPresetMetadata.LoadNetSkin(localCoopIndex, skinUserId);
-            if (previousSkin == null || !HasAllSkinTextureCaches(previousSkin))
+            RagdollPresetMetadata previousSkin;
+            if (!TryFindLargeRoomCachedNetSkin(localCoopIndex, skinUserId, out previousSkin))
                 return true;
 
             NetPlayer player = FindSkinPlayer(skinUserId, localCoopIndex);

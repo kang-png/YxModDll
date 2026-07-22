@@ -542,7 +542,7 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu_AnXia("游戏中禁止加入", ref jinzhijiaru, false, SetJinZhiJiaRu);
                     GUILayout.EndHorizontal();
                     UI.CreatAnNiu_AnXia("大房间仅用皮肤缓存", ref largeRoomSkinCacheOnlyEnabled, false, SetLargeRoomSkinCacheOnly,
-                        "房主且房间人数大于10时生效。只加载已有512皮肤缓存；新皮肤没有缓存时优先沿用该玩家旧皮肤，降低32位内存崩溃风险。");
+                        "房主且房间人数大于10时生效。只加载已有512皮肤缓存；新皮肤没有缓存时可沿用该玩家任一套已有完整缓存的旧皮肤，降低32位内存崩溃风险。");
                     UI.CreatAnNiu_AnXia("超大包保护", ref bigPacketGuardEnabled, false, SetBigPacketGuardEnabled,
                         "默认关闭，仅房主有效。检测玩家发来的超大不可靠包，提示玩家名；10秒内达到20次后强踢，但允许重新加入。不会修改或分片数据包。");
                     GUILayout.Space(5);
