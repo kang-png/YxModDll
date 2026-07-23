@@ -37,10 +37,9 @@ namespace YxModDll.Mod.Emoji
                 return;
             }
 
-            // 保留原生入口替换作为回退；当前使用可与其他补丁共存的 Harmony 补丁。
-            //Patches.Patcher2.MethodPatch(typeof(NetChat), "Print", new Type[] { typeof(string) }, typeof(HookNetChat), "Print", new Type[] { typeof(string) });
-            //Patches.Patcher2.MethodPatch(typeof(NetChat), "OnReceive", new Type[] { typeof(uint), typeof(string), typeof(string) },
-            //                     typeof(HookNetChat), "OnReceive", new Type[] { typeof(uint), typeof(string), typeof(string) });
+            Patches.Patcher2.MethodPatch(typeof(NetChat), "Print", new Type[] { typeof(string) }, typeof(HookNetChat), "Print", new Type[] { typeof(string) });
+            Patches.Patcher2.MethodPatch(typeof(NetChat), "OnReceive", new Type[] { typeof(uint), typeof(string), typeof(string) },
+                                 typeof(HookNetChat), "OnReceive", new Type[] { typeof(uint), typeof(string), typeof(string) });
 
             //隐藏原版聊天消息窗口
             if (NetChat.instance.text != null)
@@ -130,6 +129,7 @@ namespace YxModDll.Mod.Emoji
             {
                 Debug.LogError("[Chat] OnReceive 处理消息时发生错误: " + e.Message);
             }
+            ChatRecordManager.RecordChatLine(clientId, nick, msg);
         }
         private void YxPrint(uint clientId, string nick, string msg)
         {
@@ -259,6 +259,7 @@ namespace YxModDll.Mod.Emoji
 
             instance.AddTextMessage("", str);
             instance.ScrollToBottom();
+            ChatRecordManager.RecordPrintedLine(str);
         }
 
         public void AddTextMessage(string sender, string msg)

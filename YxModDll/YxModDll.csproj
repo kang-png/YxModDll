@@ -250,8 +250,6 @@
     <Compile Include="Patches\Patcher_MenuSystem.cs" />
     <Compile Include="Patches\Patcher_NameTag.cs" />
     <Compile Include="Patches\Patcher_NetChat.cs" />
-    <Compile Include="Patches\Patcher_NetChatEmoji.cs" />
-    <Compile Include="Patches\Patcher_NetChatHistory.cs" />
     <Compile Include="Patches\Patcher_NetTransportSteam.cs" />
     <Compile Include="Patches\Patcher_YanHua.cs" />
     <Compile Include="Patches\Patcher_LegMuscles.cs" />
