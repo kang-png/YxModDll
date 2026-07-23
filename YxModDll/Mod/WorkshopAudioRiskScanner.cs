@@ -59,23 +59,15 @@ namespace YxModDll.Mod
         public static bool ShouldBlockLevel(WorkshopLevelMetadata level, out string message)
         {
             message = null;
-            if (!Enabled)
-            {
-                return false;
-            }
-
             if (level == null || level.workshopId == 0UL || level.levelType == WorkshopItemSource.BuiltIn)
             {
                 return false;
             }
 
-            if (BackgroundMusicCullEnabled)
+            PrepareLevelMedia(level.workshopId, level.levelType, level.title);
+            if (!Enabled)
             {
-                TryOptimizeBackgroundMusic(level.workshopId, level.levelType, level.title);
-            }
-            if (MapVideoCullEnabled)
-            {
-                TryDisableMapVideosBeforeLoad(level.workshopId, level.levelType, level.title);
+                return false;
             }
 
             ScanResult result = Scan(level.workshopId);
@@ -91,23 +83,15 @@ namespace YxModDll.Mod
         public static bool ShouldBlockLevel(ulong workshopId, WorkshopItemSource levelType, out string message)
         {
             message = null;
-            if (!Enabled)
-            {
-                return false;
-            }
-
             if (workshopId == 0UL || levelType == WorkshopItemSource.BuiltIn)
             {
                 return false;
             }
 
-            if (BackgroundMusicCullEnabled)
+            PrepareLevelMedia(workshopId, levelType, workshopId.ToString());
+            if (!Enabled)
             {
-                TryOptimizeBackgroundMusic(workshopId, levelType, workshopId.ToString());
-            }
-            if (MapVideoCullEnabled)
-            {
-                TryDisableMapVideosBeforeLoad(workshopId, levelType, workshopId.ToString());
+                return false;
             }
 
             ScanResult result = Scan(workshopId);
@@ -136,19 +120,23 @@ namespace YxModDll.Mod
 
                 ulong workshopId = Multiplayer.NetGame.instance.currentLevel;
                 WorkshopItemSource levelType = Multiplayer.NetGame.instance.currentLevelType;
-                string title = workshopId.ToString();
-                if (BackgroundMusicCullEnabled)
-                {
-                    TryOptimizeBackgroundMusic(workshopId, levelType, title);
-                }
-                if (MapVideoCullEnabled)
-                {
-                    TryDisableMapVideosBeforeLoad(workshopId, levelType, title);
-                }
+                PrepareLevelMedia(workshopId, levelType, workshopId.ToString());
             }
             catch (Exception ex)
             {
                 UnityEngine.Debug.LogWarning("[WorkshopAudioRiskScanner] 加载前媒体处理失败: " + ex.Message);
+            }
+        }
+
+        private static void PrepareLevelMedia(ulong workshopId, WorkshopItemSource levelType, string title)
+        {
+            if (BackgroundMusicCullEnabled)
+            {
+                TryOptimizeBackgroundMusic(workshopId, levelType, title);
+            }
+            if (MapVideoCullEnabled)
+            {
+                TryDisableMapVideosBeforeLoad(workshopId, levelType, title);
             }
         }
 
