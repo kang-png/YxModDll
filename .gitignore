@@ -362,3 +362,6 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 /.dotnet-cli/.dotnet
+
+# Timestamped local source backups
+*.backup-*
