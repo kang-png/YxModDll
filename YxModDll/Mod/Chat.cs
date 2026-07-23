@@ -601,8 +601,13 @@ namespace YxModDll.Mod
             return sourceHuman != null && targetHuman != null;
         }
 
-        private static string GetTargetDisplayName(IList<Human> targets)
+        private static string GetTargetDisplayName(string targetToken, IList<Human> targets)
         {
+            if (string.Equals((targetToken ?? string.Empty).Trim(), AllTargetsToken, StringComparison.Ordinal))
+            {
+                return "所有玩家";
+            }
+
             if (targets == null || targets.Count == 0)
             {
                 return "目标玩家";
@@ -1377,7 +1382,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().dingdian.kaiguan = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "打开" : "关闭")}了 {GetTargetDisplayName(targets)} 的个人定点");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "打开" : "关闭")}了 {GetTargetDisplayName(msg, targets)} 的个人定点");
                 return;
             }
 
@@ -1404,7 +1409,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().wujiasi = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "打开" : "关闭")}了 {GetTargetDisplayName(targets)} 的无假死");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "打开" : "关闭")}了 {GetTargetDisplayName(msg, targets)} 的无假死");
                 return;
             }
 
@@ -1439,7 +1444,7 @@ namespace YxModDll.Mod
                 {
                     UI_WanJia.allzidongshenshou = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "打开" : "关闭")}了 {GetTargetDisplayName(targets)} 的自动伸手");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "打开" : "关闭")}了 {GetTargetDisplayName(msg, targets)} 的自动伸手");
                 return;
             }
 
@@ -1466,7 +1471,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().heizhuan = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "给了" : "好心将")} {GetTargetDisplayName(targets)} {(enabled ? "一块黑砖" : "送去医院，并无大碍")}");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "给了" : "好心将")} {GetTargetDisplayName(msg, targets)} {(enabled ? "一块黑砖" : "送去医院，并无大碍")}");
                 return;
             }
 
@@ -1498,7 +1503,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().wallrun = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "教会了" : "废除了")} {GetTargetDisplayName(targets)} 轻功");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "教会了" : "废除了")} {GetTargetDisplayName(msg, targets)} 轻功");
                 return;
             }
             else if (nick == YxModMsgStr("flips") && msg.Length != 0)
@@ -1524,7 +1529,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().flips = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "教会" : "废除")}了 {GetTargetDisplayName(targets)} 空翻");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "教会" : "废除")}了 {GetTargetDisplayName(msg, targets)} 空翻");
                 return;
             }
             else if (nick == YxModMsgStr("controlSword") && msg.Length != 0)
@@ -1550,7 +1555,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().controlSword = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "教会" : "废除")}了 {GetTargetDisplayName(targets)} 御剑飞行");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "教会" : "废除")}了 {GetTargetDisplayName(msg, targets)} 御剑飞行");
                 return;
             }
             else if (nick == YxModMsgStr("heatVision") && msg.Length != 0)
@@ -1576,7 +1581,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().heatVision = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")}了 {GetTargetDisplayName(targets)} 电眼逼人");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")}了 {GetTargetDisplayName(msg, targets)} 电眼逼人");
                 return;
             }
             else if (nick == YxModMsgStr("webs") && msg.Length != 0)
@@ -1602,7 +1607,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().webs = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} 将 {GetTargetDisplayName(targets)} {(enabled ? "变成蜘蛛侠" : "恢复常人")}");
+                Chat.TiShi($"玩家 {netHost.name} 将 {GetTargetDisplayName(msg, targets)} {(enabled ? "变成蜘蛛侠" : "恢复常人")}");
                 return;
             }
             else if (nick == YxModMsgStr("wupengzhuang") && msg.Length != 0)
@@ -1628,7 +1633,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().wupengzhuang = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "打开" : "关闭")}了 {GetTargetDisplayName(targets)} 的无碰撞");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "打开" : "关闭")}了 {GetTargetDisplayName(msg, targets)} 的无碰撞");
                 return;
             }
 
@@ -1656,7 +1661,7 @@ namespace YxModDll.Mod
                     target.GetExt().feitian = enabled;
                     YxMod.SetFeiTian(target);
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 飞天能力");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(msg, targets)} 飞天能力");
                 if (!isDev && enabled)
                 {
                     SendTipToUniqueHosts(targets, "普通情况下是正常飞天。按住左键，W，空格，保持两秒，可进入超人状态。");
@@ -1687,7 +1692,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().chaoren = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 超人能力");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(msg, targets)} 超人能力");
                 return;
             }
 
@@ -1714,7 +1719,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().shanxian = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 闪现能力");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(msg, targets)} 闪现能力");
                 return;
             }
 
@@ -1742,7 +1747,7 @@ namespace YxModDll.Mod
                     target.GetExt().dongjie = enabled;
                     YxMod.DongJie(target);
                 }
-                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(targets)} {(enabled ? "冻结了" : "解冻了")}");
+                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(msg, targets)} {(enabled ? "冻结了" : "解冻了")}");
                 return;
             }
 
@@ -1765,7 +1770,7 @@ namespace YxModDll.Mod
                     target.GetExt().shiting = enabled;
                     YxMod.ShiTing(target, enabled);
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "开启" : "关闭")}了 {GetTargetDisplayName(targets)} 的时停");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "开启" : "关闭")}了 {GetTargetDisplayName(msg, targets)} 的时停");
                 return;
             }
 
@@ -1787,7 +1792,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().shiting_guanxing = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "开启" : "关闭")}了 {GetTargetDisplayName(targets)} 的时停惯性");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "开启" : "关闭")}了 {GetTargetDisplayName(msg, targets)} 的时停惯性");
                 return;
             }
 
@@ -1815,7 +1820,7 @@ namespace YxModDll.Mod
                     target.GetExt().banshen = enabled;
                     YxMod.BanShen(target);
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予了" : "取消了")} {GetTargetDisplayName(targets)} 半身不遂");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予了" : "取消了")} {GetTargetDisplayName(msg, targets)} 半身不遂");
                 return;
             }
 
@@ -1843,7 +1848,7 @@ namespace YxModDll.Mod
                     target.GetExt().bengdi = enabled;
                     YxMod.BengDi(target);
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 蹦迪能力");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(msg, targets)} 蹦迪能力");
                 return;
             }
 
@@ -1871,7 +1876,7 @@ namespace YxModDll.Mod
                     target.GetExt().chaojitiao = enabled;
                     YxMod.chaojitiao(target);
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 超级跳能力");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(msg, targets)} 超级跳能力");
                 return;
             }
 
@@ -1898,7 +1903,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().sanjitiao = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 三级跳能力");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(msg, targets)} 三级跳能力");
                 return;
             }
 
@@ -1929,7 +1934,7 @@ namespace YxModDll.Mod
                         target.GetExt().wuxiantiaoing = false;
                     }
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 无限跳能力");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(msg, targets)} 无限跳能力");
                 return;
             }
 
@@ -1960,7 +1965,7 @@ namespace YxModDll.Mod
                         target.GetExt().chaojishanxianDelay = 0f;
                     }
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 超级闪现能力");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(msg, targets)} 超级闪现能力");
                 return;
             }
 
@@ -1988,7 +1993,7 @@ namespace YxModDll.Mod
                     target.GetExt().diantun = enabled;
                     YxMod.DianTun(target);
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 电臀能力");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(msg, targets)} 电臀能力");
                 return;
             }
 
@@ -2016,7 +2021,7 @@ namespace YxModDll.Mod
                     target.GetExt().qiqiu = enabled;
                     YxMod.QiQiu(target);
                 }
-                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(targets)} {(enabled ? "变成了气球" : "恢复正常")}");
+                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(msg, targets)} {(enabled ? "变成了气球" : "恢复正常")}");
                 return;
             }
 
@@ -2043,7 +2048,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().qiqiuxifa = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 左键抓住物品可以起飞的气球戏法能力");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(msg, targets)} 左键抓住物品可以起飞的气球戏法能力");
                 return;
             }
 
@@ -2071,7 +2076,7 @@ namespace YxModDll.Mod
                     target.GetExt().daoli = enabled;
                     YxMod.DaoLi(target);
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 双手抓地使用倒立能力");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(msg, targets)} 双手抓地使用倒立能力");
                 return;
             }
 
@@ -2098,7 +2103,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().zhuanquan = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 按住空格可以转圈圈能力");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(msg, targets)} 按住空格可以转圈圈能力");
                 return;
             }
 
@@ -2125,7 +2130,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().tuoluo = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(targets)} {(enabled ? "变成了小陀螺" : "恢复正常")}");
+                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(msg, targets)} {(enabled ? "变成了小陀螺" : "恢复正常")}");
                 return;
             }
 
@@ -2152,7 +2157,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().ketouguai = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(targets)} {(enabled ? "变成了磕头怪" : "恢复正常")}");
+                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(msg, targets)} {(enabled ? "变成了磕头怪" : "恢复正常")}");
                 return;
             }
 
@@ -2187,7 +2192,7 @@ namespace YxModDll.Mod
                         SendYxModMsgServer(readyClient, YxModMsgStr("touzhuan180"), payload);
                     }
                 }
-                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(targets)} {(enabled ? "头转了180度" : "恢复正常")}");
+                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(msg, targets)} {(enabled ? "头转了180度" : "恢复正常")}");
                 return;
             }
 
@@ -2215,7 +2220,7 @@ namespace YxModDll.Mod
                     target.GetExt().diaosigui = enabled;
                     YxMod.DiaoSiGui(target);
                 }
-                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(targets)} {(enabled ? "变成了吊死鬼" : "恢复正常")}");
+                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(msg, targets)} {(enabled ? "变成了吊死鬼" : "恢复正常")}");
                 return;
             }
 
@@ -2242,7 +2247,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().pangxie = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(targets)} {(enabled ? "变成了大闸蟹" : "恢复正常")}");
+                Chat.TiShi($"玩家 {netHost.name} 把 {GetTargetDisplayName(msg, targets)} {(enabled ? "变成了大闸蟹" : "恢复正常")}");
                 return;
             }
 
@@ -2269,7 +2274,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().shouhua = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} 让 {GetTargetDisplayName(targets)} {(enabled ? "手滑啦！" : "重新稳住了")}");
+                Chat.TiShi($"玩家 {netHost.name} 让 {GetTargetDisplayName(msg, targets)} {(enabled ? "手滑啦！" : "重新稳住了")}");
                 return;
             }
 
@@ -2296,7 +2301,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().qianshui = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 潜水能力");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(msg, targets)} 潜水能力");
                 return;
             }
 
@@ -2324,7 +2329,7 @@ namespace YxModDll.Mod
                     target.GetExt().tuique = enabled;
                     YxMod.TuiQue(target);
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "打瘸了" : "治好了")} {GetTargetDisplayName(targets)} 一条腿");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "打瘸了" : "治好了")} {GetTargetDisplayName(msg, targets)} 一条腿");
                 return;
             }
 
@@ -2352,7 +2357,7 @@ namespace YxModDll.Mod
                     target.GetExt().tuiguai = enabled;
                     YxMod.TuiGuai(target);
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "送给" : "收回了")} {GetTargetDisplayName(targets)} 一支拐杖");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "送给" : "收回了")} {GetTargetDisplayName(msg, targets)} 一支拐杖");
                 return;
             }
 
@@ -2379,7 +2384,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().chaichu = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 拆除能力");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(msg, targets)} 拆除能力");
                 if (!isDev && enabled)
                 {
                     SendTipToUniqueHosts(targets, "开启拆除,左手抓住目标，即可拆卸。");
@@ -2435,7 +2440,7 @@ namespace YxModDll.Mod
                         }
                     }
 
-                    Chat.TiShi($"玩家 {netHost.name} 将 {GetTargetDisplayName(targets)} 的{label}变更为 {displayValue}");
+                    Chat.TiShi($"玩家 {netHost.name} 将 {GetTargetDisplayName(token, targets)} 的{label}变更为 {displayValue}");
                     return;
                 }
 
@@ -2447,7 +2452,7 @@ namespace YxModDll.Mod
                         displayValue = UI_WanJia.ResetServerAttributeValue(target, key);
                     }
 
-                    Chat.TiShi($"玩家 {netHost.name} 将 {GetTargetDisplayName(targets)} 的{label}重置为 {displayValue}");
+                    Chat.TiShi($"玩家 {netHost.name} 将 {GetTargetDisplayName(token, targets)} 的{label}重置为 {displayValue}");
                     return;
                 }
 
@@ -2477,7 +2482,7 @@ namespace YxModDll.Mod
                 {
                     target.GetExt().kongqipao = enabled;
                 }
-                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(targets)} 空气炮能力");
+                Chat.TiShi($"玩家 {netHost.name} {(enabled ? "赋予" : "取消了")} {GetTargetDisplayName(msg, targets)} 空气炮能力");
                 if (!isDev && enabled)
                 {
                     SendTipToUniqueHosts(targets, "长按 鼠标左键 向前方打出空气炮，被击中的物体会被击飞。");
