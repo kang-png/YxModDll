@@ -2,55 +2,59 @@ using Microsoft.Win32;
 using Multiplayer;
 using Steamworks;
 using System;
+using System.Collections;
 using System.IO;
-using System.IO.Compression;
-using System.Text;
 using UnityEngine;
-using YxModDll.Mod.Features;
 
 namespace YxModDll.Mod
 {
-    internal class SteamOverlayFallbackScreenshot : MonoBehaviour
+    internal class SteamOverlayScreenshotBootstrap : MonoBehaviour
     {
-        private const int HumanFallFlatAppId = 477160;
         private const string LogPrefix = "[YxMod] F12相机截图: ";
-
-        private static readonly byte[] PngSignature = { 137, 80, 78, 71, 13, 10, 26, 10 };
-        private static readonly uint[] CrcTable = BuildCrcTable();
-        private bool capturing;
-        private bool overlayAvailableLogged;
-
-        private void Awake()
-        {
-            UnityEngine.Debug.Log(LogPrefix + "已加载，将在每次按下F12时检查Steam覆盖层");
-        }
+        private bool resolved;
 
         private void Update()
         {
-            if (capturing || NetChat.typing || Shell.visible)
+            if (resolved || NetChat.typing || Shell.visible || !Input.GetKeyDown(KeyCode.F12))
             {
                 return;
             }
 
-            if (Input.GetKeyDown(KeyCode.F12))
+            resolved = true;
+            if (SteamOverlayFallbackScreenshot.IsSteamOverlayAvailable())
             {
-                if (IsSteamOverlayAvailable())
-                {
-                    if (!overlayAvailableLogged)
-                    {
-                        UnityEngine.Debug.Log(LogPrefix + "检测到Steam覆盖层，F12交由Steam原生截图处理");
-                        overlayAvailableLogged = true;
-                    }
+                UnityEngine.Debug.Log(LogPrefix + "检测到Steam覆盖层，后续F12交由Steam原生截图处理");
+                UnityEngine.Object.Destroy(this);
+                return;
+            }
 
-                    return;
-                }
+            SteamOverlayFallbackScreenshot screenshot = gameObject.AddComponent<SteamOverlayFallbackScreenshot>();
+            screenshot.CaptureNow();
+            UnityEngine.Object.Destroy(this);
+        }
+    }
 
-                overlayAvailableLogged = false;
+    internal class SteamOverlayFallbackScreenshot : MonoBehaviour
+    {
+        private const int HumanFallFlatAppId = 477160;
+        private const string LogPrefix = "[YxMod] F12相机截图: ";
+        private const int ScreenshotWriteTimeoutFrames = 300;
+        private bool capturing;
+
+        private void Awake()
+        {
+            UnityEngine.Debug.Log(LogPrefix + "Steam覆盖层不可用，已启用Unity原生F12截图");
+        }
+
+        private void Update()
+        {
+            if (!capturing && !NetChat.typing && !Shell.visible && Input.GetKeyDown(KeyCode.F12))
+            {
                 CaptureNow();
             }
         }
 
-        private static bool IsSteamOverlayAvailable()
+        internal static bool IsSteamOverlayAvailable()
         {
             try
             {
@@ -63,7 +67,7 @@ namespace YxModDll.Mod
             }
         }
 
-        private void CaptureNow()
+        internal void CaptureNow()
         {
             if (capturing)
             {
@@ -71,108 +75,106 @@ namespace YxModDll.Mod
             }
 
             capturing = true;
-
+            HiddenUiState hiddenUi = HideUiForScreenshot();
             try
             {
-                Camera camera = GetSourceCamera();
-                if (camera == null)
-                {
-                    Notify("F12截图失败: 未找到可用摄像机");
-                    return;
-                }
-
+                string path = PrepareScreenshotPath();
                 int width = Mathf.Max(1, Screen.width);
                 int height = Mathf.Max(1, Screen.height);
-                string path = CaptureCameraPng(camera, width, height);
-
-                Notify("F12截图已保存: " + path);
+                ScreenCapture.CaptureScreenshot(path);
+                StartCoroutine(RegisterScreenshotAfterWrite(path, width, height, hiddenUi));
             }
             catch (Exception ex)
             {
+                capturing = false;
+                RestoreUiAfterScreenshot(hiddenUi);
                 UnityEngine.Debug.LogWarning(LogPrefix + ex);
                 Notify("F12截图失败: " + ex.Message);
             }
-            finally
+        }
+
+        private IEnumerator RegisterScreenshotAfterWrite(string path, int width, int height, HiddenUiState hiddenUi)
+        {
+            yield return new WaitForEndOfFrame();
+            RestoreUiAfterScreenshot(hiddenUi);
+
+            for (int frame = 0; frame < ScreenshotWriteTimeoutFrames; frame++)
             {
-                capturing = false;
+                if (IsWrittenPng(path))
+                {
+                    if (!TryAddScreenshotToSteamLibrary(path, width, height))
+                    {
+                        UnityEngine.Debug.LogWarning(LogPrefix + "已写入截图目录，但 Steam 注册失败，可能不会立刻出现在截图管理器: " + path);
+                    }
+
+                    Notify("F12截图已保存: " + path);
+                    capturing = false;
+                    yield break;
+                }
+
+                yield return null;
+            }
+
+            capturing = false;
+            Notify("F12截图失败: Unity截图文件写入超时");
+        }
+
+        private HiddenUiState HideUiForScreenshot()
+        {
+            HiddenUiState state = new HiddenUiState();
+
+            UI_Main modUi = GetComponent<UI_Main>();
+            if (modUi != null && modUi.enabled)
+            {
+                state.modUi = modUi;
+                state.modUiWasEnabled = true;
+                modUi.enabled = false;
+            }
+
+            try
+            {
+                if (NetChat.instance != null && NetChat.instance.gameObject.activeSelf)
+                {
+                    state.chatObject = NetChat.instance.gameObject;
+                    state.chatWasActive = true;
+                    state.chatObject.SetActive(false);
+                }
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning(LogPrefix + "隐藏聊天框失败: " + ex.Message);
+            }
+
+            return state;
+        }
+
+        private static void RestoreUiAfterScreenshot(HiddenUiState state)
+        {
+            if (state == null)
+            {
+                return;
+            }
+
+            if (state.modUiWasEnabled && state.modUi != null)
+            {
+                state.modUi.enabled = true;
+            }
+
+            if (state.chatWasActive && state.chatObject != null)
+            {
+                state.chatObject.SetActive(true);
             }
         }
 
-        private static Camera GetSourceCamera()
+        private static bool IsWrittenPng(string path)
         {
             try
             {
-                Camera camera = FeatureManager.MainCamera;
-                if (camera != null)
-                {
-                    return camera;
-                }
+                return File.Exists(path) && new FileInfo(path).Length > 0;
             }
             catch
             {
-            }
-
-            if (Camera.main != null)
-            {
-                return Camera.main;
-            }
-
-            Camera[] cameras = UnityEngine.Object.FindObjectsOfType<Camera>();
-            for (int i = 0; i < cameras.Length; i++)
-            {
-                Camera camera = cameras[i];
-                if (camera != null && camera.enabled && camera.gameObject.activeInHierarchy)
-                {
-                    return camera;
-                }
-            }
-
-            return cameras.Length > 0 ? cameras[0] : null;
-        }
-
-        private static string CaptureCameraPng(Camera camera, int width, int height)
-        {
-            RenderTexture previousActive = RenderTexture.active;
-            RenderTexture previousTargetTexture = camera.targetTexture;
-            RenderTexture renderTexture = null;
-            Texture2D rowTexture = null;
-            string path = PrepareScreenshotPath();
-
-            try
-            {
-                renderTexture = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
-                rowTexture = new Texture2D(width, 1, TextureFormat.RGB24, false);
-
-                camera.targetTexture = renderTexture;
-                camera.Render();
-                RenderTexture.active = renderTexture;
-
-                using (FileStream stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read))
-                {
-                    WriteRenderTexturePng(stream, rowTexture, width, height);
-                }
-
-                if (!TryAddScreenshotToSteamLibrary(path, width, height))
-                {
-                    UnityEngine.Debug.LogWarning(LogPrefix + "已写入截图目录，但 Steam 注册失败，可能不会立刻出现在截图管理器: " + path);
-                }
-
-                return path;
-            }
-            finally
-            {
-                camera.targetTexture = previousTargetTexture;
-                RenderTexture.active = previousActive;
-
-                if (rowTexture != null)
-                {
-                    UnityEngine.Object.Destroy(rowTexture);
-                }
-
-                if (renderTexture != null)
-                {
-                    RenderTexture.ReleaseTemporary(renderTexture);
-                }
+                return false;
             }
         }
 
@@ -180,9 +182,7 @@ namespace YxModDll.Mod
         {
             string folder = ResolveSteamScreenshotFolder();
             Directory.CreateDirectory(folder);
-
-            string fileName = CreateSteamLikeFileName(folder);
-            return Path.Combine(folder, fileName);
+            return Path.Combine(folder, CreateSteamLikeFileName(folder));
         }
 
         private static bool TryAddScreenshotToSteamLibrary(string path, int width, int height)
@@ -201,252 +201,6 @@ namespace YxModDll.Mod
             {
                 UnityEngine.Debug.LogWarning(LogPrefix + "Steam截图注册失败: " + ex.Message);
                 return false;
-            }
-        }
-
-        private static void WriteRenderTexturePng(Stream output, Texture2D rowTexture, int width, int height)
-        {
-            output.Write(PngSignature, 0, PngSignature.Length);
-            WriteIhdr(output, width, height);
-
-            byte[] row = new byte[width * 3 + 1];
-            uint adler = 1;
-
-            using (IdatChunkStream idat = new IdatChunkStream(output))
-            {
-                idat.WriteByte(0x78);
-                idat.WriteByte(0x9C);
-
-                using (DeflateStream deflate = new DeflateStream(idat, CompressionMode.Compress, true))
-                {
-                    for (int pngY = 0; pngY < height; pngY++)
-                    {
-                        // This camera RenderTexture path is already top-to-bottom after ReadPixels in-game.
-                        int sampleY = pngY;
-                        rowTexture.ReadPixels(new Rect(0, sampleY, width, 1), 0, 0);
-                        rowTexture.Apply(false);
-                        FillTextureRow(row, rowTexture, width);
-                        adler = UpdateAdler32(adler, row, 0, row.Length);
-                        deflate.Write(row, 0, row.Length);
-                    }
-                }
-
-                WriteUInt32BigEndian(idat, adler);
-                idat.FlushFinalChunk();
-            }
-
-            WritePngChunk(output, "IEND", Array.Empty<byte>(), 0, 0);
-        }
-
-        private static void FillTextureRow(byte[] row, Texture2D texture, int width)
-        {
-            row[0] = 0;
-            int offset = 1;
-
-            for (int x = 0; x < width; x++)
-            {
-                Color32 color = texture.GetPixel(x, 0);
-                row[offset++] = color.r;
-                row[offset++] = color.g;
-                row[offset++] = color.b;
-            }
-        }
-
-        private static void WriteIhdr(Stream output, int width, int height)
-        {
-            byte[] data = new byte[13];
-            WriteUInt32BigEndian(data, 0, (uint)width);
-            WriteUInt32BigEndian(data, 4, (uint)height);
-            data[8] = 8;
-            data[9] = 2;
-            data[10] = 0;
-            data[11] = 0;
-            data[12] = 0;
-            WritePngChunk(output, "IHDR", data, 0, data.Length);
-        }
-
-        private static void WritePngChunk(Stream output, string type, byte[] data, int offset, int count)
-        {
-            byte[] typeBytes = Encoding.ASCII.GetBytes(type);
-            WriteUInt32BigEndian(output, (uint)count);
-            output.Write(typeBytes, 0, typeBytes.Length);
-            if (count > 0)
-            {
-                output.Write(data, offset, count);
-            }
-
-            uint crc = UpdateCrc(0xffffffffu, typeBytes, 0, typeBytes.Length);
-            if (count > 0)
-            {
-                crc = UpdateCrc(crc, data, offset, count);
-            }
-
-            WriteUInt32BigEndian(output, crc ^ 0xffffffffu);
-        }
-
-        private static void WriteUInt32BigEndian(Stream output, uint value)
-        {
-            output.WriteByte((byte)(value >> 24));
-            output.WriteByte((byte)(value >> 16));
-            output.WriteByte((byte)(value >> 8));
-            output.WriteByte((byte)value);
-        }
-
-        private static void WriteUInt32BigEndian(byte[] data, int offset, uint value)
-        {
-            data[offset] = (byte)(value >> 24);
-            data[offset + 1] = (byte)(value >> 16);
-            data[offset + 2] = (byte)(value >> 8);
-            data[offset + 3] = (byte)value;
-        }
-
-        private static uint[] BuildCrcTable()
-        {
-            uint[] table = new uint[256];
-            for (uint n = 0; n < table.Length; n++)
-            {
-                uint c = n;
-                for (int k = 0; k < 8; k++)
-                {
-                    c = (c & 1) != 0 ? 0xedb88320u ^ (c >> 1) : c >> 1;
-                }
-
-                table[n] = c;
-            }
-
-            return table;
-        }
-
-        private static uint UpdateCrc(uint crc, byte[] data, int offset, int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                crc = CrcTable[(crc ^ data[offset + i]) & 0xff] ^ (crc >> 8);
-            }
-
-            return crc;
-        }
-
-        private static uint UpdateAdler32(uint adler, byte[] data, int offset, int count)
-        {
-            const uint ModAdler = 65521;
-            uint s1 = adler & 0xffff;
-            uint s2 = (adler >> 16) & 0xffff;
-            int index = offset;
-            int remaining = count;
-
-            while (remaining > 0)
-            {
-                int block = Math.Min(remaining, 5552);
-                remaining -= block;
-                for (int i = 0; i < block; i++)
-                {
-                    s1 += data[index++];
-                    s2 += s1;
-                }
-
-                s1 %= ModAdler;
-                s2 %= ModAdler;
-            }
-
-            return (s2 << 16) | s1;
-        }
-
-        private sealed class IdatChunkStream : Stream
-        {
-            private const int DefaultChunkSize = 64 * 1024;
-            private readonly Stream output;
-            private readonly byte[] buffer;
-            private int count;
-
-            public IdatChunkStream(Stream output)
-            {
-                this.output = output;
-                buffer = new byte[DefaultChunkSize];
-            }
-
-            public override bool CanRead => false;
-            public override bool CanSeek => false;
-            public override bool CanWrite => true;
-            public override long Length => throw new NotSupportedException();
-
-            public override long Position
-            {
-                get => throw new NotSupportedException();
-                set => throw new NotSupportedException();
-            }
-
-            public override void Flush()
-            {
-                FlushChunk();
-            }
-
-            public void FlushFinalChunk()
-            {
-                FlushChunk();
-            }
-
-            public override int Read(byte[] buffer, int offset, int count)
-            {
-                throw new NotSupportedException();
-            }
-
-            public override long Seek(long offset, SeekOrigin origin)
-            {
-                throw new NotSupportedException();
-            }
-
-            public override void SetLength(long value)
-            {
-                throw new NotSupportedException();
-            }
-
-            public override void Write(byte[] source, int offset, int count)
-            {
-                while (count > 0)
-                {
-                    int copy = Math.Min(buffer.Length - this.count, count);
-                    Buffer.BlockCopy(source, offset, buffer, this.count, copy);
-                    this.count += copy;
-                    offset += copy;
-                    count -= copy;
-
-                    if (this.count == buffer.Length)
-                    {
-                        FlushChunk();
-                    }
-                }
-            }
-
-            public override void WriteByte(byte value)
-            {
-                if (count == buffer.Length)
-                {
-                    FlushChunk();
-                }
-
-                buffer[count++] = value;
-            }
-
-            protected override void Dispose(bool disposing)
-            {
-                if (disposing)
-                {
-                    FlushChunk();
-                }
-
-                base.Dispose(disposing);
-            }
-
-            private void FlushChunk()
-            {
-                if (count <= 0)
-                {
-                    return;
-                }
-
-                WritePngChunk(output, "IDAT", buffer, 0, count);
-                count = 0;
             }
         }
 
@@ -526,13 +280,7 @@ namespace YxModDll.Mod
                 return path;
             }
 
-            path = ReadSteamPathFromRegistry(Registry.LocalMachine, @"Software\WOW6432Node\Valve\Steam");
-            if (!string.IsNullOrEmpty(path))
-            {
-                return path;
-            }
-
-            return "";
+            return ReadSteamPathFromRegistry(Registry.LocalMachine, @"Software\WOW6432Node\Valve\Steam");
         }
 
         private static string ReadSteamPathFromRegistry(RegistryKey root, string subKey)
@@ -547,13 +295,8 @@ namespace YxModDll.Mod
                         steamPath = key?.GetValue("InstallPath") as string;
                     }
 
-                    if (string.IsNullOrEmpty(steamPath))
-                    {
-                        return "";
-                    }
-
-                    steamPath = steamPath.Replace('/', '\\');
-                    return Directory.Exists(steamPath) ? steamPath : "";
+                    steamPath = steamPath?.Replace('/', '\\');
+                    return !string.IsNullOrEmpty(steamPath) && Directory.Exists(steamPath) ? steamPath : "";
                 }
             }
             catch
@@ -600,6 +343,14 @@ namespace YxModDll.Mod
             {
                 UnityEngine.Debug.Log(LogPrefix + message);
             }
+        }
+
+        private sealed class HiddenUiState
+        {
+            public UI_Main modUi;
+            public bool modUiWasEnabled;
+            public GameObject chatObject;
+            public bool chatWasActive;
         }
     }
 }
