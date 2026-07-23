@@ -1574,6 +1574,8 @@ namespace YxModDll.Mod
             ["亲亲"] = new() { ["English"] = "Kiss", ["Korean"] = "뽀뽀" },
             ["亲亲(G)"] = new() { ["English"] = "Kiss(G)", ["Korean"] = "뽀뽀(G)" },
             ["离开游戏"] = new() { ["English"] = "Exit", ["Korean"] = "나가기" },
+            ["确认离开"] = new() { ["English"] = "Confirm Exit", ["Korean"] = "나가기 확인" },
+            ["取消"] = new() { ["English"] = "Cancel", ["Korean"] = "취소" },
             ["设置>>"] = new() { ["English"] = "Settings", ["Korean"] = "설정>>" },
             ["载点"] = new() { ["English"] = "LoadPt", ["Korean"] = "로드점" },
             ["载点(Ctrl+F)"] = new() { ["English"] = "LoadPt(Ctrl+F)", ["Korean"] = "로드점(Ctrl+F)" },

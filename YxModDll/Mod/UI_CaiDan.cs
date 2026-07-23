@@ -21,6 +21,7 @@ namespace YxModDll.Mod
     internal class UI_CaiDan
     {
         private static Vector2 scrollPosition;
+        private static bool confirmLeaveGame;
         public static float gaodu;
 
         public static bool TouDeng;
@@ -153,6 +154,25 @@ namespace YxModDll.Mod
             {
                 UI.CreatAnNiu("返回大厅", false, FanHuiDaTing);
                 gaodu += UI.buttonHeight;
+            }
+            else if ((NetGame.isServer && App.state == AppSate.ServerLobby) || NetGame.isClient)//在大厅
+            {
+                if (confirmLeaveGame)
+                {
+                    GUILayout.BeginHorizontal();
+                    UI.CreatAnNiu("确认离开", false, ConfirmLeaveGame);
+                    UI.CreatAnNiu("取消", false, CancelLeaveGame);
+                    GUILayout.EndHorizontal();
+                }
+                else
+                {
+                    UI.CreatAnNiu("离开游戏", false, RequestLeaveGame);
+                }
+                gaodu += UI.buttonHeight;
+            }
+            else
+            {
+                confirmLeaveGame = false;
             }
             GUILayout.Space(10);
             gaodu += 10;
@@ -343,6 +363,8 @@ namespace YxModDll.Mod
         // UI_CaiDan.cs 中 JiXu() 方法（原有代码+新增2行）
         public static void JiXu()
         {
+            confirmLeaveGame = false;
+
             // 新增1：标记「正在关闭」，阻断传送
             IsClosingChuanSong = true;
 
@@ -593,6 +615,19 @@ namespace YxModDll.Mod
             JiXu();
             NetGame.instance.transport.SendInvite();
         }
+        private static void RequestLeaveGame()
+        {
+            confirmLeaveGame = true;
+        }
+        private static void CancelLeaveGame()
+        {
+            confirmLeaveGame = false;
+        }
+        private static void ConfirmLeaveGame()
+        {
+            JiXu();
+            LiKaiYouXi();
+        }
         public static void LiKaiYouXi()
         {
             if (App.state == AppSate.ClientLoadLevel || App.state == AppSate.ClientLoadLobby || App.state == AppSate.ServerLoadLevel || App.state == AppSate.ServerLoadLobby)
@@ -624,9 +659,8 @@ namespace YxModDll.Mod
         }
         private static void FanHuiDaTing()
         {
-            //App.instance.TuiChu(true);
             JiXu();
-            LiKaiYouXi();
+            App.instance.PauseLeave(instantLeave: false);
         }
         private static void AddFenShen()
         {
