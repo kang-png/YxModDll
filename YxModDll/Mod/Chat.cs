@@ -4989,6 +4989,22 @@ namespace YxModDll.Mod
                         SendChatMessageToClient(netHost, $"{neirong}", ChatRecordEntryKind.Tip);
                     }
                     break;
+                case TiShiMsgId.XiTongTiShi:
+                    if (XiTongTiShi_XiaoXi)
+                    {
+                        neirong = SetTxtYanSe(neirong, XiTongTiShi_XiaoXi_YanSe);
+                        neirong = SetTxtSize(neirong, Convert.ToInt32(XiTongTiShi_XiaoXi_DaXiao));
+                        if (XiTongTiShi_XiaoXi_CuTi)
+                        {
+                            neirong = SetTxtCuTi(neirong);
+                        }
+                        if (XiTongTiShi_XiaoXi_XieTi)
+                        {
+                            neirong = SetTxtXieTi(neirong);
+                        }
+                        SendChatMessageToClient(netHost, $"{neirong}", ChatRecordEntryKind.Tip);
+                    }
+                    break;
                 case TiShiMsgId.Null:
                     neirong = SetTxtSize(neirong, 16);
                     SendChatMessageToClient(netHost, $"{neirong}", ChatRecordEntryKind.Tip);
@@ -5069,11 +5085,6 @@ namespace YxModDll.Mod
                     break;
                 case TiShiMsgId.TongPaiTiShi:
                     neirong = SetTxtYanSe(neirong, TongPai_YanSe);
-                    neirong = SetTxtSize(neirong, 16);
-                    SendChatMessage(neirong, "", false, ChatRecordEntryKind.Tip);
-                    break;
-                case TiShiMsgId.HongSeTiShi:
-                    neirong = SetTxtYanSe(neirong, "#FF0000");
                     neirong = SetTxtSize(neirong, 16);
                     SendChatMessage(neirong, "", false, ChatRecordEntryKind.Tip);
                     break;

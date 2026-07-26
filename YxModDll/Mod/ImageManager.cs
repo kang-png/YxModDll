@@ -450,7 +450,7 @@ namespace YxModDll.Mod
                             // 添加到收藏列表并写入文件
                             AddCollectUrl(url);
                             Debug.Log($"已添加收藏：{url}");
-                            NetChat.Print($"已添加收藏：{url}");
+                            Chat.TiShi(NetGame.instance.local, $"已添加收藏：{url}");
                         }
 
                     }
@@ -501,7 +501,7 @@ namespace YxModDll.Mod
             // 重写整个收藏文件（删除单行只能重写）
             File.WriteAllLines(collectTxtPath, collectUrlList);
             Debug.Log($"已删除收藏链接：{url}");
-            NetChat.Print($"已删除收藏链接：{url}");
+            Chat.TiShi(NetGame.instance.local, $"已删除收藏链接：{url}");
             // 可选：同步删除本地缓存图片文件
             /*
             string safeName = YxChat.instance.GetSafePicFileName(url);
@@ -728,7 +728,7 @@ namespace YxModDll.Mod
 
 
                     Debug.Log($"图片下载失败：{url}");
-                    NetChat.Print($"图片下载失败：{url}");
+                    Chat.TiShi(NetGame.instance.local, $"图片下载失败：{url}");
                 }
 
                 //if ( historyUrlList.Contains(url))

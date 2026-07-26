@@ -4611,19 +4611,19 @@ namespace YxModDll.Mod
                     Human componentInParent = grabObject.GetComponentInParent<Human>();
                     if (componentInParent != null && componentInParent.GetExt().isHideAndSeek && !componentInParent.GetExt().isSeek && HideAndSeek.trueHideAndSeekFlag && !HideAndSeek.hideOrSeek)
                     {
-                        Chat.TiShi($"寻找者 {human.player.host.name} 抓到了 {componentInParent.player.host.name}，获得1分", TiShiMsgId.HongSeTiShi);
+                        Chat.TiShi($"寻找者 {human.player.host.name} 抓到了 {componentInParent.player.host.name}，获得1分", TiShiMsgId.XiTongTiShi);
                         human.GetExt().hideAndSeekScore += 1;
                         componentInParent.GetExt().isSeek = true;
                         componentInParent.GetExt().hideAndSeekScore = 0;
-                        Chat.TiShi($"玩家 {componentInParent.player.host.name} 成为了新的寻找者", TiShiMsgId.HongSeTiShi);
+                        Chat.TiShi($"玩家 {componentInParent.player.host.name} 成为了新的寻找者", TiShiMsgId.XiTongTiShi);
                         if (HideAndSeek.firstBeiZhuaHuman == null)
                         {
                             HideAndSeek.firstBeiZhuaHuman = componentInParent;
-                            Chat.TiShi($"玩家 {componentInParent.player.host.name} 第一个被找到，成为下回合的寻找者", TiShiMsgId.HongSeTiShi);
+                            Chat.TiShi($"玩家 {componentInParent.player.host.name} 第一个被找到，成为下回合的寻找者", TiShiMsgId.XiTongTiShi);
                         }
                         if (!HideAndSeek.IsHasHide())
                         {
-                            Chat.TiShi($"寻找者胜利，游戏结算！！！", TiShiMsgId.HongSeTiShi);
+                            Chat.TiShi($"寻找者胜利，游戏结算！！！", TiShiMsgId.XiTongTiShi);
                             HideAndSeek.Settlement();
                         }
                         else
@@ -4691,7 +4691,7 @@ namespace YxModDll.Mod
                     {
                         if (targetHuman != null && targetHuman.GetExt().isHideAndSeek && !targetHuman.GetExt().isSeek && HideAndSeekChange.trueHideAndSeekFlag && !HideAndSeekChange.hideOrSeek)
                         {
-                            Chat.TiShi($"寻找者 {human.player.host.name} 抓到了 {targetHuman.player.host.name}，获得1分", TiShiMsgId.HongSeTiShi);
+                            Chat.TiShi($"寻找者 {human.player.host.name} 抓到了 {targetHuman.player.host.name}，获得1分", TiShiMsgId.XiTongTiShi);
                             targetHuman.GetExt().dongjie = false;
                             targetHuman.transform.position = targetHuman.GetExt().becomePosition;
                             if (targetHuman != Human.all[0])
@@ -4705,15 +4705,15 @@ namespace YxModDll.Mod
                             human.GetExt().hideAndSeekScore += 1;
                             targetHuman.GetExt().isSeek = true;
                             targetHuman.GetExt().hideAndSeekScore = 0;
-                            Chat.TiShi($"玩家 {targetHuman.player.host.name} 成为了新的寻找者", TiShiMsgId.HongSeTiShi);
+                            Chat.TiShi($"玩家 {targetHuman.player.host.name} 成为了新的寻找者", TiShiMsgId.XiTongTiShi);
                             if (HideAndSeekChange.firstBeiZhuaHuman == null)
                             {
                                 HideAndSeekChange.firstBeiZhuaHuman = targetHuman;
-                                Chat.TiShi($"玩家 {targetHuman.player.host.name} 第一个被找到，成为下回合的寻找者", TiShiMsgId.HongSeTiShi);
+                                Chat.TiShi($"玩家 {targetHuman.player.host.name} 第一个被找到，成为下回合的寻找者", TiShiMsgId.XiTongTiShi);
                             }
                             if (!HideAndSeekChange.IsHasHide())
                             {
-                                Chat.TiShi($"寻找者胜利，游戏结算！！！", TiShiMsgId.HongSeTiShi);
+                                Chat.TiShi($"寻找者胜利，游戏结算！！！", TiShiMsgId.XiTongTiShi);
                                 HideAndSeekChange.Settlement();
                             }
                             else
@@ -4727,19 +4727,19 @@ namespace YxModDll.Mod
                     }
                     if (componentInParent != null && componentInParent.GetExt().isHideAndSeek && !componentInParent.GetExt().isSeek && HideAndSeekChange.trueHideAndSeekFlag && !HideAndSeekChange.hideOrSeek)
                     {
-                        Chat.TiShi($"寻找者 {human.player.host.name} 抓到了 {componentInParent.player.host.name}，获得1分", TiShiMsgId.HongSeTiShi);
+                        Chat.TiShi($"寻找者 {human.player.host.name} 抓到了 {componentInParent.player.host.name}，获得1分", TiShiMsgId.XiTongTiShi);
                         human.GetExt().hideAndSeekScore += 1;
                         componentInParent.GetExt().isSeek = true;
                         componentInParent.GetExt().hideAndSeekScore = 0;
-                        Chat.TiShi($"玩家 {componentInParent.player.host.name} 成为了新的寻找者", TiShiMsgId.HongSeTiShi);
+                        Chat.TiShi($"玩家 {componentInParent.player.host.name} 成为了新的寻找者", TiShiMsgId.XiTongTiShi);
                         if (HideAndSeekChange.firstBeiZhuaHuman == null)
                         {
                             HideAndSeekChange.firstBeiZhuaHuman = componentInParent;
-                            Chat.TiShi($"玩家 {componentInParent.player.host.name} 第一个被找到，成为下回合的寻找者", TiShiMsgId.HongSeTiShi);
+                            Chat.TiShi($"玩家 {componentInParent.player.host.name} 第一个被找到，成为下回合的寻找者", TiShiMsgId.XiTongTiShi);
                         }
                         if (!HideAndSeekChange.IsHasHide())
                         {
-                            Chat.TiShi($"寻找者胜利，游戏结算！！！", TiShiMsgId.HongSeTiShi);
+                            Chat.TiShi($"寻找者胜利，游戏结算！！！", TiShiMsgId.XiTongTiShi);
                             HideAndSeekChange.Settlement();
                         }
                         else
@@ -6569,7 +6569,7 @@ namespace YxModDll.Mod
 
             if (NetGame.instance != null && NetGame.instance.local != null)
             {
-                Chat.TiShi(NetGame.instance.local, message, TiShiMsgId.Null);
+                Chat.TiShi(NetGame.instance.local, message);
                 return;
             }
 

@@ -99,6 +99,30 @@ namespace YxModDll.Mod
             return TryGetPlayerIPAddress(new CSteamID(steamIdValue));
         }
 
+        public static bool TryGetPlayerP2PSessionState(string skinUserId, out P2PSessionState_t sessionState, out string ipAddress)
+        {
+            sessionState = default(P2PSessionState_t);
+            ipAddress = null;
+
+            ulong steamIdValue;
+            if (string.IsNullOrEmpty(skinUserId) || !ulong.TryParse(skinUserId, out steamIdValue))
+            {
+                return false;
+            }
+
+            if (!SteamNetworking.GetP2PSessionState(new CSteamID(steamIdValue), out sessionState))
+            {
+                return false;
+            }
+
+            if (sessionState.m_nRemoteIP != 0)
+            {
+                ipAddress = ConvertUIntToIP(sessionState.m_nRemoteIP);
+            }
+
+            return true;
+        }
+
         public static string TryGetPlayerIPAddress(CSteamID steamID)
         {
             P2PSessionState_t sessionState;
@@ -135,6 +159,29 @@ namespace YxModDll.Mod
         public static IEnumerator GetLocalLocationAsync(Action<string> onResult)
         {
             yield return QueryLocalLocationWithFallbackAsync(onResult);
+        }
+
+        public static IEnumerator GetRemoteLocationAsync(string ip, Action<string> onResult)
+        {
+            if (string.IsNullOrWhiteSpace(ip))
+            {
+                onResult?.Invoke(null);
+                yield break;
+            }
+
+            string cachedLocation;
+            if (LocationCache.TryGetValue(ip, out cachedLocation))
+            {
+                onResult?.Invoke(string.Equals(cachedLocation, UnknownLocation, StringComparison.Ordinal) ? null : cachedLocation);
+                yield break;
+            }
+
+            string location = null;
+            yield return QueryRemoteLocationWithFallbackAsync(ip, result => location = result);
+
+            string normalizedLocation = NormalizeResolvedLocation(location);
+            LocationCache[ip] = normalizedLocation;
+            onResult?.Invoke(string.Equals(normalizedLocation, UnknownLocation, StringComparison.Ordinal) ? null : normalizedLocation);
         }
 
         public static void SetClientReportedLocation(uint hostId, string location)

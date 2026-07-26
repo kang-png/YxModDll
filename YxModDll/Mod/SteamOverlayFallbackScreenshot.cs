@@ -107,7 +107,7 @@ namespace YxModDll.Mod
                         UnityEngine.Debug.LogWarning(LogPrefix + "已写入截图目录，但 Steam 注册失败，可能不会立刻出现在截图管理器: " + path);
                     }
 
-                    Notify("F12截图已保存: " + path);
+                    //Notify("F12截图已保存: " + path);
                     capturing = false;
                     yield break;
                 }

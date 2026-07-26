@@ -17,7 +17,7 @@ namespace YxModDll.Mod
             if (ColorfulSpeek.Func__(txt))
             {
                 ColorfulSpeek.Top_Name = "";
-                NetChat.Print("已恢复头顶名称，重新加入游戏生效");
+                Chat.TiShi(NetGame.instance.local, "已恢复头顶名称，重新加入游戏生效");
                 return;
             }
             string[] array = ColorfulSpeek.Func_00(txt, new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -26,11 +26,11 @@ namespace YxModDll.Mod
             {
                 num--;
                 ColorfulSpeek.Top_Name = Human.all[num].player.host.name;
-                NetChat.Print("已变更头顶名称，重新加入游戏生效");
+                Chat.TiShi(NetGame.instance.local, "已变更头顶名称，重新加入游戏生效");
                 return;
             }
             ColorfulSpeek.Top_Name = txt;
-            NetChat.Print("已变更头顶名称，重新加入游戏生效");
+            Chat.TiShi(NetGame.instance.local, "已变更头顶名称，重新加入游戏生效");
         }
 
         // Token: 0x060051C3 RID: 20931 RVA: 0x0013EDC0 File Offset: 0x0013CFC0
@@ -117,7 +117,7 @@ namespace YxModDll.Mod
             int num = 0;
             if (!int.TryParse(array[0], out num) || num < 0 || num > 16 || array.Length != 2)
             {
-                NetChat.Print("渐变字体范围在0-16");
+                Chat.TiShi(NetGame.instance.local, "渐变字体范围在0-16");
                 return;
             }
             int num2 = 0;
@@ -125,7 +125,7 @@ namespace YxModDll.Mod
             {
                 ColorfulSpeek.Chat_Name = this.Out_Gradual_Name(ColorfulSpeek.Chat_Name, num, num2);
                 ColorfulSpeek.Func_02("Chat_Name", ColorfulSpeek.Chat_Name);
-                NetChat.Print("名称已赋予渐变色");
+                Chat.TiShi(NetGame.instance.local, "名称已赋予渐变色");
                 return;
             }
         }
@@ -137,11 +137,11 @@ namespace YxModDll.Mod
             if (ColorfulSpeek.Houzhui)
             {
                 ColorfulSpeek.Func_03("Houzhui", 1);
-                NetChat.Print("已配置名字后缀");
+                Chat.TiShi(NetGame.instance.local, "已配置名字后缀");
                 return;
             }
             ColorfulSpeek.Func_03("Houzhui", 0);
-            NetChat.Print("名字已恢复为前缀");
+            Chat.TiShi(NetGame.instance.local, "名字已恢复为前缀");
         }
 
         // Token: 0x060051C8 RID: 20936 RVA: 0x0013F0E8 File Offset: 0x0013D2E8
@@ -151,11 +151,11 @@ namespace YxModDll.Mod
             if (!ColorfulSpeek.Gradual_Change)
             {
                 ColorfulSpeek.Func_03("Gradual_Change", 0);
-                NetChat.Print("发言字体颜色已恢复");
+                Chat.TiShi(NetGame.instance.local, "发言字体颜色已恢复");
                 return;
             }
             ColorfulSpeek.Func_03("Gradual_Change", 1);
-            NetChat.Print("发言字体已变更为渐变色");
+            Chat.TiShi(NetGame.instance.local, "发言字体已变更为渐变色");
         }
 
         // Token: 0x060051C9 RID: 20937 RVA: 0x0013F134 File Offset: 0x0013D334
@@ -217,7 +217,7 @@ namespace YxModDll.Mod
                 ColorfulSpeek.hostID = NetGame.instance.players[0].host.hostId;
                 ColorfulSpeek.Chat_Name = ColorfulSpeek.Func_09(ColorfulSpeek.Func_08());
                 ColorfulSpeek.Func_02("Chat_Name", ColorfulSpeek.Chat_Name);
-                NetChat.Print("已恢复自己的聊天名称");
+                Chat.TiShi(NetGame.instance.local, "已恢复自己的聊天名称");
                 return;
             }
             string[] array = ColorfulSpeek.Func_00(txt, new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -226,7 +226,7 @@ namespace YxModDll.Mod
             {
                 ColorfulSpeek.Chat_Name = txt;
                 ColorfulSpeek.Func_02("Chat_Name", ColorfulSpeek.Chat_Name);
-                NetChat.Print("已变更聊天名称");
+                Chat.TiShi(NetGame.instance.local, "已变更聊天名称");
                 return;
             }
             num--;
@@ -235,7 +235,7 @@ namespace YxModDll.Mod
                 ColorfulSpeek.hostID = (uint)num;
                 ColorfulSpeek.GameId_Change = true;
                 ColorfulSpeek.Chat_Name = Human.all[num].player.host.name;
-                NetChat.Print("已变更聊天名称");
+                Chat.TiShi(NetGame.instance.local, "已变更聊天名称");
                 return;
             }
         }
@@ -249,7 +249,7 @@ namespace YxModDll.Mod
             }
             if (!ColorfulSpeek.Gradual_Change)
             {
-                NetChat.Print("未开启发言字体渐变，请输入 /渐变 来开启");
+                Chat.TiShi(NetGame.instance.local, "未开启发言字体渐变，请输入 /渐变 来开启");
                 return;
             }
             string[] array = ColorfulSpeek.Func_00(txt, new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -258,7 +258,7 @@ namespace YxModDll.Mod
             {
                 ColorfulSpeek.Size_Words = num;
                 ColorfulSpeek.Func_03("Color_Size", num);
-                NetChat.Print(ColorfulSpeek.Func_10("字体大小变为{0}", num));
+                Chat.TiShi(NetGame.instance.local, ColorfulSpeek.Func_10("字体大小变为{0}", num));
                 return;
             }
         }
@@ -272,7 +272,7 @@ namespace YxModDll.Mod
             }
             if (!ColorfulSpeek.Gradual_Change)
             {
-                NetChat.Print("未开启发言字体渐变，请输入 /渐变 来开启");
+                Chat.TiShi(NetGame.instance.local, "未开启发言字体渐变，请输入 /渐变 来开启");
                 return;
             }
             string[] array = ColorfulSpeek.Func_00(txt, new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -282,10 +282,10 @@ namespace YxModDll.Mod
                 ColorfulSpeek.Words_ColorType = num;
                 ColorfulSpeek.Func_03("Gradual_Num", num);
                 ColorfulSpeek.WordSeed = this.GetSeedByIndex(num, 0f, 1f);
-                NetChat.Print(ColorfulSpeek.Func_10("渐变种类变为{0}", num));
+                Chat.TiShi(NetGame.instance.local, ColorfulSpeek.Func_10("渐变种类变为{0}", num));
                 return;
             }
-            NetChat.Print("渐变字体范围在0-363");
+            Chat.TiShi(NetGame.instance.local, "渐变字体范围在0-363");
         }
 
         // Token: 0x060051CD RID: 20941 RVA: 0x0013F4B0 File Offset: 0x0013D6B0

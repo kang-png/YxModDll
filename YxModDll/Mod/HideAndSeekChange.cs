@@ -92,7 +92,7 @@ namespace YxModDll.Mod
             Game.instance.RestartLevel();
             Game.instance.Resume();
             zhuaHuman.transform.position = seekPosition;
-            Chat.TiShi($"随机抽中 寻找者： {zhuaHuman.player.host.name}", TiShiMsgId.HongSeTiShi);
+            Chat.TiShi($"随机抽中 寻找者： {zhuaHuman.player.host.name}", TiShiMsgId.XiTongTiShi);
             Chat.TiShi($"躲藏时间为 {hideAllDuration} 秒，赶快躲起来！");
         }
 
@@ -119,13 +119,13 @@ namespace YxModDll.Mod
                     intervalTimer += Time.deltaTime;
                     if (!halfTimeTriggered && timer >= hideAllDuration / 2f)
                     {
-                        Chat.TiShi($"躲藏时间剩余： {Mathf.RoundToInt(hideAllDuration / 2f)} 秒", TiShiMsgId.HongSeTiShi);
+                        Chat.TiShi($"躲藏时间剩余： {Mathf.RoundToInt(hideAllDuration / 2f)} 秒", TiShiMsgId.XiTongTiShi);
                         halfTimeTriggered = true;
                         intervalTimer = 0f;
                     }
                     if (!lastTenSecondsStarted && remainingTime <= 10f)
                     {
-                        Chat.TiShi($"躲藏时间剩余： {10} 秒", TiShiMsgId.HongSeTiShi);
+                        Chat.TiShi($"躲藏时间剩余： {10} 秒", TiShiMsgId.XiTongTiShi);
                         lastTenSecondsStarted = true;
                         intervalTimer = 0f;
                     }
@@ -134,15 +134,15 @@ namespace YxModDll.Mod
                         // 每秒触发一次
                         if (intervalTimer >= 1f)
                         {
-                            Chat.TiShi($"躲藏时间剩余： {Mathf.RoundToInt(remainingTime)} 秒", TiShiMsgId.HongSeTiShi);
+                            Chat.TiShi($"躲藏时间剩余： {Mathf.RoundToInt(remainingTime)} 秒", TiShiMsgId.XiTongTiShi);
                             intervalTimer = 0f;
                         }
                     }
 
                     if (timer >= hideAllDuration)
                     {
-                        Chat.TiShi($"躲藏时间结束，寻找者出动！！！", TiShiMsgId.HongSeTiShi);
-                        Chat.TiShi($"寻找时间开始，时长为 {Mathf.RoundToInt(seekAllDuration)} 秒", TiShiMsgId.HongSeTiShi);
+                        Chat.TiShi($"躲藏时间结束，寻找者出动！！！", TiShiMsgId.XiTongTiShi);
+                        Chat.TiShi($"寻找时间开始，时长为 {Mathf.RoundToInt(seekAllDuration)} 秒", TiShiMsgId.XiTongTiShi);
                         hideOrSeek = false;
                         intervalTimer = 0f;
                         timer = 0f;
@@ -160,7 +160,7 @@ namespace YxModDll.Mod
 
                     if (intervalTimer >= 60f)
                     {
-                        Chat.TiShi($"寻找时间剩余： {Mathf.RoundToInt(remainingTime)} 秒", TiShiMsgId.HongSeTiShi);
+                        Chat.TiShi($"寻找时间剩余： {Mathf.RoundToInt(remainingTime)} 秒", TiShiMsgId.XiTongTiShi);
                         List<Human> hideHumans = Human.all.Where(h => h.GetExt().isHideAndSeek && !h.GetExt().isSeek).ToList();
                         string playerNames = string.Join("，", hideHumans.Select(h => h.player.host.name));
                         Chat.TiShi($"剩余幸存者名单：{playerNames}");
@@ -168,7 +168,7 @@ namespace YxModDll.Mod
                     }
                     if (timer >= seekAllDuration)
                     {
-                        Chat.TiShi($"寻找时间结束，躲藏者胜利，游戏结算！！！", TiShiMsgId.HongSeTiShi);
+                        Chat.TiShi($"寻找时间结束，躲藏者胜利，游戏结算！！！", TiShiMsgId.XiTongTiShi);
                         List<Human> hideHumans = Human.all.Where(h => h.GetExt().isHideAndSeek && !h.GetExt().isSeek).ToList();
                         Settlement();
                     }
@@ -183,7 +183,7 @@ namespace YxModDll.Mod
                 intervalTimer += Time.deltaTime;
                 if (intervalTimer >= 1f)
                 {
-                    Chat.TiShi($"距离下回合开始还剩： {Mathf.RoundToInt(remainingTime)} 秒", TiShiMsgId.HongSeTiShi);
+                    Chat.TiShi($"距离下回合开始还剩： {Mathf.RoundToInt(remainingTime)} 秒", TiShiMsgId.XiTongTiShi);
                     intervalTimer = 0f;
                 }
                 if (timer >= 10f)
@@ -192,7 +192,7 @@ namespace YxModDll.Mod
                     Game.instance.Resume();
                     zhuaHuman.GetExt().heizhuan = true;
                     zhuaHuman.transform.position = seekPosition;
-                    Chat.TiShi($"新的寻找者： {zhuaHuman.player.host.name}", TiShiMsgId.HongSeTiShi);
+                    Chat.TiShi($"新的寻找者： {zhuaHuman.player.host.name}", TiShiMsgId.XiTongTiShi);
                     Chat.TiShi($"躲藏时间为 {hideAllDuration} 秒，赶快躲起来！");
                     trueHideAndSeekFlag = true;
                     hideOrSeek = true;
@@ -231,7 +231,7 @@ namespace YxModDll.Mod
                 }
             }
 
-            Chat.TiShi($"10 秒后开启下一回合", TiShiMsgId.HongSeTiShi);
+            Chat.TiShi($"10 秒后开启下一回合", TiShiMsgId.XiTongTiShi);
             for (int i = 0; i < Human.all.Count; i++)
             {
                 Human human = Human.all[i];
@@ -274,7 +274,7 @@ namespace YxModDll.Mod
                     int zhuaHumanNum = Chat._random.Next(0, humans.Count);
                     Debug.Log($"随机数： {zhuaHumanNum}，总人数： {humans.Count}");
                     zhuaHuman = humans[zhuaHumanNum];
-                    Chat.TiShi($"随机抽中 寻找者： {zhuaHuman.player.host.name}", TiShiMsgId.HongSeTiShi);
+                    Chat.TiShi($"随机抽中 寻找者： {zhuaHuman.player.host.name}", TiShiMsgId.XiTongTiShi);
                     zhuaHuman.GetExt().isSeek = true;
                     zhuaHuman.GetExt().hideAndSeekScore = 0;
                 }

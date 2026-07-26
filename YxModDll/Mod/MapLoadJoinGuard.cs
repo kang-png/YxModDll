@@ -85,7 +85,7 @@ namespace YxModDll.Mod
             }
 
             string playerName = string.IsNullOrEmpty(client.name) ? "玩家" : client.name;
-            Chat.TiShi($"换图保护中，已拒绝 {playerName} 进入，剩余 {RemainingSeconds} 秒", TiShiMsgId.Join);
+            Chat.TiShi($"换图保护中，已拒绝 {playerName} 进入，剩余 {RemainingSeconds} 秒", TiShiMsgId.XiTongTiShi);
             SendTemporaryKick(client);
             if (client.connection != null)
             {

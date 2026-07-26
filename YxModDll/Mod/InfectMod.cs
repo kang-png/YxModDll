@@ -151,14 +151,13 @@ namespace YxModDll
                 {
                     Skill skill = new Skill((SkillType)UnityEngine.Random.Range(0, Enum.GetValues(typeof(SkillType)).Length), human);
                     YxMod.humans[human].skills.Add(skill);
-                    string text = "您已获得技能 " + this.skillNames[skill.type] + "，当前技能：</color>";
+                    string text = "您已获得技能 " + this.skillNames[skill.type] + "，当前技能：";
                     int num;
                     for (int i = 0; i < Math.Min(6, YxMod.humans[human].skills.Count); i = num + 1)
                     {
                         text += string.Format("{0}.{1} ", i + 1, this.skillNames[YxMod.humans[human].skills[i].type]);
                         num = i;
                     }
-                    text += "<color=#000000>";
                     Chat.TiShi(human.player.host, text);
                     skill = null;
                     text = null;
@@ -207,7 +206,7 @@ namespace YxModDll
                         this.StartInfect();
                         return;
                     }
-                    Chat.TiShi(string.Format("距离游戏开始还有{0}秒", this.countDown), TiShiMsgId.HongSeTiShi);
+                    Chat.TiShi(string.Format("距离游戏开始还有{0}秒", this.countDown), TiShiMsgId.XiTongTiShi);
                 }
             }
             else
@@ -226,11 +225,11 @@ namespace YxModDll
                         if (flag6)
                         {
                             this.state = InfectState.Win;
-                            Chat.TiShi($"幸存者胜利！", TiShiMsgId.HongSeTiShi);
+                            Chat.TiShi($"幸存者胜利！", TiShiMsgId.XiTongTiShi);
                         }
                         else
                         {
-                            Chat.TiShi($"{string.Format("还剩{0}分钟后结束游戏！", this.countDown)}", TiShiMsgId.HongSeTiShi);
+                            Chat.TiShi($"{string.Format("还剩{0}分钟后结束游戏！", this.countDown)}", TiShiMsgId.XiTongTiShi);
                             List<Human> list = new List<Human>();
                             string text = "";
                             foreach (Human human in Human.all)
@@ -242,8 +241,8 @@ namespace YxModDll
                                     text = text + human.player.host.name + " ";
                                 }
                             }
-                            Chat.TiShi($"{string.Format("当前存活者{0}名：", list.Count)}", TiShiMsgId.HongSeTiShi);
-                            Chat.TiShi($"{text}");
+                            Chat.TiShi($"{string.Format("当前存活者{0}名：", list.Count)}", TiShiMsgId.XiTongTiShi);
+                            Chat.TiShi($"{text}", TiShiMsgId.XiTongTiShi);
                         }
                     }
 
@@ -253,12 +252,11 @@ namespace YxModDll
                         Human human2 = Human.all[UnityEngine.Random.Range(0, Human.all.Count)];
                         Skill skill = new Skill((SkillType)UnityEngine.Random.Range(0, Enum.GetValues(typeof(SkillType)).Length), human2);
                         YxMod.humans[human2].skills.Add(skill);
-                        string text2 = "您已获得技能 " + this.skillNames[skill.type] + "，当前技能：</color>";
+                        string text2 = "您已获得技能 " + this.skillNames[skill.type] + "，当前技能：";
                         for (int i = 0; i < YxMod.humans[human2].skills.Count; i++)
                         {
                             text2 += string.Format("{0}.{1} ", i + 1, this.skillNames[YxMod.humans[human2].skills[i].type]);
                         }
-                        text2 += "<color=#000000>";
                         Chat.TiShi(human2.player.host, text2);
                         this.skillTime = UnityEngine.Random.value * 30f + 30f;
                     }
@@ -334,7 +332,7 @@ namespace YxModDll
                                                 human3.player.host.name,
                                                 this.skillNames[skill2.type],
                                                 (int)this.skillTimes[skill2.type]
-                                            }), TiShiMsgId.HongSeTiShi);
+                                            }), TiShiMsgId.XiTongTiShi);
                                         }
                                         else
                                         {
@@ -389,7 +387,7 @@ namespace YxModDll
             if (flag26)
             {
                 this.state = InfectState.Lose;
-                Chat.TiShi($"感染者胜利！", TiShiMsgId.HongSeTiShi);
+                Chat.TiShi($"感染者胜利！", TiShiMsgId.XiTongTiShi);
             }
             this.UpdateSkill();
         }
@@ -447,7 +445,7 @@ namespace YxModDll
             }
             this.skins.Clear();
             //Main.SendChatMessage_("病毒感染模式已关闭", "");
-            Chat.TiShi($"病毒感染模式已关闭", TiShiMsgId.HongSeTiShi);
+            Chat.TiShi($"病毒感染模式已关闭", TiShiMsgId.GongNengBianGeng);
             this.state = InfectState.None;
             Game.instance.RestartLevel();
             Game.instance.Resume();
@@ -474,7 +472,7 @@ namespace YxModDll
                 }
             }
             this.state = InfectState.Starting;
-            Chat.TiShi($"{string.Format("病毒感染模式已开启", this.minutes)}", TiShiMsgId.HongSeTiShi);
+            Chat.TiShi($"{string.Format("病毒感染模式已开启", this.minutes)}", TiShiMsgId.GongNengBianGeng);
         }
 
         public static bool UsingSkill(Human human, SkillType skill)
@@ -689,7 +687,7 @@ namespace YxModDll
             //{
             //    NetGame.instance.SendReliable(NetGame.instance.readyclients[i], netStream);
             //}
-            Chat.TiShi(string.Format(format, human.player.host.name), TiShiMsgId.HongSeTiShi);
+            Chat.TiShi(string.Format(format, human.player.host.name), TiShiMsgId.XiTongTiShi);
         }
 
         public static List<Skill> AllSkills

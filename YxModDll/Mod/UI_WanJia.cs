@@ -2,6 +2,7 @@
 using Multiplayer;
 using Steamworks;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -86,6 +87,18 @@ namespace YxModDll.Mod
         public static int photoEachLineNum = PlayerPrefs.GetInt("photoEachLineNum", 4);
         public static int photoRingExtraSlots = PlayerPrefs.GetInt("photoRingExtraSlots", 0);
         public static float photoYawOffset = PlayerPrefs.GetFloat("photoYawOffset", 0f);
+
+        private const float NetworkInfoRefreshSeconds = 10f;
+        private static string networkInfoSteamId;
+        private static string networkInfoType;
+        private static string networkInfoIpAddress;
+        private static string networkInfoLocation;
+        private static bool networkInfoLocationResolved;
+        private static bool networkInfoLocationQueryRunning;
+        private static float nextNetworkInfoRefreshTime;
+        private static string networkInfoDisplayText;
+        private static string networkInfoDisplayLanguage;
+        private static GUIStyle networkInfoStyle;
 
         private static void ApplyPhotoPreset(int mode, float spacing, float baseHeight, float rowHeightStep, float lineSpacing, int eachLineNum, int ringExtraSlots, float yawOffset)
         {
@@ -284,6 +297,194 @@ namespace YxModDll.Mod
         private static bool IsDeveloperClient()
         {
             return NetGame.isClient && YxMod.YxModServer && UI_SheZhi.HasDeveloperUiPrivileges();
+        }
+
+        private static void DrawHostSelectedClientNetworkInfo(Human targetHuman)
+        {
+            if (!NetGame.isServer || targetHuman == null || targetHuman.player == null ||
+                targetHuman.player.host == null || targetHuman.player.host.isLocal || targetHuman.player.isLocalPlayer)
+            {
+                return;
+            }
+
+            DrawSelectedPlayerNetworkInfo(targetHuman);
+        }
+
+        private static void DrawClientSelectedHostNetworkInfo(Human targetHuman)
+        {
+            if (!NetGame.isClient || NetGame.isServer || NetGame.isLocal || NetGame.instance == null ||
+                NetGame.instance.server == null || targetHuman == null || targetHuman.player == null ||
+                targetHuman.player.host == null)
+            {
+                return;
+            }
+
+            NetHost targetHost = targetHuman.player.host;
+            NetHost serverHost = NetGame.instance.server;
+            if (!ReferenceEquals(targetHost, serverHost) && targetHost.hostId != serverHost.hostId)
+            {
+                return;
+            }
+
+            DrawSelectedPlayerNetworkInfo(targetHuman);
+        }
+
+        private static void DrawSelectedPlayerNetworkInfo(Human targetHuman)
+        {
+            string steamId = targetHuman.player.skinUserId;
+            if (string.IsNullOrEmpty(steamId))
+            {
+                return;
+            }
+
+            if (!string.Equals(networkInfoSteamId, steamId, StringComparison.Ordinal))
+            {
+                networkInfoSteamId = steamId;
+                networkInfoType = null;
+                networkInfoIpAddress = null;
+                networkInfoLocation = null;
+                networkInfoLocationResolved = false;
+                networkInfoLocationQueryRunning = false;
+                nextNetworkInfoRefreshTime = 0f;
+                InvalidateNetworkInfoDisplay();
+            }
+
+            if (Time.unscaledTime >= nextNetworkInfoRefreshTime)
+            {
+                RefreshSelectedPlayerNetworkInfo(steamId);
+            }
+
+            string displayText = GetNetworkInfoDisplayText();
+            if (!string.IsNullOrEmpty(displayText))
+            {
+                GUILayout.Label(displayText, GetNetworkInfoStyle(), GUILayout.ExpandWidth(true));
+                GUILayout.Space(4f);
+            }
+        }
+
+        private static void RefreshSelectedPlayerNetworkInfo(string steamId)
+        {
+            nextNetworkInfoRefreshTime = Time.unscaledTime + NetworkInfoRefreshSeconds;
+
+            P2PSessionState_t sessionState;
+            string ipAddress;
+            bool hasSession = IPUtils.TryGetPlayerP2PSessionState(steamId, out sessionState, out ipAddress);
+            string newType;
+            if (!hasSession)
+            {
+                newType = "未知";
+            }
+            else if (sessionState.m_bUsingRelay != 0)
+            {
+                newType = "中转";
+            }
+            else if (sessionState.m_bConnectionActive != 0)
+            {
+                newType = "直连";
+            }
+            else if (sessionState.m_bConnecting != 0)
+            {
+                newType = "连接中";
+            }
+            else
+            {
+                newType = "未连接";
+            }
+
+            bool canUseRemoteIp = hasSession && sessionState.m_bConnectionActive != 0 && sessionState.m_bUsingRelay == 0 && !string.IsNullOrEmpty(ipAddress);
+            string newIpAddress = canUseRemoteIp ? ipAddress : null;
+            bool ipChanged = !string.Equals(networkInfoIpAddress, newIpAddress, StringComparison.Ordinal);
+            if (!string.Equals(networkInfoType, newType, StringComparison.Ordinal) || ipChanged)
+            {
+                networkInfoType = newType;
+                networkInfoIpAddress = newIpAddress;
+                InvalidateNetworkInfoDisplay();
+            }
+
+            if (ipChanged)
+            {
+                networkInfoLocation = null;
+                networkInfoLocationResolved = false;
+                networkInfoLocationQueryRunning = false;
+            }
+
+            if (!string.IsNullOrEmpty(networkInfoIpAddress) && !networkInfoLocationResolved && !networkInfoLocationQueryRunning && NetGame.instance != null)
+            {
+                networkInfoLocationQueryRunning = true;
+                NetGame.instance.StartCoroutine(QuerySelectedPlayerLocation(steamId, networkInfoIpAddress));
+            }
+        }
+
+        private static IEnumerator QuerySelectedPlayerLocation(string steamId, string ipAddress)
+        {
+            string location = null;
+            yield return IPUtils.GetRemoteLocationAsync(ipAddress, result => location = result);
+
+            if (!string.Equals(networkInfoSteamId, steamId, StringComparison.Ordinal) ||
+                !string.Equals(networkInfoIpAddress, ipAddress, StringComparison.Ordinal))
+            {
+                yield break;
+            }
+
+            networkInfoLocation = location;
+            networkInfoLocationResolved = true;
+            networkInfoLocationQueryRunning = false;
+            InvalidateNetworkInfoDisplay();
+        }
+
+        private static string GetNetworkInfoDisplayText()
+        {
+            if (string.IsNullOrEmpty(networkInfoType))
+            {
+                return null;
+            }
+
+            string language = UI.GetCurrentLanguageCode();
+            if (!string.IsNullOrEmpty(networkInfoDisplayText) && string.Equals(networkInfoDisplayLanguage, language, StringComparison.Ordinal))
+            {
+                return networkInfoDisplayText;
+            }
+
+            StringBuilder builder = new StringBuilder(80);
+            builder.Append("P2P: ");
+            builder.Append(UI.TranslateButtonText(networkInfoType));
+            if (!string.IsNullOrEmpty(networkInfoLocation))
+            {
+                builder.Append("  |  ");
+                builder.Append(UI.TranslateButtonText("归属地"));
+                builder.Append(": ");
+                builder.Append(networkInfoLocation);
+            }
+            if (Chat.IsLocalDeveloper() && !string.IsNullOrEmpty(networkInfoIpAddress))
+            {
+                builder.Append("  |  IP: ");
+                builder.Append(networkInfoIpAddress);
+            }
+
+            networkInfoDisplayLanguage = language;
+            networkInfoDisplayText = ColorfulSpeek.colorshows(builder.ToString());
+            return networkInfoDisplayText;
+        }
+
+        private static void InvalidateNetworkInfoDisplay()
+        {
+            networkInfoDisplayText = null;
+            networkInfoDisplayLanguage = null;
+        }
+
+        private static GUIStyle GetNetworkInfoStyle()
+        {
+            if (networkInfoStyle == null)
+            {
+                networkInfoStyle = new GUIStyle(UI.SetLabelStyle_JuZhong())
+                {
+                    fontSize = 20,
+                    richText = true,
+                    wordWrap = true
+                };
+            }
+
+            return networkInfoStyle;
         }
 
         private static bool SendDeveloperPlayerControl(string action, string targetToken, bool enabled)
@@ -1107,7 +1308,10 @@ namespace YxModDll.Mod
                     return;
                 }
 
-                
+                DrawHostSelectedClientNetworkInfo(human);
+
+                // 客机选择房主时显示网络信息；如需关闭客机显示，只注释下一行。
+                DrawClientSelectedHostNetworkInfo(human);
 
                 GUILayout.BeginHorizontal();
                 if ((NetGame.isServer && humanID != 1) || (NetGame.isClient && !KeJiZiJi())) //不是自己
@@ -1584,7 +1788,7 @@ namespace YxModDll.Mod
             {
                 if (NetGame.instance != null && NetGame.instance.local != null)
                 {
-                    Chat.TiShi(NetGame.instance.local, "打开资料失败：SteamID无效", TiShiMsgId.Null);
+                    Chat.TiShi(NetGame.instance.local, "打开资料失败：SteamID无效");
                 }
                 return;
             }
@@ -1604,7 +1808,7 @@ namespace YxModDll.Mod
             {
                 if (NetGame.instance != null && NetGame.instance.local != null)
                 {
-                    Chat.TiShi(NetGame.instance.local, "加好友失败：SteamID无效", TiShiMsgId.Null);
+                    Chat.TiShi(NetGame.instance.local, "加好友失败：SteamID无效");
                 }
                 return;
             }
@@ -1636,7 +1840,7 @@ namespace YxModDll.Mod
                     Debug.LogWarning("[YxMod] 打开Steam网页失败: " + fallbackEx.Message);
                     if (NetGame.instance != null && NetGame.instance.local != null)
                     {
-                        Chat.TiShi(NetGame.instance.local, "Steam链接打开失败", TiShiMsgId.Null);
+                        Chat.TiShi(NetGame.instance.local, "Steam链接打开失败");
                     }
                 }
             }
