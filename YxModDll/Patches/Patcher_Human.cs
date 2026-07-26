@@ -15,6 +15,8 @@ namespace YxModDll.Patches
 {
     public class Patcher_Human : MonoBehaviour
     {
+        private const float TiTuiRepeatInterval = 0.5f;
+
         private static FieldInfo _thisFrameHit;
         private static FieldInfo _lastFrameHit;
         private static FieldInfo _jumpDelay;
@@ -454,7 +456,13 @@ namespace YxModDll.Patches
                             break;
 
                         case 4: // 踢腿
-                            YxMod.TiTui(instance);
+                            ext.tituiRepeatTimer -= Time.fixedDeltaTime;
+                            if (ext.tituiRepeatTimer <= 0f)
+                            {
+                                ext.yititui = false;
+                                YxMod.TiTui(instance);
+                                ext.tituiRepeatTimer = TiTuiRepeatInterval;
+                            }
                             break;
 
                         case 5: // 拳王模式（开启状态标记 + 播动画）
@@ -506,6 +514,7 @@ namespace YxModDll.Patches
             // 重置某些状态（如果正在执行特定动作）
             ext.yititui = false;
             ext.titui = false;
+            ext.tituiRepeatTimer = 0f;
             ext.quanji = false;
 
             // 如果仍处于扇翅膀状态，立即关闭（恢复重力等）

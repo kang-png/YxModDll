@@ -49,6 +49,7 @@ namespace YxModDll.Patches
         public bool yizima;//一字马
         public bool titui;//踢腿
         public bool yititui;//
+        public float tituiRepeatTimer;
         public bool quanji;//Y5拳击
         public bool chuquan;//出拳
         public bool fanchibang;
