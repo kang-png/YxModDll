@@ -4832,7 +4832,7 @@ namespace YxModDll.Mod.Features
         [HarmonyPrefix]
         public static void BeforeLoad_Prefix()
         {
-            YxModDll.Mod.WorkshopAudioRiskScanner.PrepareBeforeLevelLoad();
+            YxModDll.Mod.WorkshopMediaCuller.PrepareBeforeLevelLoad();
             YxModDll.Mod.MapLoadJoinGuard.StartBlockBeforeLevelLoad();
         }
 

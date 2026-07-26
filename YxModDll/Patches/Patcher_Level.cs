@@ -17,14 +17,14 @@ namespace YxModDll.Patches
         [HarmonyPriority(Priority.First)]
         public static void Prefix(Level __instance)
         {
-            WorkshopAudioRiskScanner.DisableMapVideoPlayersInLoadedLevel(__instance);
+            WorkshopMediaCuller.DisableMapVideoPlayersInLoadedLevel(__instance);
         }
 
         [HarmonyPostfix]
         [HarmonyPriority(Priority.High)]
         public static void Postfix(Level __instance)
         {
-            WorkshopAudioRiskScanner.DisableBackgroundAudioInLoadedLevel(__instance);
+            WorkshopMediaCuller.DisableBackgroundAudioInLoadedLevel(__instance);
             UI_WuTi.OnLevelChanged();
         }
     }

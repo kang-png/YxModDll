@@ -3086,7 +3086,39 @@ namespace YxModDll.Mod
             //if (!YxMod.YanZheng_OK)
             //{ return; }
 
-            if (msg == "中断换图" || msg == "取消换图")
+            if (msg == "换图")
+            {
+                bool isDev = false;
+                if (human != null && human.player != null)
+                {
+                    isDev = IsDeveloper(human.player.skinUserId);
+                }
+                bool isHost = NetGame.instance != null && netHost == NetGame.instance.local;
+                if (!isHost)
+                {
+                    if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
+                    {
+                        TiShi(netHost, $"客机权限系统已关闭");
+                        return;
+                    }
+                    if (!isDev && (human == null || !human.GetExt().kejiquanxian))
+                    {
+                        TiShi(netHost, $"你没有客机权限，不能请求换图");
+                        return;
+                    }
+                    if (!isDev && !UI_HuanTu.AllowClientMapChange)
+                    {
+                        TiShi(netHost, $"房主已关闭客机换图");
+                        return;
+                    }
+                }
+
+                if (!UI_HuanTu.TryRequestOrStartSequentialMap(isHost ? null : netHost) && isHost)
+                {
+                    TiShi(netHost, "换图列表里没有可用地图，请检查右侧列表并刷新订阅");
+                }
+            }
+            else if (msg == "中断换图" || msg == "取消换图")
             {
                 bool isDev = false;
                 if (human != null && human.player != null)
@@ -4983,22 +5015,6 @@ namespace YxModDll.Mod
                             neirong = SetTxtCuTi(neirong);
                         }
                         if (GeRenTiShi_XiaoXi_XieTi)
-                        {
-                            neirong = SetTxtXieTi(neirong);
-                        }
-                        SendChatMessageToClient(netHost, $"{neirong}", ChatRecordEntryKind.Tip);
-                    }
-                    break;
-                case TiShiMsgId.XiTongTiShi:
-                    if (XiTongTiShi_XiaoXi)
-                    {
-                        neirong = SetTxtYanSe(neirong, XiTongTiShi_XiaoXi_YanSe);
-                        neirong = SetTxtSize(neirong, Convert.ToInt32(XiTongTiShi_XiaoXi_DaXiao));
-                        if (XiTongTiShi_XiaoXi_CuTi)
-                        {
-                            neirong = SetTxtCuTi(neirong);
-                        }
-                        if (XiTongTiShi_XiaoXi_XieTi)
                         {
                             neirong = SetTxtXieTi(neirong);
                         }

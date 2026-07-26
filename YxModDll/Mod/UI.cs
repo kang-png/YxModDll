@@ -61,6 +61,7 @@ namespace YxModDll.Mod
             public const string SkinNoPath = "$tip.skin.no_path";
             public const string HostMapPermission = "$tip.map.host_permission";
             public const string AutoMapAtEnd = "$tip.map.auto_at_end";
+            public const string PromptMapChangeAtEnd = "$tip.map.prompt_at_end";
             public const string SequentialMap = "$tip.map.sequential";
             public const string RandomMapUnderSize = "$tip.map.random_under_size";
             public const string ClearMapList = "$tip.map.clear_list";
@@ -1442,7 +1443,8 @@ namespace YxModDll.Mod
             [Tip.SkinByClone] = "通过分身换肤，并只保留当前这一套皮肤",
             [Tip.SkinNoPath] = "该皮肤没有可用路径，不能换肤",
             [Tip.HostMapPermission] = "房主选项。关闭后，客机无法请求单张 / 顺序 / 随机换图",
-            [Tip.AutoMapAtEnd] = "房主选项。到达最后一关时，自动按右侧换图列表顺序切到下一张地图。只有一关的地图不会触发",
+            [Tip.AutoMapAtEnd] = "房主选项。到达最后一关时，等待30秒后按右侧换图列表顺序切到下一张地图",
+            [Tip.PromptMapChangeAtEnd] = "房主选项。到达最后一关时，提示有权限玩家可发送“换图”，或在换图界面顺序/随机请求、请求自己的地图及加入房主列表；主机缺图时会自动订阅下载",
             [Tip.SequentialMap] = "按主机右侧换图列表的顺序切到下一张图，成功后会自动从列表移除",
             [Tip.RandomMapUnderSize] = "从主机已订阅的地图里随机选择一张不超过 {0}MB 的地图",
             [Tip.ClearMapList] = "清空右侧自定义换图列表",
@@ -1499,7 +1501,8 @@ namespace YxModDll.Mod
             [Tip.SkinByClone] = new() { ["English"] = "Changes skin through a clone and keeps only the current skin set.", ["Japanese"] = "分身経由でスキンを変更し、現在のセットだけを残します。", ["Korean"] = "분신을 통해 스킨을 바꾸고 현재 스킨 세트만 남깁니다.", ["Russian"] = "Меняет скин через клона и оставляет только текущий набор.", ["Spanish"] = "Cambia la skin mediante un clon y conserva solo el conjunto actual." },
             [Tip.SkinNoPath] = new() { ["English"] = "This skin has no usable path and cannot be applied.", ["Japanese"] = "このスキンには有効なパスがないため適用できません。", ["Korean"] = "이 스킨에는 사용할 수 있는 경로가 없어 적용할 수 없습니다.", ["Russian"] = "У этого скина нет доступного пути, применить нельзя.", ["Spanish"] = "Esta skin no tiene una ruta utilizable y no se puede aplicar." },
             [Tip.HostMapPermission] = new() { ["English"] = "Host option. When off, guests cannot request single, sequential, or random map changes.", ["Japanese"] = "ホスト用設定。オフにするとゲストは単体/順番/ランダム換図を要求できません。", ["Korean"] = "호스트 옵션입니다. 끄면 게스트가 단일/순차/랜덤 맵 변경을 요청할 수 없습니다.", ["Russian"] = "Опция хоста. Если выключено, гости не могут запрашивать смену карт.", ["Spanish"] = "Opcion del anfitrion. Desactivada, los invitados no pueden pedir cambios de mapa." },
-            [Tip.AutoMapAtEnd] = new() { ["English"] = "Host option. At the final level, switches to the next map in the right-side list. Single-level maps do not trigger it.", ["Japanese"] = "ホスト用設定。最終ステージ到達時、右側リスト順に次のマップへ切替。1ステージのみのマップでは発動しません。", ["Korean"] = "호스트 옵션입니다. 마지막 스테이지에 도달하면 오른쪽 목록 순서대로 다음 맵으로 전환합니다. 단일 스테이지 맵은 제외됩니다.", ["Russian"] = "Опция хоста. На последнем уровне переключает на следующую карту из правого списка. Карты с одним уровнем не срабатывают.", ["Spanish"] = "Opcion del anfitrion. Al llegar al ultimo nivel cambia al siguiente mapa de la lista derecha. No se activa en mapas de un solo nivel." },
+            [Tip.AutoMapAtEnd] = new() { ["English"] = "Host option. At the final level, waits 30 seconds and switches to the next map in the right-side list.", ["Japanese"] = "ホスト用設定。最終ステージ到達時、30秒後に右側リストの次のマップへ切り替えます。", ["Korean"] = "호스트 옵션입니다. 마지막 스테이지에 도달하면 30초 후 오른쪽 목록의 다음 맵으로 전환합니다.", ["Russian"] = "Опция хоста. На последнем уровне через 30 секунд переключает на следующую карту из правого списка.", ["Spanish"] = "Opcion del anfitrion. Al llegar al ultimo nivel espera 30 segundos y cambia al siguiente mapa de la lista derecha." },
+            [Tip.PromptMapChangeAtEnd] = new() { ["English"] = "Host option. At the final level, tells permitted guests to send '换图', use sequential/random requests, request their own subscribed or Workshop maps, or add maps to the host list. Missing maps are subscribed and downloaded by the host.", ["Japanese"] = "ホスト用設定。最終ステージで、権限のあるゲストに「换图」、順番/ランダムリクエスト、自分の購読/Workshopマップのリクエスト、ホストリストへの追加を案内します。未所持マップはホストが購読してダウンロードします。", ["Korean"] = "호스트 옵션입니다. 마지막 스테이지에서 권한이 있는 게스트에게 '换图', 순차/무작위 요청, 자신의 구독/Workshop 맵 요청, 호스트 목록 추가를 안내합니다. 없는 맵은 호스트가 구독하고 다운로드합니다.", ["Russian"] = "Опция хоста. На последнем уровне подсказывает гостям с правами отправить '换图', запросить карту по порядку/случайно, выбрать свою подписанную карту или добавить ее в список хоста. Отсутствующую карту хост подпишет и загрузит.", ["Spanish"] = "Opcion del anfitrion. Al llegar al ultimo nivel indica a invitados con permiso que envien '换图', pidan mapa secuencial/aleatorio, soliciten sus mapas suscritos o los añadan a la lista del anfitrion. El anfitrion suscribe y descarga mapas faltantes." },
             [Tip.SequentialMap] = new() { ["English"] = "Switches to the next map in the host's right-side list, then removes it after success.", ["Japanese"] = "ホスト右側リストの順番で次のマップへ切替し、成功後にリストから削除します。", ["Korean"] = "호스트 오른쪽 목록 순서대로 다음 맵으로 바꾸고, 성공하면 목록에서 제거합니다.", ["Russian"] = "Переключает на следующую карту из правого списка хоста и удаляет ее после успеха.", ["Spanish"] = "Cambia al siguiente mapa de la lista derecha del anfitrion y lo quita al completarse." },
             [Tip.RandomMapUnderSize] = new() { ["English"] = "Randomly choose one host-subscribed map under {0}MB.", ["Japanese"] = "ホストが購読済みのマップから {0}MB 以下のものをランダムに選びます。", ["Korean"] = "호스트가 구독한 맵 중 {0}MB 이하인 맵을 무작위로 선택합니다.", ["Russian"] = "Случайно выбирает карту хоста размером до {0}MB.", ["Spanish"] = "Elige al azar un mapa suscrito por el anfitrion que no supere {0}MB." },
             [Tip.ClearMapList] = new() { ["English"] = "Clears the custom map list on the right.", ["Japanese"] = "右側のカスタム換図リストを空にします。", ["Korean"] = "오른쪽 사용자 지정 맵 목록을 비웁니다.", ["Russian"] = "Очищает пользовательский список карт справа.", ["Spanish"] = "Vacia la lista personalizada de mapas de la derecha." },
@@ -1890,6 +1893,7 @@ namespace YxModDll.Mod
             ["清空列表"] = new() { ["English"] = "Clear List", ["Korean"] = "목록 비우기" },
             ["允许客机换图"] = new() { ["English"] = "ClientMap", ["Korean"] = "클라맵허용" },
             ["地图结束自动换图"] = new() { ["English"] = "AutoMapEnd", ["Korean"] = "종료자동맵" },
+            ["地图结束提示玩家换图"] = new() { ["English"] = "PromptMapEnd", ["Korean"] = "종료맵안내" },
             ["订阅地图"] = new() { ["English"] = "Subscribed Maps", ["Korean"] = "구독 맵" },
             ["顺序换图"] = new() { ["English"] = "SeqMap", ["Korean"] = "순차맵" },
             ["随机换图"] = new() { ["English"] = "RandMap", ["Korean"] = "랜덤맵" },

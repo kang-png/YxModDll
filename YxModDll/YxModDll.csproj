@@ -199,7 +199,7 @@
     <Compile Include="Mod\MapLoadJoinGuard.cs" />
     <Compile Include="Mod\UI_QinQin.cs" />
     <Compile Include="Mod\Emoji\UrlImage.cs" />
-    <Compile Include="Mod\WorkshopAudioRiskScanner.cs" />
+    <Compile Include="Mod\WorkshopMediaCuller.cs" />
     <Compile Include="Mod\WorkshopAutoMap.cs" />
     <Compile Include="Mod\UI_WorkShop.cs" />
     <Compile Include="Mod\WutiChange.cs" />

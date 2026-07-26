@@ -40,6 +40,7 @@ namespace YxModDll.Mod
         private const string SelectedLevelsPrefsKey = "YxMod_HuanTu_SelectedLevels";
         private const string AllowClientMapChangePrefsKey = "YxMod_HuanTu_AllowClientMapChange";
         private const string AutoChangeAtMapEndPrefsKey = "YxMod_HuanTu_AutoChangeAtMapEnd";
+        private const string PromptPlayersAtMapEndPrefsKey = "YxMod_HuanTu_PromptPlayersAtMapEnd";
         private const string LargeSizeColor = "#FF6B6B";
         private const string NormalSizeColor = "#98FF98";
         private const string MissingMapColor = "#B0B0B0";
@@ -49,6 +50,7 @@ namespace YxModDll.Mod
         private const float RequestedMapDownloadTimeoutSeconds = 600f;
         private const float MapPreviewWidth = 160f;
         private const float MapPreviewHeight = 90f;
+        private const string MapEndManualChangeGuide = "有客机权限的玩家可发送“换图”切换房主列表下一张；也可按 H 打开换图界面，使用顺序/随机请求，直接请求自己的订阅或工坊地图，或将地图加入房主列表（主机缺图时会自动订阅下载）。";
 
         private static float kuan = CompactWindowWidth;
         private static float gao = CompactWindowHeight;
@@ -71,12 +73,12 @@ namespace YxModDll.Mod
         private static System.Random mapRandom;
         private static bool allowClientMapChange = true;
         private static bool autoChangeAtMapEnd;
-        private static bool audioRiskScanEnabled = true;
+        private static bool promptPlayersAtMapEnd;
         private static bool backgroundMusicCullEnabled;
         private static bool mapVideoCullEnabled;
         private static bool allowClientMapChangeLoaded;
         private static bool autoChangeAtMapEndLoaded;
-        private static bool audioRiskScanEnabledLoaded;
+        private static bool promptPlayersAtMapEndLoaded;
         private static bool backgroundMusicCullEnabledLoaded;
         private static bool mapVideoCullEnabledLoaded;
         private static float queuedMapStartTime = -1f;
@@ -186,6 +188,22 @@ namespace YxModDll.Mod
             }
         }
 
+        public static bool PromptPlayersAtMapEnd
+        {
+            get
+            {
+                EnsureToggleSettingsLoaded();
+                return promptPlayersAtMapEnd;
+            }
+            set
+            {
+                promptPlayersAtMapEnd = value;
+                promptPlayersAtMapEndLoaded = true;
+                PlayerPrefs.SetInt(PromptPlayersAtMapEndPrefsKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+            }
+        }
+
         private static void EnsureMapSizeLimitLoaded()
         {
             if (mapSizeLimitLoaded)
@@ -211,22 +229,22 @@ namespace YxModDll.Mod
                 autoChangeAtMapEnd = PlayerPrefs.GetInt(AutoChangeAtMapEndPrefsKey, 0) > 0;
             }
 
-            if (!audioRiskScanEnabledLoaded)
+            if (!promptPlayersAtMapEndLoaded)
             {
-                audioRiskScanEnabledLoaded = true;
-                audioRiskScanEnabled = WorkshopAudioRiskScanner.Enabled;
+                promptPlayersAtMapEndLoaded = true;
+                promptPlayersAtMapEnd = PlayerPrefs.GetInt(PromptPlayersAtMapEndPrefsKey, 0) > 0;
             }
 
             if (!backgroundMusicCullEnabledLoaded)
             {
                 backgroundMusicCullEnabledLoaded = true;
-                backgroundMusicCullEnabled = WorkshopAudioRiskScanner.BackgroundMusicCullEnabled;
+                backgroundMusicCullEnabled = WorkshopMediaCuller.BackgroundMusicCullEnabled;
             }
 
             if (!mapVideoCullEnabledLoaded)
             {
                 mapVideoCullEnabledLoaded = true;
-                mapVideoCullEnabled = WorkshopAudioRiskScanner.MapVideoCullEnabled;
+                mapVideoCullEnabled = WorkshopMediaCuller.MapVideoCullEnabled;
             }
         }
 
@@ -248,37 +266,23 @@ namespace YxModDll.Mod
             }
         }
 
-        private static void OnAudioRiskScanChanged()
+        private static void OnPromptPlayersAtMapEndChanged()
         {
-            WorkshopAudioRiskScanner.Enabled = audioRiskScanEnabled;
+            PromptPlayersAtMapEnd = promptPlayersAtMapEnd;
             if (NetGame.instance != null && NetGame.instance.local != null)
             {
-                Chat.TiShi(NetGame.instance.local, $"音频风险扫描已{(audioRiskScanEnabled ? "开启" : "关闭")}");
+                Chat.TiShi(NetGame.instance.local, $"地图结束提示玩家换图已{(promptPlayersAtMapEnd ? "开启" : "关闭")}");
             }
         }
 
         private static void OnBackgroundMusicCullChanged()
         {
-            WorkshopAudioRiskScanner.BackgroundMusicCullEnabled = backgroundMusicCullEnabled;
-            if (NetGame.instance != null && NetGame.instance.local != null)
-            {
-                string message = backgroundMusicCullEnabled
-                    ? "剔除背景音乐已开启：实验性功能，可能损坏地图或导致不稳定；只建议在换图经常炸房、怀疑长音频/BGM导致崩溃时临时开启。"
-                    : "剔除背景音乐已关闭";
-                Chat.TiShi(NetGame.instance.local, message);
-            }
+            WorkshopMediaCuller.BackgroundMusicCullEnabled = backgroundMusicCullEnabled;
         }
 
         private static void OnMapVideoCullChanged()
         {
-            WorkshopAudioRiskScanner.MapVideoCullEnabled = mapVideoCullEnabled;
-            if (NetGame.instance != null && NetGame.instance.local != null)
-            {
-                string message = mapVideoCullEnabled
-                    ? "剔除地图视频已开启：实验性功能，可能损坏地图或导致不稳定；只建议在换图经常炸房、怀疑地图视频导致崩溃时临时开启。"
-                    : "剔除地图视频已关闭";
-                Chat.TiShi(NetGame.instance.local, message);
-            }
+            WorkshopMediaCuller.MapVideoCullEnabled = mapVideoCullEnabled;
         }
 
         public static bool CancelPendingMapChange(NetHost requester = null)
@@ -704,6 +708,7 @@ namespace YxModDll.Mod
             GUI.enabled = canEditHostOptions;
             UI.CreatAnNiu_AnXia("允许客机换图", ref allowClientMapChange, false, OnAllowClientMapChangeChanged, UI.Tip.HostMapPermission);
             UI.CreatAnNiu_AnXia("地图结束自动换图", ref autoChangeAtMapEnd, false, OnAutoChangeAtMapEndChanged, UI.Tip.AutoMapAtEnd);
+            UI.CreatAnNiu_AnXia("地图结束提示玩家换图", ref promptPlayersAtMapEnd, false, OnPromptPlayersAtMapEndChanged, UI.Tip.PromptMapChangeAtEnd);
             UI.CreatAnNiu_AnXia("换图后30秒禁止加入", ref UI_SheZhi.blockJoinAfterMapLoad, false, UI_SheZhi.SetBlockJoinAfterMapLoad,
                 "新图加载完成后临时关闭加入30秒，降低换图后玩家皮肤加载的内存峰值。");
             GUI.enabled = true;
@@ -717,7 +722,7 @@ namespace YxModDll.Mod
             GUILayout.EndHorizontal();
             if (NetGame.isClient && !NetGame.isLocal && !NetGame.isServer)
             {
-                GUILayout.Label("换图权限、自动换图和换图后禁止加入以房主设置为准，客机本地切换不会生效。", UI.SetLabelStyle_JuZhong());
+                GUILayout.Label("换图权限、地图结束操作和换图后禁止加入以房主设置为准，客机本地切换不会生效。", UI.SetLabelStyle_JuZhong());
             }
             GUILayout.Space(6f);
 
@@ -1094,11 +1099,6 @@ namespace YxModDll.Mod
                 WorkshopLevelMetadata level = FindSubscribedLevelById(workshopId);
                 if (level != null && !IsCurrentLevel(level))
                 {
-                    if (TrySkipAudioRiskLevel(level, requester))
-                    {
-                        i--;
-                        continue;
-                    }
                     return ChangeToLevel(level, requester, requester != null);
                 }
                 if (level == null)
@@ -1114,11 +1114,6 @@ namespace YxModDll.Mod
                 WorkshopLevelMetadata level = FindSubscribedLevelById(workshopId);
                 if (level != null && !IsCurrentLevel(level))
                 {
-                    if (TrySkipAudioRiskLevel(level, requester))
-                    {
-                        i--;
-                        continue;
-                    }
                     return ChangeToLevel(level, requester, requester != null);
                 }
                 if (level == null)
@@ -1132,23 +1127,6 @@ namespace YxModDll.Mod
                 Chat.TiShi(requester, "房主的换图列表里没有可用地图，先让房主检查右侧列表并刷新订阅");
             }
             return false;
-        }
-
-        private static bool TrySkipAudioRiskLevel(WorkshopLevelMetadata level, NetHost requester)
-        {
-            if (!WorkshopAudioRiskScanner.ShouldBlockLevel(level, out string audioRiskMessage))
-            {
-                return false;
-            }
-
-            Chat.TiShi(NetGame.instance.local, audioRiskMessage, TiShiMsgId.XiTongTiShi);
-            Chat.TiShi(NetGame.instance.local, $"队列已跳过风险地图：{level.title}");
-            if (requester != null && requester != NetGame.instance.local)
-            {
-                Chat.TiShi(requester, $"队列已跳过风险地图：{level.title}");
-            }
-            RemoveFromSelectedList(level.workshopId);
-            return true;
         }
 
         private static bool TryRegisterLevelForSequentialMap(ulong workshopId, NetHost requester)
@@ -1610,16 +1588,6 @@ namespace YxModDll.Mod
                 return false;
             }
 
-            if (WorkshopAudioRiskScanner.ShouldBlockLevel(level, out string audioRiskMessage))
-            {
-                Chat.TiShi(NetGame.instance.local, audioRiskMessage, TiShiMsgId.XiTongTiShi);
-                if (requester != null && requester != NetGame.instance.local)
-                {
-                    Chat.TiShi(requester, audioRiskMessage);
-                }
-                return false;
-            }
-
             if (NetGame.isLocal)
             {
                 if (!TryEnterMapChangeCooldown(requester))
@@ -1743,7 +1711,9 @@ namespace YxModDll.Mod
         public static void OnCheckpointTriggeredForAutoMapChange(Checkpoint checkpoint, Human activator)
         {
             EnsureToggleSettingsLoaded();
-            if (!AutoChangeAtMapEnd)
+            bool shouldAutoChange = AutoChangeAtMapEnd;
+            bool shouldPromptPlayers = PromptPlayersAtMapEnd;
+            if (!shouldAutoChange && !shouldPromptPlayers)
             {
                 return;
             }
@@ -1781,14 +1751,30 @@ namespace YxModDll.Mod
             lastAutoChangeCheckpoint = checkpoint.number;
             lastAutoChangeTriggerTime = Time.unscaledTime;
 
-            pendingAutoChangeAtMapEnd = true;
-            pendingAutoChangeTime = Time.unscaledTime + AutoChangeAfterLastCheckpointDelaySeconds;
-            pendingAutoChangeLevelKey = currentLevelKey;
-            pendingAutoChangeCheckpoint = checkpoint.number;
+            if (shouldAutoChange)
+            {
+                pendingAutoChangeAtMapEnd = true;
+                pendingAutoChangeTime = Time.unscaledTime + AutoChangeAfterLastCheckpointDelaySeconds;
+                pendingAutoChangeLevelKey = currentLevelKey;
+                pendingAutoChangeCheckpoint = checkpoint.number;
+            }
 
             if (NetGame.instance != null && NetGame.instance.local != null)
             {
-                Chat.TiShi(NetGame.instance.local, $"已保存最后一关，{AutoChangeAfterLastCheckpointDelaySeconds:0} 秒后自动换图");
+                string notice;
+                if (shouldAutoChange && shouldPromptPlayers)
+                {
+                    notice = $"已到最后一关，{AutoChangeAfterLastCheckpointDelaySeconds:0} 秒后自动换图。{MapEndManualChangeGuide}";
+                }
+                else if (shouldAutoChange)
+                {
+                    notice = $"已到最后一关，{AutoChangeAfterLastCheckpointDelaySeconds:0} 秒后自动换图。";
+                }
+                else
+                {
+                    notice = $"已到最后一关。{MapEndManualChangeGuide}";
+                }
+                Chat.TiShi(notice, TiShiMsgId.XiTongTiShi);
             }
         }
 
@@ -2076,12 +2062,6 @@ namespace YxModDll.Mod
 
         public static void StartGameServer(ulong level, WorkshopItemSource levelType)
         {
-            if (WorkshopAudioRiskScanner.ShouldBlockLevel(level, levelType, out string audioRiskMessage))
-            {
-                Chat.TiShi(NetGame.instance.local, audioRiskMessage, TiShiMsgId.XiTongTiShi);
-                return;
-            }
-
             App.instance.startedCheckpoint = 0;
             lock (App.stateLock)
             {
