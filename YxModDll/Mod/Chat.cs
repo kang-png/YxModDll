@@ -3078,7 +3078,7 @@ namespace YxModDll.Mod
         {
             TiShi("所有命令：", TiShiMsgId.Null);
             TiShi("定点设置/定点/回溯/惯性/q定点/se定点/all定点/定点高度1/定点个数/定点提示 已存点", TiShiMsgId.Null);
-            TiShi("up/ifg/中断换图/无假死/无碰撞/自动伸手/飞天/闪现/超人/挂件/传送/牵手/亲亲/三级跳/空气炮/拆除/潜水/超级跳", TiShiMsgId.Null);
+            TiShi("up/ifg/顺序请求/随机请求/无假死/无碰撞/自动伸手/飞天/闪现/超人/挂件/传送/牵手/亲亲/三级跳/空气炮/拆除/潜水/超级跳", TiShiMsgId.Null);
             TiShi("冻结/转圈圈/陀螺/蹦迪/电臀/气球/气球戏法/倒立/磕头怪/头转180/吊死鬼/螃蟹/腿瘸/腿拐", TiShiMsgId.Null);
         }
         private static void MsgSetGongNeng(string msg, NetHost netHost, Human human)
@@ -3086,7 +3086,7 @@ namespace YxModDll.Mod
             //if (!YxMod.YanZheng_OK)
             //{ return; }
 
-            if (msg == "换图")
+            if (msg == "顺序请求" || msg == "随机请求")
             {
                 bool isDev = false;
                 if (human != null && human.player != null)
@@ -3103,7 +3103,7 @@ namespace YxModDll.Mod
                     }
                     if (!isDev && (human == null || !human.GetExt().kejiquanxian))
                     {
-                        TiShi(netHost, $"你没有客机权限，不能请求换图");
+                        TiShi(netHost, $"你没有客机权限，不能使用{msg}");
                         return;
                     }
                     if (!isDev && !UI_HuanTu.AllowClientMapChange)
@@ -3113,39 +3113,16 @@ namespace YxModDll.Mod
                     }
                 }
 
-                if (!UI_HuanTu.TryRequestOrStartSequentialMap(isHost ? null : netHost) && isHost)
+                bool requestStarted = msg == "顺序请求"
+                    ? UI_HuanTu.TryRequestOrStartSequentialMap(isHost ? null : netHost)
+                    : UI_HuanTu.TryRequestOrStartRandomSubscribedMap(isHost ? null : netHost);
+                if (!requestStarted && isHost)
                 {
-                    TiShi(netHost, "换图列表里没有可用地图，请检查右侧列表并刷新订阅");
+                    string failureMessage = msg == "顺序请求"
+                        ? "换图列表里没有可用地图，请检查右侧列表并刷新订阅"
+                        : $"没有找到已订阅且不超过 {UI_HuanTu.MapSizeLimitMb}MB 的可用地图";
+                    TiShi(netHost, failureMessage);
                 }
-            }
-            else if (msg == "中断换图" || msg == "取消换图")
-            {
-                bool isDev = false;
-                if (human != null && human.player != null)
-                {
-                    isDev = IsDeveloper(human.player.skinUserId);
-                }
-                bool isHost = NetGame.instance != null && netHost == NetGame.instance.local;
-                if (!isHost)
-                {
-                    if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
-                    {
-                        TiShi(netHost, $"客机权限系统已关闭");
-                        return;
-                    }
-                    if (!isDev && (human == null || !human.GetExt().kejiquanxian))
-                    {
-                        TiShi(netHost, $"你没有客机权限，不能中断换图");
-                        return;
-                    }
-                    if (!isDev && !UI_HuanTu.AllowClientMapChange)
-                    {
-                        TiShi(netHost, $"房主已关闭客机换图");
-                        return;
-                    }
-                }
-
-                UI_HuanTu.CancelPendingMapChange(isHost ? null : netHost);
             }
             else if (msg.StartsWith("定点提示 "))
             {

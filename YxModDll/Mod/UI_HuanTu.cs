@@ -50,7 +50,7 @@ namespace YxModDll.Mod
         private const float RequestedMapDownloadTimeoutSeconds = 600f;
         private const float MapPreviewWidth = 160f;
         private const float MapPreviewHeight = 90f;
-        private const string MapEndManualChangeGuide = "有客机权限的玩家可发送“换图”切换房主列表下一张；也可按 H 打开换图界面，使用顺序/随机请求，直接请求自己的订阅或工坊地图，或将地图加入房主列表（主机缺图时会自动订阅下载）。";
+        private const string MapEndManualChangeGuide = "有客机权限的玩家可发送“顺序请求”或“随机请求”；也可按 H 打开换图界面，直接请求自己的订阅或工坊地图，或将地图加入房主列表（主机缺图时会自动订阅下载）。";
 
         private static float kuan = CompactWindowWidth;
         private static float gao = CompactWindowHeight;
@@ -83,9 +83,8 @@ namespace YxModDll.Mod
         private static bool mapVideoCullEnabledLoaded;
         private static float queuedMapStartTime = -1f;
         private static bool queuedLobbyWaitNoticeShown;
-        private static string lastAutoChangeLevelKey;
-        private static int lastAutoChangeCheckpoint = -1;
-        private static float lastAutoChangeTriggerTime = -999f;
+        private static Level lastMapEndTriggerLevel;
+        private static int lastMapEndTriggerCheckpoint = -1;
         private static bool pendingAutoChangeAtMapEnd;
         private static float pendingAutoChangeTime;
         private static string pendingAutoChangeLevelKey;
@@ -1743,13 +1742,12 @@ namespace YxModDll.Mod
                 return;
             }
 
-            if (lastAutoChangeLevelKey == currentLevelKey && lastAutoChangeCheckpoint == checkpoint.number && Time.unscaledTime - lastAutoChangeTriggerTime < 5f)
+            if (lastMapEndTriggerLevel == Game.currentLevel && lastMapEndTriggerCheckpoint == checkpoint.number)
             {
                 return;
             }
-            lastAutoChangeLevelKey = currentLevelKey;
-            lastAutoChangeCheckpoint = checkpoint.number;
-            lastAutoChangeTriggerTime = Time.unscaledTime;
+            lastMapEndTriggerLevel = Game.currentLevel;
+            lastMapEndTriggerCheckpoint = checkpoint.number;
 
             if (shouldAutoChange)
             {
