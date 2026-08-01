@@ -351,7 +351,7 @@ namespace YxModDll.Mod
 
             if (Time.unscaledTime >= nextNetworkInfoRefreshTime)
             {
-                RefreshSelectedPlayerNetworkInfo(steamId);
+                RefreshSelectedPlayerNetworkInfo(steamId, targetHuman.player.host);
             }
 
             string displayText = GetNetworkInfoDisplayText();
@@ -362,13 +362,13 @@ namespace YxModDll.Mod
             }
         }
 
-        private static void RefreshSelectedPlayerNetworkInfo(string steamId)
+        private static void RefreshSelectedPlayerNetworkInfo(string steamId, NetHost targetHost)
         {
             nextNetworkInfoRefreshTime = Time.unscaledTime + NetworkInfoRefreshSeconds;
 
             P2PSessionState_t sessionState;
             string ipAddress;
-            bool hasSession = IPUtils.TryGetPlayerP2PSessionState(steamId, out sessionState, out ipAddress);
+            bool hasSession = IPUtils.TryGetPlayerP2PSessionState(targetHost, out sessionState, out ipAddress);
             string newType;
             if (!hasSession)
             {

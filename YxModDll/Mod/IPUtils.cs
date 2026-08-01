@@ -99,18 +99,17 @@ namespace YxModDll.Mod
             return TryGetPlayerIPAddress(new CSteamID(steamIdValue));
         }
 
-        public static bool TryGetPlayerP2PSessionState(string skinUserId, out P2PSessionState_t sessionState, out string ipAddress)
+        public static bool TryGetPlayerP2PSessionState(NetHost host, out P2PSessionState_t sessionState, out string ipAddress)
         {
             sessionState = default(P2PSessionState_t);
             ipAddress = null;
 
-            ulong steamIdValue;
-            if (string.IsNullOrEmpty(skinUserId) || !ulong.TryParse(skinUserId, out steamIdValue))
+            if (host == null || !(host.connection is CSteamID connectionId))
             {
                 return false;
             }
 
-            if (!SteamNetworking.GetP2PSessionState(new CSteamID(steamIdValue), out sessionState))
+            if (!SteamNetworking.GetP2PSessionState(connectionId, out sessionState))
             {
                 return false;
             }
