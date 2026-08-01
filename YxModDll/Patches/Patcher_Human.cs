@@ -15,7 +15,7 @@ namespace YxModDll.Patches
 {
     public class Patcher_Human : MonoBehaviour
     {
-        private const float TiTuiRepeatInterval = 0.5f;
+        private const float TiTuiRepeatInterval = 0.35f;
 
         private static FieldInfo _thisFrameHit;
         private static FieldInfo _lastFrameHit;

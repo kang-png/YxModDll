@@ -31,7 +31,7 @@ namespace YxModDll.Patches
                         ContactPoint contact = collision.contacts[0];
                         Vector3 pushDir = -contact.normal;
 
-                        float baseForcePerMass = 10f;
+                        float baseForcePerMass = 15f;
                         float mass = collision.rigidbody.mass;
                         float forceMagnitude = baseForcePerMass * mass;
 
