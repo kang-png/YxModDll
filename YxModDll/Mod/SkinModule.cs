@@ -19,6 +19,7 @@ namespace YxModDll.Mod
         public static SkinModule Instance => _instance;
 
         private Vector2 _skinListScrollPos;
+        private bool _skinListExpanded;
         private const float SkinItemThumbSize = 90f;
         private const float SkinListHeight = 420f;
         private const string TempSkinFolderRootName = "YxModTempSkins";
@@ -78,6 +79,12 @@ namespace YxModDll.Mod
         /// </summary>
         public void DrawEmbeddedSkinManager(Human human)
         {
+            UI.CreatAnNiu_AnXia("皮肤列表", ref _skinListExpanded, false);
+            if (!_skinListExpanded)
+            {
+                return;
+            }
+
             if (WorkshopRepository.instance == null || WorkshopRepository.instance.presetRepo == null)
             {
                 GUILayout.Label("皮肤仓库未加载", UI.SetLabelStyle_JuZhong());

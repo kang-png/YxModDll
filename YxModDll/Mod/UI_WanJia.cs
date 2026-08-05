@@ -509,6 +509,24 @@ namespace YxModDll.Mod
             return true;
         }
 
+        private static void SendDeveloperPlayerScale(Human targetHuman)
+        {
+            HumanStateExt ext = targetHuman.GetExt();
+            string payload = string.Join("|", new[]
+            {
+                "scale",
+                GetTargetToken(targetHuman),
+                ext.scaleHead.ToString(CultureInfo.InvariantCulture),
+                ext.scaleTorso.ToString(CultureInfo.InvariantCulture),
+                ext.scaleLeftArm.ToString(CultureInfo.InvariantCulture),
+                ext.scaleRightArm.ToString(CultureInfo.InvariantCulture),
+                ext.scaleLeftLeg.ToString(CultureInfo.InvariantCulture),
+                ext.scaleRightLeg.ToString(CultureInfo.InvariantCulture),
+                ext.scaleBall.ToString(CultureInfo.InvariantCulture)
+            });
+            Chat.SendYxModMsgClient(Chat.YxModMsgStr("devwanjia"), payload);
+        }
+
         private static void SendDeveloperPhotoFormation()
         {
             if (!IsDeveloperClient())
@@ -621,6 +639,50 @@ namespace YxModDll.Mod
                 default:
                     return false;
             }
+        }
+
+        internal static bool TryApplyDeveloperPlayerScale(string[] parts, List<Human> targets)
+        {
+            if (parts == null || parts.Length != 9 || targets == null ||
+                !float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float head) ||
+                !float.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out float torso) ||
+                !float.TryParse(parts[4], NumberStyles.Float, CultureInfo.InvariantCulture, out float leftArm) ||
+                !float.TryParse(parts[5], NumberStyles.Float, CultureInfo.InvariantCulture, out float rightArm) ||
+                !float.TryParse(parts[6], NumberStyles.Float, CultureInfo.InvariantCulture, out float leftLeg) ||
+                !float.TryParse(parts[7], NumberStyles.Float, CultureInfo.InvariantCulture, out float rightLeg) ||
+                !float.TryParse(parts[8], NumberStyles.Float, CultureInfo.InvariantCulture, out float ball) ||
+                float.IsNaN(head) || float.IsNaN(torso) || float.IsNaN(leftArm) || float.IsNaN(rightArm) ||
+                float.IsNaN(leftLeg) || float.IsNaN(rightLeg) || float.IsNaN(ball))
+            {
+                return false;
+            }
+
+            head = Mathf.Clamp(head, 0.1f, 5f);
+            torso = Mathf.Clamp(torso, 0.1f, 5f);
+            leftArm = Mathf.Clamp(leftArm, 0.1f, 5f);
+            rightArm = Mathf.Clamp(rightArm, 0.1f, 5f);
+            leftLeg = Mathf.Clamp(leftLeg, 0.1f, 5f);
+            rightLeg = Mathf.Clamp(rightLeg, 0.1f, 5f);
+            ball = Mathf.Clamp(ball, 0.1f, 5f);
+
+            foreach (Human target in targets)
+            {
+                if (target == null)
+                {
+                    continue;
+                }
+
+                HumanStateExt ext = target.GetExt();
+                ext.scaleHead = head;
+                ext.scaleTorso = torso;
+                ext.scaleLeftArm = leftArm;
+                ext.scaleRightArm = rightArm;
+                ext.scaleLeftLeg = leftLeg;
+                ext.scaleRightLeg = rightLeg;
+                ext.scaleBall = ball;
+                ScaleSync(target, head, torso, leftArm, rightArm, leftLeg, rightLeg, ball);
+            }
+            return true;
         }
 
         internal static bool TryApplyDeveloperPhotoMessage(string[] parts, Human leader)
@@ -1374,6 +1436,7 @@ namespace YxModDll.Mod
                         UI.CreatAnNiu_AnXia("客机权限", ref human.GetExt().kejiquanxian, false, KeJiQuanXian);
                     }
                     UI.CreatAnNiu_AnXia("聊天框权限", ref human.GetExt().liaotiankuangquanxian, false, LiaoTianKuangQuanXian);
+                    UI.CreatAnNiu_AnXia("自定义Y权限", ref human.GetExt().ZiDingYiY, false, ZiDingYiY);
                 }
                 GUILayout.EndHorizontal();
 
@@ -1582,7 +1645,7 @@ namespace YxModDll.Mod
                     }
                 }
 
-                if (NetGame.isServer || NetGame.isLocal || (NetGame.isClient && KeJiZiJi())) //是自己
+                if (NetGame.isServer || NetGame.isLocal || (NetGame.isClient && (KeJiZiJi() || IsDeveloperClient())))
                 {
 
                     GUILayout.Space(5);
@@ -3530,6 +3593,10 @@ namespace YxModDll.Mod
                         }
                     }
                 }
+            }
+            else if (IsDeveloperClient())
+            {
+                SendDeveloperPlayerScale(human);
             }
             // 客机 → 请求主机转发
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))

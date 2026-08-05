@@ -235,17 +235,14 @@ namespace YxModDll.Mod
                         {
                             Human target = targetHost.players[targetHost.players.Count - 1].human;
 
-                            if (target.player.isLocalPlayer)
-                            {
-                                var ext = target.GetExt();
-                                ext.scaleHead = head;
-                                ext.scaleTorso = torso;
-                                ext.scaleLeftArm = leftArm;
-                                ext.scaleRightArm = rightArm;
-                                ext.scaleLeftLeg = leftLeg;
-                                ext.scaleRightLeg = rightLeg;
-                                ext.scaleBall = ball;
-                            }
+                            var ext = target.GetExt();
+                            ext.scaleHead = head;
+                            ext.scaleTorso = torso;
+                            ext.scaleLeftArm = leftArm;
+                            ext.scaleRightArm = rightArm;
+                            ext.scaleLeftLeg = leftLeg;
+                            ext.scaleRightLeg = rightLeg;
+                            ext.scaleBall = ball;
                             UI_WanJia.SetHumanScaleByPart(target,
                                 head: head, torso: torso,
                                 leftArm: leftArm, rightArm: rightArm,
@@ -743,6 +740,14 @@ namespace YxModDll.Mod
                 }
 
                 List<Human> targets = ResolveCommandTargets(parts[1], netHost, human, true);
+                if (action == "scale")
+                {
+                    if (!UI_WanJia.TryApplyDeveloperPlayerScale(parts, targets))
+                    {
+                        TiShi(netHost, "开发者玩家缩放请求格式无效");
+                    }
+                    return;
+                }
                 if ((action == "bufasudu" || action == "gravity" || action == "speed") &&
                     parts.Length >= 3 && UI_WanJia.TryApplyDeveloperPlayerValue(action, targets, parts[2]))
                 {
@@ -2667,6 +2672,7 @@ namespace YxModDll.Mod
                 NetHost targetHost = NetGame.instance.FindReadyHost((uint)targetId);
                 Human target = targetHost?.players.LastOrDefault()?.human;
                 if (target == null) return;
+                if (!isDev && targetHost.hostId != client.hostId) return;
 
                 var ext = target.GetExt();
                 ext.scaleHead = head;
