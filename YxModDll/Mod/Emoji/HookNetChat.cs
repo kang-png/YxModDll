@@ -1,7 +1,6 @@
 ﻿using Multiplayer;
 using System;
 using System.Collections;
-using System.IO;
 using System.Reflection;
 using UnityEngine;
 using UnityEngine.UI;
@@ -13,6 +12,7 @@ namespace YxModDll.Mod.Emoji
 {
     public class HookNetChat:MonoBehaviour
     {
+        private const int ChatThumbnailSize = 128;
         private Transform oldParent;
         private GameObject chatRoot;
         private GameObject content;
@@ -120,7 +120,8 @@ namespace YxModDll.Mod.Emoji
             try
             {
                 NetHost netHost = NetGame.instance.FindReadyHost(clientId);
-                if (netHost != null && !(bool)muteField.GetValue(netHost))
+                bool muted = netHost != null && (bool)muteField.GetValue(netHost);
+                if (netHost != null && !muted)
                 {
                     instance.YxPrint(clientId, nick, msg);
                 }
@@ -142,19 +143,9 @@ namespace YxModDll.Mod.Emoji
             // 图片协议：[pic]URL[/pic]，兼容正文独立传输和富文本内容拼接到 nick 的现有协议。
             if (TryResolveImageMessage(nick, msg, out string imageNick, out string picUrl))
             {
+                EmojiConfig.instance.RecordEmoji(picUrl, "收到的表情");
                 imageNick = $"<color=#{HexConverter.ColorToHex(NetChat.instance.colors[clientId % NetChat.instance.colors.Length])}>{imageNick}</color>";
-                string ext = Path.GetExtension(picUrl).ToLower();
-
-                bool isGif = ext == ".gif";
-
-                if (isGif)
-                {
-
-                }
-                else
-                {
-                    AddImageMessage(imageNick, picUrl);
-                }
+                AddImageMessage(imageNick, picUrl);
                 return;
             }
 
@@ -363,56 +354,39 @@ namespace YxModDll.Mod.Emoji
 
             ScrollToBottom();
 
-            // 2. 异步后台下载图片，完成后替换贴图
-            StartCoroutine(LoadPic(picUrl, (loadedTex) =>
+            // 2. 异步后台下载缩略图，完成后替换贴图。发送端仍然使用原始 URL。
+            StartCoroutine(LoadThumbnail(picUrl, ChatThumbnailSize, (loadedTex) =>
             {
-                // 查找当前场景内 对应URL 的图片消息条目
-                ImageMsgTag[] allImageTags = GameObject.FindObjectsOfType<ImageMsgTag>();
-                foreach (var t in allImageTags)
+                if (tag == null || tag.isDestroyed || tag.rawImage == null)
                 {
-                    // 关键：物体已销毁直接跳过
-                    if (t.isDestroyed || t.picUrl != picUrl || t.rawImage == null)
-                        continue;
-
-
-                    if (t.picUrl == picUrl && t.rawImage != null)
+                    if (loadedTex != null)
                     {
-                        if (loadedTex != null)
-                        {
-                            // 下载成功：替换为真实图片，重新等比缩放尺寸
-                            int originW = loadedTex.width;
-                            int originH = loadedTex.height;
-                            float finalW, finalH;
-                            if (originW <= maxSize && originH <= maxSize)
-                            {
-                                finalW = originW;
-                                finalH = originH;
-                            }
-                            else
-                            {
-                                float scale = Mathf.Min(maxSize / originW, maxSize / originH);
-                                finalW = originW * scale;
-                                finalH = originH * scale;
-                            }
-                            t.loadedTex = loadedTex; // 保存纹理到tag
-                            t.rawImage.texture = loadedTex;
-                            t.rawImage.rectTransform.sizeDelta = new Vector2(finalW, finalH);
-                            LayoutElement le = t.rawImage.GetComponent<LayoutElement>();
-                            le.preferredWidth = finalW;
-                            le.preferredHeight = finalH;
-                            LayoutRebuilder.ForceRebuildLayoutImmediate(t.transform.parent.GetComponent<RectTransform>());
-
-                            tipText.text = "";
-                            //ScrollToBottom();
-                        }
-                        else
-                        {
-                            // 下载失败：替换灰色失败图
-                            t.rawImage.texture = GetFailTex();
-                            tipText.text = "加载失败";
-                        }
-                        break;
+                        Destroy(loadedTex);
                     }
+                    return;
+                }
+
+                if (loadedTex != null)
+                {
+                    // 缩略图已经限制了最大尺寸，这里只负责适配聊天窗口。
+                    int originW = loadedTex.width;
+                    int originH = loadedTex.height;
+                    float scale = Mathf.Min(maxSize / Mathf.Max(1f, originW), maxSize / Mathf.Max(1f, originH));
+                    float finalW = originW * Mathf.Min(1f, scale);
+                    float finalH = originH * Mathf.Min(1f, scale);
+                    tag.loadedTex = loadedTex;
+                    tag.rawImage.texture = loadedTex;
+                    tag.rawImage.rectTransform.sizeDelta = new Vector2(finalW, finalH);
+                    LayoutElement le = tag.rawImage.GetComponent<LayoutElement>();
+                    le.preferredWidth = finalW;
+                    le.preferredHeight = finalH;
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(tag.transform.parent.GetComponent<RectTransform>());
+                    tipText.text = "";
+                }
+                else
+                {
+                    tag.rawImage.texture = GetFailTex();
+                    tipText.text = "加载失败";
                 }
             }));
         }

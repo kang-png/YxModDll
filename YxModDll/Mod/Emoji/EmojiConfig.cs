@@ -1,5 +1,10 @@
 ﻿using System.Collections.Generic;
 
+using System;
+using System.IO;
+using System.Text;
+using UnityEngine;
+
 namespace YxModDll.Mod.Emoji
 {
     [System.Serializable]
@@ -27,10 +32,9 @@ namespace YxModDll.Mod.Emoji
         /// </summary>
         public List<EmojiData> allEmojis;
 
-        /// <summary>
-        /// 运行动态记录最近使用表情
-        /// </summary>
-        public List<EmojiData> recentEmojis = new List<EmojiData>();
+        public List<EmojiData> historyEmojis = new List<EmojiData>();
+
+        private readonly EmojiHistoryStore historyStore;
 
         private EmojiConfig()
         {
@@ -175,19 +179,403 @@ namespace YxModDll.Mod.Emoji
                 // new EmojiData(){emojiName = "名称", emojiUrl = "你的链接"},
             };
             //=================================================
+
+            historyStore = new EmojiHistoryStore(allEmojis, historyEmojis);
         }
 
         /// <summary>
-        /// 点击表情，加入最近使用
+        /// 点击或收到表情，加入历史记录
         /// </summary>
         public void AddRecentEmoji(EmojiData emoji)
         {
-            if (recentEmojis.Contains(emoji))
-                recentEmojis.Remove(emoji);
-            recentEmojis.Insert(0, emoji);
-            //最多保存8个最近表情，和截图界面匹配
-            if (recentEmojis.Count > 8)
-                recentEmojis.RemoveAt(recentEmojis.Count - 1);
+            RecordEmoji(emoji);
+        }
+
+        public EmojiData RecordEmoji(string emojiUrl, string emojiName = null)
+        {
+            EmojiData emoji = historyStore.Record(emojiUrl, emojiName);
+            historyStore.SaveNow();
+            return emoji;
+        }
+
+        public void RecordEmoji(EmojiData emoji)
+        {
+            if (emoji != null)
+            {
+                historyStore.Record(emoji.emojiUrl, emoji.emojiName);
+                historyStore.SaveNow();
+            }
+        }
+
+        public bool RemoveFromHistory(EmojiData emoji)
+        {
+            bool removed = historyStore.RemoveFromHistory(emoji);
+            if (removed)
+            {
+                historyStore.SaveNow();
+            }
+
+            return removed;
+        }
+
+        public void ClearHistory()
+        {
+            historyStore.ClearHistory();
+            historyStore.SaveNow();
+        }
+
+        public bool HasPendingSave
+        {
+            get { return historyStore.IsDirty; }
+        }
+
+        public void SaveNow()
+        {
+            historyStore.SaveNow();
+        }
+    }
+
+    internal sealed class EmojiHistoryStore
+    {
+        private const int HistoryFileVersion = 4;
+        private const int MaxHistoryCount = 100;
+        private const string PlayerPrefsVersionKey = "YxMod.EmojiHistory.Version";
+        private const string PlayerPrefsCountKey = "YxMod.EmojiHistory.Count";
+        private const string PlayerPrefsUrlPrefix = "YxMod.EmojiHistory.Url.";
+        private const string PlayerPrefsNamePrefix = "YxMod.EmojiHistory.Name.";
+        private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
+
+        private readonly List<EmojiData> allEmojis;
+        private readonly List<EmojiData> historyEmojis;
+        private readonly Dictionary<string, EmojiData> knownEmojis = new Dictionary<string, EmojiData>(StringComparer.Ordinal);
+        private readonly string filePath;
+        private bool isDirty;
+
+        public bool IsDirty
+        {
+            get { return isDirty; }
+        }
+
+        public EmojiHistoryStore(
+            List<EmojiData> allEmojis,
+            List<EmojiData> historyEmojis)
+        {
+            this.allEmojis = allEmojis ?? new List<EmojiData>();
+            this.historyEmojis = historyEmojis;
+            filePath = GetHistoryFilePath();
+
+            for (int i = 0; i < this.allEmojis.Count; i++)
+            {
+                EmojiData emoji = this.allEmojis[i];
+                string key = NormalizeUrl(emoji != null ? emoji.emojiUrl : null);
+                if (emoji != null && key.Length > 0 && !knownEmojis.ContainsKey(key))
+                {
+                    knownEmojis.Add(key, emoji);
+                }
+            }
+
+            bool loaded = Load();
+            if (!loaded)
+            {
+                isDirty = true;
+                SaveNow();
+            }
+        }
+
+        public EmojiData Record(string emojiUrl, string emojiName)
+        {
+            string key = NormalizeUrl(emojiUrl);
+            if (key.Length == 0)
+            {
+                return null;
+            }
+
+            EmojiData emoji = Resolve(key, emojiName);
+            RemoveByUrl(historyEmojis, key);
+            historyEmojis.Insert(0, emoji);
+            while (historyEmojis.Count > MaxHistoryCount)
+            {
+                historyEmojis.RemoveAt(historyEmojis.Count - 1);
+            }
+
+            isDirty = true;
+            return emoji;
+        }
+
+        public bool RemoveFromHistory(EmojiData emoji)
+        {
+            if (emoji == null)
+            {
+                return false;
+            }
+
+            string key = NormalizeUrl(emoji.emojiUrl);
+            bool removed = RemoveByUrl(historyEmojis, key);
+            if (removed)
+            {
+                isDirty = true;
+            }
+
+            return removed;
+        }
+
+        public void ClearHistory()
+        {
+            if (historyEmojis.Count == 0)
+            {
+                return;
+            }
+
+            historyEmojis.Clear();
+            isDirty = true;
+        }
+
+        public void SaveNow()
+        {
+            if (!isDirty)
+            {
+                return;
+            }
+
+            try
+            {
+                string directory = Path.GetDirectoryName(filePath);
+                if (!string.IsNullOrEmpty(directory))
+                {
+                    Directory.CreateDirectory(directory);
+                }
+
+                SaveToPlayerPrefs();
+                // Unity 2017 JsonUtility skips custom arrays in the protected mod.
+                // Keep a readable snapshot, while PlayerPrefs is the authoritative store.
+                string json = BuildJsonSnapshot();
+                string tempPath = filePath + ".tmp";
+                File.WriteAllText(tempPath, json, Utf8NoBom);
+                if (File.Exists(filePath))
+                {
+                    try
+                    {
+                        File.Replace(tempPath, filePath, null);
+                    }
+                    catch
+                    {
+                        File.Copy(tempPath, filePath, true);
+                        File.Delete(tempPath);
+                    }
+                }
+                else
+                {
+                    File.Move(tempPath, filePath);
+                }
+
+                isDirty = false;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError("[YxMod Emoji] save failed path=" + filePath
+                    + " count=" + historyEmojis.Count
+                    + " error=" + ex);
+            }
+        }
+
+        private bool Load()
+        {
+            bool hasVersion = PlayerPrefs.HasKey(PlayerPrefsVersionKey);
+            bool hasCount = PlayerPrefs.HasKey(PlayerPrefsCountKey);
+            if (!hasVersion && !hasCount)
+            {
+                return false;
+            }
+
+            try
+            {
+                int version = PlayerPrefs.GetInt(PlayerPrefsVersionKey, 0);
+                int storedCount = PlayerPrefs.GetInt(PlayerPrefsCountKey, -1);
+
+                if (version != HistoryFileVersion || storedCount < 0)
+                {
+                    historyEmojis.Clear();
+                    return false;
+                }
+
+                historyEmojis.Clear();
+                int count = Math.Min(storedCount, MaxHistoryCount);
+                for (int i = 0; i < count; i++)
+                {
+                    string key = NormalizeUrl(PlayerPrefs.GetString(PlayerPrefsUrlPrefix + i, string.Empty));
+                    if (key.Length == 0 || FindByUrl(historyEmojis, key) >= 0)
+                    {
+                        continue;
+                    }
+
+                    string name = PlayerPrefs.GetString(PlayerPrefsNamePrefix + i, "收到的表情");
+                    historyEmojis.Add(Resolve(key, name));
+                }
+
+                isDirty = false;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError("[YxMod Emoji] load failed path=" + filePath + " error=" + ex);
+                historyEmojis.Clear();
+                return false;
+            }
+        }
+
+        private void SaveToPlayerPrefs()
+        {
+            int oldCount = PlayerPrefs.GetInt(PlayerPrefsCountKey, 0);
+            PlayerPrefs.SetInt(PlayerPrefsVersionKey, HistoryFileVersion);
+            PlayerPrefs.SetInt(PlayerPrefsCountKey, historyEmojis.Count);
+
+            for (int i = 0; i < historyEmojis.Count; i++)
+            {
+                EmojiData emoji = historyEmojis[i];
+                PlayerPrefs.SetString(PlayerPrefsUrlPrefix + i, NormalizeUrl(emoji != null ? emoji.emojiUrl : string.Empty));
+                PlayerPrefs.SetString(PlayerPrefsNamePrefix + i, emoji != null ? (emoji.emojiName ?? string.Empty) : string.Empty);
+            }
+
+            for (int i = historyEmojis.Count; i < oldCount && i < MaxHistoryCount; i++)
+            {
+                PlayerPrefs.DeleteKey(PlayerPrefsUrlPrefix + i);
+                PlayerPrefs.DeleteKey(PlayerPrefsNamePrefix + i);
+            }
+
+            PlayerPrefs.Save();
+        }
+
+        private EmojiData Resolve(string key, string emojiName)
+        {
+            EmojiData emoji;
+            if (knownEmojis.TryGetValue(key, out emoji))
+            {
+                return emoji;
+            }
+
+            emoji = new EmojiData
+            {
+                emojiName = string.IsNullOrWhiteSpace(emojiName) ? "收到的表情" : emojiName.Trim(),
+                emojiUrl = key
+            };
+            knownEmojis.Add(key, emoji);
+            return emoji;
+        }
+
+        private string BuildJsonSnapshot()
+        {
+            StringBuilder builder = new StringBuilder(64 + historyEmojis.Count * 180);
+            builder.Append("{\"version\":").Append(HistoryFileVersion).Append(",\"history\":[");
+            for (int i = 0; i < historyEmojis.Count; i++)
+            {
+                EmojiData emoji = historyEmojis[i];
+                if (emoji == null || NormalizeUrl(emoji.emojiUrl).Length == 0)
+                {
+                    continue;
+                }
+
+                if (builder[builder.Length - 1] != '[')
+                {
+                    builder.Append(',');
+                }
+
+                builder.Append("{\"name\":\"")
+                    .Append(EscapeJson(emoji.emojiName))
+                    .Append("\",\"url\":\"")
+                    .Append(EscapeJson(NormalizeUrl(emoji.emojiUrl)))
+                    .Append("\"}");
+            }
+
+            return builder.Append("]}").ToString();
+        }
+
+        private static string EscapeJson(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return string.Empty;
+            }
+
+            StringBuilder builder = new StringBuilder(value.Length + 8);
+            for (int i = 0; i < value.Length; i++)
+            {
+                char character = value[i];
+                switch (character)
+                {
+                    case '\\': builder.Append("\\\\"); break;
+                    case '"': builder.Append("\\\""); break;
+                    case '\r': builder.Append("\\r"); break;
+                    case '\n': builder.Append("\\n"); break;
+                    case '\t': builder.Append("\\t"); break;
+                    case '\b': builder.Append("\\b"); break;
+                    case '\f': builder.Append("\\f"); break;
+                    default:
+                        if (character < ' ')
+                        {
+                            builder.Append("\\u").Append(((int)character).ToString("x4"));
+                        }
+                        else
+                        {
+                            builder.Append(character);
+                        }
+                        break;
+                }
+            }
+
+            return builder.ToString();
+        }
+
+        private static bool RemoveByUrl(List<EmojiData> list, string key)
+        {
+            bool removed = false;
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                if (NormalizeUrl(list[i] != null ? list[i].emojiUrl : null) == key)
+                {
+                    list.RemoveAt(i);
+                    removed = true;
+                }
+            }
+
+            return removed;
+        }
+
+        private static int FindByUrl(List<EmojiData> list, string key)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (NormalizeUrl(list[i] != null ? list[i].emojiUrl : null) == key)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private static string NormalizeUrl(string value)
+        {
+            return (value ?? string.Empty).Trim();
+        }
+
+        private static string GetHistoryFilePath()
+        {
+            string gameRoot = null;
+            try
+            {
+                gameRoot = Path.GetDirectoryName(Application.dataPath);
+            }
+            catch
+            {
+                // Unity 尚未初始化时使用当前目录兜底。
+            }
+
+            if (string.IsNullOrEmpty(gameRoot))
+            {
+                gameRoot = Environment.CurrentDirectory;
+            }
+
+            return Path.Combine(Path.Combine(gameRoot, "YxMod"), "emoji-history.json");
         }
     }
 }

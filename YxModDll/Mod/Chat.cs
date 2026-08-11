@@ -740,14 +740,6 @@ namespace YxModDll.Mod
                 }
 
                 List<Human> targets = ResolveCommandTargets(parts[1], netHost, human, true);
-                if (action == "scale")
-                {
-                    if (!UI_WanJia.TryApplyDeveloperPlayerScale(parts, targets))
-                    {
-                        TiShi(netHost, "开发者玩家缩放请求格式无效");
-                    }
-                    return;
-                }
                 if ((action == "bufasudu" || action == "gravity" || action == "speed") &&
                     parts.Length >= 3 && UI_WanJia.TryApplyDeveloperPlayerValue(action, targets, parts[2]))
                 {

@@ -97,6 +97,11 @@ namespace YxModDll.Mod
         private static GUIStyle _styleLabelCenter;
         private static GUIStyle _styleInputCompact;
         private static GUIStyle _styleButtonCompact;
+        private static GUIStyle _styleChatNativeButton;
+        private static GUIStyle _styleChatNativeWindow;
+        private static GUIStyle _styleChatNativeBox;
+        private static GUIStyle _styleChatNativeTextArea;
+        private static GUIStyle _styleChatNativeLabel;
         private static bool _stylesInited = false;
         public static void EnsureStyles()
         {
@@ -111,8 +116,57 @@ namespace YxModDll.Mod
             _styleLabelCenter = CreateLabelStyleCenter();
             _styleInputCompact = CreateInputCompactStyle();
             _styleButtonCompact = CreateButtonCompactStyle();
+            CreateChatNativeStyles();
 
             _stylesInited = true;
+        }
+
+        private static void CreateChatNativeStyles()
+        {
+            _styleChatNativeButton = new GUIStyle(GUI.skin.button)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 18,
+                richText = true
+            };
+            SetReadableTextColors(_styleChatNativeButton);
+            _styleChatNativeWindow = new GUIStyle(GUI.skin.window)
+            {
+                fontSize = 18,
+                richText = true
+            };
+            SetReadableTextColors(_styleChatNativeWindow);
+            _styleChatNativeBox = new GUIStyle(GUI.skin.box)
+            {
+                fontSize = 18,
+                richText = true
+            };
+            SetReadableTextColors(_styleChatNativeBox);
+            _styleChatNativeTextArea = new GUIStyle(GUI.skin.textArea)
+            {
+                fontSize = 18
+            };
+            SetReadableTextColors(_styleChatNativeTextArea);
+            _styleChatNativeLabel = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.UpperLeft,
+                fontSize = 18,
+                richText = true,
+                wordWrap = true
+            };
+            SetReadableTextColors(_styleChatNativeLabel);
+        }
+
+        private static void SetReadableTextColors(GUIStyle style)
+        {
+            style.normal.textColor = Color.white;
+            style.onNormal.textColor = Color.white;
+            style.hover.textColor = Color.white;
+            style.onHover.textColor = Color.white;
+            style.active.textColor = Color.white;
+            style.onActive.textColor = Color.white;
+            style.focused.textColor = Color.white;
+            style.onFocused.textColor = Color.white;
         }
         public static void UI_ChuShiHua()
         {
@@ -551,6 +605,11 @@ namespace YxModDll.Mod
         public static GUIStyle SetLabelStyle_JuZhong() => _styleLabelCenter;
         public static GUIStyle SetInputCompactStyle() => _styleInputCompact;
         public static GUIStyle styleButton_Compact() => _styleButtonCompact;
+        public static GUIStyle styleChatNativeButton() => _styleChatNativeButton;
+        public static GUIStyle styleChatNativeWindow() => _styleChatNativeWindow;
+        public static GUIStyle styleChatNativeBox() => _styleChatNativeBox;
+        public static GUIStyle styleChatNativeTextArea() => _styleChatNativeTextArea;
+        public static GUIStyle styleChatNativeLabel() => _styleChatNativeLabel;
 
         // 缓存高度
         internal static readonly Dictionary<string, float> heightCache = new();
@@ -646,6 +705,12 @@ namespace YxModDll.Mod
             }
             return colored;
         }
+
+        public static string TranslateColoredText(string text)
+        {
+            return GetColoredName(TranslateButtonText(text));
+        }
+
         internal static readonly Dictionary<string, GUIContent> contentCache = new();
         private static readonly Dictionary<string, string> translationCache = new Dictionary<string, string>();
         private static string cachedLanguageName;
@@ -1532,6 +1597,23 @@ namespace YxModDll.Mod
 
         static Dictionary<string, Dictionary<string, string>> buttonTranslations = new()
         {
+            ["表情"] = new() { ["English"] = "Emoji", ["Japanese"] = "絵文字", ["Korean"] = "이모지", ["Russian"] = "Эмодзи", ["Spanish"] = "Emoji" },
+            ["历史记录"] = new() { ["English"] = "History", ["Japanese"] = "履歴", ["Korean"] = "기록", ["Russian"] = "История", ["Spanish"] = "Historial" },
+            ["全部表情"] = new() { ["English"] = "All Emojis", ["Japanese"] = "すべての絵文字", ["Korean"] = "모든 이모지", ["Russian"] = "Все эмодзи", ["Spanish"] = "Todos los emojis" },
+            ["传图教程"] = new() { ["English"] = "Image Guide", ["Japanese"] = "画像送信ガイド", ["Korean"] = "이미지 전송 안내", ["Russian"] = "Как отправить", ["Spanish"] = "Guía de imágenes" },
+            ["清空历史"] = new() { ["English"] = "Clear", ["Japanese"] = "消去", ["Korean"] = "지우기", ["Russian"] = "Очистить", ["Spanish"] = "Borrar" },
+            ["还没有历史记录"] = new() { ["English"] = "No history yet", ["Japanese"] = "履歴はまだありません", ["Korean"] = "아직 기록이 없습니다", ["Russian"] = "История пуста", ["Spanish"] = "Aún no hay historial" },
+            ["没有可用表情"] = new() { ["English"] = "No emojis available", ["Japanese"] = "利用できる絵文字がありません", ["Korean"] = "사용 가능한 이모지가 없습니다", ["Russian"] = "Нет доступных эмодзи", ["Spanish"] = "No hay emojis disponibles" },
+            ["收到的表情"] = new() { ["English"] = "Received emoji", ["Japanese"] = "受信した絵文字", ["Korean"] = "받은 이모지", ["Russian"] = "Полученный эмодзи", ["Spanish"] = "Emoji recibido" },
+            ["发送自己的图片"] = new() { ["English"] = "Send Your Own Image", ["Japanese"] = "自分の画像を送信", ["Korean"] = "내 이미지 보내기", ["Russian"] = "Отправка своего изображения", ["Spanish"] = "Envía tu propia imagen" },
+            ["点击示例格式复制"] = new() { ["English"] = "Click the example to copy", ["Japanese"] = "例をクリックしてコピー", ["Korean"] = "예시를 클릭해 복사", ["Russian"] = "Нажмите пример, чтобы скопировать", ["Spanish"] = "Haz clic en el ejemplo para copiarlo" },
+            ["示例格式已复制"] = new() { ["English"] = "Example copied", ["Japanese"] = "例をコピーしました", ["Korean"] = "예시를 복사했습니다", ["Russian"] = "Пример скопирован", ["Spanish"] = "Ejemplo copiado" },
+            ["1. 先把图片上传到你信任的图床。"] = new() { ["English"] = "1. Upload the image to an image host you trust.", ["Japanese"] = "1. 信頼できる画像ホスティングサービスに画像をアップロードします。", ["Korean"] = "1. 신뢰하는 이미지 호스팅 서비스에 이미지를 업로드하세요.", ["Russian"] = "1. Загрузите изображение на доверенный фотохостинг.", ["Spanish"] = "1. Sube la imagen a un alojamiento de confianza." },
+            ["2. 上传完成后复制图片直链，链接必须以 http:// 或 https:// 开头。"] = new() { ["English"] = "2. Copy the direct image URL. It must start with http:// or https://.", ["Japanese"] = "2. 画像の直リンクをコピーします。http:// または https:// で始まる必要があります。", ["Korean"] = "2. 이미지 직접 링크를 복사하세요. http:// 또는 https:// 로 시작해야 합니다.", ["Russian"] = "2. Скопируйте прямую ссылку, начинающуюся с http:// или https://.", ["Spanish"] = "2. Copia el enlace directo; debe empezar por http:// o https://." },
+            ["3. 在聊天框发送下面的格式，把示例链接替换成你的图片直链。"] = new() { ["English"] = "3. Send the format below in chat, replacing the example with your direct image URL.", ["Japanese"] = "3. 下の形式をチャットで送信し、例のURLを画像の直リンクに置き換えます。", ["Korean"] = "3. 아래 형식을 채팅으로 보내고 예시 주소를 이미지 직접 링크로 바꾸세요.", ["Russian"] = "3. Отправьте формат ниже в чат, заменив пример прямой ссылкой.", ["Spanish"] = "3. Envía el formato siguiente y sustituye el ejemplo por tu enlace directo." },
+            ["4. 图片发送成功后会自动进入历史记录，下次可以直接点击发送。"] = new() { ["English"] = "4. After it is sent, the image is saved to History for one-click reuse.", ["Japanese"] = "4. 送信した画像は履歴に保存され、次回からクリックして再送信できます。", ["Korean"] = "4. 전송한 이미지는 기록에 저장되어 다음부터 클릭해 다시 보낼 수 있습니다.", ["Russian"] = "4. После отправки изображение сохранится в истории для повторного использования.", ["Spanish"] = "4. Tras enviarla, la imagen se guardará en el historial para reutilizarla." },
+            ["提示：网页地址不等于图片直链。直链通常以 .png、.jpg 或 .jpeg 结尾，也可能带查询参数。"] = new() { ["English"] = "Tip: A web page URL is not a direct image URL. Direct URLs often end in .png, .jpg, or .jpeg and may include query parameters.", ["Japanese"] = "ヒント：WebページのURLは画像の直リンクではありません。直リンクは通常 .png、.jpg、.jpeg で終わり、クエリが付く場合もあります。", ["Korean"] = "팁: 웹페이지 주소는 이미지 직접 링크가 아닙니다. 직접 링크는 보통 .png, .jpg, .jpeg로 끝나며 쿼리가 붙을 수도 있습니다.", ["Russian"] = "Подсказка: адрес страницы не равен прямой ссылке. Прямая ссылка часто оканчивается на .png, .jpg или .jpeg и может содержать параметры.", ["Spanish"] = "Consejo: la URL de una página no es un enlace directo. Suele terminar en .png, .jpg o .jpeg y puede incluir parámetros." },
+            ["请勿上传隐私图片，公开图床中的图片链接可能被其他人访问。"] = new() { ["English"] = "Do not upload private images. Links on public image hosts may be accessible to others.", ["Japanese"] = "非公開の画像はアップロードしないでください。公開ホストのリンクは他の人からアクセスされる可能性があります。", ["Korean"] = "개인 이미지는 업로드하지 마세요. 공개 이미지 호스트의 링크는 다른 사람이 볼 수 있습니다.", ["Russian"] = "Не загружайте личные изображения: ссылки на публичном хостинге могут быть доступны другим.", ["Spanish"] = "No subas imágenes privadas; otros pueden acceder a los enlaces de alojamientos públicos." },
             ["记录"] = new() { ["English"] = "Record", ["Japanese"] = "記録", ["Korean"] = "기록", ["Russian"] = "Запись", ["Spanish"] = "Registro" },
             ["翻译"] = new() { ["English"] = "Translate", ["Japanese"] = "翻訳", ["Korean"] = "번역", ["Russian"] = "Перевод", ["Spanish"] = "Traducir" },
             ["当前会话聊天记录"] = new() { ["English"] = "Current Chat Records", ["Japanese"] = "現在のチャット記録", ["Korean"] = "현재 채팅 기록", ["Russian"] = "Текущие записи чата", ["Spanish"] = "Registros del chat actual" },
