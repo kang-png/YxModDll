@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using Steamworks;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.UI;
@@ -243,16 +244,14 @@ namespace YxModDll.Mod
 
         private static ChatRecordPlayerInfo ResolvePlayerInfo(uint clientId)
         {
-            NetPlayer player = FindPlayerByClientId(clientId);
-            NetHost host = player != null ? player.host : null;
-            if (host == null)
-            {
-                host = FindHostByClientId(clientId);
-            }
-
+            // NetChat.OnReceive 的 clientId 是 hostId。必须先锁定 NetHost；
+            // 若先和 player.netId 比较，编号碰巧相同时会关联到别的玩家。
+            NetHost host = FindHostByClientId(clientId);
+            NetPlayer player = FindFirstPlayer(host);
             if (player == null)
             {
-                player = FindFirstPlayer(host);
+                player = FindPlayerByClientId(clientId);
+                host = player != null ? player.host : host;
             }
 
             if (player == null)
@@ -267,7 +266,7 @@ namespace YxModDll.Mod
 
         private static NetPlayer FindPlayerByClientId(uint clientId)
         {
-            if (clientId == 0 || NetGame.instance == null)
+            if (NetGame.instance == null)
             {
                 return null;
             }
@@ -347,17 +346,42 @@ namespace YxModDll.Mod
                 return string.Empty;
             }
 
-            string steamId = player.skinUserId;
-            string playerName = NormalizePlayerName(host != null ? host.name : null);
-            if (!string.IsNullOrEmpty(playerName))
+            // 聊天记录中的“真实名字”统一按 SteamID 查询；host.name 只作为 Steam 暂未返回时的兜底。
+            return NormalizePlayerName(UI_SheZhi.GetPlayerName(
+                ResolvePlayerSteamId(host, player),
+                host != null ? host.name : null));
+        }
+
+        private static string ResolvePlayerSteamId(NetHost host, NetPlayer player)
+        {
+            if (NetGame.instance != null && host != null && host == NetGame.instance.local)
             {
-                UI_SheZhi.RememberPlayerName(steamId, playerName);
-                return playerName;
+                return SteamUser.GetSteamID().m_SteamID.ToString();
             }
 
-            if (UI_SheZhi.TryGetCachedPlayerName(steamId, out playerName))
+            string steamId = player != null ? player.skinUserId : string.Empty;
+            if (!string.IsNullOrWhiteSpace(steamId))
             {
-                return NormalizePlayerName(playerName);
+                return steamId.Trim();
+            }
+
+            // 客机侧房主的 player.skinUserId 偶尔尚未同步，直接从当前 Steam 大厅取房主 ID。
+            if (NetGame.instance != null && host != null && host == NetGame.instance.server)
+            {
+                if (NetGame.isServer)
+                {
+                    return SteamUser.GetSteamID().m_SteamID.ToString();
+                }
+
+                NetTransportSteam steamTransport = NetGame.instance.transport as NetTransportSteam;
+                if (steamTransport != null && steamTransport.lobbyID.IsValid())
+                {
+                    CSteamID lobbyOwner = SteamMatchmaking.GetLobbyOwner(steamTransport.lobbyID);
+                    if (lobbyOwner.IsValid())
+                    {
+                        return lobbyOwner.m_SteamID.ToString();
+                    }
+                }
             }
 
             return string.Empty;
@@ -375,9 +399,20 @@ namespace YxModDll.Mod
 
         private static NetHost FindHostByClientId(uint clientId)
         {
-            if (clientId == 0 || NetGame.instance == null)
+            if (NetGame.instance == null)
             {
                 return null;
+            }
+
+            // 房主的 hostId 通常为 0，不能把 0 当作“无发送者”。
+            if (NetGame.instance.local != null && NetGame.instance.local.hostId == clientId)
+            {
+                return NetGame.instance.local;
+            }
+
+            if (NetGame.instance.server != null && NetGame.instance.server.hostId == clientId)
+            {
+                return NetGame.instance.server;
             }
 
             NetHost host = NetGame.instance.FindReadyHost(clientId);
@@ -390,16 +425,6 @@ namespace YxModDll.Mod
             if (host != null)
             {
                 return host;
-            }
-
-            if (NetGame.instance.local != null && NetGame.instance.local.hostId == clientId)
-            {
-                return NetGame.instance.local;
-            }
-
-            if (NetGame.instance.server != null && NetGame.instance.server.hostId == clientId)
-            {
-                return NetGame.instance.server;
             }
 
             return null;

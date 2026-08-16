@@ -1853,7 +1853,7 @@ namespace YxModDll.Mod
             string steamID = human.player.skinUserId;
             if (HeiMingDan.AddPlayer(steamID))
             {
-                UI_SheZhi.RememberPlayerName(steamID, human.player.host.name);
+                UI_SheZhi.RefreshSteamPersonaName(steamID);
                 UI_SheZhi.RefreshHeiMingDanList();
 
                 Chat.TiShi($"已将玩家 {human.player.host.name} (SteamID: {steamID}) 加入黑名单", TiShiMsgId.XiTongTiShi);
@@ -1962,7 +1962,7 @@ namespace YxModDll.Mod
         {
             if (human0 != null && human0.player != null && human0.player.host != null)
             {
-                UI_SheZhi.RememberPlayerName(human0.player.skinUserId, human0.player.host.name);
+                UI_SheZhi.RefreshSteamPersonaName(human0.player.skinUserId);
             }
 
             if (NetGame.isServer)
@@ -2103,7 +2103,7 @@ namespace YxModDll.Mod
                         if (targetHuman == null || targetHuman.player == null) continue;
                         if (targetHuman.GetExt().isClient)
                         {
-                            UI_SheZhi.RememberPlayerName(targetHuman);
+                            UI_SheZhi.RefreshSteamPersonaName(targetHuman);
                             targetHuman.GetExt().kejiquanxian = allkejiquanxian;
                             KeJiQuanXianJiYi.SetPlayerEnabled(targetHuman.player.skinUserId, allkejiquanxian);
 
@@ -2121,7 +2121,7 @@ namespace YxModDll.Mod
                 {
                     if (human != null && human.player != null)
                     {
-                        UI_SheZhi.RememberPlayerName(human);
+                        UI_SheZhi.RefreshSteamPersonaName(human);
                         KeJiQuanXianJiYi.SetPlayerEnabled(human.player.skinUserId, human.GetExt().kejiquanxian);
                         UI_SheZhi.RefreshKeJiQuanXianJiYiList();
                         if (human.player.host != null)

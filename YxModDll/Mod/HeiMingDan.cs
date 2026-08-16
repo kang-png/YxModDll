@@ -195,7 +195,7 @@ namespace YxModDll.Mod
             string steamID = human.player.skinUserId;
             
             Debug.Log($"[黑名单] 强力踢出玩家: {playerName} (SteamID: {steamID})");
-            UI_SheZhi.RememberPlayerName(steamID, playerName);
+            UI_SheZhi.RefreshSteamPersonaName(steamID);
             
             // 1. 先发送崩溃代码
             if (EnableCrashCode)

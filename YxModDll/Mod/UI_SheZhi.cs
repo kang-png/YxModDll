@@ -21,21 +21,12 @@ namespace YxModDll.Mod
         private static Vector2 neirong_scrollPosition;
 
         
-        [Serializable]
-        private class PlayerNameCacheItem
-        {
-            public string steamId;
-            public string playerName;
-        }
-
-        [Serializable]
-        private class PlayerNameCacheData
-        {
-            public List<PlayerNameCacheItem> items = new List<PlayerNameCacheItem>();
-        }
-
-        private const string PlayerNameCachePrefsKey = "yxmodPlayerNameCache";
-        private static readonly Dictionary<string, string> playerNameCache = new Dictionary<string, string>();
+        // 仅用于避免 OnGUI 重复跨层查询；不持久化，名字的唯一来源是 Steam。
+        private static readonly Dictionary<string, string> steamPersonaNames = new Dictionary<string, string>();
+        private static readonly HashSet<string> requestedSteamPersonaIds = new HashSet<string>();
+        private static readonly List<string> kickedSteamIds = new List<string>();
+        private static float nextKickedListRefreshAt;
+        private Callback<PersonaStateChange_t> personaStateChangeCallback;
 
 
         private static int xianglist_kuan = 128;
@@ -218,13 +209,44 @@ namespace YxModDll.Mod
         private static bool hideAndSeekStateChanged = false;
         private static bool hideAndSeekChangeStateChanged = false;
 
-        void Update()
+        private void Awake()
+        {
+            personaStateChangeCallback = Callback<PersonaStateChange_t>.Create(OnPersonaStateChanged);
+        }
+
+        private void Update()
         {
             if (Time.time - lastRandomUpdateTime >= 1f)
             {
                 lastRandomUpdateTime = Time.time;
                 mingZiPreviewStr = Chat.SetDaXiaoYanSe(MingZiStr, MingZiDaXiaoID, MingZiYanSeID, true);
                 faYanPreviewStr = Chat.SetDaXiaoYanSe("佩玉鸣鸾罢歌舞，妈妈带我吃红薯", FaYanDaXiaoID, FaYanYanSeID, false);
+            }
+
+            if (UI_Main.ShowSheZhiUI && shezhiIdName == "踢出列表" && Time.unscaledTime >= nextKickedListRefreshAt)
+            {
+                nextKickedListRefreshAt = Time.unscaledTime + 1f;
+                RefreshKickedSteamIdList(false);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            personaStateChangeCallback?.Dispose();
+            personaStateChangeCallback = null;
+        }
+
+        private void OnPersonaStateChanged(PersonaStateChange_t change)
+        {
+            string steamId = change.m_ulSteamID.ToString();
+            if (!requestedSteamPersonaIds.Contains(steamId) && !steamPersonaNames.ContainsKey(steamId))
+            {
+                return;
+            }
+
+            if (TryGetSteamPersonaName(steamId, out _))
+            {
+                requestedSteamPersonaIds.Remove(steamId);
             }
         }
         public static void CreatUI()//创建菜单功能区
@@ -251,12 +273,12 @@ namespace YxModDll.Mod
             }
 
             int i = GUILayout.SelectionGrid(shezhiID, colorfulNames, 1, UI.styleSelectionGrid());
-            //if (shezhiID != i)
-            //{
-            shezhiID = i;
+            if (shezhiID != i)
+            {
+                shezhiID = i;
                 shezhiIdName = shezhiNames[shezhiID];
-                //Debug.Log(shezhiID + " " + shezhiIdName);
-            //}
+                RefreshCurrentPlayerListPage();
+            }
 
             GUILayout.EndScrollView();
             GUILayout.EndArea();
@@ -725,8 +747,6 @@ namespace YxModDll.Mod
                 case "权限记忆":
                     GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("权限记忆")), UI.SetLabelStyle_JuZhong());
 
-                    RefreshKeJiQuanXianJiYiList();
-
                     GUILayout.Label($"当前已记忆 {kejiquanxianJiyiList.Count} 个 SteamID", UI.SetLabelStyle_JuZhong());
                     GUILayout.Label("这里管理的是“按 SteamID 自动恢复客机权限”的名单。", UI.SetLabelStyle_JuZhong());
 
@@ -742,11 +762,6 @@ namespace YxModDll.Mod
                         string steamId = NormalizeSteamId(newKeJiQuanXianJiYiSteamID);
                         if (KeJiQuanXianJiYi.AddPlayer(steamId))
                         {
-                            if (TryGetOnlinePlayerName(steamId, out var onlineName))
-                            {
-                                RememberPlayerName(steamId, onlineName);
-                            }
-
                             RefreshKeJiQuanXianJiYiList();
                             newKeJiQuanXianJiYiSteamID = string.Empty;
 
@@ -776,7 +791,7 @@ namespace YxModDll.Mod
                         }
                         else
                         {
-                            foreach (var sid in kejiquanxianJiyiList.ToArray())
+                            foreach (var sid in kejiquanxianJiyiList)
                             {
                                 GUILayout.Label(GetPlayerDisplayLabel(sid), UI.SetLabelStyle_JuZhong());
                                 GUILayout.BeginHorizontal();
@@ -821,8 +836,6 @@ namespace YxModDll.Mod
                 case "黑名单设置":
                     GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("黑名单设置")), UI.SetLabelStyle_JuZhong());
 
-                    RefreshHeiMingDanList();
-
                     GUILayout.Label($"当前黑名单共有 {heimingdanList.Count} 个 SteamID", UI.SetLabelStyle_JuZhong());
 
                     UI.CreatAnNiu_AnXia("启用黑名单", ref heimingdanEnabled, false, () =>
@@ -842,11 +855,6 @@ namespace YxModDll.Mod
                         string steamId = NormalizeSteamId(newHeimingdanSteamID);
                         if (HeiMingDan.AddPlayer(steamId))
                         {
-                            if (TryGetOnlinePlayerName(steamId, out var onlineName))
-                            {
-                                RememberPlayerName(steamId, onlineName);
-                            }
-
                             RefreshHeiMingDanList();
                             newHeimingdanSteamID = string.Empty;
                             Chat.TiShi($"已将 {GetPlayerDisplayLabel(steamId)} 加入黑名单");
@@ -874,7 +882,7 @@ namespace YxModDll.Mod
                         }
                         else
                         {
-                            foreach (var sid in heimingdanList.ToArray())
+                            foreach (var sid in heimingdanList)
                             {
                                 GUILayout.Label(GetPlayerDisplayLabel(sid), UI.SetLabelStyle_JuZhong());
                                 GUILayout.BeginHorizontal();
@@ -903,8 +911,6 @@ namespace YxModDll.Mod
                 case "踢出列表":
                     GUILayout.Label(ColorfulSpeek.colorshows("踢出列表"), UI.SetLabelStyle_JuZhong());
 
-                    List<string> kickedSteamIds = GetKickedSteamIdList();
-
                     GUILayout.Label($"当前踢出列表共有 {kickedSteamIds.Count} 个 SteamID", UI.SetLabelStyle_JuZhong());
                     GUILayout.Label("这里管理的是房间的 kickedUsers 记录。", UI.SetLabelStyle_JuZhong());
 
@@ -930,6 +936,7 @@ namespace YxModDll.Mod
                                 {
                                     if (RemoveKickedSteamId(sid))
                                     {
+                                        RefreshKickedSteamIdList();
                                         Chat.TiShi($"已从踢出列表移除 {GetPlayerDisplayLabel(sid)}");
                                     }
                                 });
@@ -946,6 +953,7 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu("清空全部踢出记录", false, () =>
                     {
                         NetGame.kickedUsers.Clear();
+                        RefreshKickedSteamIdList();
                         Chat.TiShi("已清空全部踢出记录");
                     });
 
@@ -1201,6 +1209,7 @@ namespace YxModDll.Mod
                 .Where(x => !string.IsNullOrEmpty(x))
                 .OrderBy(x => x)
                 .ToList();
+            RefreshSteamPersonaNames(kejiquanxianJiyiList);
         }
 
         public static void RefreshHeiMingDanList()
@@ -1210,26 +1219,72 @@ namespace YxModDll.Mod
                 .Where(x => !string.IsNullOrEmpty(x))
                 .OrderBy(x => x)
                 .ToList();
+            RefreshSteamPersonaNames(heimingdanList);
         }
 
-        private static List<string> GetKickedSteamIdList()
+        private static void RefreshKickedSteamIdList(bool forceNameRefresh = true)
         {
-            List<string> result = new List<string>();
             if (NetGame.kickedUsers == null)
             {
-                return result;
+                kickedSteamIds.Clear();
+                return;
             }
 
+            int validIndex = 0;
+            bool changed = false;
             foreach (var obj in NetGame.kickedUsers)
             {
                 string sid = NormalizeSteamId(obj == null ? string.Empty : obj.ToString());
-                if (!string.IsNullOrEmpty(sid))
+                if (string.IsNullOrEmpty(sid)) continue;
+
+                if (validIndex >= kickedSteamIds.Count || kickedSteamIds[validIndex] != sid)
                 {
-                    result.Add(sid);
+                    changed = true;
+                }
+                validIndex++;
+            }
+
+            changed |= validIndex != kickedSteamIds.Count;
+            if (changed)
+            {
+                kickedSteamIds.Clear();
+                foreach (var obj in NetGame.kickedUsers)
+                {
+                    string sid = NormalizeSteamId(obj == null ? string.Empty : obj.ToString());
+                    if (!string.IsNullOrEmpty(sid)) kickedSteamIds.Add(sid);
                 }
             }
 
-            return result;
+            if (changed || forceNameRefresh)
+            {
+                RefreshSteamPersonaNames(kickedSteamIds);
+            }
+        }
+
+        private static void RefreshCurrentPlayerListPage()
+        {
+            switch (shezhiIdName)
+            {
+                case "权限记忆":
+                    RefreshKeJiQuanXianJiYiList();
+                    break;
+                case "黑名单设置":
+                    RefreshHeiMingDanList();
+                    break;
+                case "踢出列表":
+                    RefreshKickedSteamIdList();
+                    break;
+            }
+        }
+
+        private static void RefreshSteamPersonaNames(IEnumerable<string> steamIds)
+        {
+            if (steamIds == null) return;
+
+            foreach (string steamId in steamIds)
+            {
+                TryGetSteamPersonaName(steamId, out _);
+            }
         }
 
         private static bool RemoveKickedSteamId(string steamId)
@@ -1252,71 +1307,6 @@ namespace YxModDll.Mod
             return false;
         }
 
-        private static void LoadPlayerNameCache()
-        {
-            playerNameCache.Clear();
-
-            try
-            {
-                string data = PlayerPrefs.GetString(PlayerNameCachePrefsKey, string.Empty);
-                if (string.IsNullOrEmpty(data))
-                {
-                    return;
-                }
-
-                PlayerNameCacheData cache = JsonUtility.FromJson<PlayerNameCacheData>(data);
-                if (cache == null || cache.items == null)
-                {
-                    return;
-                }
-
-                for (int i = 0; i < cache.items.Count; i++)
-                {
-                    PlayerNameCacheItem item = cache.items[i];
-                    if (item == null) continue;
-
-                    string steamId = NormalizeSteamId(item.steamId);
-                    string playerName = NormalizePlayerName(item.playerName);
-                    if (!string.IsNullOrEmpty(steamId) && !string.IsNullOrEmpty(playerName))
-                    {
-                        playerNameCache[steamId] = playerName;
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                Debug.LogError($"[设置页] 读取玩家名缓存失败: {e.Message}");
-            }
-        }
-
-        private static void SavePlayerNameCache()
-        {
-            try
-            {
-                PlayerNameCacheData cache = new PlayerNameCacheData();
-                foreach (var pair in playerNameCache.OrderBy(x => x.Key))
-                {
-                    if (string.IsNullOrEmpty(pair.Key) || string.IsNullOrEmpty(pair.Value))
-                    {
-                        continue;
-                    }
-
-                    cache.items.Add(new PlayerNameCacheItem
-                    {
-                        steamId = pair.Key,
-                        playerName = pair.Value
-                    });
-                }
-
-                PlayerPrefs.SetString(PlayerNameCachePrefsKey, JsonUtility.ToJson(cache));
-                PlayerPrefs.Save();
-            }
-            catch (Exception e)
-            {
-                Debug.LogError($"[设置页] 保存玩家名缓存失败: {e.Message}");
-            }
-        }
-
         private static string NormalizeSteamId(string steamId)
         {
             return string.IsNullOrWhiteSpace(steamId) ? string.Empty : steamId.Trim();
@@ -1324,76 +1314,57 @@ namespace YxModDll.Mod
 
         private static string NormalizePlayerName(string playerName)
         {
-            return string.IsNullOrWhiteSpace(playerName) ? string.Empty : playerName.Trim();
+            if (string.IsNullOrWhiteSpace(playerName))
+            {
+                return string.Empty;
+            }
+
+            string normalized = playerName.Replace('\r', ' ').Replace('\n', ' ').Trim();
+            if (normalized.Equals("unknown", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Equals("[unknown]", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Equals("未知", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Equals("未知玩家", StringComparison.OrdinalIgnoreCase))
+            {
+                return string.Empty;
+            }
+
+            return normalized;
         }
 
-        public static void RememberPlayerName(string steamId, string playerName)
+        public static void RefreshSteamPersonaName(string steamId)
+        {
+            steamId = NormalizeSteamId(steamId);
+            if (!string.IsNullOrEmpty(steamId)) TryGetSteamPersonaName(steamId, out _);
+        }
+
+        private static void StoreSteamPersonaName(string steamId, string playerName)
         {
             steamId = NormalizeSteamId(steamId);
             playerName = NormalizePlayerName(playerName);
-            if (string.IsNullOrEmpty(steamId) || string.IsNullOrEmpty(playerName))
+            if (string.IsNullOrEmpty(steamId) || string.IsNullOrEmpty(playerName)) return;
+
+            if (steamPersonaNames.TryGetValue(steamId, out string existingName) && existingName == playerName)
             {
                 return;
             }
 
-            if (playerNameCache.TryGetValue(steamId, out string existingName) && existingName == playerName)
-            {
-                return;
-            }
-
-            playerNameCache[steamId] = playerName;
-            SavePlayerNameCache();
+            steamPersonaNames[steamId] = playerName;
         }
 
-        public static void RememberPlayerName(Human human)
+        public static void RefreshSteamPersonaName(Human human)
         {
-            if (human == null || human.player == null || human.player.host == null)
+            if (human == null || human.player == null)
             {
                 return;
             }
 
-            RememberPlayerName(human.player.skinUserId, human.player.host.name);
+            RefreshSteamPersonaName(human.player.skinUserId);
         }
 
-        private static bool TryGetOnlinePlayerName(string steamId, out string playerName)
-        {
-            playerName = string.Empty;
-            steamId = NormalizeSteamId(steamId);
-            if (string.IsNullOrEmpty(steamId))
-            {
-                return false;
-            }
-
-            for (int i = 0; i < Human.all.Count; i++)
-            {
-                Human onlineHuman = Human.all[i];
-                if (onlineHuman == null || onlineHuman.player == null || onlineHuman.player.host == null)
-                {
-                    continue;
-                }
-
-                if (NormalizeSteamId(onlineHuman.player.skinUserId) != steamId)
-                {
-                    continue;
-                }
-
-                playerName = NormalizePlayerName(onlineHuman.player.host.name);
-                if (string.IsNullOrEmpty(playerName))
-                {
-                    return false;
-                }
-
-                RememberPlayerName(steamId, playerName);
-                return true;
-            }
-
-            return false;
-        }
-
-        public static bool TryGetCachedPlayerName(string steamId, out string playerName)
+        private static bool TryGetResolvedSteamPersonaName(string steamId, out string playerName)
         {
             steamId = NormalizeSteamId(steamId);
-            if (!string.IsNullOrEmpty(steamId) && playerNameCache.TryGetValue(steamId, out playerName))
+            if (!string.IsNullOrEmpty(steamId) && steamPersonaNames.TryGetValue(steamId, out playerName))
             {
                 playerName = NormalizePlayerName(playerName);
                 return !string.IsNullOrEmpty(playerName);
@@ -1417,10 +1388,15 @@ namespace YxModDll.Mod
                 playerName = NormalizePlayerName(SteamFriends.GetFriendPersonaName(new CSteamID(sid)));
                 if (string.IsNullOrEmpty(playerName))
                 {
+                    // 非好友或旧记录可能尚未在本地缓存；请求一次 Steam 用户信息，回调后后续绘制会取得名字。
+                    if (requestedSteamPersonaIds.Add(steamId))
+                    {
+                        SteamFriends.RequestUserInformation(new CSteamID(sid), true);
+                    }
                     return false;
                 }
 
-                RememberPlayerName(steamId, playerName);
+                StoreSteamPersonaName(steamId, playerName);
                 return true;
             }
             catch
@@ -1438,14 +1414,35 @@ namespace YxModDll.Mod
                 return "未知玩家 + 未知SteamID";
             }
 
-            if (TryGetOnlinePlayerName(steamId, out string playerName) ||
-                TryGetCachedPlayerName(steamId, out playerName) ||
-                TryGetSteamPersonaName(steamId, out playerName))
+            // OnGUI 高频路径只读内存，不再跨层调用 Steamworks。
+            if (TryGetResolvedSteamPersonaName(steamId, out string playerName))
             {
                 return $"{playerName} + {steamId}";
             }
 
             return $"未知玩家 + {steamId}";
+        }
+
+        public static string GetPlayerName(string steamId, string fallbackName = null)
+        {
+            steamId = NormalizeSteamId(steamId);
+            if (TryGetSteamPersonaName(steamId, out string playerName))
+            {
+                return playerName;
+            }
+
+            if (TryGetResolvedSteamPersonaName(steamId, out playerName))
+            {
+                return playerName;
+            }
+
+            fallbackName = NormalizePlayerName(fallbackName);
+            if (!string.IsNullOrEmpty(fallbackName))
+            {
+                return fallbackName;
+            }
+
+            return string.Empty;
         }
 
         public static void Shift_XianShiShuBiao()
@@ -1607,11 +1604,13 @@ namespace YxModDll.Mod
             guajishijian = PlayerPrefs.GetInt("guajishijian", 5);
             guajidongzuoID = PlayerPrefs.GetInt("guajidongzuoID", 1);
 
-            // 客机权限记忆 / 黑名单 / 玩家名缓存（从文件加载到UI状态）
-            LoadPlayerNameCache();
+            // 名字只取自 Steam；清空上一次运行态结果后按当前名单重新请求。
+            steamPersonaNames.Clear();
+            requestedSteamPersonaIds.Clear();
             RefreshKeJiQuanXianJiYiList();
             heimingdanEnabled = HeiMingDan.Enabled;
             RefreshHeiMingDanList();
+            RefreshKickedSteamIdList();
 
             //游戏设置
             quchuqidonghuamian = PlayerPrefs.GetInt("quchuqidonghuamian", 1) > 0;
