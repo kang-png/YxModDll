@@ -869,27 +869,31 @@ namespace YxModDll.Mod
                 }
             }
 
-            num1 = HotKey.Is2(HotKey.ChuanSong).num1;//传送
-            int num2 = HotKey.Is2(HotKey.ChuanSong).num2;
+            ShuZi_Type chuanSongNumbers = HotKey.Is2(HotKey.ChuanSong);//传送
+            num1 = chuanSongNumbers.num1;
+            int num2 = chuanSongNumbers.num2;
             if (num1 > -1 && num2 > -1)
             {
                 UI_ChuanSong.ChuanSongZhi(num1 + 1, num2);
             }
 
-            num1 = HotKey.Is2(HotKey.XuanFu).num1;//悬浮
-            num2 = HotKey.Is2(HotKey.XuanFu).num2;
+            ShuZi_Type xuanFuNumbers = HotKey.Is2(HotKey.XuanFu);//悬浮
+            num1 = xuanFuNumbers.num1;
+            num2 = xuanFuNumbers.num2;
             if (num1 > -1 && num2 > -1)
             {
                 UI_XuanFu.XuanFuYu(num1 + 1, num2);
             }
-            num1 = HotKey.Is2(HotKey.QianShou).num1;//牵手
-            num2 = HotKey.Is2(HotKey.QianShou).num2;
+            ShuZi_Type qianShouNumbers = HotKey.Is2(HotKey.QianShou);//牵手
+            num1 = qianShouNumbers.num1;
+            num2 = qianShouNumbers.num2;
             if (num1 > -1 && num2 > -1)
             {
                 UI_QianShou.QianShou(num1 + 1, num2);
             }
-            num1 = HotKey.Is2(HotKey.QinQin).num1;//亲亲
-            num2 = HotKey.Is2(HotKey.QinQin).num2;
+            ShuZi_Type qinQinNumbers = HotKey.Is2(HotKey.QinQin);//亲亲
+            num1 = qinQinNumbers.num1;
+            num2 = qinQinNumbers.num2;
             if (num1 > -1 && num2 > -1)
             {
                 UI_QinQin.QinQin(num1 + 1, num2);

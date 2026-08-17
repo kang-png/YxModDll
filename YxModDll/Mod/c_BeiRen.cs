@@ -70,11 +70,11 @@ namespace YxModDll.Mod
         {
             if(NetGame.isServer || NetGame.isClient)
             {
-                int num1 = HotKey.Is2(HotKey.Bei).num1;
-                int num2 = HotKey.Is2(HotKey.Bei).num2;
-                if (num1 > -1 && num2 > -1)
+                ShuZi_Type beiNumbers = HotKey.Is2(HotKey.Bei);
+                if (beiNumbers.num1 > -1 && beiNumbers.num2 > -1)
                 {
-                    UI_Bei.Bei(num1, num2);
+                    // 第一个数字对应带“全员控制”项的列表，因此需要转换为 1-based 索引。
+                    UI_Bei.Bei(beiNumbers.num1 + 1, beiNumbers.num2);
                 }
             }
         }

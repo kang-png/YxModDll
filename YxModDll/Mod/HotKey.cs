@@ -10,6 +10,7 @@ namespace YxModDll.Mod
     internal class HotKey : MonoBehaviour
     {
         private static bool initialized;
+        private static readonly Dictionary<KuaiJieJian_Type, int> pendingNumber1 = new Dictionary<KuaiJieJian_Type, int>();
 
         public static List<KuaiJieJian_Type> CaiDan;
         public static List<KuaiJieJian_Type> WanJiaKongZhi;
@@ -86,6 +87,7 @@ namespace YxModDll.Mod
 
         private static void DuQuKuaiJieJian()
         {
+            pendingNumber1.Clear();
             initialized = true;
             CaiDan = INI.GetKuaiJieJianList("菜单", new KuaiJieJian_Type(KeyCode.Tab));
             WanJiaKongZhi = INI.GetKuaiJieJianList("玩家控制", new KuaiJieJian_Type(KeyCode.P));
@@ -129,21 +131,14 @@ namespace YxModDll.Mod
         public static ShuZi_Type Is1(List<KuaiJieJian_Type> kuaijiejianList)
         {
             EnsureLoaded();
+            if (kuaijiejianList == null)
+            {
+                return new ShuZi_Type();
+            }
+
             foreach (var kuaijiejian in kuaijiejianList)
             {
-                bool fuzhujian = false;
-                if (kuaijiejian.keyCode1 == KeyCode.None) continue;
-
-                if (kuaijiejian.keyCode2 == KeyCode.None && Input.GetKey(kuaijiejian.keyCode1))
-                {
-                    fuzhujian = true;
-                }
-                else if (Input.GetKey(kuaijiejian.keyCode1) && Input.GetKey(kuaijiejian.keyCode2))
-                {
-                    fuzhujian = true;
-                }
-
-                if (fuzhujian)
+                if (kuaijiejian != null && IsHotKeyHeld(kuaijiejian))
                 {
                     return ShuZiZuHe1();
                 }
@@ -154,23 +149,35 @@ namespace YxModDll.Mod
         public static ShuZi_Type Is2(List<KuaiJieJian_Type> kuaijiejianList)
         {
             EnsureLoaded();
+            if (kuaijiejianList == null)
+            {
+                return new ShuZi_Type();
+            }
+
             foreach (var kuaijiejian in kuaijiejianList)
             {
-                bool fuzhujian = false;
-                if (kuaijiejian.keyCode1 == KeyCode.None) continue;
-
-                if (kuaijiejian.keyCode2 == KeyCode.None && Input.GetKey(kuaijiejian.keyCode1))
+                if (kuaijiejian == null)
                 {
-                    fuzhujian = true;
-                }
-                else if (Input.GetKey(kuaijiejian.keyCode1) && Input.GetKey(kuaijiejian.keyCode2))
-                {
-                    fuzhujian = true;
+                    continue;
                 }
 
-                if (fuzhujian)
+                if (kuaijiejian.keyCode1 == KeyCode.None)
                 {
-                    return ShuZiZuHe2();
+                    pendingNumber1.Remove(kuaijiejian);
+                    continue;
+                }
+
+                if (!IsHotKeyHeld(kuaijiejian))
+                {
+                    // 组合键松开后，下一次按下主键应从第一个数字重新开始。
+                    pendingNumber1.Remove(kuaijiejian);
+                    continue;
+                }
+
+                ShuZi_Type combination = ShuZiZuHe2(kuaijiejian);
+                if (combination.num1 > -1 && combination.num2 > -1)
+                {
+                    return combination;
                 }
             }
             return new ShuZi_Type();
@@ -181,39 +188,112 @@ namespace YxModDll.Mod
             ShuZi_Type shuZi_Type = new ShuZi_Type();
             for (int i = 0; i < 10; i++)
             {
-                if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i))
+                if (IsNumberKeyDown(i) && IsHumanIndexValid(i))
                 {
-                    if (i < Human.all.Count)
-                        shuZi_Type.num1 = i;
-                   
+                    shuZi_Type.num1 = i;
+                    return shuZi_Type;
                 }
             }
             return shuZi_Type;
         }
-        private static ShuZi_Type ShuZiZuHe2()
+
+        private static ShuZi_Type ShuZiZuHe2(KuaiJieJian_Type kuaijiejian)
         {
             ShuZi_Type shuZi_Type = new ShuZi_Type();
-            for (int i = 0; i < 10; i++)
+            if (!pendingNumber1.TryGetValue(kuaijiejian, out int firstNumber))
             {
-                if (Input.GetKey(KeyCode.Alpha1 + i) || Input.GetKey(KeyCode.Keypad1 + i))
+                GetNumberKeyDowns(out int firstPressed, out int secondPressed);
+                if (firstPressed < 0)
                 {
-                    for (int j = 0; j < 10; j++)
-                    {
-                        if (j != i)
-                        {
-                            if (Input.GetKeyDown(KeyCode.Alpha1 + j) || Input.GetKeyDown(KeyCode.Keypad1 + j))
-                            {
-                                if (i < Human.all.Count && j < Human.all.Count)
-                                {
-                                    shuZi_Type.num1 = i;
-                                    shuZi_Type.num2 = j;
-                                }
-                            }
-                        }
-                    }
+                    return shuZi_Type;
                 }
+
+                if (secondPressed >= 0)
+                {
+                    shuZi_Type.num1 = firstPressed;
+                    shuZi_Type.num2 = secondPressed;
+                    return shuZi_Type;
+                }
+
+                pendingNumber1[kuaijiejian] = firstPressed;
+                return shuZi_Type;
+            }
+
+            int secondNumber = GetNumberKeyDownExcept(firstNumber);
+            if (secondNumber >= 0)
+            {
+                pendingNumber1.Remove(kuaijiejian);
+                shuZi_Type.num1 = firstNumber;
+                shuZi_Type.num2 = secondNumber;
             }
             return shuZi_Type;
+        }
+
+        private static bool IsHotKeyHeld(KuaiJieJian_Type kuaijiejian)
+        {
+            if (kuaijiejian.keyCode1 == KeyCode.None)
+            {
+                return false;
+            }
+
+            if (kuaijiejian.keyCode2 == KeyCode.None)
+            {
+                return Input.GetKey(kuaijiejian.keyCode1);
+            }
+
+            return Input.GetKey(kuaijiejian.keyCode1) && Input.GetKey(kuaijiejian.keyCode2);
+        }
+
+        private static bool IsNumberKeyDown(int index)
+        {
+            KeyCode alphaKey = index == 9
+                ? KeyCode.Alpha0
+                : (KeyCode)((int)KeyCode.Alpha1 + index);
+            KeyCode keypadKey = index == 9
+                ? KeyCode.Keypad0
+                : (KeyCode)((int)KeyCode.Keypad1 + index);
+            return Input.GetKeyDown(alphaKey) || Input.GetKeyDown(keypadKey);
+        }
+
+        private static bool IsHumanIndexValid(int index)
+        {
+            return index >= 0 && Human.all != null && index < Human.all.Count;
+        }
+
+        private static void GetNumberKeyDowns(out int first, out int second)
+        {
+            first = -1;
+            second = -1;
+
+            for (int i = 0; i < 10; i++)
+            {
+                if (!IsNumberKeyDown(i) || !IsHumanIndexValid(i))
+                {
+                    continue;
+                }
+
+                if (first < 0)
+                {
+                    first = i;
+                }
+                else if (second < 0)
+                {
+                    second = i;
+                }
+            }
+        }
+
+        private static int GetNumberKeyDownExcept(int excluded)
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                if (i != excluded && IsNumberKeyDown(i) && IsHumanIndexValid(i))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
         }
         public static bool Is(List<KuaiJieJian_Type> list)
         {
