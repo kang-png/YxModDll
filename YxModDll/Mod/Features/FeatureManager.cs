@@ -304,6 +304,44 @@ namespace YxModDll.Mod.Features
 
         public static List<GameObject> airWallVisuals;
 
+        private const float AirWallRefreshInterval = 3f;
+
+        private static readonly Type[] AirWallExcludedComponents = new Type[8]
+        {
+            typeof(Checkpoint),
+            typeof(LevelPassTrigger),
+            typeof(FallTrigger),
+            typeof(ReverbZone),
+            typeof(AmbienceZone),
+            typeof(Sound2),
+            typeof(MusicPlayer),
+            typeof(OptimisationVolume)
+        };
+
+        private static readonly Type[] AirWallWindComponents = new Type[3]
+        {
+            typeof(WindEffector),
+            typeof(Wind2),
+            typeof(ForceArea)
+        };
+
+        private static readonly string[] InvisibleShaderNames = new string[4]
+        {
+            "Hidden/ProBuilder/HideVertices",
+            "GUI/Text Shader",
+            "Legacy Shaders/Transparent/Diffuse",
+            "Sprites/Mask"
+        };
+
+        private static readonly string[] InvisibleMeshNames = new string[3]
+        {
+            "Plane",
+            "Quad",
+            "LargeStoneFloorLargeTiled2"
+        };
+
+        private WaitForSeconds airWallRefreshWait;
+
         public static Material fakeMaterial;
 
         public static GameObject mapObject;
@@ -1048,14 +1086,12 @@ namespace YxModDll.Mod.Features
             {
                 return true;
             }
-            string[] source = new string[4] { "Hidden/ProBuilder/HideVertices", "GUI/Text Shader", "Legacy Shaders/Transparent/Diffuse", "Sprites/Mask" };
             MeshRenderer component = collider.GetComponent<MeshRenderer>();
             string value = component?.material?.shader?.name;
-            if (component == null || !component.enabled || source.Contains(value))
+            if (component == null || !component.enabled || InvisibleShaderNames.Contains(value))
             {
                 return true;
             }
-            string[] source2 = new string[3] { "Plane", "Quad", "LargeStoneFloorLargeTiled2" };
             MeshFilter component2 = collider.GetComponent<MeshFilter>();
             if (component2?.mesh == null)
             {
@@ -1071,12 +1107,12 @@ namespace YxModDll.Mod.Features
                 if (advanced)
                 {
                     string text2 = sharedMesh.name.TrimInstance();
-                    if ((!text.Contains("Combined Mesh (root: scene)") && text2 != text) || source2.Contains(text2))
+                    if ((!text.Contains("Combined Mesh (root: scene)") && text2 != text) || InvisibleMeshNames.Contains(text2))
                     {
                         return true;
                     }
                 }
-                else if (source2.Any(sharedMesh.name.Contains))
+                else if (InvisibleMeshNames.Any(sharedMesh.name.Contains))
                 {
                     return true;
                 }
@@ -1340,7 +1376,6 @@ namespace YxModDll.Mod.Features
         //	}
         //}
         private Coroutine autoRefreshCoroutine;
-        private float refreshInterval = 10f;
 
         public void RenderAirWalls()
         {
@@ -1378,7 +1413,11 @@ namespace YxModDll.Mod.Features
                 CollectionExtensions.Do<GameObject>((IEnumerable<GameObject>)airWallVisuals, (Action<GameObject>)UnityEngine.Object.Destroy);
                 airWallVisuals.Clear();
                 yield return RenderAirWallsCoroutine();
-                yield return new WaitForSeconds(refreshInterval);
+                if (airWallRefreshWait == null)
+                {
+                    airWallRefreshWait = new WaitForSeconds(AirWallRefreshInterval);
+                }
+                yield return airWallRefreshWait;
             }
         }
 
@@ -1429,23 +1468,6 @@ namespace YxModDll.Mod.Features
         {
             EnsureVisualResources();
             int counter = 0;
-            Type[] components = new Type[8]
-            {
-                typeof(Checkpoint),
-                typeof(LevelPassTrigger),
-                typeof(FallTrigger),
-                typeof(ReverbZone),
-                typeof(AmbienceZone),
-                typeof(Sound2),
-                typeof(MusicPlayer),
-                typeof(OptimisationVolume)
-            };
-            Type[] winds = new Type[3]
-            {
-                typeof(WindEffector),
-                typeof(Wind2),
-                typeof(ForceArea)
-            };
             Vector3 center = Human.all.Count > 0 ? Human.all[0].transform.position : Vector3.zero;
             foreach (Collider collider in FindObjects<Collider>())
             {
@@ -1455,9 +1477,9 @@ namespace YxModDll.Mod.Features
                 collider.GetComponent<Renderer>();
                 _ = collider.GetComponent<MeshCollider>()?.sharedMesh;
                 _ = collider.GetComponents<Collider>().Length;
-                if (IsInvisible(collider, advanced: false) && !exceptScenes.Contains(collider.gameObject.scene.name) && components.All((Type c) => collider.GetComponent(c) == null))
+                if (IsInvisible(collider, advanced: false) && !exceptScenes.Contains(collider.gameObject.scene.name) && AirWallExcludedComponents.All((Type c) => collider.GetComponent(c) == null))
                 {
-                    GameObject obj = GenerateHitboxVisual(color: winds.Any((Type x) => collider.GetComponent(x) != null) ? new Color(0f, 1f, 1f, 0.33f) : (collider.isTrigger ? new Color(1f, 0f, 1f, 0.33f) : ((collider.gameObject.activeInHierarchy && collider.enabled) ? new Color(0f, 0f, 1f, 0.33f) : new Color(1f, 1f, 1f, 0.33f))), collider: collider);
+                    GameObject obj = GenerateHitboxVisual(color: AirWallWindComponents.Any((Type x) => collider.GetComponent(x) != null) ? new Color(0f, 1f, 1f, 0.33f) : (collider.isTrigger ? new Color(1f, 0f, 1f, 0.33f) : ((collider.gameObject.activeInHierarchy && collider.enabled) ? new Color(0f, 0f, 1f, 0.33f) : new Color(1f, 1f, 1f, 0.33f))), collider: collider);
                     if (obj != null)
                     {
                         airWallVisuals.Add(obj);
