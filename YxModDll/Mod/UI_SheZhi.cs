@@ -163,6 +163,8 @@ namespace YxModDll.Mod
         public static bool guajitixing;
         public static int guajishijian;
         public static int guajidongzuoID;
+        public static bool quanjiDasai_KaiGuan;
+        public static bool tituiDasai_KaiGuan;
 
         public static int xujiarishu ;
 
@@ -976,11 +978,23 @@ namespace YxModDll.Mod
         {
             GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("娱乐模式")), UI.SetLabelStyle_JuZhong());
             DrawSettingsDivider();
+            DrawMiniGameSettings();
+            DrawSettingsDivider();
             DrawHideAndSeekSettings();
             DrawSettingsDivider();
             DrawHideAndSeekChangeSettings();
             DrawSettingsDivider();
             DrawInfectModeSettings();
+        }
+
+        private static void DrawMiniGameSettings()
+        {
+            GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("小游戏")), UI.SetLabelStyle_JuZhong());
+            GUILayout.BeginHorizontal();
+            UI.CreatAnNiu_AnXia("拳击大赛", ref quanjiDasai_KaiGuan, false, SetQuanJiDaSai);
+            UI.CreatAnNiu_AnXia("踢腿大赛", ref tituiDasai_KaiGuan, false, SetTiTuiDaSai);
+            GUILayout.EndHorizontal();
+            GUILayout.Label("拳击和踢腿是两个独立模式，同时只运行一个比赛。", UI.SetLabelStyle_JuZhong());
         }
 
         private static void DrawExtensionFeatureSettings()
@@ -1603,6 +1617,8 @@ namespace YxModDll.Mod
             guajitixing = PlayerPrefs.GetInt("guajitixing", 1) > 0;
             guajishijian = PlayerPrefs.GetInt("guajishijian", 5);
             guajidongzuoID = PlayerPrefs.GetInt("guajidongzuoID", 1);
+            quanjiDasai_KaiGuan = PlayerPrefs.GetInt("quanjiDasai_KaiGuan", 0) > 0;
+            tituiDasai_KaiGuan = PlayerPrefs.GetInt("tituiDasai_KaiGuan", 0) > 0;
 
             // 名字只取自 Steam；清空上一次运行态结果后按当前名单重新请求。
             steamPersonaNames.Clear();
@@ -1822,6 +1838,28 @@ namespace YxModDll.Mod
             {
                 Chat.TiShi(NetGame.instance.local, $"挂机提醒已 {(guajitixing ? "打开" : "关闭")}，仅房主有效");
             }
+        }
+
+        private static void SetQuanJiDaSai()
+        {
+            if (quanjiDasai_KaiGuan)
+            {
+                tituiDasai_KaiGuan = false;
+                PlayerPrefs.SetInt("tituiDasai_KaiGuan", 0);
+            }
+
+            UI_GongNeng.ApplySwitchFromCurrentState("quanjiDasai_KaiGuan", quanjiDasai_KaiGuan);
+        }
+
+        private static void SetTiTuiDaSai()
+        {
+            if (tituiDasai_KaiGuan)
+            {
+                quanjiDasai_KaiGuan = false;
+                PlayerPrefs.SetInt("quanjiDasai_KaiGuan", 0);
+            }
+
+            UI_GongNeng.ApplySwitchFromCurrentState("tituiDasai_KaiGuan", tituiDasai_KaiGuan);
         }
 
         public static void SetGuaJiShiJian()

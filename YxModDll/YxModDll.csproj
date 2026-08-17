@@ -180,6 +180,7 @@
     <Compile Include="Mod\SteamOverlayFallbackScreenshot.cs" />
     <Compile Include="Mod\ChatLevel.cs" />
     <Compile Include="Mod\ChatRecordsUI.cs" />
+    <Compile Include="Mod\BoxingGame.cs" />
     <Compile Include="Mod\HideAndSeek.cs" />
     <Compile Include="Mod\HideAndSeekChange.cs" />
     <Compile Include="Mod\InfectMod.cs" />

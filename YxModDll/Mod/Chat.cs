@@ -2991,7 +2991,20 @@ namespace YxModDll.Mod
         private static bool IsSilentActionCommand(string text)
         {
             string command = (text ?? string.Empty).Trim();
-            return command == "q" || command == "Q" || command == "up" || command == "ifg";
+            return command == "q"
+                || command == "Q"
+                || command == "up"
+                || command == "ifg"
+                || command == "拳击"
+                || command == "enquanji"
+                || command.StartsWith("enquanji ", StringComparison.Ordinal)
+                || command == "踢腿"
+                || command == "entitui"
+                || command.StartsWith("entitui ", StringComparison.Ordinal)
+                || command == "拳击大赛"
+                || command.StartsWith("拳击大赛 ", StringComparison.Ordinal)
+                || command == "踢腿大赛"
+                || command.StartsWith("踢腿大赛 ", StringComparison.Ordinal);
         }
 
         private static void StripPlayerChatRichTextForDisplay(ref string nick, ref string msg, ChatRecordEntryKind recordKind)
@@ -3063,6 +3076,11 @@ namespace YxModDll.Mod
         {
             //if (!YxMod.YanZheng_OK)
             //{ return; }
+
+            if (BoxingGame.TryHandleCommand(msg, netHost, human))
+            {
+                return;
+            }
 
             if (msg == "顺序请求" || msg == "随机请求")
             {

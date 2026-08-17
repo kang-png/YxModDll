@@ -52,6 +52,13 @@ namespace YxModDll.Patches
         public float tituiRepeatTimer;
         public bool quanji;//Y5拳击
         public bool chuquan;//出拳
+        public bool boxingParticipant;
+        public int boxingScore;
+        public float boxingHitLockTime;
+        public float boxingAttackTime;
+        public bool boxingWaitingForDeath;
+        public float boxingWaitingForDeathTime;
+        public Human boxingBeatBy;
         public bool fanchibang;
         public bool fanchibangY8;
         public float baibiTime;

@@ -144,7 +144,7 @@ namespace YxModDll.Mod
             return true;
         }
 
-        private static void ApplySwitchFromCurrentState(string key, bool enabled)
+        internal static void ApplySwitchFromCurrentState(string key, bool enabled)
         {
             if (TryRequestDeveloperSwitch(key, enabled))
             {
@@ -285,6 +285,12 @@ namespace YxModDll.Mod
                 case "yulexitong_KaiGuan":
                     label = "娱乐系统";
                     return true;
+                case "quanjiDasai_KaiGuan":
+                    label = "拳击大赛";
+                    return true;
+                case "tituiDasai_KaiGuan":
+                    label = "踢腿大赛";
+                    return true;
                 case "qianshouxitong_KaiGuan":
                     label = "牵手系统";
                     return true;
@@ -410,6 +416,26 @@ namespace YxModDll.Mod
                         }
                     }
                     break;
+                case "quanjiDasai_KaiGuan":
+                    UI_SheZhi.quanjiDasai_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("quanjiDasai_KaiGuan", enabled ? 1 : 0);
+                    if (enabled)
+                    {
+                        UI_SheZhi.tituiDasai_KaiGuan = false;
+                        PlayerPrefs.SetInt("tituiDasai_KaiGuan", 0);
+                    }
+                    BoxingGame.SyncEnabledFromSettings();
+                    break;
+                case "tituiDasai_KaiGuan":
+                    UI_SheZhi.tituiDasai_KaiGuan = enabled;
+                    PlayerPrefs.SetInt("tituiDasai_KaiGuan", enabled ? 1 : 0);
+                    if (enabled)
+                    {
+                        UI_SheZhi.quanjiDasai_KaiGuan = false;
+                        PlayerPrefs.SetInt("quanjiDasai_KaiGuan", 0);
+                    }
+                    BoxingGame.SyncEnabledFromSettings();
+                    break;
                 case "qianshouxitong_KaiGuan":
                     qianshouxitong_KaiGuan = enabled;
                     PlayerPrefs.SetInt("qianshouxitong_KaiGuan", enabled ? 1 : 0);
@@ -433,6 +459,15 @@ namespace YxModDll.Mod
 
         private static string BuildSwitchMessage(string label, bool enabled)
         {
+            if (label == "拳击大赛" && enabled)
+            {
+                return "拳击大赛已打开，输入“拳击”加入比赛";
+            }
+            if (label == "踢腿大赛" && enabled)
+            {
+                return "踢腿大赛已打开，输入“踢腿”加入比赛";
+            }
+
             return $"{label}已{(enabled ? "打开" : "关闭")}";
         }
 
