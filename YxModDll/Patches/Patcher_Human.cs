@@ -424,82 +424,85 @@ namespace YxModDll.Patches
             {
                 var ext = instance.GetExt(); // 获取扩展字段
 
-                // 如果按住了 Y 键（对应 controls.unconscious）
-                if (instance.controls.unconscious)
+                // 参赛者自动进入比赛动作；非参赛者继续使用原有的 Y 键动作。
+                if (!BoxingGame.TryApplyAutomaticMode(instance))
                 {
-                    if (!UI_GongNeng.Y_KaiGuan)
+                    // 如果按住了 Y 键（对应 controls.unconscious）
+                    if (instance.controls.unconscious)
                     {
-                        ext.numY = 0;
-                        QuXiaoY(instance, ext);
-                        
+                        if (!UI_GongNeng.Y_KaiGuan)
+                        {
+                            ext.numY = 0;
+                            QuXiaoY(instance, ext);
+                        }
+
+                        // 根据当前 Y 动作编号（numY）执行对应功能
+                        switch (ext.numY)
+                        {
+                            case 0: // 普通晕倒
+                                if (!ext.controlSword)
+                                {
+                                    instance.MakeUnconscious();
+                                }
+                                break;
+
+                            case 1: // 坐下
+                                YxMod.ZuoXia(instance);
+                                break;
+
+                            case 2: // 跪下
+                                YxMod.ZuoXia(instance, true);
+                                break;
+
+                            case 3: // 一字马
+                                YxMod.YiZiMa(instance);
+                                break;
+
+                            case 4: // 踢腿
+                                ext.tituiRepeatTimer -= Time.fixedDeltaTime;
+                                if (ext.tituiRepeatTimer <= 0f)
+                                {
+                                    ext.yititui = false;
+                                    YxMod.TiTui(instance);
+                                    ext.tituiRepeatTimer = TiTuiRepeatInterval;
+                                }
+                                break;
+
+                            case 5: // 拳王模式（开启状态标记 + 播动画）
+                                ext.quanji = true;
+                                YxMod.QuanJiAnimation(instance);
+                                break;
+
+                            case 6: // 扇翅膀（只在初次按下时触发一次）
+                                YxMod.FanChiBang(instance); // 开启扇翅膀状态
+                                break;
+
+                            case 7: // 忍者疾跑（进入固定姿势）
+                                YxMod.NinjaRunPose(instance);
+                                break;
+
+                            case 8:
+                                YxMod.FanChiBangY8(instance);
+                                break;
+                            case 9:
+                                YxMod.NaoSiNi(instance);
+                                break;
+                            case 29:
+                                YxMod.QianXing(instance);
+                                break;
+                            //case 10:
+                            //    if (!ext.tuomasi) // 防止重复启动
+                            //    {
+                            //        ext.tuomasi = true;
+                            //        CoroutineRunner.Instance.RunCoroutine(YxMod.TuoMaSi(instance));
+                            //    }
+                            //    break;
+                        }
                     }
-                    // 根据当前 Y 动作编号（numY）执行对应功能
-                    switch (ext.numY)
+                    else // 松开 Y 键时
                     {
-                        case 0: // 普通晕倒
-                            if (!ext.controlSword)
-                            {
-                                instance.MakeUnconscious();
-                            }
-                            break;
-
-                        case 1: // 坐下
-                            YxMod.ZuoXia(instance);
-                            break;
-
-                        case 2: // 跪下
-                            YxMod.ZuoXia(instance, true);
-                            break;
-
-                        case 3: // 一字马
-                            YxMod.YiZiMa(instance);
-                            break;
-
-                        case 4: // 踢腿
-                            ext.tituiRepeatTimer -= Time.fixedDeltaTime;
-                            if (ext.tituiRepeatTimer <= 0f)
-                            {
-                                ext.yititui = false;
-                                YxMod.TiTui(instance);
-                                ext.tituiRepeatTimer = TiTuiRepeatInterval;
-                            }
-                            break;
-
-                        case 5: // 拳王模式（开启状态标记 + 播动画）
-                            ext.quanji = true;
-                            YxMod.QuanJiAnimation(instance);
-                            break;
-
-                        case 6: // 扇翅膀（只在初次按下时触发一次）
-                            YxMod.FanChiBang(instance); // 开启扇翅膀状态
-                            break;
-
-                        case 7: // 忍者疾跑（进入固定姿势）
-                            YxMod.NinjaRunPose(instance);
-                            break;
-
-                        case 8:
-                            YxMod.FanChiBangY8(instance);
-                            break;
-                        case 9:
-                            YxMod.NaoSiNi(instance);
-                            break;
-                        case 29:
-                            YxMod.QianXing(instance);
-                            break;
-                        //case 10:
-                        //    if (!ext.tuomasi) // 防止重复启动
-                        //    {
-                        //        ext.tuomasi = true;
-                        //        CoroutineRunner.Instance.RunCoroutine(YxMod.TuoMaSi(instance));
-                        //    }
-                        //    break;
+                        QuXiaoY(instance,ext);
                     }
-                }
-                else // 松开 Y 键时
-                {
-                    QuXiaoY(instance,ext);
-
                 }
 
                 // 调用原版的动作控制（跳跃、移动等）

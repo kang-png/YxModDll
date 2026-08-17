@@ -26,6 +26,7 @@ namespace YxModDll.Mod
         private const float KickHitDistanceSqr = 0.20f;
         private const float HitLockDuration = 1f;
         private const float DeathWaitTimeout = 7f;
+        private const float AutomaticKickInterval = 0.35f;
 
         private static readonly List<Human> participants = new List<Human>();
         private static NetGame hookedNetGame;
@@ -286,6 +287,53 @@ namespace YxModDll.Mod
             Chat.TiShi(
                 $"{GetPlayerName(human)} 加入{GetModeName(activeMode)}，当前参赛人数：{participants.Count}",
                 TiShiMsgId.XiTongTiShi);
+        }
+
+        /// <summary>
+        /// 把参赛者接入原有的拳击/踢腿动作循环。
+        /// 原来的动作只在按住 Y 时执行，单纯设置 boxingParticipant 不会改变人物姿势。
+        /// </summary>
+        internal static bool TryApplyAutomaticMode(Human human)
+        {
+            if (human == null || activeMode == MatchMode.None)
+            {
+                return false;
+            }
+
+            HumanStateExt ext = human.GetExt();
+            if (!ext.boxingParticipant)
+            {
+                return false;
+            }
+
+            if (!CanAttack(human))
+            {
+                ClearAttackState(ext);
+                return true;
+            }
+
+            if (activeMode == MatchMode.Boxing)
+            {
+                ext.titui = false;
+                ext.yititui = false;
+                ext.tituiRepeatTimer = 0f;
+                ext.quanji = true;
+                YxMod.QuanJiAnimation(human);
+            }
+            else if (activeMode == MatchMode.Kicking)
+            {
+                ext.quanji = false;
+                ext.chuquan = false;
+                ext.tituiRepeatTimer -= Time.fixedDeltaTime;
+                if (ext.tituiRepeatTimer <= 0f)
+                {
+                    ext.yititui = false;
+                    YxMod.TiTui(human);
+                    ext.tituiRepeatTimer = AutomaticKickInterval;
+                }
+            }
+
+            return true;
         }
 
         private static void Refresh()
@@ -575,13 +623,27 @@ namespace YxModDll.Mod
             }
 
             HumanStateExt ext = human.GetExt();
+            bool wasParticipant = ext.boxingParticipant;
             ext.boxingParticipant = false;
             ext.boxingScore = 0;
             ext.boxingHitLockTime = 0f;
             ext.boxingAttackTime = 0f;
+            if (wasParticipant)
+            {
+                ClearAttackState(ext);
+            }
             ext.boxingWaitingForDeath = false;
             ext.boxingWaitingForDeathTime = 0f;
             ext.boxingBeatBy = null;
+        }
+
+        private static void ClearAttackState(HumanStateExt ext)
+        {
+            ext.quanji = false;
+            ext.chuquan = false;
+            ext.titui = false;
+            ext.yititui = false;
+            ext.tituiRepeatTimer = 0f;
         }
 
         private static void FinishMatch()
