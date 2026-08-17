@@ -35,6 +35,16 @@ namespace YxModDll.Patches
                         float mass = collision.rigidbody.mass;
                         float forceMagnitude = baseForcePerMass * mass;
 
+                        bool isFoot = __instance.gameObject.name == "LeftFoot"
+                            || __instance.gameObject.name == "RightFoot";
+                        if (isFoot
+                            && componentInParent != null
+                            && BoxingGame.TryRegisterKickCollision(__instance.human, componentInParent))
+                        {
+                            __instance.human.GetExt().titui = false;
+                            return;
+                        }
+
                         if (__instance.gameObject.name == "LeftFoot" && __instance.human.GetExt().titui)
                         {
                             if (!UI_GongNeng.jifeixitong_KaiGuan)

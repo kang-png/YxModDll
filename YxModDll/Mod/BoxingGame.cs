@@ -80,6 +80,12 @@ namespace YxModDll.Mod
         internal static bool TryHandleCommand(string msg, NetHost netHost, Human human)
         {
             string command = (msg ?? string.Empty).Trim();
+            if (command == "比赛比分" || command == "比分" || command == "score")
+            {
+                HandleScoreCommand(netHost);
+                return true;
+            }
+
             if (command == "拳击大赛" || command.StartsWith("拳击大赛 ", StringComparison.Ordinal))
             {
                 HandleMatchCommand(command, netHost, MatchMode.Boxing, "拳击大赛");
@@ -105,6 +111,34 @@ namespace YxModDll.Mod
             }
 
             return false;
+        }
+
+        private static void HandleScoreCommand(NetHost requestHost)
+        {
+            SyncEnabledFromSettings();
+            if (activeMode == MatchMode.None)
+            {
+                NotifyPlayer(requestHost, "当前没有进行中的比赛");
+                return;
+            }
+
+            CleanupParticipants();
+            if (participants.Count == 0)
+            {
+                NotifyPlayer(requestHost, $"{GetModeName(activeMode)}还没有参赛者");
+                return;
+            }
+
+            List<string> scores = new List<string>(participants.Count);
+            for (int i = 0; i < participants.Count; i++)
+            {
+                Human participant = participants[i];
+                scores.Add($"{GetPlayerName(participant)} {participant.GetExt().boxingScore}分");
+            }
+
+            NotifyPlayer(
+                requestHost,
+                $"{GetModeName(activeMode)}比分（{winningScore}分获胜）：{string.Join("，", scores)}");
         }
 
         private static MatchMode GetRequestedMode()
@@ -142,7 +176,7 @@ namespace YxModDll.Mod
                 }
 
                 winningScore = Mathf.Clamp(score, 1, 1000);
-                Chat.TiShi($"{GetModeName(mode)}获胜分数已设置为 {winningScore} 分", TiShiMsgId.XiTongTiShi);
+                Chat.TiShi($"{GetModeName(mode)}获胜分数已设置为 {winningScore} 分", TiShiMsgId.GongNengBianGeng);
                 return;
             }
 
@@ -152,7 +186,7 @@ namespace YxModDll.Mod
                 enabled
                     ? $"{GetModeName(mode)}已打开，输入“{GetJoinCommand(mode)}”加入比赛"
                     : $"{GetModeName(mode)}已关闭",
-                TiShiMsgId.XiTongTiShi);
+                TiShiMsgId.GongNengBianGeng);
         }
 
         private static void HandleJoinCommand(
@@ -265,7 +299,7 @@ namespace YxModDll.Mod
             {
                 participants.Remove(human);
                 ClearParticipantState(human);
-                Chat.TiShi($"{GetPlayerName(human)} 退出{GetModeName(activeMode)}", TiShiMsgId.XiTongTiShi);
+                Chat.TiShi($"{GetPlayerName(human)} 退出{GetModeName(activeMode)}", TiShiMsgId.Join);
                 return;
             }
 
@@ -286,7 +320,7 @@ namespace YxModDll.Mod
             participants.Add(human);
             Chat.TiShi(
                 $"{GetPlayerName(human)} 加入{GetModeName(activeMode)}，当前参赛人数：{participants.Count}",
-                TiShiMsgId.XiTongTiShi);
+                TiShiMsgId.Join);
         }
 
         /// <summary>
@@ -518,6 +552,43 @@ namespace YxModDll.Mod
             return false;
         }
 
+        /// <summary>
+        /// 踢腿的实际碰撞由 CollisionSensor 提供，这条路径比每帧比较脚和身体位置更可靠。
+        /// 返回 true 表示比赛已经处理了这次碰撞，调用方不再重复施加普通击飞力。
+        /// </summary>
+        internal static bool TryRegisterKickCollision(Human attacker, Human target)
+        {
+            if (matchEnding
+                || activeMode != MatchMode.Kicking
+                || attacker == null
+                || target == null
+                || attacker == target
+                || !participants.Contains(attacker)
+                || !participants.Contains(target)
+                || !CanAttack(attacker)
+                || !CanBeHit(target))
+            {
+                return false;
+            }
+
+            HumanStateExt attackerExt = attacker.GetExt();
+            bool kickActive = attackerExt.titui
+                || (attackerExt.numY == 4 && attacker.controls.unconscious);
+            if (!kickActive)
+            {
+                return false;
+            }
+
+            HumanStateExt targetExt = target.GetExt();
+            if (targetExt.boxingHitLockTime > 0f || targetExt.boxingWaitingForDeath)
+            {
+                return false;
+            }
+
+            RegisterHit(attacker, target, false);
+            return true;
+        }
+
         private static bool IsNear(Transform first, Transform second, float distanceSqr)
         {
             return first != null && second != null && (first.position - second.position).sqrMagnitude < distanceSqr;
@@ -559,8 +630,8 @@ namespace YxModDll.Mod
                 return;
             }
 
-            Chat.TiShi($"{GetModeName(activeMode)}已结束", TiShiMsgId.XiTongTiShi);
-            Chat.TiShi($"冠军获得者是：{GetPlayerName(human)}！", TiShiMsgId.XiTongTiShi);
+            Chat.TiShi($"{GetModeName(activeMode)}已结束", TiShiMsgId.GongNengBianGeng);
+            Chat.TiShi($"冠军获得者是：{GetPlayerName(human)}！", TiShiMsgId.JinPaiTiShi);
             matchEnding = true;
         }
 
@@ -694,7 +765,7 @@ namespace YxModDll.Mod
             }
             else
             {
-                Chat.TiShi(message, TiShiMsgId.XiTongTiShi);
+                Chat.TiShi(message, TiShiMsgId.Null);
             }
         }
 
