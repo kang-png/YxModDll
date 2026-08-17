@@ -62,6 +62,45 @@ jobs:
         copy YxModDll\libs\安装图示.png package\
         powershell Compress-Archive -Path package\* -DestinationPath YxModRelease.zip
 
+    - name: Upload build to Aliyun OSS
+      if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      shell: pwsh
+      env:
+        OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+        OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
+      run: |
+        $ossutilZip = Join-Path $env:RUNNER_TEMP "ossutil.zip"
+        $ossutilDir = Join-Path $env:RUNNER_TEMP "ossutil"
+        $ossutilConfig = Join-Path $env:RUNNER_TEMP "ossutil.ini"
+
+        Invoke-WebRequest `
+          -Uri "https://gosspublic.alicdn.com/ossutil/1.7.19/ossutil-v1.7.19-windows-amd64.zip" `
+          -OutFile $ossutilZip
+        if ((Get-FileHash -LiteralPath $ossutilZip -Algorithm SHA256).Hash.ToLowerInvariant() -ne "8e9176aedc87d230ccd97dc7236b16564f2a068609ed301acdc73dc27faf7e77") {
+          throw "ossutil archive checksum mismatch"
+        }
+
+        Expand-Archive -LiteralPath $ossutilZip -DestinationPath $ossutilDir -Force
+        $ossutil = Get-ChildItem -LiteralPath $ossutilDir -Filter "ossutil*.exe" -Recurse | Select-Object -First 1 -ExpandProperty FullName
+        if (-not $ossutil) {
+          throw "ossutil executable was not found"
+        }
+
+        Set-Content -LiteralPath $ossutilConfig -Encoding ascii -Value @(
+          "[Credentials]"
+          "language=EN"
+          "endpoint=oss-cn-beijing.aliyuncs.com"
+          "accessKeyID=$env:OSS_ACCESS_KEY_ID"
+          "accessKeySecret=$env:OSS_ACCESS_KEY_SECRET"
+        )
+
+        & $ossutil cp "YxModDll\bin\Release\YxModDll.dll" "oss://fxclient/YxModDll/YxModDll.dll" --config-file $ossutilConfig --force
+        if ($LASTEXITCODE -ne 0) { throw "Failed to upload YxModDll.dll to OSS" }
+        & $ossutil cp "YxModDll\bin\Release\update\YxModDll.manifest" "oss://fxclient/YxModDll/update/YxModDll.manifest" --config-file $ossutilConfig --force
+        if ($LASTEXITCODE -ne 0) { throw "Failed to upload YxModDll.manifest to OSS" }
+        & $ossutil cp "YxModRelease.zip" "oss://fxclient/YxModDll/YxModRelease.zip" --config-file $ossutilConfig --force
+        if ($LASTEXITCODE -ne 0) { throw "Failed to upload YxModRelease.zip to OSS" }
+
     - name: Upload DLL and ZIP to GitHub Release
       if: github.event_name == 'push' && github.ref == 'refs/heads/master'
       uses: softprops/action-gh-release@v1
