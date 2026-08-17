@@ -418,21 +418,17 @@ namespace YxModDll.Mod
                     break;
                 case "quanjiDasai_KaiGuan":
                     UI_SheZhi.quanjiDasai_KaiGuan = enabled;
-                    PlayerPrefs.SetInt("quanjiDasai_KaiGuan", enabled ? 1 : 0);
                     if (enabled)
                     {
                         UI_SheZhi.tituiDasai_KaiGuan = false;
-                        PlayerPrefs.SetInt("tituiDasai_KaiGuan", 0);
                     }
                     BoxingGame.SyncEnabledFromSettings();
                     break;
                 case "tituiDasai_KaiGuan":
                     UI_SheZhi.tituiDasai_KaiGuan = enabled;
-                    PlayerPrefs.SetInt("tituiDasai_KaiGuan", enabled ? 1 : 0);
                     if (enabled)
                     {
                         UI_SheZhi.quanjiDasai_KaiGuan = false;
-                        PlayerPrefs.SetInt("quanjiDasai_KaiGuan", 0);
                     }
                     BoxingGame.SyncEnabledFromSettings();
                     break;

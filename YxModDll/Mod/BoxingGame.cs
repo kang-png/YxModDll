@@ -39,7 +39,6 @@ namespace YxModDll.Mod
             if (UI_SheZhi.quanjiDasai_KaiGuan && UI_SheZhi.tituiDasai_KaiGuan)
             {
                 UI_SheZhi.tituiDasai_KaiGuan = false;
-                PlayerPrefs.SetInt("tituiDasai_KaiGuan", 0);
             }
 
             MatchMode requestedMode = GetRequestedMode();
@@ -210,21 +209,17 @@ namespace YxModDll.Mod
             if (mode == MatchMode.Boxing)
             {
                 UI_SheZhi.quanjiDasai_KaiGuan = enabled;
-                PlayerPrefs.SetInt("quanjiDasai_KaiGuan", enabled ? 1 : 0);
                 if (enabled)
                 {
                     UI_SheZhi.tituiDasai_KaiGuan = false;
-                    PlayerPrefs.SetInt("tituiDasai_KaiGuan", 0);
                 }
             }
             else if (mode == MatchMode.Kicking)
             {
                 UI_SheZhi.tituiDasai_KaiGuan = enabled;
-                PlayerPrefs.SetInt("tituiDasai_KaiGuan", enabled ? 1 : 0);
                 if (enabled)
                 {
                     UI_SheZhi.quanjiDasai_KaiGuan = false;
-                    PlayerPrefs.SetInt("quanjiDasai_KaiGuan", 0);
                 }
             }
 
@@ -318,7 +313,6 @@ namespace YxModDll.Mod
                 ext.yititui = false;
                 ext.tituiRepeatTimer = 0f;
                 ext.quanji = true;
-                YxMod.QuanJiAnimation(human);
             }
             else if (activeMode == MatchMode.Kicking)
             {
@@ -407,6 +401,7 @@ namespace YxModDll.Mod
             }
 
             HumanStateExt ext = human.GetExt();
+            ApplyBoxingControls(human);
             ext.boxingHitLockTime = Mathf.Max(0f, ext.boxingHitLockTime - deltaTime);
 
             float extend = Mathf.Max(human.controls.leftExtend, human.controls.rightExtend);
@@ -444,6 +439,31 @@ namespace YxModDll.Mod
                 ext.boxingWaitingForDeathTime = 0f;
                 ext.boxingBeatBy = null;
             }
+        }
+
+        /// <summary>
+        /// GoosMod 的拳击姿态做法：在 NetGame.preUpdate 阶段直接改写手臂伸展量，
+        /// 让原版 Human/MotionControl 自己完成收臂和出拳，不与原版手部控制器抢写目标位置。
+        /// </summary>
+        private static void ApplyBoxingControls(Human human)
+        {
+            if (activeMode != MatchMode.Boxing || human == null)
+            {
+                return;
+            }
+
+            bool canRaiseArms = human.state == HumanState.Climb
+                || human.state == HumanState.Idle
+                || human.state == HumanState.Jump
+                || human.state == HumanState.Slide
+                || human.state == HumanState.Walk;
+
+            human.controls.leftExtend = human.controls.leftGrab
+                ? 1f
+                : (canRaiseArms ? 0.3f : 0f);
+            human.controls.rightExtend = human.controls.rightGrab
+                ? 1f
+                : (canRaiseArms ? 0.3f : 0f);
         }
 
         private static bool CanAttack(Human human)
@@ -651,8 +671,6 @@ namespace YxModDll.Mod
             StopMatch();
             UI_SheZhi.quanjiDasai_KaiGuan = false;
             UI_SheZhi.tituiDasai_KaiGuan = false;
-            PlayerPrefs.SetInt("quanjiDasai_KaiGuan", 0);
-            PlayerPrefs.SetInt("tituiDasai_KaiGuan", 0);
         }
 
         private static string GetModeName(MatchMode mode)

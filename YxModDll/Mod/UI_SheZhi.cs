@@ -994,7 +994,6 @@ namespace YxModDll.Mod
             UI.CreatAnNiu_AnXia("拳击大赛", ref quanjiDasai_KaiGuan, false, SetQuanJiDaSai);
             UI.CreatAnNiu_AnXia("踢腿大赛", ref tituiDasai_KaiGuan, false, SetTiTuiDaSai);
             GUILayout.EndHorizontal();
-            GUILayout.Label("拳击和踢腿是两个独立模式，同时只运行一个比赛。", UI.SetLabelStyle_JuZhong());
         }
 
         private static void DrawExtensionFeatureSettings()
@@ -1617,8 +1616,9 @@ namespace YxModDll.Mod
             guajitixing = PlayerPrefs.GetInt("guajitixing", 1) > 0;
             guajishijian = PlayerPrefs.GetInt("guajishijian", 5);
             guajidongzuoID = PlayerPrefs.GetInt("guajidongzuoID", 1);
-            quanjiDasai_KaiGuan = PlayerPrefs.GetInt("quanjiDasai_KaiGuan", 0) > 0;
-            tituiDasai_KaiGuan = PlayerPrefs.GetInt("tituiDasai_KaiGuan", 0) > 0;
+            // 比赛开关只在当前游戏进程内有效，重启后默认关闭。
+            quanjiDasai_KaiGuan = false;
+            tituiDasai_KaiGuan = false;
 
             // 名字只取自 Steam；清空上一次运行态结果后按当前名单重新请求。
             steamPersonaNames.Clear();
@@ -1845,7 +1845,6 @@ namespace YxModDll.Mod
             if (quanjiDasai_KaiGuan)
             {
                 tituiDasai_KaiGuan = false;
-                PlayerPrefs.SetInt("tituiDasai_KaiGuan", 0);
             }
 
             UI_GongNeng.ApplySwitchFromCurrentState("quanjiDasai_KaiGuan", quanjiDasai_KaiGuan);
@@ -1856,7 +1855,6 @@ namespace YxModDll.Mod
             if (tituiDasai_KaiGuan)
             {
                 quanjiDasai_KaiGuan = false;
-                PlayerPrefs.SetInt("quanjiDasai_KaiGuan", 0);
             }
 
             UI_GongNeng.ApplySwitchFromCurrentState("tituiDasai_KaiGuan", tituiDasai_KaiGuan);
