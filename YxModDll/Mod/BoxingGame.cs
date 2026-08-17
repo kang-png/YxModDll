@@ -26,7 +26,6 @@ namespace YxModDll.Mod
         private const float KickHitDistanceSqr = 0.20f;
         private const float HitLockDuration = 1f;
         private const float DeathWaitTimeout = 7f;
-        private const float AutomaticKickInterval = 0.35f;
 
         private static readonly List<Human> participants = new List<Human>();
         private static NetGame hookedNetGame;
@@ -278,6 +277,12 @@ namespace YxModDll.Mod
             ext.boxingWaitingForDeath = false;
             ext.boxingWaitingForDeathTime = 0f;
             ext.boxingBeatBy = null;
+            if (activeMode == MatchMode.Kicking)
+            {
+                ext.boxingPreviousNumY = ext.numY;
+                ext.boxingNumYOverridden = true;
+                ext.numY = 4;
+            }
             participants.Add(human);
             Chat.TiShi(
                 $"{GetPlayerName(human)} 加入{GetModeName(activeMode)}，当前参赛人数：{participants.Count}",
@@ -285,12 +290,12 @@ namespace YxModDll.Mod
         }
 
         /// <summary>
-        /// 把参赛者接入原有的拳击/踢腿动作循环。
-        /// 原来的动作只在按住 Y 时执行，单纯设置 boxingParticipant 不会改变人物姿势。
+        /// 把拳击参赛者接入原有的自动收臂动作循环。
+        /// 踢腿比赛保留原有的 Y 键触发逻辑，只在加入时临时切换到 Y4。
         /// </summary>
         internal static bool TryApplyAutomaticMode(Human human)
         {
-            if (human == null || activeMode == MatchMode.None)
+            if (human == null || activeMode != MatchMode.Boxing)
             {
                 return false;
             }
@@ -314,19 +319,6 @@ namespace YxModDll.Mod
                 ext.tituiRepeatTimer = 0f;
                 ext.quanji = true;
             }
-            else if (activeMode == MatchMode.Kicking)
-            {
-                ext.quanji = false;
-                ext.chuquan = false;
-                ext.tituiRepeatTimer -= Time.fixedDeltaTime;
-                if (ext.tituiRepeatTimer <= 0f)
-                {
-                    ext.yititui = false;
-                    YxMod.TiTui(human);
-                    ext.tituiRepeatTimer = AutomaticKickInterval;
-                }
-            }
-
             return true;
         }
 
@@ -651,6 +643,12 @@ namespace YxModDll.Mod
             if (wasParticipant)
             {
                 ClearAttackState(ext);
+            }
+            if (ext.boxingNumYOverridden)
+            {
+                ext.numY = ext.boxingPreviousNumY;
+                ext.boxingPreviousNumY = 0;
+                ext.boxingNumYOverridden = false;
             }
             ext.boxingWaitingForDeath = false;
             ext.boxingWaitingForDeathTime = 0f;

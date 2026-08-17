@@ -59,6 +59,8 @@ namespace YxModDll.Patches
         public bool boxingWaitingForDeath;
         public float boxingWaitingForDeathTime;
         public Human boxingBeatBy;
+        public int boxingPreviousNumY;
+        public bool boxingNumYOverridden;
         public bool fanchibang;
         public bool fanchibangY8;
         public float baibiTime;

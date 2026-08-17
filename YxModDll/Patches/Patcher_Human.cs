@@ -424,7 +424,7 @@ namespace YxModDll.Patches
             {
                 var ext = instance.GetExt(); // 获取扩展字段
 
-                // 参赛者自动进入比赛动作；非参赛者继续使用原有的 Y 键动作。
+                // 拳击参赛者自动收臂；踢腿参赛者和普通玩家继续使用原有的 Y 键动作。
                 if (!BoxingGame.TryApplyAutomaticMode(instance))
                 {
                     // 如果按住了 Y 键（对应 controls.unconscious）
