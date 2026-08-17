@@ -365,3 +365,4 @@ FodyWeavers.xsd
 
 # Timestamped local source backups
 *.backup-*
+/.serena/project.yml
