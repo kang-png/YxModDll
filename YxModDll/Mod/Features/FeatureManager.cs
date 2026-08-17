@@ -487,6 +487,7 @@ namespace YxModDll.Mod.Features
             loadingZoneVisuals = new List<GameObject>();
             deathZoneVisuals = new List<GameObject>();
             airWallVisuals = new List<GameObject>();
+            EnsureVisualResources();
             //stackTrace = new StackTrace();
             //pc = new PerformanceCounter("Process", "Working Set - Private", Process.GetCurrentProcess().ProcessName);
             HarmonyFileLog.Enabled = false;
@@ -688,6 +689,28 @@ namespace YxModDll.Mod.Features
             }
         }
 
+        private static void DisableVisualColliders(GameObject visual)
+        {
+            if (visual == null)
+            {
+                return;
+            }
+
+            Collider collider = visual.GetComponent<Collider>();
+            if (collider != null)
+            {
+                // Destroy 在当前帧结束时才真正移除组件，先禁用才能保证房主物理不会碰到显示物体。
+                collider.enabled = false;
+                UnityEngine.Object.Destroy(collider);
+            }
+
+            Transform transform = visual.transform;
+            for (int i = 0; i < transform.childCount; i++)
+            {
+                DisableVisualColliders(transform.GetChild(i).gameObject);
+            }
+        }
+
         private static void EnsureVisualResources()
         {
             if (cubePrimitive != null && cylinderPrimitive != null && spherePrimitive != null && markPrefab != null && fakeMaterial != null && translucentMaterial != null && glMaterial != null)
@@ -700,7 +723,7 @@ namespace YxModDll.Mod.Features
             markPrefab = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             markPrefab.transform.localScale = 0.5f * Vector3.one;
             markPrefab.GetComponent<Renderer>().material.SetColor("_Color", new Color(1f, 0f, 1f, 1f));
-            UnityEngine.Object.Destroy(markPrefab.GetComponent<Collider>());
+            DisableVisualColliders(markPrefab);
             markPrefab.name = "Mark";
             UnityEngine.Object.DontDestroyOnLoad(markPrefab);
             markPrefab.SetActive(value: false);
@@ -709,7 +732,7 @@ namespace YxModDll.Mod.Features
             {
                 gameObject.layer = LayerMask.NameToLayer("DefaultNoCam");
                 gameObject.transform.localScale = Vector3.one;
-                UnityEngine.Object.Destroy(gameObject.GetComponent<Collider>());
+                DisableVisualColliders(gameObject);
                 UnityEngine.Object.DontDestroyOnLoad(gameObject);
                 gameObject.SetActive(value: false);
                 Renderer component = gameObject.GetComponent<Renderer>();
@@ -1450,6 +1473,7 @@ namespace YxModDll.Mod.Features
             {
                 GameObject obj2 = UnityEngine.Object.Instantiate(spherePrimitive, easterGrab.transform);
                 obj2.transform.localScale = Vector3.one * easterGrab.dist * 2f;
+                DisableVisualColliders(obj2);
                 Material[] materials = obj2.GetComponent<Renderer>().materials;
                 foreach (Material material in materials)
                 {
@@ -1481,6 +1505,7 @@ namespace YxModDll.Mod.Features
             {
                 GameObject obj3 = UnityEngine.Object.Instantiate(parent: enumerator4.Current.transform, original: spherePrimitive);
                 obj3.transform.localScale = Vector3.one * 0.5f;
+                DisableVisualColliders(obj3);
                 Material[] materials2 = obj3.GetComponent<Renderer>().materials;
                 foreach (Material material2 in materials2)
                 {
@@ -1631,6 +1656,7 @@ namespace YxModDll.Mod.Features
             {
                 gameObject = UnityEngine.Object.Instantiate(cubePrimitive, collider.transform);
             }
+            DisableVisualColliders(gameObject);
             Material[] materials4 = gameObject.GetComponent<Renderer>().materials;
             foreach (Material material4 in materials4)
             {
