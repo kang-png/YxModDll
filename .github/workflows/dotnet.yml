@@ -63,7 +63,7 @@ jobs:
         powershell Compress-Archive -Path package\* -DestinationPath YxModRelease.zip
 
     - name: Upload build to Aliyun OSS
-      if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
       shell: pwsh
       env:
         OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
