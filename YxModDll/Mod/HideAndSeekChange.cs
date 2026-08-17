@@ -36,6 +36,9 @@ namespace YxModDll.Mod
 
         public static Vector3 seekPosition;
 
+        private static readonly HashSet<Human> acknowledgedHumans = new HashSet<Human>();
+        private static bool waitingForStart;
+
         public static void StartGamePre()
         {
             YxMod.IsHideAndSeek = true;
@@ -44,7 +47,12 @@ namespace YxModDll.Mod
                 UI_CaiDan.ZhenJiaTiChu = false;
                 UI_CaiDan.ZhenJiaTiChu_Mod();
             }
-            allPlayerNum = Human.all.Count;
+            List<Human> liveHumans = GetLiveHumans();
+            allPlayerNum = liveHumans.Count;
+            currentPlayerNum = 0;
+            acknowledgedHumans.Clear();
+            humans = new List<Human>(liveHumans);
+            waitingForStart = true;
             //foreach (Human human in Human.all)
             //{
             //    if (human != null && human.player != null)
@@ -53,29 +61,37 @@ namespace YxModDll.Mod
             //    }
             //}
 
-            for (int i = 0; i < Human.all.Count; i++)
+            for (int i = 0; i < liveHumans.Count; i++)
             {
-                Human human = Human.all[i];
+                Human human = liveHumans[i];
+                human.GetExt().isHideAndSeek = true;
                 if (i != 0)
                 {
-                    human.GetExt().isHideAndSeek = true;
-                    Chat.SendYxModMsgServer(human.player.host, Chat.YxModMsgStr("hideandseek"), "1");
+                    if (human.player != null && human.player.host != null)
+                    {
+                        Chat.SendYxModMsgServer(human.player.host, Chat.YxModMsgStr("hideandseek"), "1");
+                    }
                 }
                 else
                 {
-                    human.GetExt().isHideAndSeek = true;
-                    HideAndSeekChange.currentPlayerNum += 1;
-                    if (HideAndSeekChange.hideAndSeekMod && (HideAndSeekChange.currentPlayerNum >= HideAndSeekChange.allPlayerNum))
-                    {
-                        HideAndSeekChange.StartGame();
-                    }
+                    acknowledgedHumans.Add(human);
                 }
             }
+
+            currentPlayerNum = acknowledgedHumans.Count;
+            TryStartGame();
         }
 
         public static void StartGame()
         {
-            humans = Human.all.Where(h => h.GetExt().isHideAndSeek).ToList();
+            RefreshHumans();
+            if (humans == null || humans.Count == 0)
+            {
+                waitingForStart = false;
+                return;
+            }
+
+            waitingForStart = false;
             int zhuaHumanNum = Chat._random.Next(0, humans.Count);
             Debug.Log($"随机数： {zhuaHumanNum}，总人数： {humans.Count}");
             zhuaHuman = humans[zhuaHumanNum];
@@ -84,7 +100,7 @@ namespace YxModDll.Mod
             zhuaHuman.GetExt().heizhuan = true;
             zhuaHuman.GetExt().isSeek = true;
             zhuaHuman.GetExt().hideAndSeekScore = 0;
-            List<Human> hideHumans = Human.all.Where(h => h.GetExt().isHideAndSeek && !h.GetExt().isSeek).ToList();
+            List<Human> hideHumans = humans.Where(h => !h.GetExt().isSeek).ToList();
             foreach (Human human in hideHumans)
             {
                 human.GetExt().hideAndSeekScore = hideHumans.Count;
@@ -98,19 +114,191 @@ namespace YxModDll.Mod
 
         public static bool IsHasHide()
         {
-            List<Human> hideHumans = Human.all.Where(h => h.GetExt().isHideAndSeek && !h.GetExt().isSeek).ToList();
-            return hideHumans.Count > 0;
+            RefreshHumans();
+            return humans != null && humans.Any(h => h != null && !h.GetExt().isSeek);
         }
 
         public static void SetSeekPosition()
         {
-            seekPosition = Human.all[0].transform.position + new Vector3(0, 0.3f, 0);
+            List<Human> liveHumans = GetLiveHumans();
+            if (liveHumans.Count > 0)
+            {
+                seekPosition = liveHumans[0].transform.position + new Vector3(0, 0.3f, 0);
+            }
+        }
+
+        public static void OnParticipantStateChanged(Human human, bool participating)
+        {
+            if (human == null)
+            {
+                return;
+            }
+
+            HumanStateExt ext = human.GetExt();
+            if (ext == null)
+            {
+                return;
+            }
+
+            ext.isHideAndSeek = participating;
+            if (participating)
+            {
+                if (humans == null)
+                {
+                    humans = new List<Human>();
+                }
+                if (!humans.Contains(human))
+                {
+                    humans.Add(human);
+                }
+
+                if (waitingForStart)
+                {
+                    acknowledgedHumans.Add(human);
+                    currentPlayerNum = acknowledgedHumans.Count;
+                    TryStartGame();
+                }
+            }
+            else
+            {
+                humans?.Remove(human);
+                acknowledgedHumans.Remove(human);
+                if (waitingForStart)
+                {
+                    currentPlayerNum = acknowledgedHumans.Count;
+                }
+                if (zhuaHuman == human)
+                {
+                    zhuaHuman = null;
+                }
+                if (firstBeiZhuaHuman == human)
+                {
+                    firstBeiZhuaHuman = null;
+                }
+            }
+        }
+
+        private static List<Human> GetLiveHumans()
+        {
+            if (Human.all == null)
+            {
+                return new List<Human>();
+            }
+
+            return Human.all.Where(IsLiveHuman).ToList();
+        }
+
+        private static bool IsLiveHuman(Human human)
+        {
+            return human != null;
+        }
+
+        private static void RefreshHumans()
+        {
+            List<Human> currentHumans = GetLiveHumans()
+                .Where(h => h.GetExt() != null && h.GetExt().isHideAndSeek)
+                .ToList();
+
+            if (humans == null)
+            {
+                humans = new List<Human>();
+            }
+
+            humans.RemoveAll(h => !IsLiveHuman(h) || !currentHumans.Contains(h));
+            foreach (Human human in currentHumans)
+            {
+                if (!humans.Contains(human))
+                {
+                    humans.Add(human);
+                }
+            }
+
+            if (firstBeiZhuaHuman != null && !humans.Contains(firstBeiZhuaHuman))
+            {
+                firstBeiZhuaHuman = null;
+            }
+            if (zhuaHuman != null && !humans.Contains(zhuaHuman))
+            {
+                zhuaHuman = null;
+            }
+
+            if (waitingForStart)
+            {
+                acknowledgedHumans.RemoveWhere(h => !currentHumans.Contains(h));
+                allPlayerNum = currentHumans.Count;
+                currentPlayerNum = acknowledgedHumans.Count;
+            }
+        }
+
+        private static void TryStartGame()
+        {
+            if (hideAndSeekMod && waitingForStart && !trueHideAndSeekFlag && !isNext &&
+                allPlayerNum > 0 && currentPlayerNum >= allPlayerNum)
+            {
+                StartGame();
+            }
+        }
+
+        private static bool EnsureCurrentSeeker()
+        {
+            RefreshHumans();
+            if (humans == null || humans.Count == 0)
+            {
+                zhuaHuman = null;
+                firstBeiZhuaHuman = null;
+                return false;
+            }
+
+            if (zhuaHuman != null && humans.Contains(zhuaHuman))
+            {
+                return true;
+            }
+
+            zhuaHuman = humans.FirstOrDefault(h => h != null && h.GetExt().isSeek) ?? humans[0];
+            zhuaHuman.GetExt().isSeek = true;
+            zhuaHuman.GetExt().heizhuan = hideOrSeek;
+            return true;
+        }
+
+        private static void StartNextRound()
+        {
+            if (!EnsureCurrentSeeker())
+            {
+                isNext = false;
+                trueHideAndSeekFlag = false;
+                return;
+            }
+
+            Game.instance.RestartLevel();
+            Game.instance.Resume();
+            zhuaHuman.GetExt().heizhuan = true;
+            zhuaHuman.transform.position = seekPosition;
+            Chat.TiShi($"新的寻找者： {zhuaHuman.player.host.name}", TiShiMsgId.XiTongTiShi);
+            Chat.TiShi($"躲藏时间为 {hideAllDuration} 秒，赶快躲起来！");
+            trueHideAndSeekFlag = true;
+            hideOrSeek = true;
+            intervalTimer = 0f;
+            timer = 0f;
+            isNext = false;
         }
 
         public void Update()
         {
+            if (waitingForStart)
+            {
+                RefreshHumans();
+                TryStartGame();
+            }
+
             if (trueHideAndSeekFlag)
             {
+                if (!EnsureCurrentSeeker())
+                {
+                    trueHideAndSeekFlag = false;
+                    isNext = false;
+                    return;
+                }
+
                 if (hideOrSeek)
                 {
                     float remainingTime = hideAllDuration - timer;
@@ -177,6 +365,12 @@ namespace YxModDll.Mod
 
             if (isNext)
             {
+                if (!EnsureCurrentSeeker())
+                {
+                    isNext = false;
+                    return;
+                }
+
                 float remainingTime = 10f - timer;
 
                 timer += Time.deltaTime;
@@ -188,28 +382,26 @@ namespace YxModDll.Mod
                 }
                 if (timer >= 10f)
                 {
-                    Game.instance.RestartLevel();
-                    Game.instance.Resume();
-                    zhuaHuman.GetExt().heizhuan = true;
-                    zhuaHuman.transform.position = seekPosition;
-                    Chat.TiShi($"新的寻找者： {zhuaHuman.player.host.name}", TiShiMsgId.XiTongTiShi);
-                    Chat.TiShi($"躲藏时间为 {hideAllDuration} 秒，赶快躲起来！");
-                    trueHideAndSeekFlag = true;
-                    hideOrSeek = true;
-                    intervalTimer = 0f;
-                    timer = 0f;
-                    isNext = false;
+                    StartNextRound();
                 }
             }
         }
 
         public static void Settlement()
         {
+            RefreshHumans();
+            if (humans == null || humans.Count == 0)
+            {
+                trueHideAndSeekFlag = false;
+                isNext = false;
+                return;
+            }
+
             intervalTimer = 0f;
             timer = 0f;
             trueHideAndSeekFlag = false;
-            List<Human> topThree = Human.all
-                                        .Where(h => h.GetExt().isHideAndSeek)
+            List<Human> topThree = humans
+                                        .Where(IsLiveHuman)
                                         .OrderByDescending(h => h.GetExt().hideAndSeekScore)
                                         .Take(3)
                                         .ToList();
@@ -232,9 +424,12 @@ namespace YxModDll.Mod
             }
 
             Chat.TiShi($"10 秒后开启下一回合", TiShiMsgId.XiTongTiShi);
-            for (int i = 0; i < Human.all.Count; i++)
+            Human previousSeeker = zhuaHuman != null && humans.Contains(zhuaHuman) ? zhuaHuman : null;
+            bool previousSeekerWasDouble = previousSeeker != null && previousSeeker.GetExt().isDoubleSeek;
+            List<Human> liveHumans = GetLiveHumans();
+            for (int i = 0; i < liveHumans.Count; i++)
             {
-                Human human = Human.all[i];
+                Human human = liveHumans[i];
                 human.GetExt().isSeek = false;
                 human.GetExt().dongjie = false;
                 if (human.GetExt().becomePosition != Vector3.zero)
@@ -252,40 +447,45 @@ namespace YxModDll.Mod
                 }
             }
             YxMod.wutiHuman.Clear();
-            if (firstBeiZhuaHuman != null)
+
+            Human nextSeeker = firstBeiZhuaHuman != null && humans.Contains(firstBeiZhuaHuman)
+                ? firstBeiZhuaHuman
+                : null;
+            if (nextSeeker != null)
             {
-                if (zhuaHuman.GetExt().isDoubleSeek)
+                if (previousSeeker != null && previousSeekerWasDouble)
                 {
-                    zhuaHuman.GetExt().isDoubleSeek = false;
+                    previousSeeker.GetExt().isDoubleSeek = false;
                 }
-                zhuaHuman = firstBeiZhuaHuman;
-                zhuaHuman.GetExt().isSeek = true;
-                zhuaHuman.GetExt().hideAndSeekScore = 0;
-                firstBeiZhuaHuman = null;
+            }
+            else if (previousSeeker != null && !previousSeekerWasDouble)
+            {
+                nextSeeker = previousSeeker;
+                nextSeeker.GetExt().isDoubleSeek = true;
             }
             else
             {
-                if (zhuaHuman.GetExt().isDoubleSeek)
+                if (previousSeekerWasDouble && previousSeeker != null)
                 {
-                    zhuaHuman.GetExt().isDoubleSeek = false;
-
-                    Chat.TiShi($"玩家：{zhuaHuman.player.host.name}，连续两回合没抓到人，太惨了！！！");
-                    Chat.TiShi($"开始随机抽取新的寻找者！");
-                    int zhuaHumanNum = Chat._random.Next(0, humans.Count);
-                    Debug.Log($"随机数： {zhuaHumanNum}，总人数： {humans.Count}");
-                    zhuaHuman = humans[zhuaHumanNum];
-                    Chat.TiShi($"随机抽中 寻找者： {zhuaHuman.player.host.name}", TiShiMsgId.XiTongTiShi);
-                    zhuaHuman.GetExt().isSeek = true;
-                    zhuaHuman.GetExt().hideAndSeekScore = 0;
+                    Chat.TiShi($"玩家：{previousSeeker.player.host.name}，连续两回合没抓到人，太惨了！！！");
                 }
-                else
-                {
-                    zhuaHuman.GetExt().isSeek = true;
-                    zhuaHuman.GetExt().hideAndSeekScore = 0;
-                    zhuaHuman.GetExt().isDoubleSeek = true;
-                }
+                Chat.TiShi($"开始随机抽取新的寻找者！");
+                int zhuaHumanNum = Chat._random.Next(0, humans.Count);
+                Debug.Log($"随机数： {zhuaHumanNum}，总人数： {humans.Count}");
+                nextSeeker = humans[zhuaHumanNum];
+                Chat.TiShi($"随机抽中 寻找者： {nextSeeker.player.host.name}", TiShiMsgId.XiTongTiShi);
             }
-            List<Human> hideHumans = Human.all.Where(h => h.GetExt().isHideAndSeek && !h.GetExt().isSeek).ToList();
+
+            if (previousSeeker != null && previousSeekerWasDouble && nextSeeker != previousSeeker)
+            {
+                previousSeeker.GetExt().isDoubleSeek = false;
+            }
+            zhuaHuman = nextSeeker;
+            firstBeiZhuaHuman = null;
+            zhuaHuman.GetExt().isSeek = true;
+            zhuaHuman.GetExt().hideAndSeekScore = 0;
+
+            List<Human> hideHumans = humans.Where(h => !h.GetExt().isSeek).ToList();
             foreach (Human human in hideHumans)
             {
                 human.GetExt().hideAndSeekScore = hideHumans.Count;
@@ -309,6 +509,8 @@ namespace YxModDll.Mod
             lastTenSecondsStarted = false;
             YxMod.IsHideAndSeek = false;
             isNext = false;
+            waitingForStart = false;
+            acknowledgedHumans.Clear();
             YxMod.wutiHuman.Clear();
             //foreach (Human human in Human.all)
             //{
@@ -317,9 +519,10 @@ namespace YxModDll.Mod
             //        Chat.SendYxModMsgServer(human.player.host, Chat.YxModMsgStr("hideandseek"), "0");
             //    }
             //}
-            for (int i = 0; i < Human.all.Count; i++)
+            List<Human> liveHumans = GetLiveHumans();
+            for (int i = 0; i < liveHumans.Count; i++)
             {
-                Human human = Human.all[i];
+                Human human = liveHumans[i];
                 human.GetExt().heizhuan = false;
                 human.GetExt().isSeek = false;
                 human.GetExt().isDoubleSeek = false;
@@ -327,9 +530,15 @@ namespace YxModDll.Mod
                 human.GetExt().becomePosition = Vector3.zero;
                 if (i != 0)
                 {
-                    Chat.SendYxModMsgServer(human.player.host, Chat.YxModMsgStr("hideandseek"), "0");
+                    if (human.player != null && human.player.host != null)
+                    {
+                        Chat.SendYxModMsgServer(human.player.host, Chat.YxModMsgStr("hideandseek"), "0");
+                    }
                     human.GetExt().isHideAndSeek = false;
-                    Chat.SendYxModMsgServer(human.player.host, Chat.YxModMsgStr("hideandseekChangeFalse"), "1");
+                    if (human.player != null && human.player.host != null)
+                    {
+                        Chat.SendYxModMsgServer(human.player.host, Chat.YxModMsgStr("hideandseekChangeFalse"), "1");
+                    }
                 }
                 else
                 {

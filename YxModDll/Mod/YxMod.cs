@@ -598,6 +598,7 @@ namespace YxModDll.Mod
             //}
 
             CleanupHumanCache();
+            BoxingGame.SyncEnabledFromSettings();
 
             //if (!One)
             //{

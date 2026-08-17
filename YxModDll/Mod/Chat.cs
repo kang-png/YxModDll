@@ -686,6 +686,10 @@ namespace YxModDll.Mod
                 SendYxModMsgServer(client, YxModMsgStr("kejiquanxian"), value);
                 YxMod.SyncCurrentHeatVisionVisualStatesToClient(client);
                 YxMod.SyncCurrentWebsVisualStatesToClient(client);
+                if (HideAndSeek.hideAndSeekMod || HideAndSeekChange.hideAndSeekMod)
+                {
+                    SendYxModMsgServer(client, YxModMsgStr("hideandseek"), "1");
+                }
                 return;
             }
             else if (nick == YxModMsgStr("glistlocrsp") && msg.Length != 0)
@@ -868,38 +872,14 @@ namespace YxModDll.Mod
                 if (int.TryParse(msg, out result))
                 {
                     TiShi($"玩家 {netHost.name} {(result == 1 ? "加入" : "退出")} {(HideAndSeekChange.hideAndSeekMod ? "幻化" : "")} 躲猫猫模式");
-                    human.GetExt().isHideAndSeek = result == 1;
-                    if (result == 1)
+                    bool participating = result == 1;
+                    if (HideAndSeek.hideAndSeekMod)
                     {
-                        if (HideAndSeek.hideAndSeekMod)
-                        {
-                            HideAndSeek.currentPlayerNum += 1;
-                            //Debug.Log($"HideAndSeek.currentPlayerNum：{HideAndSeek.currentPlayerNum},HideAndSeek.allPlayerNum{HideAndSeek.allPlayerNum}");
-                            if (HideAndSeek.hideAndSeekMod && (HideAndSeek.currentPlayerNum >= HideAndSeek.allPlayerNum))
-                            {
-                                HideAndSeek.StartGame();
-                            }
-                        }
-                        if (HideAndSeekChange.hideAndSeekMod)
-                        {
-                            HideAndSeekChange.currentPlayerNum += 1;
-                            //Debug.Log($"HideAndSeekChange.currentPlayerNum：{HideAndSeekChange.currentPlayerNum},HideAndSeekChange.allPlayerNum{HideAndSeekChange.allPlayerNum}");
-                            if (HideAndSeekChange.hideAndSeekMod && (HideAndSeekChange.currentPlayerNum >= HideAndSeekChange.allPlayerNum))
-                            {
-                                HideAndSeekChange.StartGame();
-                            }
-                        }
+                        HideAndSeek.OnParticipantStateChanged(human, participating);
                     }
-                    else
+                    if (HideAndSeekChange.hideAndSeekMod)
                     {
-                        if (HideAndSeek.hideAndSeekMod)
-                        {
-                            HideAndSeek.currentPlayerNum = 0;
-                        }
-                        if (HideAndSeekChange.hideAndSeekMod)
-                        {
-                            HideAndSeekChange.currentPlayerNum = 0;
-                        }
+                        HideAndSeekChange.OnParticipantStateChanged(human, participating);
                     }
                 }
                 return;

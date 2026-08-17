@@ -70,6 +70,14 @@ namespace YxModDll.Patches
                     {
                         Human human =player.human;
                         if (human == null) continue; // 防止空引用
+                        if (HideAndSeek.hideAndSeekMod)
+                        {
+                            HideAndSeek.OnParticipantStateChanged(human, false);
+                        }
+                        if (HideAndSeekChange.hideAndSeekMod)
+                        {
+                            HideAndSeekChange.OnParticipantStateChanged(human, false);
+                        }
                         if (human.GetExt().bei_human != null)
                         {
                             c_BeiRen.QuXiaoBeiRen(human);
