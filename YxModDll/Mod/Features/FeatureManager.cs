@@ -2707,6 +2707,11 @@ namespace YxModDll.Mod.Features
         //}
         private static readonly HashSet<int> temporaryBakeTextureIds = new HashSet<int>();
         private static readonly object temporaryBakeTextureLock = new object();
+        private static readonly HashSet<int> skinTexturesPendingCpuRelease = new HashSet<int>();
+        private static readonly object skinTexturesPendingCpuReleaseLock = new object();
+        private static readonly FieldInfo ragdollPresetSerializedField =
+            typeof(RagdollPresetMetadata).GetField("serialized", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static bool ragdollPresetSerializedFieldWarningLogged;
         private const int LargeRoomSkinCacheOnlyThreshold = 10;
         private const int LargeRoomSkinCacheOnlySize = 512;
         private static readonly Dictionary<string, DateTime> skippedSkinTextureLogTimes =
@@ -2967,9 +2972,10 @@ namespace YxModDll.Mod.Features
             if (player == null || string.IsNullOrEmpty(player.skinUserId))
                 return;
 
+            RagdollPresetMetadata skin = null;
             try
             {
-                RagdollPresetMetadata skin = player.skin;
+                skin = player.skin;
                 if (skin == null && skinBytes != null && skinBytes.Length > 0)
                 {
                     skin = RagdollPresetMetadata.Deserialize(skinBytes);
@@ -3003,6 +3009,14 @@ namespace YxModDll.Mod.Features
             catch (Exception ex)
             {
                 UnityEngine.Debug.LogWarning("[YxMod] 多皮肤缓存写入失败: " + ex.Message);
+            }
+            finally
+            {
+                // GetCRC/Serialize 可能按需重新生成 serialized；写盘完成后不要让活动皮肤长期保留这份副本。
+                if (ShouldGuardTextures())
+                {
+                    ReleaseSerializedSkinCopy(skin);
+                }
             }
         }
 
@@ -3195,7 +3209,9 @@ namespace YxModDll.Mod.Features
             {
                 byte[] cachedBytes = File.ReadAllBytes(cachePath);
                 Texture2D cachedTexture = new Texture2D(2, 2, TextureFormat.RGB24, false);
-                if (!cachedTexture.LoadImage(cachedBytes))
+                bool loaded = cachedTexture.LoadImage(cachedBytes);
+                cachedBytes = null;
+                if (!loaded)
                 {
                     UnityEngine.Object.Destroy(cachedTexture);
                     return false;
@@ -3222,18 +3238,20 @@ namespace YxModDll.Mod.Features
 
             try
             {
-                byte[] encryptedBytes = File.ReadAllBytes(cachePath);
-                byte[] pngBytes = DecryptCacheBytes(encryptedBytes);
+                // 让加密文件的 byte[] 只存活到 DPAPI 解密结束，避免它和纹理解码数据一起长期存活。
+                byte[] pngBytes = DecryptCacheBytes(File.ReadAllBytes(cachePath));
 
                 Texture2D cachedTexture = new Texture2D(2, 2, TextureFormat.RGB24, false);
-                if (!cachedTexture.LoadImage(pngBytes))
+                bool loaded = cachedTexture.LoadImage(pngBytes);
+                pngBytes = null;
+                if (!loaded)
                 {
                     UnityEngine.Object.Destroy(cachedTexture);
                     return false;
                 }
 
                 cachedTexture.name = name;
-                // 皮肤缓存必须保持可读，不能 Apply(false, true)
+                // 先保持可读，等 RagdollTexture.LoadFromPreset 完成内部处理后再释放 CPU 副本。
                 texture = cachedTexture;
                 return true;
             }
@@ -3267,6 +3285,52 @@ namespace YxModDll.Mod.Features
 
                 default:
                     return false;
+            }
+        }
+
+        private static void TrackSkinTextureForCpuRelease(Texture2D texture)
+        {
+            if (texture == null)
+                return;
+
+            lock (skinTexturesPendingCpuReleaseLock)
+            {
+                skinTexturesPendingCpuRelease.Add(texture.GetInstanceID());
+            }
+        }
+
+        private static bool ConsumeSkinTextureCpuRelease(Texture2D texture)
+        {
+            if (texture == null)
+                return false;
+
+            lock (skinTexturesPendingCpuReleaseLock)
+            {
+                return skinTexturesPendingCpuRelease.Remove(texture.GetInstanceID());
+            }
+        }
+
+        private static void ReleaseSerializedSkinCopy(RagdollPresetMetadata preset)
+        {
+            if (preset == null || ragdollPresetSerializedField == null)
+                return;
+
+            try
+            {
+                // Deserialize 会同时把输入保存到 serialized，并拆成各部位 bytes。
+                // 应用完成后释放 serialized，只保留各部位 bytes；GetSerialized 需要时会按原版逻辑重新 Serialize。
+                if (ragdollPresetSerializedField.GetValue(preset) is byte[] serialized && serialized.Length > 0)
+                {
+                    ragdollPresetSerializedField.SetValue(preset, null);
+                }
+            }
+            catch (Exception ex)
+            {
+                if (!ragdollPresetSerializedFieldWarningLogged)
+                {
+                    ragdollPresetSerializedFieldWarningLogged = true;
+                    UnityEngine.Debug.LogWarning("[YxMod] 释放皮肤 serialized 缓存失败: " + ex.Message);
+                }
             }
         }
 
@@ -3430,6 +3494,44 @@ namespace YxModDll.Mod.Features
         {
             ClearWorkshopThumbnailDiskCache();
             ClearSkinTextureDiskCache();
+        }
+
+        [HarmonyPatch(typeof(RagdollTexture), "LoadFromPreset")]
+        [HarmonyPostfix]
+        public static void Postfix_LoadFromPresetForSkinMemory(ref Texture2D ___baseTexture)
+        {
+            if (!ShouldGuardTextures() || ___baseTexture == null)
+                return;
+
+            if (!ConsumeSkinTextureCpuRelease(___baseTexture))
+                return;
+
+            try
+            {
+                // LoadFromPreset 已经完成 Compress/Apply；此时只需要 GPU 采样，
+                // 释放 Texture2D 的 CPU 像素副本，避免和 baked/render texture 同时占用内存。
+                ___baseTexture.Apply(false, true);
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning("[YxMod] 释放皮肤 CPU 纹理副本失败: " + ex.Message);
+            }
+        }
+
+        [HarmonyPatch(typeof(NetPlayer), "ApplyPreset", new Type[] { typeof(RagdollPresetMetadata), typeof(bool), typeof(bool) })]
+        [HarmonyPostfix]
+        public static void Postfix_ApplyPresetForSkinMemory(NetPlayer __instance, RagdollPresetMetadata preset)
+        {
+            if (!ShouldGuardTextures())
+                return;
+
+            ReleaseSerializedSkinCopy(preset);
+
+            // 某些调用只传 preset，不一定先更新 NetPlayer.skin；两者都处理，避免留下重复副本。
+            if (__instance != null && __instance.skin != null && !ReferenceEquals(__instance.skin, preset))
+            {
+                ReleaseSerializedSkinCopy(__instance.skin);
+            }
         }
 
         [HarmonyPatch(typeof(RagdollTexture), "BakeTexture")]
@@ -3754,6 +3856,11 @@ namespace YxModDll.Mod.Features
             Texture2D cachedTexture;
             if (TryLoadTextureFromDiskCache(name, bytes, out cachedTexture, out cacheKind))
             {
+                if (cacheKind == TextureDiskCacheKind.SkinTexture)
+                {
+                    TrackSkinTextureForCpuRelease(cachedTexture);
+                }
+
                 __result = cachedTexture;
                 return false;
             }
@@ -3805,7 +3912,16 @@ namespace YxModDll.Mod.Features
                 }
 
                 player.ApplyPreset(player.skin, bake: true, useBaseTexture: false);
-                ForwardSkinToQueuedClients(player, localCoopIndex, skinUserId, previousSkin.GetSerialized());
+                byte[] previousSkinBytes = previousSkin.GetSerialized();
+                try
+                {
+                    ForwardSkinToQueuedClients(player, localCoopIndex, skinUserId, previousSkinBytes);
+                }
+                finally
+                {
+                    // Forward 可能触发了 GetSerialized 的按需重建，发送完立即释放活动副本。
+                    ReleaseSerializedSkinCopy(previousSkin);
+                }
                 LogUsingPreviousNetSkin(skinUserId, localCoopIndex);
                 return false;
             }
@@ -3853,6 +3969,12 @@ namespace YxModDll.Mod.Features
                         __result.Apply(false, true);
                     }
                 }
+
+                if (canUseDiskCache && cacheKind == TextureDiskCacheKind.SkinTexture)
+                {
+                    TrackSkinTextureForCpuRelease(__result);
+                }
+
                 return;
             }
 
@@ -3894,6 +4016,11 @@ namespace YxModDll.Mod.Features
 
             resized.name = name;
             __result = resized;
+
+            if (canUseDiskCache && cacheKind == TextureDiskCacheKind.SkinTexture)
+            {
+                TrackSkinTextureForCpuRelease(resized);
+            }
 
             // 平时建议关掉，调试时再开
             // UnityEngine.Debug.Log("[TextureFromBytes缩放] " + name + " => " + newW + "x" + newH);
