@@ -42,6 +42,10 @@ namespace YxModDll.Mod
             if (!wasFreeRoamActive || freeRoamCam == null)
             {
                 freeRoamCam = FindObjectOfType<FreeRoamCam>();
+                if (!wasFreeRoamActive)
+                {
+                    ShowUsageTip();
+                }
                 wasFreeRoamActive = true;
             }
 
@@ -205,6 +209,19 @@ namespace YxModDll.Mod
             switchTransitionActive = false;
             followActive = false;
             freeRoamCam = null;
+        }
+
+        private static void ShowUsageTip()
+        {
+            if (NetGame.instance == null || NetGame.instance.local == null)
+                return;
+
+            string previousPlayerKey = HotKey.GetKeyName(HotKey.GuanZhanShangYiWanJia);
+            string nextPlayerKey = HotKey.GetKeyName(HotKey.GuanZhanXiaYiWanJia);
+            string message =
+                $"F8自由视角已开启：W/A/S/D移动，Q或空格上升，Z或Ctrl下降；Shift加速，Alt平滑减速；鼠标旋转，滚轮调视野，中键恢复视野；按 {previousPlayerKey} / {nextPlayerKey} 切换玩家。再次按F8关闭。";
+
+            Chat.TiShi(NetGame.instance.local, message);
         }
 
         private static List<Human> GetCycleTargets()
