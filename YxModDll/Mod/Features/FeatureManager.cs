@@ -2519,43 +2519,6 @@ namespace YxModDll.Mod.Features
             return false;
         }
 
-        [HarmonyPatch(typeof(FreeRoamCam), "Update")]
-        [HarmonyPostfix]
-        public static void FreeRoamCamUpdate(FreeRoamCam __instance)
-        {
-            if (FreeRoamCam.allowFreeRoam && enableHotkeys && !SpectatorMode.IsActive)
-            {
-                Utils.keyframes.Invoke(__instance)[0].pos = Vector3.zero;
-                int num = ((Game.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) ? 1 : 10);
-                int num2 = ((Game.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) ? 100 : num);
-                int num3 = num2 - num;
-                if (Game.GetKey(KeyCode.W))
-                {
-                    __instance.transform.position += __instance.transform.forward * Time.unscaledDeltaTime * num3;
-                }
-                if (Game.GetKey(KeyCode.S))
-                {
-                    __instance.transform.position -= __instance.transform.forward * Time.unscaledDeltaTime * num3;
-                }
-                if (Game.GetKey(KeyCode.A))
-                {
-                    __instance.transform.position -= __instance.transform.right * Time.unscaledDeltaTime * num3;
-                }
-                if (Game.GetKey(KeyCode.D))
-                {
-                    __instance.transform.position += __instance.transform.right * Time.unscaledDeltaTime * num3;
-                }
-                if (Game.GetKey(KeyCode.Q))
-                {
-                    __instance.transform.position += __instance.transform.up * Time.unscaledDeltaTime * num3;
-                }
-                if (Game.GetKey(KeyCode.Z))
-                {
-                    __instance.transform.position -= __instance.transform.up * Time.unscaledDeltaTime * num3;
-                }
-            }
-        }
-
         [HarmonyPatch(typeof(HumanControls), "HandleInput")]
         [HarmonyPrefix]
         public static void HandleInput(HumanControls __instance, ref float cameraYaw, ref float walkForward, ref float walkRight, ref bool jump, ref Human ___humanScript)
