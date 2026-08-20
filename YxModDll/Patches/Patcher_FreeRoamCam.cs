@@ -16,7 +16,7 @@ namespace YxModDll.Patches
         [HarmonyPriority(Priority.High)]
         public static bool Prefix()
         {
-            if (YxMod.IsHideAndSeek)
+            if (YxMod.IsHideAndSeek || SpectatorMode.IsActive)
             {
                 return false;
             }

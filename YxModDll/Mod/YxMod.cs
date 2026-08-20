@@ -241,6 +241,7 @@ namespace YxModDll.Mod
             gameObject.AddComponent<FPSCounter>();//FPS
             gameObject.AddComponent<YxModDll.Mod.Features.FeatureManager>();
             gameObject.AddComponent<PanoramaScreenshot>();
+            gameObject.AddComponent<SpectatorMode>();
 
             gameObject.AddComponent<Patcher_App>();
             gameObject.AddComponent<Patcher_LevelInformationBox>();

@@ -2523,7 +2523,7 @@ namespace YxModDll.Mod.Features
         [HarmonyPostfix]
         public static void FreeRoamCamUpdate(FreeRoamCam __instance)
         {
-            if (FreeRoamCam.allowFreeRoam && enableHotkeys)
+            if (FreeRoamCam.allowFreeRoam && enableHotkeys && !SpectatorMode.IsActive)
             {
                 Utils.keyframes.Invoke(__instance)[0].pos = Vector3.zero;
                 int num = ((Game.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) ? 1 : 10);
