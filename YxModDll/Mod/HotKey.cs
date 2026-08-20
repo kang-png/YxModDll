@@ -38,6 +38,9 @@ namespace YxModDll.Mod
         public static List<KuaiJieJian_Type> QuanJiZiShi;
         public static List<KuaiJieJian_Type> WuPinGuaJian;
         public static List<KuaiJieJian_Type> AutoReach;
+        public static List<KuaiJieJian_Type> GuanZhanMoShi;
+        public static List<KuaiJieJian_Type> GuanZhanShangYiWanJia;
+        public static List<KuaiJieJian_Type> GuanZhanXiaYiWanJia;
 
         // 一个数字键
         public static List<KuaiJieJian_Type> KongZhiFenShen;
@@ -115,6 +118,9 @@ namespace YxModDll.Mod
             QuanJiZiShi = INI.GetKuaiJieJianList("拳击姿势", new KuaiJieJian_Type(KeyCode.R));
             WuPinGuaJian = INI.GetKuaiJieJianList("物品挂件", new KuaiJieJian_Type(KeyCode.M));
             AutoReach = INI.GetKuaiJieJianList("自动伸手", new KuaiJieJian_Type(KeyCode.L));
+            GuanZhanMoShi = INI.GetKuaiJieJianList("观察者模式", new KuaiJieJian_Type(KeyCode.F10));
+            GuanZhanShangYiWanJia = INI.GetKuaiJieJianList("观察上一玩家", new KuaiJieJian_Type(KeyCode.LeftBracket));
+            GuanZhanXiaYiWanJia = INI.GetKuaiJieJianList("观察下一玩家", new KuaiJieJian_Type(KeyCode.RightBracket));
 
             KongZhiFenShen = INI.GetKuaiJieJianList("控制分身", new KuaiJieJian_Type(KeyCode.LeftAlt));
             QieHuanFenShen = INI.GetKuaiJieJianList("切换分身", new KuaiJieJian_Type(KeyCode.LeftControl));
@@ -355,6 +361,8 @@ namespace YxModDll.Mod
                 KeyCode.RightAlt => "RightAlt",
                 KeyCode.PageUp => "PgUp",
                 KeyCode.PageDown => "PgDn",
+                KeyCode.LeftBracket => "[",
+                KeyCode.RightBracket => "]",
                 KeyCode.Mouse0 => "LMB",
                 KeyCode.Mouse1 => "RMB",
                 KeyCode.Mouse2 => "MMB",
@@ -428,6 +436,9 @@ namespace YxModDll.Mod
                 UI.CreateHotKey("拳击姿势", ref QuanJiZiShi);
                 UI.CreateHotKey("物体挂件", ref WuPinGuaJian);
                 UI.CreateHotKey("自动伸手", ref AutoReach);
+                UI.CreateHotKey("观察者模式", ref GuanZhanMoShi);
+                UI.CreateHotKey("观察上一玩家", ref GuanZhanShangYiWanJia);
+                UI.CreateHotKey("观察下一玩家", ref GuanZhanXiaYiWanJia);
 
                 //一个数字键
                 UI.CreateHotKey("控制分身", ref KongZhiFenShen, 1);
