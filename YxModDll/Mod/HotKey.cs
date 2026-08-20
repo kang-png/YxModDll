@@ -38,6 +38,7 @@ namespace YxModDll.Mod
         public static List<KuaiJieJian_Type> QuanJiZiShi;
         public static List<KuaiJieJian_Type> WuPinGuaJian;
         public static List<KuaiJieJian_Type> AutoReach;
+        public static List<KuaiJieJian_Type> QieHuanShiJiao;
         public static List<KuaiJieJian_Type> GuanZhanShangYiWanJia;
         public static List<KuaiJieJian_Type> GuanZhanXiaYiWanJia;
 
@@ -117,6 +118,7 @@ namespace YxModDll.Mod
             QuanJiZiShi = INI.GetKuaiJieJianList("拳击姿势", new KuaiJieJian_Type(KeyCode.R));
             WuPinGuaJian = INI.GetKuaiJieJianList("物品挂件", new KuaiJieJian_Type(KeyCode.M));
             AutoReach = INI.GetKuaiJieJianList("自动伸手", new KuaiJieJian_Type(KeyCode.L));
+            QieHuanShiJiao = INI.GetKuaiJieJianList("切换视角", new KuaiJieJian_Type(KeyCode.None));
             GuanZhanShangYiWanJia = INI.GetKuaiJieJianList("观察上一玩家", new KuaiJieJian_Type(KeyCode.LeftBracket));
             GuanZhanXiaYiWanJia = INI.GetKuaiJieJianList("观察下一玩家", new KuaiJieJian_Type(KeyCode.RightBracket));
 
@@ -434,6 +436,7 @@ namespace YxModDll.Mod
                 UI.CreateHotKey("拳击姿势", ref QuanJiZiShi);
                 UI.CreateHotKey("物体挂件", ref WuPinGuaJian);
                 UI.CreateHotKey("自动伸手", ref AutoReach);
+                UI.CreateHotKey("切换视角", ref QieHuanShiJiao);
                 UI.CreateHotKey("观察上一玩家", ref GuanZhanShangYiWanJia);
                 UI.CreateHotKey("观察下一玩家", ref GuanZhanXiaYiWanJia);
 

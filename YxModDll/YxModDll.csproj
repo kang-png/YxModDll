@@ -228,6 +228,7 @@
     <Compile Include="Mod\WuTiGuaJian.cs" />
     <Compile Include="Patches\Patcher_Checkpoint.cs" />
     <Compile Include="Patches\Patcher_CollisionSensor.cs" />
+    <Compile Include="Patches\Patcher_CameraController3.cs" />
     <Compile Include="Patches\Patcher_FreeRoamCam.cs" />
     <Compile Include="Patches\Patcher_Human.cs" />
     <Compile Include="Patches\Patcher_Level.cs" />
@@ -264,6 +265,7 @@
     <Compile Include="Mod\SkinModule.cs" />
     <Compile Include="Mod\SpeedometerUI.cs" />
     <Compile Include="Mod\FreeRoamSpectator.cs" />
+    <Compile Include="Mod\ViewModeController.cs" />
     <Compile Include="Mod\KeyDisplayUI.cs" />
     <Compile Include="Mod\KeJiQuanXianJiYi.cs" />
     <Compile Include="Mod\MiniMap.cs" />

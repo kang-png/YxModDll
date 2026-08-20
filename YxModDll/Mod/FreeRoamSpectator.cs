@@ -175,19 +175,20 @@ namespace YxModDll.Mod
 
             Transform cameraTransform = freeRoamCam.transform;
             Vector3 targetPosition = GetTargetCenter(followTarget);
-            if (Vector3.Distance(cameraTransform.position, targetPosition) > SoftFollowMaxDistance)
-            {
-                StopSoftFollow();
-                return;
-            }
-
             Vector3 targetMovement = targetPosition - followTargetPositionSnapshot;
             if (targetMovement.sqrMagnitude > 0f)
             {
+                // 先同步目标的本帧位移，使读点或传送不会被误判为相机主动离开。
                 cameraTransform.position += targetMovement;
             }
 
             followTargetPositionSnapshot = targetPosition;
+
+            // 同步目标位移后仍超过阈值，才说明是观战者主动移走。
+            if (Vector3.Distance(cameraTransform.position, targetPosition) > SoftFollowMaxDistance)
+            {
+                StopSoftFollow();
+            }
         }
 
         private void StopSoftFollow()
