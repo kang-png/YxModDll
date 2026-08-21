@@ -17,7 +17,7 @@ namespace YxModDll.Mod
         // 窗口开关与位置
         public bool Show;
         private bool windowVisible = false;
-        public Rect windowRect = new Rect((Screen.width - 500) / 2, (Screen.height - 400) / 2, 500, 400);
+        public Rect windowRect = new Rect((UI.GuiScreenWidth - 500f) / 2f, (UI.GuiScreenHeight - 400f) / 2f, 500f, 400f);
         // 标签页
         private int tupianIndex = 0;
         private static string[] tupianXuanXiangs = { "收藏(鼠标放在图片上D键删除)", "历史记录(鼠标放在图片上S键收藏)" };
@@ -195,22 +195,24 @@ namespace YxModDll.Mod
         #region GUI窗口绘制
         void OnGUI()
         {
-
-            DrawInPutButtons();
-            windowVisible = Show; // 同步窗口显示状态
-            if (!Show) return;
-            windowRect = GUI.Window(888888, windowRect, DrawWindow, "图片管理器(Alt)");
-
-            // 绘制添加URL弹窗
-            if (showAddUrlPopup)
+            using (UI.BeginGuiScale())
             {
-                popupRect = GUI.Window(PopupWindowID, popupRect, DrawAddUrlPopup, "添加收藏图片");
-            }
+                DrawInPutButtons();
+                windowVisible = Show; // 同步窗口显示状态
+                if (!Show) return;
+                windowRect = GUI.Window(888888, windowRect, DrawWindow, "图片管理器(Alt)");
 
-            // 删除确认弹窗
-            if (showDeleteTip)
-            {
-                deletePopupRect = GUI.Window(DeleteWindowID, deletePopupRect, DrawDeletePopup, "删除确认");
+                // 绘制添加URL弹窗
+                if (showAddUrlPopup)
+                {
+                    popupRect = GUI.Window(PopupWindowID, popupRect, DrawAddUrlPopup, "添加收藏图片");
+                }
+
+                // 删除确认弹窗
+                if (showDeleteTip)
+                {
+                    deletePopupRect = GUI.Window(DeleteWindowID, deletePopupRect, DrawDeletePopup, "删除确认");
+                }
             }
 
         }
@@ -263,10 +265,10 @@ namespace YxModDll.Mod
             }
 
             inputRect = new Rect(
-                worldCorners[0].x,
-                Screen.height - worldCorners[2].y,
-                width,
-                height);
+                worldCorners[0].x / UI.GuiScale,
+                (Screen.height - worldCorners[2].y) / UI.GuiScale,
+                width / UI.GuiScale,
+                height / UI.GuiScale);
             return true;
         }
 
@@ -439,8 +441,8 @@ namespace YxModDll.Mod
                             //Debug.Log($"右键点击了图片按钮：{url}");
                             deleteTargetUrl = url;
                             showDeleteTip = true;
-                            deletePopupRect.x = (Screen.width - deletePopupRect.width) / 2;
-                            deletePopupRect.y = (Screen.height - deletePopupRect.height) / 2;
+                            deletePopupRect.x = (UI.GuiScreenWidth - deletePopupRect.width) / 2f;
+                            deletePopupRect.y = (UI.GuiScreenHeight - deletePopupRect.height) / 2f;
                             Event.current.Use(); // 拦截事件，不会触发按钮左键
                         }
 
@@ -548,8 +550,8 @@ namespace YxModDll.Mod
                 showAddUrlPopup = true;
                 inputCollectUrl = "";
                 // 弹窗居中
-                popupRect.x = (Screen.width - popupRect.width) / 2;
-                popupRect.y = (Screen.height - popupRect.height) / 2;
+                popupRect.x = (UI.GuiScreenWidth - popupRect.width) / 2f;
+                popupRect.y = (UI.GuiScreenHeight - popupRect.height) / 2f;
             }
             GUILayout.Space(8);
         }

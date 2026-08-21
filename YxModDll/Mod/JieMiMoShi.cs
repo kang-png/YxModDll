@@ -73,22 +73,25 @@ namespace YxModDll.Mod
             }
 
             Vector3 screenPos = camera.WorldToScreenPoint(worldPos);
+            Vector2 guiPos = UI.ScreenToGuiPoint(screenPos);
             string color = active ? "#00EC00" : "#FF0000";
             string labelText = brackets ? $"<{text}>" : text;
             GUI.Label(
-                new Rect(screenPos.x - 50f, Screen.height - screenPos.y, 200f, 35f),
+                new Rect(guiPos.x - 50f, guiPos.y, 200f, 35f),
                 $"<size=10><color={color}>{labelText} 距离:{Convert.ToInt32(Math.Round(distance, 2))}m</color></size>");
         }
 
         private void OnGUI()
         {
-            if ((NetGame.isServer || NetGame.isClient) && gameObject_0 != null && (this.list_0.Count != 0 || this.list_1.Count != 0 || this.list_2.Count != 0))
+            using (UI.BeginGuiScale())
             {
-                Human human = GetLocalHuman();
-                if (human == null)
+                if ((NetGame.isServer || NetGame.isClient) && gameObject_0 != null && (this.list_0.Count != 0 || this.list_1.Count != 0 || this.list_2.Count != 0))
                 {
-                    return;
-                }
+                    Human human = GetLocalHuman();
+                    if (human == null)
+                    {
+                        return;
+                    }
 
                 if (FindDifferent)
                 {
@@ -155,6 +158,7 @@ namespace YxModDll.Mod
                         }
                     }
                 }
+            }
             }
         }
 

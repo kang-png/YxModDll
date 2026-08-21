@@ -1196,29 +1196,32 @@ namespace YxModDll.Mod
 
         private void OnGUI()
         {
-            if (!TryGetInputRect(out Rect inputRect))
+            using (UI.BeginGuiScale())
             {
-                showHistoryPanel = false;
-                showTranslatePanel = false;
-                historyPanelDragging = false;
-                translatePanelDragging = false;
-                return;
+                if (!TryGetInputRect(out Rect inputRect))
+                {
+                    showHistoryPanel = false;
+                    showTranslatePanel = false;
+                    historyPanelDragging = false;
+                    translatePanelDragging = false;
+                    return;
+                }
+
+                EnsureStyles();
+                DrawButtons(inputRect);
+
+                if (showHistoryPanel)
+                {
+                    DrawHistoryPanel(inputRect);
+                }
+
+                if (showTranslatePanel)
+                {
+                    DrawTranslatePanel(inputRect);
+                }
+
+                DrawStatus(inputRect);
             }
-
-            EnsureStyles();
-            DrawButtons(inputRect);
-
-            if (showHistoryPanel)
-            {
-                DrawHistoryPanel(inputRect);
-            }
-
-            if (showTranslatePanel)
-            {
-                DrawTranslatePanel(inputRect);
-            }
-
-            DrawStatus(inputRect);
         }
 
         private void OnDisable()
@@ -1271,10 +1274,10 @@ namespace YxModDll.Mod
             }
 
             inputRect = new Rect(
-                worldCorners[0].x,
-                Screen.height - worldCorners[2].y,
-                width,
-                height);
+                worldCorners[0].x / UI.GuiScale,
+                (Screen.height - worldCorners[2].y) / UI.GuiScale,
+                width / UI.GuiScale,
+                height / UI.GuiScale);
             return true;
         }
 
@@ -1352,7 +1355,7 @@ namespace YxModDll.Mod
         private void DrawButtons(Rect inputRect)
         {
             float totalWidth = RecordButtonWidth + ButtonGap + TranslateButtonWidth;
-            float startX = Mathf.Min(Screen.width - totalWidth - PanelGap, inputRect.xMax + 6f);
+            float startX = Mathf.Min(UI.GuiScreenWidth - totalWidth - PanelGap, inputRect.xMax + 6f);
             float startY = inputRect.y;
 
             Rect recordButtonRect = new Rect(startX, startY, RecordButtonWidth, ButtonHeight);
@@ -1657,8 +1660,8 @@ namespace YxModDll.Mod
 
         private static Rect ClampPanelRectToScreen(Rect rect)
         {
-            float x = Mathf.Clamp(rect.x, PanelGap, Screen.width - rect.width - PanelGap);
-            float y = Mathf.Clamp(rect.y, PanelGap, Screen.height - rect.height - PanelGap);
+            float x = Mathf.Clamp(rect.x, PanelGap, UI.GuiScreenWidth - rect.width - PanelGap);
+            float y = Mathf.Clamp(rect.y, PanelGap, UI.GuiScreenHeight - rect.height - PanelGap);
             return new Rect(x, y, rect.width, rect.height);
         }
 
@@ -1670,18 +1673,18 @@ namespace YxModDll.Mod
             }
 
             float width = 220f;
-            float x = Screen.width - width - PanelGap;
+            float x = UI.GuiScreenWidth - width - PanelGap;
             float y = Mathf.Max(PanelGap, inputRect.y - 26f);
             GUI.Label(new Rect(x, y, width, 22f), translationStatus, statusStyle);
         }
 
         private static Rect BuildHistoryPanelRect(Rect inputRect)
         {
-            float x = Screen.width - HistoryPanelWidth - PanelGap;
+            float x = UI.GuiScreenWidth - HistoryPanelWidth - PanelGap;
             float y = inputRect.y - HistoryPanelHeight - PanelGap;
             if (y < PanelGap)
             {
-                y = Mathf.Clamp(inputRect.yMax + PanelGap, PanelGap, Screen.height - HistoryPanelHeight - PanelGap);
+                y = Mathf.Clamp(inputRect.yMax + PanelGap, PanelGap, UI.GuiScreenHeight - HistoryPanelHeight - PanelGap);
             }
 
             return new Rect(x, y, HistoryPanelWidth, HistoryPanelHeight);
@@ -1689,11 +1692,11 @@ namespace YxModDll.Mod
 
         private static Rect BuildTranslatePanelRect(Rect inputRect)
         {
-            float x = Screen.width - TranslatePanelWidth - PanelGap;
+            float x = UI.GuiScreenWidth - TranslatePanelWidth - PanelGap;
             float y = inputRect.y - TranslatePanelHeight - PanelGap;
             if (y < PanelGap)
             {
-                y = Mathf.Clamp(inputRect.yMax + PanelGap, PanelGap, Screen.height - TranslatePanelHeight - PanelGap);
+                y = Mathf.Clamp(inputRect.yMax + PanelGap, PanelGap, UI.GuiScreenHeight - TranslatePanelHeight - PanelGap);
             }
 
             return new Rect(x, y, TranslatePanelWidth, TranslatePanelHeight);

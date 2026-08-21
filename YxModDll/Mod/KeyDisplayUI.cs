@@ -19,21 +19,24 @@ namespace YxModDll.Mod
         }
         private void OnGUI()
         {
-            if (showKeys)
+            using (UI.BeginGuiScale())
             {
-                float currentX = 50f;
-                float yOffset = 150f;
-                float num = 100f;
-                float width = 80f;
-                float height = 50f;
-                DrawKeyIfPressed(KeyCode.A, "A", triangleTexture, ref currentX, yOffset, num);
-                DrawKeyIfPressed(KeyCode.S, "S", triangleTexture, ref currentX, yOffset, num);
-                DrawKeyIfPressed(KeyCode.D, "D", triangleTexture, ref currentX, yOffset, num);
-                DrawKeyIfPressed(KeyCode.W, "W", triangleTexture, ref currentX, yOffset, num);
-                DrawKeyIfPressed(KeyCode.Space, "空格", rectangleTexture, ref currentX, yOffset, num * 2f);
-                DrawMouseKeyIfPressed(0, "左键", rectangleTexture, ref currentX, yOffset, width, height);
-                DrawMouseKeyIfPressed(1, "右键", rectangleTexture, ref currentX, yOffset, width, height);
-                DrawKeyIfPressed(KeyCode.Y, "Y", triangleTexture, ref currentX, yOffset, num);
+                if (showKeys)
+                {
+                    float currentX = 50f;
+                    float yOffset = 150f;
+                    float num = 100f;
+                    float width = 80f;
+                    float height = 50f;
+                    DrawKeyIfPressed(KeyCode.A, "A", triangleTexture, ref currentX, yOffset, num);
+                    DrawKeyIfPressed(KeyCode.S, "S", triangleTexture, ref currentX, yOffset, num);
+                    DrawKeyIfPressed(KeyCode.D, "D", triangleTexture, ref currentX, yOffset, num);
+                    DrawKeyIfPressed(KeyCode.W, "W", triangleTexture, ref currentX, yOffset, num);
+                    DrawKeyIfPressed(KeyCode.Space, "空格", rectangleTexture, ref currentX, yOffset, num * 2f);
+                    DrawMouseKeyIfPressed(0, "左键", rectangleTexture, ref currentX, yOffset, width, height);
+                    DrawMouseKeyIfPressed(1, "右键", rectangleTexture, ref currentX, yOffset, width, height);
+                    DrawKeyIfPressed(KeyCode.Y, "Y", triangleTexture, ref currentX, yOffset, num);
+                }
             }
         }
 

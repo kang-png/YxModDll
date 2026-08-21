@@ -54,7 +54,7 @@ namespace YxModDll.Mod
 
         private static float kuan = CompactWindowWidth;
         private static float gao = CompactWindowHeight;
-        public static Rect windowRect = new Rect((Screen.width - kuan) / 2f, (Screen.height - gao) / 2f, kuan, gao);
+        public static Rect windowRect = new Rect((UI.GuiScreenWidth - kuan) / 2f, (UI.GuiScreenHeight - gao) / 2f, kuan, gao);
         private static Vector2 subscribedScrollPosition;
         private static Vector2 selectedScrollPosition;
         public static List<WorkshopLevelMetadata> subscribedLevels = new List<WorkshopLevelMetadata>();

@@ -91,17 +91,20 @@ namespace YxModDll.Mod.Emoji
 
         private void OnGUI()
         {
-            EnsureStyles();
-            DrawInputButtons();
-
-            if (!showPanel || !NetChat.typing)
+            using (UI.BeginGuiScale())
             {
-                showPanel = false;
-                return;
-            }
+                EnsureStyles();
+                DrawInputButtons();
 
-            panelRect = ClampPanelRect(panelRect);
-            panelRect = GUI.Window(9999, panelRect, DrawWindow, UI.TranslateColoredText("表情"), windowStyle);
+                if (!showPanel || !NetChat.typing)
+                {
+                    showPanel = false;
+                    return;
+                }
+
+                panelRect = ClampPanelRect(panelRect);
+                panelRect = GUI.Window(9999, panelRect, DrawWindow, UI.TranslateColoredText("表情"), windowStyle);
+            }
         }
 
         private void DrawWindow(int id)
@@ -410,8 +413,8 @@ namespace YxModDll.Mod.Emoji
 
         private static Rect ClampPanelRect(Rect rect)
         {
-            float maxX = Mathf.Max(4f, Screen.width - rect.width - 4f);
-            float maxY = Mathf.Max(4f, Screen.height - rect.height - 4f);
+            float maxX = Mathf.Max(4f, UI.GuiScreenWidth - rect.width - 4f);
+            float maxY = Mathf.Max(4f, UI.GuiScreenHeight - rect.height - 4f);
             rect.x = Mathf.Clamp(rect.x, 4f, maxX);
             rect.y = Mathf.Clamp(rect.y, 4f, maxY);
             return rect;
@@ -444,7 +447,11 @@ namespace YxModDll.Mod.Emoji
                 return false;
             }
 
-            inputRect = new Rect(worldCorners[0].x, Screen.height - worldCorners[2].y, width, height);
+            inputRect = new Rect(
+                worldCorners[0].x / UI.GuiScale,
+                (Screen.height - worldCorners[2].y) / UI.GuiScale,
+                width / UI.GuiScale,
+                height / UI.GuiScale);
             return true;
         }
 

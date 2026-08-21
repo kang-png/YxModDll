@@ -114,20 +114,23 @@ namespace YxModDll.Mod
 
         private void OnGUI()
         {
-            if (!SetMiniMap || !HasLevel())//UI.Home ||
+            using (UI.BeginGuiScale())
             {
-                return;
-            }
-            try
-            {
-                if (camera_0 != null && renderTexture_0 != null)
+                if (!SetMiniMap || !HasLevel())//UI.Home ||
                 {
-                    camera_0.targetTexture = renderTexture_0;
-                    GUILayout.Box(renderTexture_0);
+                    return;
                 }
-            }
-            catch
-            {
+                try
+                {
+                    if (camera_0 != null && renderTexture_0 != null)
+                    {
+                        camera_0.targetTexture = renderTexture_0;
+                        GUILayout.Box(renderTexture_0);
+                    }
+                }
+                catch
+                {
+                }
             }
         }
 

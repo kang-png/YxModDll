@@ -515,12 +515,12 @@ namespace YxModDll.Mod.Features
             parent = (selected = null);
             previousLobbyID = new CSteamID((ulong)PlayerPrefs.GetInt("previousLobbyID"));
             superJump = 1f;
-            guiRect = new Rect(10f, Screen.height - 330, 300f, 320f);
-            int num = Screen.width * 85 / 128;
+            guiRect = new Rect(10f, UI.GuiScreenHeight - 330f, 300f, 320f);
+            int num = Mathf.RoundToInt(UI.GuiScreenWidth) * 85 / 128;
             int num2 = 285;
             debugRect = new Rect(num - num2, 90f, num2 * 2, 470f);
-            playersRect = new Rect(Screen.width - 300, 200f, 300f, 290f);
-            extraRect = new Rect(Screen.width - 300, 500f, 300f, 310f);
+            playersRect = new Rect(UI.GuiScreenWidth - 300f, 200f, 300f, 290f);
+            extraRect = new Rect(UI.GuiScreenWidth - 300f, 500f, 300f, 310f);
             checkpointVisuals = new List<GameObject>();
             loadingZoneVisuals = new List<GameObject>();
             deathZoneVisuals = new List<GameObject>();
@@ -949,13 +949,16 @@ namespace YxModDll.Mod.Features
 
         public void OnGUI()
         {
-            if (YxMod.IsHideAndSeek)
+            using (UI.BeginGuiScale())
             {
-                return;
-            }
-            if (xrayPlayers)
-            {
-                XrayPlayers();
+                if (YxMod.IsHideAndSeek)
+                {
+                    return;
+                }
+                if (xrayPlayers)
+                {
+                    XrayPlayers();
+                }
             }
         }
 
@@ -982,7 +985,6 @@ namespace YxModDll.Mod.Features
 
             Transform cameraTransform = camera.transform;
             Transform localTransform = localHuman.transform;
-            float screenHeight = Screen.height;
             GUIStyle style = GetXrayLabelStyle();
 
             for (int i = 0; i < Human.all.Count; i++)
@@ -1003,7 +1005,8 @@ namespace YxModDll.Mod.Features
                         {
                             continue;
                         }
-                        GUI.Label(new Rect(screenPos.x - 50f, screenHeight - screenPos.y, 200f, 35f), $"<color=#{(targetHuman.IsLocalPlayer ? "00FF00" : "FF0000")}>{targetHuman.player.host.name} {distance:0.0}m</color>", style);
+                        Vector2 guiPos = UI.ScreenToGuiPoint(screenPos);
+                        GUI.Label(new Rect(guiPos.x - 50f, guiPos.y, 200f, 35f), $"<color=#{(targetHuman.IsLocalPlayer ? "00FF00" : "FF0000")}>{targetHuman.player.host.name} {distance:0.0}m</color>", style);
                     }
                 }
             }
@@ -1020,7 +1023,8 @@ namespace YxModDll.Mod.Features
                     if (IsTheFieldOfView(camera, cameraTransform, position, out Vector3 screenPos))
                     {
                         float distance = Vector3.Distance(localTransform.position, position);
-                        GUI.Label(new Rect(screenPos.x - 50f, screenHeight - screenPos.y, 200f, 35f), $"<color=#00FF00>Pass {distance:0.0}m</color>", style);
+                        Vector2 guiPos = UI.ScreenToGuiPoint(screenPos);
+                        GUI.Label(new Rect(guiPos.x - 50f, guiPos.y, 200f, 35f), $"<color=#00FF00>Pass {distance:0.0}m</color>", style);
                     }
                 }
             }
@@ -1040,7 +1044,8 @@ namespace YxModDll.Mod.Features
                     if (IsTheFieldOfView(camera, cameraTransform, position, out Vector3 screenPos))
                     {
                         float distance = Vector3.Distance(localTransform.position, position);
-                        GUI.Label(new Rect(screenPos.x - 50f, screenHeight - screenPos.y, 200f, 35f), $"<color=#FF8000>CP{checkpointNumber}{(subObjective > 0 ? subObjective.ToString() : string.Empty)} {distance:0.0}m</color>", style);
+                        Vector2 guiPos = UI.ScreenToGuiPoint(screenPos);
+                        GUI.Label(new Rect(guiPos.x - 50f, guiPos.y, 200f, 35f), $"<color=#FF8000>CP{checkpointNumber}{(subObjective > 0 ? subObjective.ToString() : string.Empty)} {distance:0.0}m</color>", style);
                     }
                 }
             }
@@ -1056,7 +1061,8 @@ namespace YxModDll.Mod.Features
                 if (IsTheFieldOfView(camera, cameraTransform, position, out Vector3 screenPos))
                 {
                     float distance = Vector3.Distance(localTransform.position, position);
-                    GUI.Label(new Rect(screenPos.x - 50f, screenHeight - screenPos.y, 200f, 35f), $"<color=#FF00FF>#{i + 1} {distance:0.0}m</color>", style);
+                    Vector2 guiPos = UI.ScreenToGuiPoint(screenPos);
+                    GUI.Label(new Rect(guiPos.x - 50f, guiPos.y, 200f, 35f), $"<color=#FF00FF>#{i + 1} {distance:0.0}m</color>", style);
                 }
             }
         }
@@ -1997,7 +2003,7 @@ namespace YxModDll.Mod.Features
                     mapHeight += Input.GetAxis("Mouse ScrollWheel") * 3f;
                 }
                 mapCamera.targetTexture = mapTexture;
-                GUI.Box(new Rect(Screen.width - 400, 0f, 200f, 200f), mapTexture);
+                GUI.Box(new Rect(UI.GuiScreenWidth - 400f, 0f, 200f, 200f), mapTexture);
             }
         }
 
@@ -2028,7 +2034,7 @@ namespace YxModDll.Mod.Features
                 mapCamera.transform.position = transform.position - 4f * transform.forward;
                 mapCamera.transform.rotation = transform.rotation;
                 mapCamera.targetTexture = mapTexture;
-                GUI.Box(new Rect(Screen.width - 400, 0f, 200f, 200f), mapTexture);
+                GUI.Box(new Rect(UI.GuiScreenWidth - 400f, 0f, 200f, 200f), mapTexture);
             }
         }
 

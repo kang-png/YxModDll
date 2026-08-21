@@ -44,7 +44,7 @@ namespace YxModDll.Mod
             instance = this;
             enabled = showSpeedometer;
             float defaultX = 12f;
-            float defaultY = Mathf.Max(12f, Screen.height - WindowHeight - 60f);
+            float defaultY = Mathf.Max(12f, UI.GuiScreenHeight - WindowHeight - 60f);
             float savedX = PlayerPrefs.GetFloat(WindowXKey, defaultX);
             float savedY = PlayerPrefs.GetFloat(WindowYKey, defaultY);
             windowRect = new Rect(savedX, savedY, WindowWidth, WindowHeight);
@@ -164,25 +164,28 @@ namespace YxModDll.Mod
 
         private void OnGUI()
         {
-            if (!showSpeedometer || FreeRoamCam.allowFreeRoam)
+            using (UI.BeginGuiScale())
             {
-                return;
-            }
+                if (!showSpeedometer || FreeRoamCam.allowFreeRoam)
+                {
+                    return;
+                }
 
-            if (Human.Localplayer == null)
-            {
-                return;
-            }
+                if (Human.Localplayer == null)
+                {
+                    return;
+                }
 
-            EnsureStyles();
-            ClampWindowToScreen();
-            windowRect = GUI.Window(WindowId, windowRect, DrawWindow, "速度计");
+                EnsureStyles();
+                ClampWindowToScreen();
+                windowRect = GUI.Window(WindowId, windowRect, DrawWindow, "速度计");
 
-            if ((windowRect.position - lastWindowPos).sqrMagnitude > 0.01f)
-            {
-                lastWindowPos = windowRect.position;
-                PlayerPrefs.SetFloat(WindowXKey, windowRect.x);
-                PlayerPrefs.SetFloat(WindowYKey, windowRect.y);
+                if ((windowRect.position - lastWindowPos).sqrMagnitude > 0.01f)
+                {
+                    lastWindowPos = windowRect.position;
+                    PlayerPrefs.SetFloat(WindowXKey, windowRect.x);
+                    PlayerPrefs.SetFloat(WindowYKey, windowRect.y);
+                }
             }
         }
 
@@ -297,8 +300,8 @@ namespace YxModDll.Mod
 
         private void ClampWindowToScreen()
         {
-            float maxX = Mathf.Max(0f, Screen.width - WindowWidth);
-            float maxY = Mathf.Max(0f, Screen.height - WindowHeight);
+            float maxX = Mathf.Max(0f, UI.GuiScreenWidth - WindowWidth);
+            float maxY = Mathf.Max(0f, UI.GuiScreenHeight - WindowHeight);
             windowRect.x = Mathf.Clamp(windowRect.x, 0f, maxX);
             windowRect.y = Mathf.Clamp(windowRect.y, 0f, maxY);
         }

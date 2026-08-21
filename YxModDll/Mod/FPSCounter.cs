@@ -130,30 +130,33 @@ namespace YxModDll.Mod
 
         private void OnGUI()
         {
-            if (!showFPS || FreeRoamCam.allowFreeRoam) return;
-            if (style == null)
+            using (UI.BeginGuiScale())
             {
-                style = new GUIStyle
+                if (!showFPS || FreeRoamCam.allowFreeRoam) return;
+                if (style == null)
                 {
-                    fontSize = 22,
-                    normal = { textColor = Color.white }
-                };
+                    style = new GUIStyle
+                    {
+                        fontSize = 22,
+                        normal = { textColor = Color.white }
+                    };
+                }
+                GUILayout.BeginArea(new Rect(10, 10, 500, 200));
+
+                GUILayout.Label($"帧数: {fps} FPS", style);
+                GUILayout.Label($"延迟: {latency:F0} ms", style);
+                GUILayout.Label($"时间: {DateTime.Now:HH:mm:ss}", style);
+                GUILayout.Label($"图名: {levelTitle}", style);
+
+                if (Game.instance != null && Game.currentLevel != null && Game.currentLevel.checkpoints != null)
+                {
+                    int total = Game.currentLevel.checkpoints.Length;
+                    int cur = Mathf.Clamp(Game.instance.currentCheckpointNumber, 0, total - 1);
+                    GUILayout.Label($"进度: {cur + 1}/{total}", style);
+                }
+
+                GUILayout.EndArea();
             }
-            GUILayout.BeginArea(new Rect(10, 10, 500, 200));
-
-            GUILayout.Label($"帧数: {fps} FPS", style);
-            GUILayout.Label($"延迟: {latency:F0} ms", style);
-            GUILayout.Label($"时间: {DateTime.Now:HH:mm:ss}", style);
-            GUILayout.Label($"图名: {levelTitle}", style);
-
-            if (Game.instance != null && Game.currentLevel != null && Game.currentLevel.checkpoints != null)
-            {
-                int total = Game.currentLevel.checkpoints.Length;
-                int cur = Mathf.Clamp(Game.instance.currentCheckpointNumber, 0, total - 1);
-                GUILayout.Label($"进度: {cur + 1}/{total}", style);
-            }
-
-            GUILayout.EndArea();
         }
     }
 }

@@ -52,7 +52,7 @@ namespace YxModDll.Mod
 
         private static int mainUI_kuan = 1100;
         private static int mainUI_gao = 35;
-        private static int mainUI_left = (Screen.width - mainUI_kuan) / 2;
+        private static int mainUI_left = Mathf.RoundToInt((UI.GuiScreenWidth - mainUI_kuan) / 2f);
         private static int mainUI_top = 0;
 
         private static int zhuangtaiUI_kuan = mainUI_kuan;
@@ -63,7 +63,7 @@ namespace YxModDll.Mod
         private static int chuangtiUI_juli = 5;//窗体之间缝隙
 
         private static int caidanUI_kuan = 180;
-        private static int caidanUI_gao = Screen.height - mainUI_gao - zhuangtaiUI_gao - mainUI_juli - zhuangtaiUI_juli;//550
+        private static int caidanUI_gao = Mathf.RoundToInt(UI.GuiScreenHeight) - mainUI_gao - zhuangtaiUI_gao - mainUI_juli - zhuangtaiUI_juli;//550
         private static int caidanUI_left = mainUI_left;
         private static int caidanUI_top = mainUI_top + mainUI_gao + mainUI_juli;
 
@@ -139,8 +139,8 @@ namespace YxModDll.Mod
         public static bool ShowHuanTuUI2;
         public static int huantuUI_kuan = 1280;
         public static int huantuUI_gao = 720;
-        public static int huantuUI_left = (Screen.width - huantuUI_kuan) / 2;
-        public static int huantuUI_top = (Screen.height - huantuUI_gao) / 2;
+        public static int huantuUI_left = Mathf.RoundToInt((UI.GuiScreenWidth - huantuUI_kuan) / 2f);
+        public static int huantuUI_top = Mathf.RoundToInt((UI.GuiScreenHeight - huantuUI_gao) / 2f);
 
         public static Rect huantuUiRect = new Rect(huantuUI_left, huantuUI_top, huantuUI_kuan, huantuUI_gao);
 
@@ -149,8 +149,8 @@ namespace YxModDll.Mod
         public static bool ShowWorkShopUI2;
         public static int workshopUI_kuan = 1280;
         public static int workshopUI_gao = 720;
-        public static int workshopUI_left = (Screen.width - workshopUI_kuan) / 2;
-        public static int workshopUI_top = (Screen.height - workshopUI_gao) / 2;
+        public static int workshopUI_left = Mathf.RoundToInt((UI.GuiScreenWidth - workshopUI_kuan) / 2f);
+        public static int workshopUI_top = Mathf.RoundToInt((UI.GuiScreenHeight - workshopUI_gao) / 2f);
 
         public static Rect workshopUiRect = new Rect(workshopUI_left, workshopUI_top, workshopUI_kuan, workshopUI_gao);
 
@@ -280,7 +280,7 @@ namespace YxModDll.Mod
 
         private static int GetCenteredLeft(int width)
         {
-            return Mathf.Max((Screen.width - width) / 2, 0);
+            return Mathf.Max((Mathf.RoundToInt(UI.GuiScreenWidth) - width) / 2, 0);
         }
 
         private void RefreshHuanTuLayout()
@@ -288,13 +288,16 @@ namespace YxModDll.Mod
             int targetWidth = workshopUI_kuan;
             int targetHeight = workshopUI_gao;
 
-            if (Mathf.Approximately(huantuUiRect.width, targetWidth) && Mathf.Approximately(huantuUiRect.height, targetHeight))
+            int targetLeft = Mathf.RoundToInt((UI.GuiScreenWidth - targetWidth) / 2f);
+            int targetTop = Mathf.RoundToInt((UI.GuiScreenHeight - targetHeight) / 2f);
+
+            if (Mathf.Approximately(huantuUiRect.width, targetWidth)
+                && Mathf.Approximately(huantuUiRect.height, targetHeight)
+                && huantuUiRect.x == targetLeft
+                && huantuUiRect.y == targetTop)
             {
                 return;
             }
-
-            int targetLeft = (Screen.width - targetWidth) / 2;
-            int targetTop = (Screen.height - targetHeight) / 2;
 
             huantuUI_kuan = targetWidth;
             huantuUI_gao = targetHeight;
@@ -405,12 +408,16 @@ namespace YxModDll.Mod
         {
             RefreshHuanTuLayout();
 
+            int logicalScreenHeight = Mathf.Max(1, Mathf.RoundToInt(UI.GuiScreenHeight));
             int dynamicCaiDanWidth = BaseCaiDanWidth + GetCaiDanLanguageExtraWidth();
             int minimumWanJiaWidth = BaseWanjiaWidth + GetWanJiaLanguageExtraWidth();
             int dynamicMainWidth = CalculateMainUiWidth(dynamicCaiDanWidth, minimumWanJiaWidth);
             int dynamicMainLeft = GetCenteredLeft(dynamicMainWidth);
             int dynamicWanJiaWidth = dynamicMainWidth - dynamicCaiDanWidth - BaseGongNengWidth - chuangtiUI_juli * 2;
             int dynamicCaiDanLeft = dynamicMainLeft;
+            int dynamicCaiDanTop = mainUI_top + mainUI_gao + mainUI_juli;
+            int dynamicCaiDanHeight = Mathf.Max(1, logicalScreenHeight - mainUI_gao - zhuangtaiUI_gao - mainUI_juli - zhuangtaiUI_juli);
+            int dynamicPanelHeight = Mathf.Max(1, dynamicCaiDanHeight / 2 - chuangtiUI_juli);
             int dynamicWanJiaLeft = dynamicCaiDanLeft + dynamicCaiDanWidth + chuangtiUI_juli;
             int dynamicGongNengLeft = dynamicMainLeft + dynamicMainWidth - BaseGongNengWidth;
             int dynamicWutiLeft = dynamicGongNengLeft;
@@ -421,23 +428,53 @@ namespace YxModDll.Mod
             int dynamicQinQinLeft = dynamicQianShouLeft;
             int dynamicBeiLeft = dynamicQianShouLeft;
             int dynamicShadowFollowLeft = dynamicXuanFuLeft + BaseChuanSongWidth + chuangtiUI_juli;
+            int dynamicWanjiaTop = dynamicCaiDanTop;
+            int dynamicShezhiTop = dynamicWanjiaTop + dynamicPanelHeight + chuangtiUI_juli;
+            int dynamicGongNengTop = dynamicCaiDanTop;
+            int dynamicWutiTop = dynamicGongNengTop + dynamicPanelHeight + chuangtiUI_juli;
+            int dynamicChuanSongTop = dynamicCaiDanTop;
+            int dynamicXuanFuTop = dynamicChuanSongTop + dynamicPanelHeight + chuangtiUI_juli;
+            int dynamicQianShouTop = dynamicCaiDanTop;
+            int dynamicQinQinTop = dynamicXuanFuTop;
+            int dynamicBeiTop = dynamicXuanFuTop;
 
             bool unchanged =
                 mainUI_kuan == dynamicMainWidth &&
                 mainUI_left == dynamicMainLeft &&
                 caidanUI_kuan == dynamicCaiDanWidth &&
                 caidanUI_left == dynamicCaiDanLeft &&
+                caidanUI_top == dynamicCaiDanTop &&
+                caidanUI_gao == dynamicCaiDanHeight &&
                 wanjiaUI_kuan == dynamicWanJiaWidth &&
-                gongnengUI_left == dynamicGongNengLeft &&
-                wutiUI_left == dynamicWutiLeft &&
+                wanjiaUI_gao == dynamicPanelHeight &&
                 wanjiaUI_left == dynamicWanJiaLeft &&
+                wanjiaUI_top == dynamicWanjiaTop &&
+                gongnengUI_left == dynamicGongNengLeft &&
+                gongnengUI_gao == dynamicPanelHeight &&
+                gongnengUI_top == dynamicGongNengTop &&
+                wutiUI_left == dynamicWutiLeft &&
+                wutiUI_gao == dynamicPanelHeight + chuangtiUI_juli &&
+                wutiUI_top == dynamicWutiTop &&
                 shezhiUI_left == dynamicSheZhiLeft &&
+                shezhiUI_gao == dynamicPanelHeight + chuangtiUI_juli &&
+                shezhiUI_top == dynamicShezhiTop &&
                 chuansongUI_left == dynamicChuanSongLeft &&
+                chuansongUI_gao == dynamicPanelHeight &&
+                chuansongUI_top == dynamicChuanSongTop &&
                 xuanfuUI_left == dynamicXuanFuLeft &&
+                xuanfuUI_gao == dynamicPanelHeight &&
+                xuanfuUI_top == dynamicXuanFuTop &&
                 qianshouUI_left == dynamicQianShouLeft &&
+                qianshouUI_gao == dynamicPanelHeight &&
+                qianshouUI_top == dynamicQianShouTop &&
                 qinqinUI_left == dynamicQinQinLeft &&
+                qinqinUI_gao == dynamicPanelHeight &&
+                qinqinUI_top == dynamicQinQinTop &&
                 beiUI_left == dynamicBeiLeft &&
-                shadowFollowUI_left == dynamicShadowFollowLeft;
+                beiUI_gao == dynamicPanelHeight &&
+                beiUI_top == dynamicBeiTop &&
+                shadowFollowUI_left == dynamicShadowFollowLeft &&
+                shadowFollowUI_top == dynamicXuanFuTop;
 
             if (unchanged)
             {
@@ -448,27 +485,48 @@ namespace YxModDll.Mod
             mainUI_left = dynamicMainLeft;
             zhuangtaiUI_kuan = dynamicMainWidth;
             caidanUI_kuan = dynamicCaiDanWidth;
+            caidanUI_gao = dynamicCaiDanHeight;
             wanjiaUI_kuan = dynamicWanJiaWidth;
+            wanjiaUI_gao = dynamicPanelHeight;
             shezhiUI_kuan = dynamicWanJiaWidth;
+            shezhiUI_gao = dynamicPanelHeight + chuangtiUI_juli;
             gongnengUI_kuan = BaseGongNengWidth;
+            gongnengUI_gao = dynamicPanelHeight;
             wutiUI_kuan = BaseWutiWidth;
+            wutiUI_gao = dynamicPanelHeight + chuangtiUI_juli;
             chuansongUI_kuan = BaseChuanSongWidth;
+            chuansongUI_gao = dynamicPanelHeight;
             xuanfuUI_kuan = BaseChuanSongWidth;
+            xuanfuUI_gao = dynamicPanelHeight;
             qianshouUI_kuan = BaseChuanSongWidth;
+            qianshouUI_gao = dynamicPanelHeight;
             qinqinUI_kuan = BaseChuanSongWidth;
+            qinqinUI_gao = dynamicPanelHeight;
             beiUI_kuan = BaseChuanSongWidth;
+            beiUI_gao = dynamicPanelHeight;
 
             caidanUI_left = dynamicCaiDanLeft;
+            caidanUI_top = dynamicCaiDanTop;
             gongnengUI_left = dynamicGongNengLeft;
+            gongnengUI_top = dynamicGongNengTop;
             wutiUI_left = dynamicWutiLeft;
+            wutiUI_top = dynamicWutiTop;
             wanjiaUI_left = dynamicWanJiaLeft;
+            wanjiaUI_top = dynamicWanjiaTop;
             shezhiUI_left = dynamicSheZhiLeft;
+            shezhiUI_top = dynamicShezhiTop;
             chuansongUI_left = dynamicChuanSongLeft;
+            chuansongUI_top = dynamicChuanSongTop;
             xuanfuUI_left = dynamicXuanFuLeft;
+            xuanfuUI_top = dynamicXuanFuTop;
             qianshouUI_left = dynamicQianShouLeft;
+            qianshouUI_top = dynamicQianShouTop;
             qinqinUI_left = dynamicQinQinLeft;
+            qinqinUI_top = dynamicQinQinTop;
             beiUI_left = dynamicBeiLeft;
+            beiUI_top = dynamicBeiTop;
             shadowFollowUI_left = dynamicShadowFollowLeft;
+            shadowFollowUI_top = dynamicXuanFuTop;
 
             mainUiRect = new Rect(mainUI_left, mainUI_top, mainUI_kuan, mainUI_gao);
             caidanUiRect = new Rect(caidanUI_left, caidanUI_top, caidanUI_kuan, caidanUI_gao);
@@ -712,13 +770,15 @@ namespace YxModDll.Mod
 
         void OnGUI()
         {
-            UI.EnsureStyles();
-            RefreshDynamicLayout();
-            UI.currentTooltip = null;
-            if (!UI_SheZhi.shift_xianshishubiao)
+            using (UI.BeginGuiScale())
             {
-                ShowShuBiao = false;
-            }
+                UI.EnsureStyles();
+                RefreshDynamicLayout();
+                UI.currentTooltip = null;
+                if (!UI_SheZhi.shift_xianshishubiao)
+                {
+                    ShowShuBiao = false;
+                }
             //if (ShowShuBiao)
             //{
             //    GUI.Label(new Rect(10, Screen.height / 2 - 10, 200, 20), ColorfulSpeek.colorshows("按 Shift 键切换显示鼠标"));
@@ -805,7 +865,8 @@ namespace YxModDll.Mod
                     shadowFollow.CreatWindowsUi(UiState.ShadowFollow);
                 }
             }
-            UI.DrawTooltip();
+                UI.DrawTooltip();
+            }
 
         }
 

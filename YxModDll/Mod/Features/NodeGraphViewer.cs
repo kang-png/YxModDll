@@ -144,12 +144,15 @@ namespace YxModDll.Mod.Features
 
     	public void OnGUI()
     	{
-    		if (view && curGraph != null)
-    		{
-    			Rect clientRect = new Rect(Screen.width / 2 - 400, Screen.height / 2 - 300, 800f, 600f);
-    			Rect rect = GUI.Window(536705904, clientRect, WindowFunction, "节点图查看器 (" + curGraph.name + ")");
-    		}
-    	}
+		using (YxModDll.Mod.UI.BeginGuiScale())
+		{
+		if (view && curGraph != null)
+		{
+			Rect clientRect = new Rect(YxModDll.Mod.UI.GuiScreenWidth / 2f - 400f, YxModDll.Mod.UI.GuiScreenHeight / 2f - 300f, 800f, 600f);
+			Rect rect = GUI.Window(536705904, clientRect, WindowFunction, "节点图查看器 (" + curGraph.name + ")");
+		}
+		}
+	}
 
     	public void WindowFunction(int windowId)
     	{
@@ -183,7 +186,7 @@ namespace YxModDll.Mod.Features
     		}
     		Vector2 vector = GUI.BeginScrollView(new Rect(10f, 60f, 780f, 530f), offset, viewRect);
     		offset = new Vector2((int)vector.x, (int)vector.y);
-    		Rect rect = new Rect(0f, 0f, Screen.width, Screen.height);
+			Rect rect = new Rect(0f, 0f, YxModDll.Mod.UI.GuiScreenWidth, YxModDll.Mod.UI.GuiScreenHeight);
     		foreach (INodeDisplay node in nodes)
     		{
     			if (node.Node == null)

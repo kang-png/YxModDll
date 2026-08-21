@@ -960,8 +960,9 @@ namespace YxModDll.Mod
                             {
                                 string color = (trigger.output != null && trigger.output.value != 0f) ? "#00EC00" : "#FF0000";
                                 Vector3 screenPos = Camera.main.WorldToScreenPoint(trigger.transform.position);
+                                Vector2 guiPos = UI.ScreenToGuiPoint(screenPos);
                                 GUI.Label(
-                                    new Rect(screenPos.x - 50f, Screen.height - screenPos.y, 200f, 35f),
+                                    new Rect(guiPos.x - 50f, guiPos.y, 200f, 35f),
                                     $"<size=10><color={color}><{trigger.colliderToCheckFor?.name ?? "Trigger"}> 距离:{Convert.ToInt32(Math.Round(distance, 2))}m</color></size>"
                                 );
                             }

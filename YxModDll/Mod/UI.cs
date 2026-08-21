@@ -15,6 +15,92 @@ namespace YxModDll.Mod
 {
     internal class UI
     {
+        // 所有 YxMod IMGUI 坐标都以 2560×1440 为设计基准。
+        // 运行时按屏幕宽高比例等比缩放，避免高分辨率下控件过小、低分辨率下控件溢出。
+        private const float DesignScreenWidth = 2560f;
+        private const float DesignScreenHeight = 1440f;
+        private static int _metricsScreenWidth = -1;
+        private static int _metricsScreenHeight = -1;
+        private static float _guiScale = 1f;
+
+        public static float GuiScale
+        {
+            get
+            {
+                UpdateGuiMetrics();
+                return _guiScale;
+            }
+        }
+
+        // 这些是缩放后的逻辑坐标尺寸，绘制代码应使用它们进行居中和贴边计算。
+        public static float GuiScreenWidth => Mathf.Max(1f, Screen.width) / GuiScale;
+        public static float GuiScreenHeight => Mathf.Max(1f, Screen.height) / GuiScale;
+
+        private static void UpdateGuiMetrics()
+        {
+            int screenWidth = Mathf.Max(1, Screen.width);
+            int screenHeight = Mathf.Max(1, Screen.height);
+            if (screenWidth == _metricsScreenWidth && screenHeight == _metricsScreenHeight)
+            {
+                return;
+            }
+
+            _metricsScreenWidth = screenWidth;
+            _metricsScreenHeight = screenHeight;
+            _guiScale = Mathf.Min(
+                screenWidth / DesignScreenWidth,
+                screenHeight / DesignScreenHeight);
+
+            if (_guiScale <= 0f || float.IsNaN(_guiScale) || float.IsInfinity(_guiScale))
+            {
+                _guiScale = 1f;
+            }
+        }
+
+        // 在单个 OnGUI 调用内建立统一的逻辑坐标系，并在结束时恢复游戏原来的矩阵。
+        public static IDisposable BeginGuiScale()
+        {
+            Matrix4x4 previousMatrix = GUI.matrix;
+            float scale = GuiScale;
+            GUI.matrix = Matrix4x4.TRS(
+                Vector3.zero,
+                Quaternion.identity,
+                new Vector3(scale, scale, 1f));
+            return new GuiScaleScope(previousMatrix);
+        }
+
+        // Camera.WorldToScreenPoint 和 Input.mousePosition 使用左下角原点，
+        // IMGUI 使用左上角原点；此方法同时完成坐标系转换和缩放转换。
+        public static Vector2 ScreenToGuiPoint(Vector3 screenPoint)
+        {
+            float scale = GuiScale;
+            return new Vector2(
+                screenPoint.x / scale,
+                (Screen.height - screenPoint.y) / scale);
+        }
+
+        private sealed class GuiScaleScope : IDisposable
+        {
+            private readonly Matrix4x4 _previousMatrix;
+            private bool _disposed;
+
+            public GuiScaleScope(Matrix4x4 previousMatrix)
+            {
+                _previousMatrix = previousMatrix;
+            }
+
+            public void Dispose()
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                GUI.matrix = _previousMatrix;
+                _disposed = true;
+            }
+        }
+
         public static Texture2D anniuTexture = new Texture2D(1, 1);
         public static Texture2D anniuTexture2 = new Texture2D(1, 1);//选中按下时
         public static Texture2D anniuTexture3 = new Texture2D(1, 1);//移动至按钮时
@@ -1138,8 +1224,7 @@ namespace YxModDll.Mod
             string coloredText = GetColoredName(currentTooltip);
 
             // 获取鼠标位置
-            Vector2 mousePos = Input.mousePosition;
-            mousePos.y = Screen.height - mousePos.y;
+            Vector2 mousePos = ScreenToGuiPoint(Input.mousePosition);
 
             float maxWidth = 300;
             Vector2 contentSize = tooltipStyle.CalcSize(new GUIContent(coloredText));

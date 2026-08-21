@@ -23,9 +23,12 @@ namespace YxModDll.Mod
 
         private void OnGUI()
         {
-            if (!Show)
+            using (UI.BeginGuiScale())
             {
-                return;
+                if (!Show)
+                {
+                    return;
+                }
             }
         }
     }
