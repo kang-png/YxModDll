@@ -651,6 +651,7 @@ namespace YxModDll.Mod
 
                     DrawSettingsDivider();
                     GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("YxMod设置")), UI.SetLabelStyle_JuZhong());
+                    UI.CreatShuZhi("自定义UI缩放", ref UI.customGuiScale, 0.5f, 2.0f, 0.1f, SetCustomGuiScale, 1.0f, UI.Tip.CustomGuiScale);
                     UI.CreatAnNiu_AnXia("按Shift键显示鼠标", ref shift_xianshishubiao, false, Shift_XianShiShuBiao);
                     UI.CreatAnNiu_AnXia("显示鼠标时人物不可控", ref noKong_xianshishubiao, false, NoKong_XianShiShuBiao);
                     UI.CreatAnNiu_AnXia("房主时默认打开客机权限", ref morenkejiquanxian, false, MoRenKeJiQuanXian, UI.Tip.HostDefaultGuestPermission);
@@ -1462,6 +1463,14 @@ namespace YxModDll.Mod
         {
             PlayerPrefs.SetInt("shift_xianshishubiao", shift_xianshishubiao ? 1 : 0);
         }
+
+        public static void SetCustomGuiScale()
+        {
+            UI.ApplyCustomGuiScale(UI.customGuiScale);
+            PlayerPrefs.SetFloat("uiCustomScale", UI.customGuiScale);
+            PlayerPrefs.Save();
+        }
+
         //public static void NoKong_HuChu()
         //{
         //    PlayerPrefs.SetInt("noKong_huchu", noKong_huchu ? 1 : 0);
@@ -1656,6 +1665,7 @@ namespace YxModDll.Mod
             MiniMap.ApplyEnabledState(PlayerPrefs.GetInt("SetMiniMap", 0) > 0);//显示小地图
 
             //yxmod设置
+            UI.ApplyCustomGuiScale(PlayerPrefs.GetFloat("uiCustomScale", 1.0f));
             shift_xianshishubiao = PlayerPrefs.GetInt("shift_xianshishubiao", 1) > 0;
             //noKong_huchu = PlayerPrefs.GetInt("noKong_huchu", 1) > 0;
             noKong_xianshishubiao = PlayerPrefs.GetInt("noKong_xianshishubiao", 1) > 0;

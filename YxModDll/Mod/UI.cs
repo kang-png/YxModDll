@@ -19,17 +19,35 @@ namespace YxModDll.Mod
         // 运行时按屏幕宽高比例等比缩放，避免高分辨率下控件过小、低分辨率下控件溢出。
         private const float DesignScreenWidth = 2560f;
         private const float DesignScreenHeight = 1440f;
+        private const float MinCustomGuiScale = 0.5f;
+        private const float MaxCustomGuiScale = 2.0f;
         private static int _metricsScreenWidth = -1;
         private static int _metricsScreenHeight = -1;
         private static float _guiScale = 1f;
+        public static float customGuiScale = 1f;
 
         public static float GuiScale
         {
             get
             {
                 UpdateGuiMetrics();
-                return _guiScale;
+                return _guiScale * NormalizeCustomGuiScale(customGuiScale);
             }
+        }
+
+        public static float NormalizeCustomGuiScale(float value)
+        {
+            if (float.IsNaN(value) || float.IsInfinity(value))
+            {
+                return 1f;
+            }
+
+            return Mathf.Clamp(Mathf.Round(value * 10f) / 10f, MinCustomGuiScale, MaxCustomGuiScale);
+        }
+
+        public static void ApplyCustomGuiScale(float value)
+        {
+            customGuiScale = NormalizeCustomGuiScale(value);
         }
 
         // 这些是缩放后的逻辑坐标尺寸，绘制代码应使用它们进行居中和贴边计算。
@@ -138,6 +156,7 @@ namespace YxModDll.Mod
             public const string KeepLoadVelocity = "$tip.waypoint.keep_load_velocity";
             public const string SendWaypointCommand = "$tip.waypoint.send_command";
             public const string Speedometer = "$tip.speedometer";
+            public const string CustomGuiScale = "$tip.custom_gui_scale";
             public const string HostDefaultGuestPermission = "$tip.host.default_guest_permission";
             public const string BlockGuestControl = "$tip.guest.block_control";
             public const string TextureDownscale = "$tip.texture.downscale";
@@ -1585,6 +1604,7 @@ namespace YxModDll.Mod
             [Tip.KeepLoadVelocity] = "保留读点时的速度",
             [Tip.SendWaypointCommand] = "网络不佳时若常误触读点，建议开启此功能，通过发送 Q 指令实现定点。",
             [Tip.Speedometer] = "显示本地玩家的真实速度、峰值速度、加速度、水平速度和垂直速度",
+            [Tip.CustomGuiScale] = "在自动按分辨率缩放的基础上调整所有 YxMod 界面大小，1.0 为默认大小。",
             [Tip.HostDefaultGuestPermission] = "开启后，所有人默认拥有房主权限。为避免混乱，建议关闭",
             [Tip.BlockGuestControl] = "开启后，其他客机无法控制你，连自己也不行。如需控制自己，请关闭此选项",
             [Tip.TextureDownscale] = "将过大的贴图缩放到设置的尺寸上限（当前 {0}），可明显降低内存占用并减少 32 位游戏的溢出风险",
@@ -1643,6 +1663,7 @@ namespace YxModDll.Mod
             [Tip.KeepLoadVelocity] = new() { ["English"] = "Keep current velocity when loading the waypoint.", ["Japanese"] = "定点読込時の現在速度を保持します。", ["Korean"] = "지점을 불러올 때 현재 속도를 유지합니다.", ["Russian"] = "Сохраняет текущую скорость при загрузке точки.", ["Spanish"] = "Mantiene la velocidad actual al cargar el punto." },
             [Tip.SendWaypointCommand] = new() { ["English"] = "Use this if lag often causes accidental loads. It sets waypoints by sending a Q command.", ["Korean"] = "네트워크가 불안정해 실수로 지점을 불러올 때 사용합니다. Q 명령을 보내 지점을 설정합니다." },
             [Tip.Speedometer] = new() { ["English"] = "Shows local speed, peak speed, acceleration, horizontal speed, and vertical speed.", ["Japanese"] = "ローカルプレイヤーの実速度、最高速度、加速度、水平/垂直速度を表示します。", ["Korean"] = "로컬 플레이어의 실제 속도, 최고 속도, 가속도, 수평/수직 속도를 표시합니다.", ["Russian"] = "Показывает скорость, пик, ускорение, горизонтальную и вертикальную скорость локального игрока.", ["Spanish"] = "Muestra velocidad real, pico, aceleracion, velocidad horizontal y vertical del jugador local." },
+            [Tip.CustomGuiScale] = new() { ["English"] = "Adjusts all YxMod UI on top of automatic resolution scaling. 1.0 is the default size.", ["Japanese"] = "解像度に応じた自動拡大縮小に加えて、YxModのUI全体を調整します。1.0が標準です。", ["Korean"] = "자동 해상도 배율에 더해 YxMod UI 전체 크기를 조절합니다. 1.0이 기본 크기입니다.", ["Russian"] = "Дополнительно регулирует размер всего интерфейса YxMod после автоподстройки под разрешение. 1.0 — размер по умолчанию.", ["Spanish"] = "Ajusta toda la interfaz de YxMod además del escalado automatico por resolucion. 1.0 es el tamano predeterminado." },
             [Tip.HostDefaultGuestPermission] = new() { ["English"] = "Gives everyone host-level permission by default. Leave this off unless you really need it.", ["Japanese"] = "全員に既定でホスト級権限を付与します。混乱防止のため通常はオフ推奨です。", ["Korean"] = "모든 사람에게 기본으로 호스트급 권한을 줍니다. 혼란을 피하려면 끄는 것이 좋습니다.", ["Russian"] = "По умолчанию дает всем права хоста. Обычно лучше оставить выключенным.", ["Spanish"] = "Da permisos de anfitrion a todos por defecto. Mejor dejarlo apagado salvo necesidad." },
             [Tip.BlockGuestControl] = new() { ["English"] = "Prevents other guests from controlling you. It also blocks self-control through guest controls.", ["Japanese"] = "他のゲストからの操作を防ぎます。ゲスト操作経由では自分の操作もブロックされます。", ["Korean"] = "다른 게스트가 나를 제어하지 못하게 합니다. 게스트 제어를 통한 자기 제어도 막힙니다.", ["Russian"] = "Запрещает другим гостям управлять вами, а также блокирует самоуправление через гостевые права.", ["Spanish"] = "Impide que otros invitados te controlen; tambien bloquea tu propio control por permisos de invitado." },
             [Tip.TextureDownscale] = new() { ["English"] = "Downscale oversized textures to the selected limit (currently {0}) to reduce memory use and lower 32-bit overflow risk.", ["Japanese"] = "大きすぎるテクスチャを設定上限（現在 {0}）まで縮小し、メモリ使用量と32ビット環境でのオーバーフローリスクを抑えます。", ["Korean"] = "큰 텍스처를 설정한 한도(현재 {0})로 줄여 메모리 사용량과 32비트 환경의 오버플로 위험을 낮춥니다.", ["Russian"] = "Уменьшает слишком большие текстуры до выбранного лимита (сейчас {0}), снижая расход памяти и риск переполнения в 32-битной игре.", ["Spanish"] = "Reduce las texturas demasiado grandes al limite elegido (actualmente {0}) para bajar el uso de memoria y el riesgo en 32 bits." },
@@ -1878,6 +1899,7 @@ namespace YxModDll.Mod
             ["房间列表单页显示"] = new() { ["English"] = "SinglePageRoomList", ["Korean"] = "방목록단일페이지" },
             ["房间列表按照当前玩家数量降序显示"] = new() { ["English"] = "SortRoomsByPlayers", ["Korean"] = "방목록인원순정렬" },
             ["按Shift键显示鼠标"] = new() { ["English"] = "ShowMouse(Shift)", ["Korean"] = "마우스표시(Shift)" },
+            ["自定义UI缩放"] = new() { ["English"] = "CustomUIScale", ["Korean"] = "사용자UI배율" },
             ["斜体"] = new() { ["English"] = "Italic", ["Korean"] = "기울임" },
             ["显示FPS"] = new() { ["English"] = "ShowFPS", ["Korean"] = "FPS표시" },
             ["显示小地图"] = new() { ["English"] = "ShowMiniMap", ["Korean"] = "미니맵표시" },
