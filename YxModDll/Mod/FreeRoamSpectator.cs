@@ -13,6 +13,7 @@ namespace YxModDll.Mod
         private const float MaxSwitchDuration = 0.5f;
         private const float MaxSwitchDistance = 80f;
         private const float SoftFollowMaxDistance = 20f;
+        private const float UsageTipChance = 0.1f;
 
         private FreeRoamCam freeRoamCam;
         private Human focusedPlayer;
@@ -214,6 +215,9 @@ namespace YxModDll.Mod
         private static void ShowUsageTip()
         {
             if (NetGame.instance == null || NetGame.instance.local == null)
+                return;
+
+            if (Random.value >= UsageTipChance)
                 return;
 
             string previousPlayerKey = HotKey.GetKeyName(HotKey.GuanZhanShangYiWanJia);
