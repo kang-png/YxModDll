@@ -309,7 +309,7 @@ namespace YxModDll.Mod
                     GUILayout.Space(5);
                     UI.CreatFenGeXian();//分割线
                     GUILayout.Space(5);
-                    UI.CreatShuZhi("定点高度", ref gaodu, 0.0f, 2.0f, 0.1f,GaoDu);
+                    UI.CreatShuZhi("定点高度", ref gaodu, -2.0f, 10.0f, 0.1f,GaoDu);
                     UI.CreatShuZhi("存点数量", ref geshu, 1, 10, 1,GeShu);
                     UI.CreatWenBenKuang("定点提示", ref tishiStr, 100, 210,TiShiStr);
                     GUILayout.Label(tishiStr, UI.SetLabelStyle_JuZhong());
@@ -1666,7 +1666,7 @@ namespace YxModDll.Mod
 
             //yxmod设置
             UI.ApplyCustomGuiScale(PlayerPrefs.GetFloat("uiCustomScale", 1.0f));
-            shift_xianshishubiao = PlayerPrefs.GetInt("shift_xianshishubiao", 1) > 0;
+            shift_xianshishubiao = PlayerPrefs.GetInt("shift_xianshishubiao", 0) > 0;
             //noKong_huchu = PlayerPrefs.GetInt("noKong_huchu", 1) > 0;
             noKong_xianshishubiao = PlayerPrefs.GetInt("noKong_xianshishubiao", 1) > 0;
             morenkejiquanxian = PlayerPrefs.GetInt("morenkejiquanxian", 1) > 0;
@@ -1680,7 +1680,7 @@ namespace YxModDll.Mod
 
             //Debug.Log("ChuShiHua");
         }
-        public static bool shift_xianshishubiao=true;
+        public static bool shift_xianshishubiao = false;
         //public static bool noKong_huchu = true;
         public static bool noKong_xianshishubiao = true;
         public static bool morenkejiquanxian = true;

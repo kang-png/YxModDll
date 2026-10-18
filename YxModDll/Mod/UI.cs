@@ -200,6 +200,8 @@ namespace YxModDll.Mod
         private static GUIStyle _styleButtonLeft;
         private static GUIStyle _styleTxt;
         private static GUIStyle _styleLabelCenter;
+        private static GUIStyle _styleNumberInput;
+        private static GUIStyle _styleHotKeyLabel;
         private static GUIStyle _styleInputCompact;
         private static GUIStyle _styleButtonCompact;
         private static GUIStyle _styleChatNativeButton;
@@ -219,6 +221,18 @@ namespace YxModDll.Mod
             _styleButtonLeft = CreateStyleButtonLeft();
             _styleTxt = CreateTxtStyle();
             _styleLabelCenter = CreateLabelStyleCenter();
+            _styleNumberInput = new GUIStyle(_styleLabelCenter)
+            {
+                fontSize = _styleButton.fontSize,
+                wordWrap = false
+            };
+            _styleHotKeyLabel = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = _styleButton.fontSize,
+                richText = true,
+                wordWrap = true,
+                fixedHeight = 0f
+            };
             _styleInputCompact = CreateInputCompactStyle();
             _styleButtonCompact = CreateButtonCompactStyle();
             CreateChatNativeStyles();
@@ -776,26 +790,17 @@ namespace YxModDll.Mod
         }
         public static void CreateHotKey(string name, ref List<KuaiJieJian_Type> keycodes, int shuzi = 0, string tishi = "")
         {
-            using (Horizontal())
+            string text = GetHotkeyDisplayText(keycodes, shuzi);
+            if (!string.IsNullOrEmpty(name))
             {
-                if (!string.IsNullOrEmpty(name))
-                {
-                    name = TranslateButtonText(name)+"：";
-                    GUILayout.Label(GetColoredName(name));
-                }
-
-                string combinedKeys = GetHotkeyDisplayText(keycodes, shuzi);
-
-                GUILayout.Label(GetColoredName(combinedKeys));
-
-                if (!string.IsNullOrEmpty(tishi))
-                {
-                    tishi = TranslateButtonText(tishi);
-                    GUILayout.Label(GetColoredName(tishi));
-                }
-
-                GUILayout.FlexibleSpace();
+                text = TranslateButtonText(name) + "： " + text;
             }
+            if (!string.IsNullOrEmpty(tishi))
+            {
+                text += " " + TranslateButtonText(tishi);
+            }
+
+            GUILayout.Label(GetColoredName(text), _styleHotKeyLabel, GUILayout.ExpandWidth(true));
         }
 
         // 缓存按钮显示文字，避免每帧生成
@@ -892,7 +897,7 @@ namespace YxModDll.Mod
 
             // 缓存显示字符串，减少每帧生成
             string displayStr = zhi.ToString("0.0");
-            displayStr = GUILayout.TextField(displayStr, SetLabelStyle_JuZhong());
+            displayStr = GUILayout.TextField(displayStr, _styleNumberInput);
             if (float.TryParse(displayStr, out float inputValue))
             {
                 inputValue = Mathf.Clamp(inputValue, min, max);
@@ -945,7 +950,7 @@ namespace YxModDll.Mod
             }
 
             string displayStr = zhi.ToString();
-            displayStr = GUILayout.TextField(displayStr, SetLabelStyle_JuZhong());
+            displayStr = GUILayout.TextField(displayStr, _styleNumberInput);
             if (int.TryParse(displayStr, out int inputValue))
             {
                 inputValue = Mathf.Clamp(inputValue, min, max);
