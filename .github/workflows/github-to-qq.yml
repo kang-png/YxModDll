@@ -23,4 +23,4 @@ jobs:
           $Message = "[GitHub] $Repo 有新的提交。`n提交者：$Author`n- $CommitMsg`n$CommitUrl"
           $Json = @{ group_id = $GroupId; message = $Message } | ConvertTo-Json -Compress
 
-          curl.exe -X POST "http://mc1.top:8083/send_group_msg" -H "Content-Type: application/json" -H "Authorization: Bearer $AccessToken" -d $Json --connect-timeout 5 --max-time 10
+          curl.exe -X POST "http://a.mc1.top:8083/send_group_msg" -H "Content-Type: application/json" -H "Authorization: Bearer $AccessToken" -d $Json --connect-timeout 5 --max-time 10
