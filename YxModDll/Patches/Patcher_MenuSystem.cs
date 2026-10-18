@@ -295,13 +295,17 @@ namespace YxModDll.Patches
             StringBuilder result = new StringBuilder(text.Length * 2);
             TextElementEnumerator elements = StringInfo.GetTextElementEnumerator(text);
             bool first = true;
+            bool previousWasSpace = false;
             while (elements.MoveNext())
             {
-                if (!first)
+                string element = elements.GetTextElement();
+                bool isSpace = element == " ";
+                if (!first && !isSpace && !previousWasSpace)
                     result.Append(SoftBreak);
 
-                result.Append(elements.GetTextElement());
+                result.Append(isSpace ? '\u00A0' : element);
                 first = false;
+                previousWasSpace = isSpace;
             }
 
             return result.ToString();

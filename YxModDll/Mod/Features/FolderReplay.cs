@@ -42,6 +42,8 @@ namespace YxModDll.Mod.Features
         private static int currentSlot = -1;
         private static int currentFrameIndex = 0;
         private static int lastRequestedSlot = -1;
+        private static bool hasPlaybackYawOffset;
+        private static float playbackYawOffset;
 
         public static bool IsPlaying
         {
@@ -325,6 +327,8 @@ namespace YxModDll.Mod.Features
             currentFrames.Clear();
             currentSlot = -1;
             currentFrameIndex = 0;
+            hasPlaybackYawOffset = false;
+            playbackYawOffset = 0f;
 
             if (!string.IsNullOrEmpty(message))
             {
@@ -361,13 +365,19 @@ namespace YxModDll.Mod.Features
             }
 
             ReplayFrame frame = currentFrames[currentFrameIndex];
+            if (!hasPlaybackYawOffset)
+            {
+                // 在首帧实际应用时取当前朝向，下载等待期间的转向也能生效。
+                playbackYawOffset = Mathf.DeltaAngle(frame.cameraYaw, cameraYaw);
+                hasPlaybackYawOffset = true;
+            }
             walkForward = frame.walkForward;
             walkRight = frame.walkRight;
             jump = frame.jump;
             leftExtend = frame.leftExtend;
             rightExtend = frame.rightExtend;
             cameraPitch = frame.cameraPitch;
-            cameraYaw = frame.cameraYaw;
+            cameraYaw = Math2d.NormalizeAngleDeg(frame.cameraYaw + playbackYawOffset);
 
             currentFrameIndex++;
             if (currentFrameIndex >= currentFrames.Count)
@@ -670,6 +680,8 @@ namespace YxModDll.Mod.Features
             currentFrames.AddRange(loadedFrames);
             currentSlot = slot;
             currentFrameIndex = 0;
+            hasPlaybackYawOffset = false;
+            playbackYawOffset = 0f;
 
             if (downloaded)
             {

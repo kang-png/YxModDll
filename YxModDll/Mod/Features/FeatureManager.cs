@@ -2286,6 +2286,7 @@ namespace YxModDll.Mod.Features
             {
                 if (__instance.isLocalPlayer && !__instance.human.disableInput)
                 {
+                    bool replayFrameApplied = false;
                     bool flag = true;
                     if (MenuSystem.instance.state == MenuSystemState.PauseMenu)
                     {
@@ -2374,6 +2375,7 @@ namespace YxModDll.Mod.Features
                         }
                         if (FolderReplay.IsPlaying)
                         {
+                            replayFrameApplied = true;
                             FolderReplay.ApplyCurrentFrame(ref walkForward, ref walkRight, ref cameraPitch, ref cameraYaw, ref leftExtend, ref rightExtend, ref jump);
                         }
                         ___walkForward = walkForward;
@@ -2405,7 +2407,7 @@ namespace YxModDll.Mod.Features
                         ___jump = false;
                         ___shooting = false;
                     }
-                    if (autoReach && reach && !FolderReplay.IsPlaying)
+                    if (autoReach && reach && !FolderReplay.IsPlaying && !replayFrameApplied)
                     {
                         ___leftExtend = 1f;
                         ___rightExtend = 1f;

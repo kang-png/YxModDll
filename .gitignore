@@ -366,3 +366,7 @@ FodyWeavers.xsd
 # Timestamped local source backups
 *.backup-*
 /.serena/project.yml
+
+# Local Codex helper files
+/build-release.cmd
+/docs/REMOTE_DEVELOPMENT.md
