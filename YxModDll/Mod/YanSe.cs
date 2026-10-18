@@ -13,20 +13,20 @@ namespace YxModDll.Mod
     public class CHOOSECOLOR
     {
         public Int32 lStructSize;
-        public Int32 hwndOwner;
-        public Int32 hInstance;
+        public IntPtr hwndOwner;
+        public IntPtr hInstance;
         public Int32 rgbResult;
         public IntPtr lpCustColors;
         public Int32 Flags;
-        public Int32 lCustData;
-        public Int32 lpfnHook;
-        public Int32 lpTemplateName;
+        public IntPtr lCustData;
+        public IntPtr lpfnHook;
+        public IntPtr lpTemplateName;
     }
     internal class YanSe
     {
-        [DllImport("comdlg32.dll", CharSet = CharSet.Auto)]
+        [DllImport("comdlg32.dll", EntryPoint = "ChooseColorW", CharSet = CharSet.Unicode, ExactSpelling = true)]
         public static extern bool ChooseColorA(CHOOSECOLOR pChoosecplor);//对应的win32API
-        [DllImport("user32.dll")]
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
 
         public static IntPtr hwnd;
@@ -45,13 +45,16 @@ namespace YxModDll.Mod
         {
             CHOOSECOLOR choosecolor = new CHOOSECOLOR();
             choosecolor.lStructSize = Marshal.SizeOf(typeof(CHOOSECOLOR));
-            choosecolor.hwndOwner = (int)hwnd;//0;
+            choosecolor.hwndOwner = hwnd;
             choosecolor.rgbResult = 0x808080;//颜色转换成int
             choosecolor.lpCustColors = Marshal.AllocCoTaskMem(64);
             choosecolor.Flags = 0x00000002 | 0x00000001;
-            bool res = false;
-            if (ChooseColorA1(choosecolor))
+            try
             {
+                Marshal.Copy(new byte[64], 0, choosecolor.lpCustColors, 64);
+                if (!ChooseColorA1(choosecolor))
+                    return false;
+
                 int a = choosecolor.rgbResult;//获取int型颜色值  rgba 由这个值组成
                 colorStr = Convert.ToString(a, 16).ToUpper().PadLeft(6, '0');//十进制转16大写
                 string bb = colorStr.Substring(0, 2);
@@ -60,9 +63,12 @@ namespace YxModDll.Mod
                 colorStr = "#" + rr + gg + bb;
                 //colorStr = Convert.ToString(a, 16);
                 //Debug.Log(colorStr);
-                res = true;
+                return true;
             }
-            return res;
+            finally
+            {
+                Marshal.FreeCoTaskMem(choosecolor.lpCustColors);
+            }
         }
     }
 }
