@@ -1135,7 +1135,6 @@ namespace YxModDll.Mod
 
     public class ChatRecordsUI : MonoBehaviour
     {
-        private static readonly Vector3[] worldCorners = new Vector3[4];
         private const float ButtonHeight = 32f;
         private const float RecordButtonWidth = 72f;
         private const float TranslateButtonWidth = 92f;
@@ -1198,7 +1197,7 @@ namespace YxModDll.Mod
         {
             using (UI.BeginGuiScale())
             {
-                if (!TryGetInputRect(out Rect inputRect))
+                if (!UI.TryGetChatInputRect(out Rect inputRect))
                 {
                     showHistoryPanel = false;
                     showTranslatePanel = false;
@@ -1208,19 +1207,20 @@ namespace YxModDll.Mod
                 }
 
                 EnsureStyles();
-                DrawButtons(inputRect);
+                // Reactor 的隐藏调用使用动态尾调用；旧版 Mono x64 按值传 Rect 会损坏坐标。
+                DrawButtons(ref inputRect);
 
                 if (showHistoryPanel)
                 {
-                    DrawHistoryPanel(inputRect);
+                    DrawHistoryPanel(ref inputRect);
                 }
 
                 if (showTranslatePanel)
                 {
-                    DrawTranslatePanel(inputRect);
+                    DrawTranslatePanel(ref inputRect);
                 }
 
-                DrawStatus(inputRect);
+                DrawStatus(ref inputRect);
             }
         }
 
@@ -1243,42 +1243,6 @@ namespace YxModDll.Mod
         private void OnApplicationQuit()
         {
             ChatRecordManager.Shutdown();
-        }
-
-        private static bool TryGetInputRect(out Rect inputRect)
-        {
-            inputRect = default(Rect);
-
-            if (!NetGame.isNetStarted || !NetChat.visible || !NetChat.typing || NetChat.instance == null || NetChat.instance.input == null)
-            {
-                return false;
-            }
-
-            RectTransform rectTransform = NetChat.instance.input.GetComponent<RectTransform>();
-            if (rectTransform == null && NetChat.instance.typeUI != null)
-            {
-                rectTransform = NetChat.instance.typeUI.GetComponent<RectTransform>();
-            }
-
-            if (rectTransform == null)
-            {
-                return false;
-            }
-
-            rectTransform.GetWorldCorners(worldCorners);
-            float width = worldCorners[2].x - worldCorners[0].x;
-            float height = worldCorners[2].y - worldCorners[0].y;
-            if (width <= 0f || height <= 0f)
-            {
-                return false;
-            }
-
-            inputRect = new Rect(
-                worldCorners[0].x / UI.GuiScale,
-                (Screen.height - worldCorners[2].y) / UI.GuiScale,
-                width / UI.GuiScale,
-                height / UI.GuiScale);
-            return true;
         }
 
         private void EnsureStyles()
@@ -1352,11 +1316,19 @@ namespace YxModDll.Mod
             };
         }
 
-        private void DrawButtons(Rect inputRect)
+        private void DrawButtons(ref Rect inputRect)
         {
             float totalWidth = RecordButtonWidth + ButtonGap + TranslateButtonWidth;
-            float startX = Mathf.Min(UI.GuiScreenWidth - totalWidth - PanelGap, inputRect.xMax + 6f);
+            float startX = inputRect.xMax + 6f;
             float startY = inputRect.y;
+            if (startX + totalWidth > UI.GuiScreenWidth - PanelGap)
+            {
+                // 右侧放不下时移到输入框上方，避免挤回输入区域。
+                startX = inputRect.xMax - totalWidth;
+                startY = inputRect.y - ButtonHeight - ButtonGap;
+            }
+            startX = Mathf.Clamp(startX, PanelGap, Mathf.Max(PanelGap, UI.GuiScreenWidth - totalWidth - PanelGap));
+            startY = Mathf.Clamp(startY, 0f, Mathf.Max(0f, UI.GuiScreenHeight - ButtonHeight));
 
             Rect recordButtonRect = new Rect(startX, startY, RecordButtonWidth, ButtonHeight);
             Rect translateButtonRect = new Rect(startX + RecordButtonWidth + ButtonGap, startY, TranslateButtonWidth, ButtonHeight);
@@ -1395,7 +1367,7 @@ namespace YxModDll.Mod
             }
         }
 
-        private void DrawHistoryPanel(Rect inputRect)
+        private void DrawHistoryPanel(ref Rect inputRect)
         {
             if (!historyPanelRectInitialized)
             {
@@ -1452,7 +1424,7 @@ namespace YxModDll.Mod
             GUI.EndScrollView();
         }
 
-        private void DrawTranslatePanel(Rect inputRect)
+        private void DrawTranslatePanel(ref Rect inputRect)
         {
             if (!translatePanelRectInitialized)
             {
@@ -1665,7 +1637,7 @@ namespace YxModDll.Mod
             return new Rect(x, y, rect.width, rect.height);
         }
 
-        private void DrawStatus(Rect inputRect)
+        private void DrawStatus(ref Rect inputRect)
         {
             if (string.IsNullOrEmpty(translationStatus) || Time.unscaledTime > translationStatusUntil)
             {

@@ -48,8 +48,6 @@ namespace YxModDll.Mod.Emoji
         private GUIStyle guideBodyStyle;
         private bool stylesInitialized;
 
-        private static readonly Vector3[] worldCorners = new Vector3[4];
-
         public void TogglePanel()
         {
             showPanel = !showPanel;
@@ -392,7 +390,7 @@ namespace YxModDll.Mod.Emoji
 
         private void DrawInputButtons()
         {
-            if (!TryGetInputRect(out Rect inputRect))
+            if (!UI.TryGetChatInputRect(out Rect inputRect))
             {
                 return;
             }
@@ -418,41 +416,6 @@ namespace YxModDll.Mod.Emoji
             rect.x = Mathf.Clamp(rect.x, 4f, maxX);
             rect.y = Mathf.Clamp(rect.y, 4f, maxY);
             return rect;
-        }
-
-        private static bool TryGetInputRect(out Rect inputRect)
-        {
-            inputRect = default(Rect);
-            if (!NetGame.isNetStarted || !NetChat.visible || !NetChat.typing || NetChat.instance == null || NetChat.instance.input == null)
-            {
-                return false;
-            }
-
-            RectTransform rectTransform = NetChat.instance.input.GetComponent<RectTransform>();
-            if (rectTransform == null && NetChat.instance.typeUI != null)
-            {
-                rectTransform = NetChat.instance.typeUI.GetComponent<RectTransform>();
-            }
-
-            if (rectTransform == null)
-            {
-                return false;
-            }
-
-            rectTransform.GetWorldCorners(worldCorners);
-            float width = worldCorners[2].x - worldCorners[0].x;
-            float height = worldCorners[2].y - worldCorners[0].y;
-            if (width <= 0f || height <= 0f)
-            {
-                return false;
-            }
-
-            inputRect = new Rect(
-                worldCorners[0].x / UI.GuiScale,
-                (Screen.height - worldCorners[2].y) / UI.GuiScale,
-                width / UI.GuiScale,
-                height / UI.GuiScale);
-            return true;
         }
 
         private void EnsureStyles()

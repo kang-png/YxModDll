@@ -97,6 +97,51 @@ namespace YxModDll.Mod
                 (Screen.height - screenPoint.y) / scale);
         }
 
+        private static readonly Vector3[] chatInputWorldCorners = new Vector3[4];
+
+        internal static bool TryGetChatInputRect(out Rect inputRect)
+        {
+            inputRect = default(Rect);
+            if (!NetGame.isNetStarted || !NetChat.visible || !NetChat.typing || NetChat.instance == null || NetChat.instance.input == null)
+            {
+                return false;
+            }
+
+            RectTransform rectTransform = NetChat.instance.input.GetComponent<RectTransform>();
+            if (rectTransform == null && NetChat.instance.typeUI != null)
+            {
+                rectTransform = NetChat.instance.typeUI.GetComponent<RectTransform>();
+            }
+
+            if (rectTransform == null)
+            {
+                return false;
+            }
+
+            Canvas canvas = rectTransform.GetComponentInParent<Canvas>();
+            if (canvas != null)
+            {
+                canvas = canvas.rootCanvas;
+            }
+            Camera camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay
+                ? canvas.worldCamera
+                : null;
+
+            // 世界坐标只有在 Overlay Canvas 下才等于屏幕像素，其他模式必须经过 Canvas 相机投影。
+            rectTransform.GetWorldCorners(chatInputWorldCorners);
+            Vector2 min = new Vector2(float.PositiveInfinity, float.PositiveInfinity);
+            Vector2 max = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
+            for (int i = 0; i < chatInputWorldCorners.Length; i++)
+            {
+                Vector2 point = ScreenToGuiPoint(RectTransformUtility.WorldToScreenPoint(camera, chatInputWorldCorners[i]));
+                min = Vector2.Min(min, point);
+                max = Vector2.Max(max, point);
+            }
+
+            inputRect = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+            return inputRect.width > 0f && inputRect.height > 0f;
+        }
+
         private sealed class GuiScaleScope : IDisposable
         {
             private readonly Matrix4x4 _previousMatrix;
