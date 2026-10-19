@@ -4,15 +4,13 @@ $taskOut = Join-Path $taskRoot 'artifacts/x64'
 $taskVsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $taskVs = & $taskVsWhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 $taskVcVars = Join-Path $taskVs 'VC\Auxiliary\Build\vcvarsall.bat'
+. "$PSScriptRoot/compiler-env.ps1"
 $taskCompiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $taskReports = @()
 foreach ($taskArch in @('x86','x64')) {
     $taskFixture = Join-Path $taskOut "native-fixture-$taskArch"
     New-Item -ItemType Directory -Force -Path $taskFixture | Out-Null
-    $taskEnvironment = & $env:ComSpec /d /s /c "`"`"$taskVcVars`" $taskArch >nul && set`""
-    foreach ($taskLine in $taskEnvironment) {
-        if ($taskLine -match '^([^=]+)=(.*)$') { [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process') }
-    }
+    Set-YxCompilerEnvironment $taskVcVars $taskArch
     Push-Location $taskFixture
     try {
         Copy-Item -LiteralPath "$taskOut/native/winhttp.dll" -Destination .
