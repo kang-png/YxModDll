@@ -1,27 +1,23 @@
-name: GitHub Commit to QQ
+name: Notify QQ of commits
 
 on:
   push:
-    branches: [master]
-    paths-ignore:
-      - 'docs/**'
-      - '.*/**'
+    branches: [master, x64]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   send-to-qq:
-    runs-on: windows-latest
+    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/x64'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
     steps:
-      - name: Send commit info to QQ group
-        shell: pwsh
-        run: |
-          $CommitMsg = "${{ github.event.head_commit.message }}"
-          $CommitUrl = '${{ github.event.head_commit.url }}'
-          $Author = '${{ github.event.head_commit.author.name }}'
-          $Repo = '${{ github.repository }}'
-          $GroupId = '${{ secrets.ONEBOT_GROUP_ID }}'
-          $AccessToken = '${{ secrets.ONEBOT_TOKEN }}'
-
-          $Message = "[GitHub] $Repo 有新的提交。`n提交者：$Author`n- $CommitMsg`n$CommitUrl"
-          $Json = @{ group_id = $GroupId; message = $Message } | ConvertTo-Json -Compress
-
-          curl.exe -X POST "http://a.mc1.top:8083/send_group_msg" -H "Content-Type: application/json" -H "Authorization: Bearer $AccessToken" -d $Json --connect-timeout 5 --max-time 10
+      - uses: actions/checkout@v4
+      - name: Send branch-labelled commit info
+        env:
+          ONEBOT_GROUP_ID: ${{ secrets.ONEBOT_GROUP_ID }}
+          ONEBOT_TOKEN: ${{ secrets.ONEBOT_TOKEN }}
+          NAPCAT_BASE_URL: ${{ secrets.NAPCAT_BASE_URL || vars.NAPCAT_BASE_URL }}
+        run: python3 .github/scripts/notify-qq.py

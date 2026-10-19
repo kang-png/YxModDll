@@ -21,7 +21,11 @@
 | YxModDll-Static | `main` 分支下 `x64/` |
 
 文件名使用 `YxModDll-x64.dll`、`YxModDll-x64.manifest`、`YxModRelease-x64.zip`、`YxMod-x64-Setup.exe`。
-不覆盖32位根文件、`1.0.0` Release、Gitee 镜像或 QQ 群文件。
+不覆盖32位根文件、`1.0.0` Release、Gitee 镜像或32位 QQ 群文件。
+发布成功后会独立同步 QQ 群 `385272989` 的 `YxMod-x64-Setup.exe` 与 `YxModRelease-x64.zip`，只清理同名旧 x64 文件。
+上传先确认新文件成功，再清理旧文件；两种文件均完成后才发发布成功通知。QQ 故障会使同步任务明确失败，已经完成的网页下载发布仍保留。
+源码 `master` / `x64` 的提交提醒标注对应位数，包含文档与 workflow 修改；提交提醒与发布成功通知分别发送。
+Static 的自动镜像提交不再另发重复通知，Pages 仅在 `main` 部署并检查资源、x64 EXE/ZIP 及32位下载入口。
 静态仓库和 OSS 先发布提交及内容哈希固定的 DLL、EXE，最后公布 x64 清单；安装器也保留离线恢复资源。
 运行时补丁固定在 `distribution/x64/runtime.zip`，`runtime.sha256` 校验其完整性。
 `native/doorstop` 保存当前定制 UnityDoorstop 4.4.0 源码及许可证，原目录不参与此分支构建。
