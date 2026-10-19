@@ -100,7 +100,7 @@ namespace YxModDll.Mod.Emoji
                     return;
                 }
 
-                panelRect = ClampPanelRect(panelRect);
+                ClampPanelRect(ref panelRect);
                 panelRect = GUI.Window(9999, panelRect, DrawWindow, UI.TranslateColoredText("表情"), windowStyle);
             }
         }
@@ -126,12 +126,12 @@ namespace YxModDll.Mod.Emoji
             Rect contentRect = new Rect(8f, 62f, windowWidth - 16f, panelRect.height - 70f);
             if (selectedTab == EmojiTab.Guide)
             {
-                DrawUploadGuide(contentRect);
+                DrawUploadGuide(ref contentRect);
             }
             else
             {
                 DrawEmojiGrid(
-                    contentRect,
+                    ref contentRect,
                     selectedTab == EmojiTab.History ? EmojiConfig.instance.historyEmojis : EmojiConfig.instance.allEmojis,
                     selectedTab == EmojiTab.History);
             }
@@ -162,12 +162,16 @@ namespace YxModDll.Mod.Emoji
             const float reservedActionWidth = 106f;
             float tabWidth = (windowWidth - left * 2f - reservedActionWidth - gap * 3f) / 3f;
 
-            DrawTabButton(new Rect(left, 26f, tabWidth, 28f), EmojiTab.History, "历史记录");
-            DrawTabButton(new Rect(left + tabWidth + gap, 26f, tabWidth, 28f), EmojiTab.All, "全部表情");
-            DrawTabButton(new Rect(left + (tabWidth + gap) * 2f, 26f, tabWidth, 28f), EmojiTab.Guide, "传图教程");
+            Rect historyRect = new Rect(left, 26f, tabWidth, 28f);
+            Rect allRect = new Rect(left + tabWidth + gap, 26f, tabWidth, 28f);
+            Rect guideRect = new Rect(left + (tabWidth + gap) * 2f, 26f, tabWidth, 28f);
+            DrawTabButton(ref historyRect, EmojiTab.History, "历史记录");
+            DrawTabButton(ref allRect, EmojiTab.All, "全部表情");
+            DrawTabButton(ref guideRect, EmojiTab.Guide, "传图教程");
         }
 
-        private void DrawTabButton(Rect rect, EmojiTab tab, string label)
+        // 旧版 Mono x64 下，Reactor 的动态尾调用会损坏按值传递的 Rect。
+        private void DrawTabButton(ref Rect rect, EmojiTab tab, string label)
         {
             bool selected = selectedTab == tab;
             bool nextSelected = GUI.Toggle(rect, selected, UI.TranslateColoredText(label), UI.styleChatNativeButton());
@@ -178,7 +182,7 @@ namespace YxModDll.Mod.Emoji
             }
         }
 
-        private void DrawUploadGuide(Rect contentRect)
+        private void DrawUploadGuide(ref Rect contentRect)
         {
             float x = contentRect.x + 14f;
             float width = contentRect.width - 28f;
@@ -217,7 +221,7 @@ namespace YxModDll.Mod.Emoji
             y += height;
         }
 
-        private void DrawEmojiGrid(Rect scrollRect, List<EmojiData> items, bool showDelete)
+        private void DrawEmojiGrid(ref Rect scrollRect, List<EmojiData> items, bool showDelete)
         {
             if (items == null || items.Count == 0)
             {
@@ -244,7 +248,7 @@ namespace YxModDll.Mod.Emoji
                 {
                     EmojiData emoji = items[index];
                     Rect tileRect = new Rect((index % columnCount) * TileWidth + 2f, row * TileHeight + 2f, TileWidth, TileHeight);
-                    DrawEmojiTile(tileRect, emoji, showDelete);
+                    DrawEmojiTile(ref tileRect, emoji, showDelete);
                     if (guiActionTriggered)
                     {
                         break;
@@ -255,7 +259,7 @@ namespace YxModDll.Mod.Emoji
             GUI.EndScrollView();
         }
 
-        private void DrawEmojiTile(Rect tileRect, EmojiData emoji, bool showDelete)
+        private void DrawEmojiTile(ref Rect tileRect, EmojiData emoji, bool showDelete)
         {
             if (emoji == null || string.IsNullOrEmpty(emoji.emojiUrl))
             {
@@ -405,17 +409,16 @@ namespace YxModDll.Mod.Emoji
             {
                 panelRect.x = emojiButtonRect.x;
                 panelRect.y = emojiButtonRect.y - 10f - panelRect.height;
-                panelRect = ClampPanelRect(panelRect);
+                ClampPanelRect(ref panelRect);
             }
         }
 
-        private static Rect ClampPanelRect(Rect rect)
+        private static void ClampPanelRect(ref Rect rect)
         {
             float maxX = Mathf.Max(4f, UI.GuiScreenWidth - rect.width - 4f);
             float maxY = Mathf.Max(4f, UI.GuiScreenHeight - rect.height - 4f);
             rect.x = Mathf.Clamp(rect.x, 4f, maxX);
             rect.y = Mathf.Clamp(rect.y, 4f, maxY);
-            return rect;
         }
 
         private void EnsureStyles()
