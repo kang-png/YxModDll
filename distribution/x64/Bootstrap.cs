@@ -377,8 +377,8 @@ namespace YxMod64
                             int changed = Core.Repair(target, mode == "--install");
                             Core.Log(target, "64位运行环境就绪，修复文件数：" + changed);
                             MessageBox.Show(mode == "--repair" ?
-                                "检测到游戏已恢复为32位。\r\nYxMod 已恢复64位运行环境，请重新从 Steam 启动游戏。" :
-                                "YxMod x64 安装完成。\r\n以后从 Steam 正常启动，游戏被恢复为32位时会自动修复。\r\n请保持 YxMod-x64.exe 和 winhttp.dll 留在游戏目录。",
+                                "YxMod 运行环境已修复，请重新从 Steam 启动游戏。" :
+                                "YxMod x64 安装完成。\r\n以后从 Steam 正常启动。\r\n请保持 YxMod-x64.exe 和 winhttp.dll 留在游戏目录。",
                                 "YxMod x64", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         }
                     }

@@ -627,7 +627,7 @@ namespace YxModDll.Mod
             }
 
             NormalizeMergedWorkshopWindowState();
-            UI_WorkShop.UpdateVisibility(ShowWorkShopUI || (ShowHuanTuUI && UI_HuanTu.IsWorkshopTabActive));
+            UI_WorkShop.UpdateVisibility(ShowWorkShopUI || ShowHuanTuUI);
 
 
             if (HotKey.Is(HotKey.CaiDan) && !NetChat.typing)

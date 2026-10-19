@@ -18,6 +18,13 @@ namespace YxModDll.Mod
             Maps100To300,
             Maps300To500,
             Maps100To500,
+            Maps500Plus,
+            Bhop,
+            Puzzle,
+            HideSeek,
+            Infection,
+            Horror,
+            GuessSong,
         }
 
         private class CatalogEntry
@@ -397,8 +404,42 @@ namespace YxModDll.Mod
                     return "maps_100_300.tsv";
                 case Preset.Maps300To500:
                     return "maps_300_500.tsv";
-                default:
+                case Preset.Maps100To500:
                     return "maps_100_500.tsv";
+                case Preset.Maps500Plus:
+                    return "maps_500_plus.tsv";
+                case Preset.Bhop:
+                    return "maps_bhop.tsv";
+                case Preset.Puzzle:
+                    return "maps_puzzle.tsv";
+                case Preset.HideSeek:
+                    return "maps_hide_seek.tsv";
+                case Preset.Infection:
+                    return "maps_infection.tsv";
+                case Preset.Horror:
+                    return "maps_horror.tsv";
+                case Preset.GuessSong:
+                    return "maps_guess_song.tsv";
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(preset));
+            }
+        }
+
+        internal static string GetPresetLabel(Preset preset)
+        {
+            switch (preset)
+            {
+                case Preset.Maps100To300: return "100-300M";
+                case Preset.Maps300To500: return "300-500M";
+                case Preset.Maps100To500: return "100-500M";
+                case Preset.Maps500Plus: return "500M+";
+                case Preset.Bhop: return "连跳";
+                case Preset.Puzzle: return "解谜";
+                case Preset.HideSeek: return "躲猫猫";
+                case Preset.Infection: return "感染";
+                case Preset.Horror: return "恐怖";
+                case Preset.GuessSong: return "听歌识曲";
+                default: throw new ArgumentOutOfRangeException(nameof(preset));
             }
         }
 
@@ -408,12 +449,12 @@ namespace YxModDll.Mod
             string githubRawPath = "https://github.com/kang-png/YxModDll-Static/raw/refs/heads/main/" + relativePath;
             return new[]
             {
+                "https://raw.githubusercontent.com/kang-png/YxModDll-Static/main/" + relativePath,
                 "https://gh.llkk.cc/" + githubRawPath,
                 "https://gh-proxy.com/" + githubRawPath,
                 "https://edgeone.gh-proxy.com/" + githubRawPath,
                 "https://hk.gh-proxy.com/" + githubRawPath,
                 "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/" + relativePath,
-                "https://raw.githubusercontent.com/kang-png/YxModDll-Static/main/" + relativePath,
                 "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/" + relativePath,
             };
         }

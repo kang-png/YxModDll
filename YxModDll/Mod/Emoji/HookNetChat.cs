@@ -12,7 +12,7 @@ namespace YxModDll.Mod.Emoji
 {
     public class HookNetChat:MonoBehaviour
     {
-        private const int ChatThumbnailSize = 128;
+        private const int ChatThumbnailSize = 256;
         private Transform oldParent;
         private GameObject chatRoot;
         private GameObject content;

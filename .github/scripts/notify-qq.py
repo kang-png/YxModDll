@@ -30,7 +30,7 @@ def release_message(repository, sha, failed=False):
     return (f'[YxMod x64] 新版本已发布：{sha[:7]}\n'
             'QQ 群文件已更新，EXE / ZIP 任选一种：\n'
             'YxMod-x64-Setup.exe（安装器）\nYxModRelease-x64.zip（完整解压包）\n'
-            '32位版保持独立。下载与图文安装教程：\nhttps://yxmod.cc/#downloads')
+            '下载与图文安装教程：\nhttps://yxmod.cc/#downloads')
 
 
 def send(message, base_url, token, group_id):

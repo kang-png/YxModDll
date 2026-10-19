@@ -107,7 +107,7 @@ class QqTests(unittest.TestCase):
         text = notify.release_message('kang-png/YxModDll', 'c' * 40)
         self.assertIn('YxMod-x64-Setup.exe', text)
         self.assertIn('YxModRelease-x64.zip', text)
-        self.assertIn('32位版保持独立', text)
+        self.assertNotIn('32位', text)
 
 
 if __name__ == '__main__':

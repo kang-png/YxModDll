@@ -15,8 +15,8 @@ namespace YxModDll.Mod.Emoji
             Guide
         }
 
-        private const int ThumbnailSize = 64;
-        private const int MaxCachedThumbnails = 48;
+        private const int ThumbnailSize = 128;
+        private const int MaxCachedThumbnails = 128;
         private const float CellSize = 50f;
         private const float TileWidth = 56f;
         private const float TileHeight = 78f;

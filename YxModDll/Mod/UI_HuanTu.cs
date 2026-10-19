@@ -701,20 +701,18 @@ namespace YxModDll.Mod
             GUI.enabled = true;
             GUILayout.EndHorizontal();
 
-            GUILayout.BeginHorizontal();
-            GUI.enabled = !WorkshopAutoMap.IsWorking;
-            UI.CreatAnNiu("100-300M", false, () => WorkshopAutoMap.StartPreset(WorkshopAutoMap.Preset.Maps100To300), UI.Tip.AutoSubscribe100To300);
-            UI.CreatAnNiu("300-500M", false, () => WorkshopAutoMap.StartPreset(WorkshopAutoMap.Preset.Maps300To500), UI.Tip.AutoSubscribe300To500);
-            UI.CreatAnNiu("100-500M", false, () => WorkshopAutoMap.StartPreset(WorkshopAutoMap.Preset.Maps100To500), UI.Tip.AutoSubscribe100To500);
-            GUI.enabled = true;
-            GUILayout.EndHorizontal();
+            GUILayout.Label(UI.TranslateButtonText("普通地图 · 随机订阅10张"), UI.SetLabelStyle_JuZhong());
+            int presetRows = DrawPresetButtons(columnWidth, sizePresets);
+            GUILayout.Label(UI.TranslateButtonText("玩法分类 · 不限地图大小"), UI.SetLabelStyle_JuZhong());
+            presetRows += DrawPresetButtons(columnWidth, categoryPresets);
 
             if (!string.IsNullOrEmpty(WorkshopAutoMap.StatusText))
             {
                 GUILayout.Label(WorkshopAutoMap.StatusText, UI.SetLabelStyle_JuZhong());
             }
 
-            selectedScrollPosition = GUILayout.BeginScrollView(selectedScrollPosition, GUILayout.Height(UI_Main.huantuUI_gao - 300));
+            selectedScrollPosition = GUILayout.BeginScrollView(selectedScrollPosition,
+                GUILayout.Height(Mathf.Max(80f, UI_Main.huantuUI_gao - 348f - (presetRows - 1) * 34f)));
             if (selectedLevelIds.Count == 0)
             {
                 GUILayout.Label(UI.TranslateButtonText("左边点“添加”后，这里会变成你的常用换图列表。"), UI.SetLabelStyle_JuZhong());
@@ -730,6 +728,51 @@ namespace YxModDll.Mod
             GUILayout.EndVertical();
         }
 
+        private static readonly WorkshopAutoMap.Preset[] sizePresets =
+        {
+            WorkshopAutoMap.Preset.Maps100To300, WorkshopAutoMap.Preset.Maps300To500,
+            WorkshopAutoMap.Preset.Maps100To500, WorkshopAutoMap.Preset.Maps500Plus
+        };
+
+        private static readonly WorkshopAutoMap.Preset[] categoryPresets =
+        {
+            WorkshopAutoMap.Preset.Bhop, WorkshopAutoMap.Preset.Puzzle, WorkshopAutoMap.Preset.HideSeek,
+            WorkshopAutoMap.Preset.Infection, WorkshopAutoMap.Preset.Horror, WorkshopAutoMap.Preset.GuessSong
+        };
+
+        private static int DrawPresetButtons(float columnWidth, WorkshopAutoMap.Preset[] presets)
+        {
+            float availableWidth = Mathf.Max(1f, columnWidth - 12f);
+            float usedWidth = 0f;
+            int rows = 1;
+            bool wasEnabled = GUI.enabled;
+            GUI.enabled = wasEnabled && !WorkshopAutoMap.IsWorking;
+            GUILayout.BeginHorizontal();
+            foreach (WorkshopAutoMap.Preset preset in presets)
+            {
+                string label = WorkshopAutoMap.GetPresetLabel(preset);
+                float width = Mathf.Min(availableWidth, GetTranslatedButtonWidth(label, 80f));
+                if (usedWidth > 0f && usedWidth + width > availableWidth)
+                {
+                    GUILayout.FlexibleSpace();
+                    GUILayout.EndHorizontal();
+                    GUILayout.BeginHorizontal();
+                    usedWidth = 0f;
+                    rows++;
+                }
+                if (UI.Button(label, GUILayout.Width(width), GUILayout.Height(28f)))
+                {
+                    WorkshopAutoMap.StartPreset(preset);
+                }
+                GUILayout.Space(4f);
+                usedWidth += width + 4f;
+            }
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+            GUI.enabled = wasEnabled;
+            return rows;
+        }
+
         private static void DrawSubscribedLevelRow(WorkshopLevelMetadata level)
         {
             if (level == null)
@@ -741,6 +784,11 @@ namespace YxModDll.Mod
             bool alreadyAdded = !NetGame.isClient && selectedLevelIds.Contains(level.workshopId);
 
             GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.BeginHorizontal();
+            UI_WorkShop.DrawListPreview(level.workshopId, MapPreviewWidth, MapPreviewHeight,
+                subscribedScrollPosition.y, UI_Main.huantuUI_gao - 240f);
+            GUILayout.Space(8f);
+            GUILayout.BeginVertical(GUILayout.ExpandWidth(true));
             GUILayout.Label(BuildLevelLabel(level, sizeBytes), MapRowLabelStyle, GUILayout.ExpandWidth(true));
             GUILayout.Space(4f);
 
@@ -760,6 +808,8 @@ namespace YxModDll.Mod
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             GUILayout.EndVertical();
+            GUILayout.EndHorizontal();
+            GUILayout.EndVertical();
             GUILayout.Space(4f);
         }
 
@@ -775,6 +825,11 @@ namespace YxModDll.Mod
             }
 
             GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.BeginHorizontal();
+            UI_WorkShop.DrawListPreview(workshopId, MapPreviewWidth, MapPreviewHeight,
+                selectedScrollPosition.y, UI_Main.huantuUI_gao - 300f);
+            GUILayout.Space(8f);
+            GUILayout.BeginVertical(GUILayout.ExpandWidth(true));
             string label;
             if (!isMissing)
             {
@@ -811,6 +866,8 @@ namespace YxModDll.Mod
                 RemoveFromSelectedList(workshopId);
             }
             GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+            GUILayout.EndVertical();
             GUILayout.EndHorizontal();
             GUILayout.EndVertical();
             GUILayout.Space(4f);

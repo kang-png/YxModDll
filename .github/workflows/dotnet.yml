@@ -87,8 +87,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           body: |
             64位独立渠道。退出游戏后运行 YxMod-x64-Setup.exe。
-            保留修复入口时，游戏被还原为32位会自动恢复；完整删除目录后需要重装本包。
-            更新及发布与32位 master 渠道隔离，不覆盖旧版发布文件。
+            保留修复入口时，启动会自动修复运行环境；完整删除目录后需要重装本包。
             基线：v109749307 / Unity 2017.4.13f1。
           files: |
             artifacts/x64/YxModDll-x64.dll

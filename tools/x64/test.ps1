@@ -8,3 +8,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Bootstrap test compilation failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Bootstrap checks failed' }
 python "$PSScriptRoot/test-components.py"
 if ($LASTEXITCODE -ne 0) { throw 'Companion component version checks failed' }
+& $taskCompiler /nologo /optimize+ /codepage:65001 "/out:$taskOut\WorkshopPreviewTests.exe" "$taskRoot\tests\WorkshopPreviewTests.cs"
+if ($LASTEXITCODE -ne 0) { throw 'Preview test compilation failed' }
+& "$taskOut\WorkshopPreviewTests.exe" "$taskRoot\YxModDll\obj\Release\YxModDll-x64.dll" "$taskRoot\YxModDll\libs"
+if ($LASTEXITCODE -ne 0) { throw 'Preview and emoji regression checks failed' }

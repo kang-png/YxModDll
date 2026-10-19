@@ -1,0 +1,80 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Reflection;
+
+// Run against obj/Release (unprotected) without starting Steam or the game.
+public static class WorkshopPreviewTests
+{
+    private const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+
+    private static void Check(bool value, string message)
+    {
+        if (!value) throw new Exception(message);
+    }
+
+    public static int Main(string[] args)
+    {
+        try { return Run(args); }
+        catch (Exception error)
+        {
+            for (int i = 0; error != null && i < 5; i++, error = error.InnerException)
+                Console.WriteLine(error.GetType().FullName + ": " + error.Message);
+            return 1;
+        }
+    }
+
+    private static int Run(string[] args)
+    {
+        string libraries = Path.GetFullPath(args[1]);
+        AppDomain.CurrentDomain.AssemblyResolve += (sender, e) =>
+        {
+            string path = Path.Combine(libraries, new AssemblyName(e.Name).Name + ".dll");
+            return File.Exists(path) ? Assembly.LoadFrom(path) : null;
+        };
+        Assembly assembly = Assembly.LoadFrom(Path.GetFullPath(args[0]));
+        Type ui = assembly.GetType("YxModDll.Mod.UI_WorkShop", true);
+        MethodInfo visible = ui.GetMethod("IsPreviewVisible", Static);
+        Check((bool)visible.Invoke(null, new object[] { 0f, 90f, 0f, 500f }), "First row must load");
+        Check((bool)visible.Invoke(null, new object[] { 490f, 90f, 0f, 500f }), "Partially visible row must load");
+        Check(!(bool)visible.Invoke(null, new object[] { 501f, 90f, 0f, 500f }), "Row below viewport must not load");
+        Check(!(bool)visible.Invoke(null, new object[] { -91f, 90f, 0f, 500f }), "Row above viewport must not load");
+        Check(!(bool)visible.Invoke(null, new object[] { 0f, 90f, 1000f, 500f }), "Scrolled-out first row must not load");
+        Check((bool)visible.Invoke(null, new object[] { 1010f, 90f, 1000f, 500f }), "Visible scrolled row must load");
+        Console.WriteLine("PASS: viewport culling boundaries");
+
+        IDictionary cache = (IDictionary)ui.GetField("previewTextureCache", Static).GetValue(null);
+        MethodInfo touch = ui.GetMethod("TouchPreview", Static);
+        MethodInfo evict = ui.GetMethod("TryEvictPreview", Static);
+        Type idType = touch.GetParameters()[0].ParameterType;
+        Func<ulong, object> id = value => Activator.CreateInstance(idType, new object[] { value });
+        for (ulong i = 1; i <= 130; i++)
+        {
+            cache.Add(id(i), null); // Null avoids creating native Unity textures in this test.
+            touch.Invoke(null, new[] { id(i) });
+        }
+        ui.GetField("selectedPreviewFileId", Static).SetValue(null, 1UL);
+        FieldInfo detailField = ui.GetField("currentDetail", Static);
+        object detail = Activator.CreateInstance(detailField.FieldType);
+        detailField.FieldType.GetField("m_nPublishedFileId").SetValue(detail, id(2));
+        detailField.SetValue(null, detail);
+        ui.GetField("showDetail", Static).SetValue(null, true);
+        touch.Invoke(null, new[] { id(3) });
+        while ((bool)evict.Invoke(null, new object[] { 130UL, null })) { }
+        Check(cache.Count == 128, "Preview cache must stay bounded");
+        foreach (ulong keep in new ulong[] { 1, 2, 3, 130 })
+            Check(cache.Contains(id(keep)), "Selected, detail and recently used previews must survive");
+        Check(!cache.Contains(id(4)) && !cache.Contains(id(5)), "Evict least recently used unpinned previews");
+        touch.Invoke(null, new[] { id(3) });
+        object lru = ui.GetField("previewLru", Static).GetValue(null);
+        Check((int)lru.GetType().GetProperty("Count").GetValue(lru, null) == 128, "Repeated hits must not duplicate LRU nodes");
+
+        Type emoji = assembly.GetType("YxModDll.Mod.Emoji.EmojiManager", true);
+        Type chat = assembly.GetType("YxModDll.Mod.Emoji.HookNetChat", true);
+        Check((int)emoji.GetField("ThumbnailSize", Static).GetRawConstantValue() == 128, "Emoji picker quality");
+        Check((int)emoji.GetField("MaxCachedThumbnails", Static).GetRawConstantValue() == 128, "Emoji picker capacity");
+        Check((int)chat.GetField("ChatThumbnailSize", Static).GetRawConstantValue() == 256, "Chat image quality");
+        Console.WriteLine("PASS: viewport culling, bounded LRU, selected/detail pinning, duplicate hits and 128/256 emoji quality");
+        return 0;
+    }
+}
