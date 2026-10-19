@@ -1,0 +1,48 @@
+$ErrorActionPreference = 'Stop'
+$taskRoot = (Resolve-Path "$PSScriptRoot/../..").Path
+$taskOut = Join-Path $taskRoot 'artifacts/x64'
+$taskVsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$taskVs = & $taskVsWhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+$taskVcVars = Join-Path $taskVs 'VC\Auxiliary\Build\vcvarsall.bat'
+$taskCompiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+$taskReports = @()
+foreach ($taskArch in @('x86','x64')) {
+    $taskFixture = Join-Path $taskOut "native-fixture-$taskArch"
+    New-Item -ItemType Directory -Force -Path $taskFixture | Out-Null
+    $taskEnvironment = & $env:ComSpec /d /s /c "`"`"$taskVcVars`" $taskArch >nul && set`""
+    foreach ($taskLine in $taskEnvironment) {
+        if ($taskLine -match '^([^=]+)=(.*)$') { [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process') }
+    }
+    Push-Location $taskFixture
+    try {
+        Copy-Item -LiteralPath "$taskOut/native/winhttp.dll" -Destination .
+        Copy-Item -LiteralPath "$taskOut/native/YXWIN64.dll" -Destination .
+        & $taskCompiler /nologo /target:exe /platform:x64 /out:YxMod-x64.exe "$taskRoot\tests\NativeHelperFixture.cs"
+        if ($LASTEXITCODE -ne 0) { throw 'Helper fixture compilation failed' }
+        $taskProxyLib = if ($taskArch -eq 'x86') { "$taskOut/native/guard.lib" } else { "$taskOut/native/bootstrap.lib" }
+        $taskExport = if ($taskArch -eq 'x86') { 'UnityMain=_UnityMain@16' } else { 'UnityMain' }
+        @('LIBRARY UnityPlayer','EXPORTS',"  $taskExport") | Set-Content -LiteralPath engine.def -Encoding ascii
+        & cl.exe /nologo /LD /MT /O1 /DUNICODE /D_UNICODE "$taskRoot/tests/native_engine.c" /link "/DEF:$taskFixture/engine.def" "/OUT:$taskFixture/UnityPlayer.dll" /IMPLIB:UnityPlayer.lib $taskProxyLib kernel32.lib user32.lib
+        if ($LASTEXITCODE -ne 0) { throw 'Engine fixture compilation failed' }
+        & cl.exe /nologo /MT /O1 /DUNICODE /D_UNICODE "$taskRoot/tests/native_human.c" /link /OUT:Human.exe UnityPlayer.lib kernel32.lib user32.lib /SUBSYSTEM:WINDOWS
+        if ($LASTEXITCODE -ne 0) { throw 'Player fixture compilation failed' }
+        $taskProcess = Start-Process -FilePath "$taskFixture/Human.exe" -WorkingDirectory $taskFixture -WindowStyle Hidden -PassThru
+        if (-not $taskProcess.WaitForExit(15000)) { $taskProcess.Kill(); throw 'Native startup gate hung' }
+        $taskDeadline = [DateTime]::UtcNow.AddSeconds(10)
+        while (-not (Test-Path -LiteralPath helper-result.txt) -and [DateTime]::UtcNow -lt $taskDeadline) { Start-Sleep -Milliseconds 100 }
+        if (-not (Test-Path -LiteralPath helper-result.txt)) { throw "Native $taskArch helper was not called; exit=$($taskProcess.ExitCode)" }
+        $taskResult = Get-Content -LiteralPath helper-result.txt -Raw
+        if ($taskArch -eq 'x86') {
+            if ($taskProcess.ExitCode -ne 0 -or (Test-Path engine-entered.txt) -or -not $taskResult.StartsWith('--repair|')) { throw 'x86 guard did not block UnityMain' }
+        } else {
+            if ($taskProcess.ExitCode -ne 37 -or -not (Test-Path engine-entered.txt) -or -not $taskResult.StartsWith('--update|')) { throw 'x64 loader did not invoke updater then UnityMain' }
+        }
+        $taskReports += @{ architecture = $taskArch; exit_code = $taskProcess.ExitCode; helper = $taskResult.Trim(); passed = $true }
+    } finally { Pop-Location }
+    # Only remove the verified per-architecture fixture below our artifacts path.
+    $taskResolvedFixture = [IO.Path]::GetFullPath($taskFixture)
+    if (-not $taskResolvedFixture.StartsWith([IO.Path]::GetFullPath($taskOut) + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Unexpected fixture path' }
+    Remove-Item -LiteralPath $taskResolvedFixture -Recurse -Force
+}
+$taskReports | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$taskOut/native-tests.json" -Encoding utf8
+Write-Host 'PASS: x86 guard and x64 loader execute outside loader lock; mixed-architecture DLLs coexist.'

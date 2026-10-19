@@ -8,7 +8,7 @@
     <OutputType>Library</OutputType>
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>YxModDll</RootNamespace>
-    <AssemblyName>YxModDll</AssemblyName>
+    <AssemblyName>YxModDll-x64</AssemblyName>
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <LangVersion>12.0</LangVersion>
     <FileAlignment>512</FileAlignment>
@@ -297,8 +297,8 @@
     <Folder Include="Mod\Features\Movement\" />
   </ItemGroup>
   <!-- 拷贝合并后的 DLL 到游戏目录 -->
-  <!-- <Target Name="PostBuild" AfterTargets="Build" Condition="Exists('E:\SteamLibrary\steamapps\common\Human Fall Flat')"> -->
-  <Target Name="PostBuild" AfterTargets="RunDotNetReactor_Release" Condition="Exists('E:\SteamLibrary\steamapps\common\Human Fall Flat')">
+  <!-- <Target Name="PostBuild" AfterTargets="Build" Condition="'$(DeployToGame)' == 'true' AND Exists('E:\SteamLibrary\steamapps\common\Human Fall Flat')"> -->
+  <Target Name="PostBuild" AfterTargets="RunDotNetReactor_Release" Condition="'$(DeployToGame)' == 'true' AND Exists('E:\SteamLibrary\steamapps\common\Human Fall Flat')">
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="E:\SteamLibrary\steamapps\common\Human Fall Flat" />
   </Target>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

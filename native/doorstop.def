@@ -1,0 +1,3 @@
+LIBRARY YXWIN64
+EXPORTS
+    WinHttpGetIEProxyConfigForCurrentUser=doorstop_proxy

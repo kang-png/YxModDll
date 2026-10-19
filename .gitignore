@@ -370,3 +370,14 @@ FodyWeavers.xsd
 # Local Codex helper files
 /build-release.cmd
 /docs/REMOTE_DEVELOPMENT.md
+
+# Reproducible x64 build output
+/artifacts/
+
+# Source and pinned baseline for the isolated x64 distribution.
+!/tools/
+!/tools/x64/
+!/tools/x64/**
+!/distribution/
+!/distribution/x64/
+!/distribution/x64/**

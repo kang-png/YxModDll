@@ -2,6 +2,7 @@ name: GitHub Commit to QQ
 
 on:
   push:
+    branches: [master]
     paths-ignore:
       - 'docs/**'
       - '.*/**'

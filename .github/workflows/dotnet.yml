@@ -1,191 +1,94 @@
-name: Build YxModDll
+name: Build and publish YxMod x64
 
 on:
   push:
-    paths-ignore:
-      - 'docs/**'   # docs 改动不触发构建
+    branches: [x64]
+    paths-ignore: ['docs/**']
   pull_request:
-    paths-ignore:
-      - 'docs/**'
+    branches: [x64]
+    paths-ignore: ['docs/**']
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: yxmod-x64-release
+  cancel-in-progress: false
+
 jobs:
   build:
+    if: github.ref == 'refs/heads/x64' || github.event_name == 'pull_request'
     runs-on: windows-latest
-
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v4
-
-    - name: Setup MSBuild
-      uses: microsoft/setup-msbuild@v2
-
-    - name: Setup NuGet
-      uses: NuGet/setup-nuget@v1
-
-    - name: Restore packages
-      run: nuget restore "YxModDll.sln"
-
-    - name: Build project
-      run:  msbuild "YxModDll/YxModDll.csproj" /p:Configuration=Release
-
-    - name: Create update manifest
-      shell: pwsh
-      run: |
-        $dllPath = "YxModDll\bin\Release\YxModDll.dll"
-        $version = "${{ github.sha }}"
-        $size = (Get-Item -LiteralPath $dllPath).Length
-        $sha256 = (Get-FileHash -LiteralPath $dllPath -Algorithm SHA256).Hash.ToLowerInvariant()
-        New-Item -ItemType Directory -Force -Path "YxModDll\bin\Release\update" | Out-Null
-        Set-Content -LiteralPath "YxModDll\bin\Release\update\YxModDll.manifest" -Encoding ascii -Value @(
-          "version=$version"
-          "size=$size"
-          "sha256=$sha256"
-        )
-
-    - name: Upload artifact (YxModDll.dll)
-      uses: actions/upload-artifact@v4
-      with:
-        name: YxModDll
-        path: |
-          YxModDll\bin\Release\YxModDll.dll
-          YxModDll\bin\Release\update\YxModDll.manifest
-
-    - name: Create zip package
-      run: |
-        mkdir package
-        copy YxModDll\bin\Release\YxModDll.dll package\
-        copy YxModDll\libs\winhttp.dll package\
-        copy YxModDll\libs\安装图示.png package\
-        powershell Compress-Archive -Path package\* -DestinationPath YxModRelease.zip
-
-    - name: Upload build to Aliyun OSS
-      if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
-      shell: pwsh
-      env:
-        OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
-        OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
-      run: |
-        $ossutilZip = Join-Path $env:RUNNER_TEMP "ossutil.zip"
-        $ossutilDir = Join-Path $env:RUNNER_TEMP "ossutil"
-        $ossutilConfig = Join-Path $env:RUNNER_TEMP "ossutil.ini"
-
-        Invoke-WebRequest `
-          -Uri "https://gosspublic.alicdn.com/ossutil/1.7.19/ossutil-v1.7.19-windows-amd64.zip" `
-          -OutFile $ossutilZip
-        if ((Get-FileHash -LiteralPath $ossutilZip -Algorithm SHA256).Hash.ToLowerInvariant() -ne "8e9176aedc87d230ccd97dc7236b16564f2a068609ed301acdc73dc27faf7e77") {
-          throw "ossutil archive checksum mismatch"
-        }
-
-        Expand-Archive -LiteralPath $ossutilZip -DestinationPath $ossutilDir -Force
-        $ossutil = Get-ChildItem -LiteralPath $ossutilDir -Filter "ossutil*.exe" -Recurse | Select-Object -First 1 -ExpandProperty FullName
-        if (-not $ossutil) {
-          throw "ossutil executable was not found"
-        }
-
-        Set-Content -LiteralPath $ossutilConfig -Encoding ascii -Value @(
-          "[Credentials]"
-          "language=EN"
-          "endpoint=oss-cn-beijing.aliyuncs.com"
-          "accessKeyID=$env:OSS_ACCESS_KEY_ID"
-          "accessKeySecret=$env:OSS_ACCESS_KEY_SECRET"
-        )
-
-        & $ossutil cp "YxModDll\bin\Release\YxModDll.dll" "oss://fxclient/YxModDll/YxModDll.dll" --config-file $ossutilConfig --force
-        if ($LASTEXITCODE -ne 0) { throw "Failed to upload YxModDll.dll to OSS" }
-        & $ossutil cp "YxModDll\bin\Release\update\YxModDll.manifest" "oss://fxclient/YxModDll/update/YxModDll.manifest" --config-file $ossutilConfig --force
-        if ($LASTEXITCODE -ne 0) { throw "Failed to upload YxModDll.manifest to OSS" }
-        & $ossutil cp "YxModRelease.zip" "oss://fxclient/YxModDll/YxModRelease.zip" --config-file $ossutilConfig --force
-        if ($LASTEXITCODE -ne 0) { throw "Failed to upload YxModRelease.zip to OSS" }
-
-    - name: Upload DLL and ZIP to GitHub Release
-      if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-      uses: softprops/action-gh-release@v1
-      with:
-        tag_name: 1.0.0
-        files: |
-          YxModDll/bin/Release/YxModDll.dll
-          YxModDll/bin/Release/update/YxModDll.manifest
-          YxModRelease.zip
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-    - name: Mirror build to Gitee
-      if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
-      env:
-        GITEE_USERNAME: ${{ secrets.GITEE_USERNAME }}
-        GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
-      run: |
-        Remove-Item -Recurse -Force mirror_repo_gitee -ErrorAction Ignore
-    
-        $url = "https://$env:GITEE_USERNAME`:$env:GITEE_TOKEN@gitee.com/$env:GITEE_USERNAME/YxModDll-mirror.git"
-        git config --global user.name "dk"
-        git config --global user.email "7528088+$($env:GITEE_USERNAME)@user.noreply.gitee.com"
-    
-        git clone $url mirror_repo_gitee
-        Set-Location mirror_repo_gitee
-    
-        New-Item -ItemType Directory -Force -Path ./update | Out-Null
-        Copy-Item ../YxModDll/bin/Release/YxModDll.dll ./YxModDll.dll -Force
-        Copy-Item ../YxModDll/bin/Release/update/YxModDll.manifest ./update/YxModDll.manifest -Force
-        Copy-Item ../YxModRelease.zip ./YxModRelease.zip -Force
-        Copy-Item ../YxModDll/Animator ./Animator -Recurse -Force
-        Copy-Item ../YxModDll/YxMod录制 ./YxMod录制 -Recurse -Force
-        git add YxModDll.dll update/YxModDll.manifest YxModRelease.zip Animator YxMod录制
-        git commit -m "Update YxModDll.dll and YxModRelease.zip from GitHub Actions build" -a || Write-Host "No changes to commit."
-        git push origin master
-      shell: pwsh
-    
-    - name: Mirror build to GitHub Static Repo
-      if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
-      env:
-        GH_USERNAME: ${{ github.repository_owner }}
-        GH_TOKEN: ${{ secrets.GH_STATIC_PUSH_TOKEN }}
-      run: |
-        Remove-Item -Recurse -Force mirror_repo_github -ErrorAction Ignore
-    
-        $url = "https://$env:GH_USERNAME`:$env:GH_TOKEN@github.com/$env:GH_USERNAME/YxModDll-Static.git"
-    
-        git config --global user.name "$env:GH_USERNAME"
-        git config --global user.email "$env:GH_USERNAME@users.noreply.github.com"
-    
-        git clone $url mirror_repo_github
-        Set-Location mirror_repo_github
-        
-        git checkout main 2>$null || git checkout -b main
-        
-        New-Item -ItemType Directory -Force -Path ./update | Out-Null
-        Copy-Item ../YxModDll/bin/Release/YxModDll.dll ./YxModDll.dll -Force
-        Copy-Item ../YxModDll/bin/Release/update/YxModDll.manifest ./update/YxModDll.manifest -Force
-        Copy-Item ../YxModRelease.zip ./YxModRelease.zip -Force
-        Copy-Item ../YxModDll/Animator ./Animator -Recurse -Force
-        Copy-Item ../YxModDll/YxMod录制 ./YxMod录制 -Recurse -Force
-    
-        git add YxModDll.dll update/YxModDll.manifest YxModRelease.zip Animator YxMod录制
-        git commit -m "Update YxModDll.dll and YxModRelease.zip from GitHub Actions build" -a || Write-Host "No changes to commit."
-        git push origin main
-      shell: pwsh
-
-    - name: Upload ZIP to QQ group root
-      if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
-      env:
-        NAPCAT_BASE_URL: ${{ vars.NAPCAT_BASE_URL }}
-        NAPCAT_TOKEN: ${{ secrets.ONEBOT_TOKEN }}
-      shell: pwsh
-      run: |
-        $packagePath = Join-Path $PWD "YxModRelease.zip"
-        if (-not (Test-Path -LiteralPath $packagePath -PathType Leaf)) {
-          throw "Missing package file: $packagePath"
-        }
-
-        .\.github\scripts\upload-qq-group-file.ps1 `
-          -Token $env:NAPCAT_TOKEN `
-          -BaseUrl $env:NAPCAT_BASE_URL `
-          -GroupId "385272989" `
-          -FileName "YxModRelease.zip" `
-          -FileSource $packagePath `
-          -PublicPageUrl "https://yxmod.cc/"
-
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - uses: NuGet/setup-nuget@v1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore packages
+        run: nuget restore YxModDll.sln
+      - name: Build protected mod, native gates and installer
+        shell: pwsh
+        run: ./tools/x64/build.ps1 -Version '${{ github.sha }}'
+      - name: Test repair and updater
+        shell: pwsh
+        run: ./tools/x64/test.ps1
+      - name: Test native startup gates
+        shell: pwsh
+        run: ./tools/x64/test-native.ps1
+      - name: Verify release namespace isolation
+        run: python tools/x64/verify-release.py
+      - name: Upload x64 artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: YxMod-x64
+          if-no-files-found: error
+          path: |
+            artifacts/x64/YxModDll-x64.dll
+            artifacts/x64/YxModDll-x64.manifest
+            artifacts/x64/YxMod-x64-Setup.exe
+            artifacts/x64/YxModRelease-x64.zip
+            artifacts/x64/*-tests.json
+            artifacts/x64/build-receipt.json
+      - name: Checkout static repository for isolated x64 publication
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/x64'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/YxModDll-Static
+          token: ${{ secrets.GH_STATIC_PUSH_TOKEN }}
+          ref: main
+          path: static_repo
+      - name: Publish x64 files to static repository
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/x64'
+        shell: pwsh
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+        run: ./tools/x64/publish-static.ps1 -RepositoryPath ./static_repo -Version $env:RELEASE_SHA
+      - name: Publish x64 files to OSS
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/x64'
+        shell: pwsh
+        env:
+          OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+          OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: ./tools/x64/publish-oss.ps1 -Version $env:RELEASE_SHA
+      - name: Publish separate x64 GitHub Release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/x64'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: x64-latest
+          name: YxMod x64 持续构建
+          prerelease: true
+          target_commitish: ${{ github.sha }}
+          body: |
+            64位独立渠道。退出游戏后运行 YxMod-x64-Setup.exe。
+            保留修复入口时，游戏被还原为32位会自动恢复；完整删除目录后需要重装本包。
+            更新及发布与32位 master 渠道隔离，不覆盖旧版发布文件。
+            基线：v109749307 / Unity 2017.4.13f1。
+          files: |
+            artifacts/x64/YxModDll-x64.dll
+            artifacts/x64/YxModDll-x64.manifest
+            artifacts/x64/YxMod-x64-Setup.exe
+            artifacts/x64/YxModRelease-x64.zip

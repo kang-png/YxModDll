@@ -2,6 +2,7 @@ name: Publish docs to static repo
 
 on:
   push:
+    branches: [master]
     paths:
       - 'docs/**'
       - '.github/workflows/static.yml'
@@ -16,6 +17,7 @@ concurrency:
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
 
     env:
