@@ -36,6 +36,19 @@ foreach ($taskArch in @('x86','x64')) {
             if ($taskProcess.ExitCode -ne 37 -or -not (Test-Path engine-entered.txt) -or -not $taskResult.StartsWith('--update|')) { throw 'x64 loader did not invoke updater then UnityMain' }
         }
         $taskReports += @{ architecture = $taskArch; exit_code = $taskProcess.ExitCode; helper = $taskResult.Trim(); passed = $true }
+        if ($taskArch -eq 'x64') {
+            $taskPending = Join-Path $taskFixture '.yxmod-x64/pending'
+            New-Item -ItemType Directory -Force -Path $taskPending | Out-Null
+            Copy-Item -LiteralPath "$taskFixture/YxMod-x64.exe" -Destination "$taskPending/YxMod-x64-Setup.exe"
+            Remove-Item -LiteralPath "$taskFixture/engine-entered.txt"
+            Set-Content -LiteralPath "$taskFixture/component-update.flag" -Value ''
+            $taskUpgradeGame = Start-Process -FilePath "$taskFixture/Human.exe" -WorkingDirectory $taskFixture -WindowStyle Hidden -PassThru
+            if (-not $taskUpgradeGame.WaitForExit(15000)) { $taskUpgradeGame.Kill(); throw 'Upgrade gate hung' }
+            $taskDeadline = [DateTime]::UtcNow.AddSeconds(10)
+            while (-not (Test-Path -LiteralPath upgrade-result.txt) -and [DateTime]::UtcNow -lt $taskDeadline) { Start-Sleep -Milliseconds 100 }
+            if ($taskUpgradeGame.ExitCode -ne 0 -or (Test-Path engine-entered.txt) -or -not (Test-Path upgrade-result.txt)) { throw 'Component upgrade did not wait for game exit' }
+            $taskReports += @{ architecture = 'x64-upgrade'; exit_code = $taskUpgradeGame.ExitCode; helper = (Get-Content upgrade-result.txt -Raw).Trim(); passed = $true }
+        }
     } finally { Pop-Location }
     # Only remove the verified per-architecture fixture below our artifacts path.
     $taskResolvedFixture = [IO.Path]::GetFullPath($taskFixture)

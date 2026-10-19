@@ -4,6 +4,7 @@ import json
 import struct
 import zipfile
 from pathlib import Path
+from component_version import component_version
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'artifacts/x64'
@@ -29,6 +30,9 @@ manifest = dict(line.split('=', 1) for line in (OUT / 'YxModDll-x64.manifest').r
 assert manifest['channel'] == 'x64' and manifest['file'] == 'YxModDll-x64.dll'
 assert hashlib.sha256((OUT / manifest['file']).read_bytes()).hexdigest() == manifest['sha256']
 assert int(manifest['size']) == (OUT / manifest['file']).stat().st_size
+assert manifest['components'] == component_version(ROOT)
+assert int(manifest['installer_size']) == (OUT / 'YxMod-x64-Setup.exe').stat().st_size
+assert manifest['installer_sha256'] == hashlib.sha256((OUT / 'YxMod-x64-Setup.exe').read_bytes()).hexdigest()
 workflow = (ROOT / '.github/workflows/dotnet.yml').read_text(encoding='utf-8')
 assert 'branches: [x64]' in workflow and 'tag_name: x64-latest' in workflow
 assert 'YxModRelease.zip' not in workflow and 'refs/heads/master' not in workflow

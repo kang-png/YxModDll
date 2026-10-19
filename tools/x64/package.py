@@ -7,6 +7,7 @@ import subprocess
 import time
 import zipfile
 from pathlib import Path
+from component_version import component_version
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -29,7 +30,8 @@ def main():
     guard = (out / 'native/winhttp.dll').read_bytes()
     loader = (out / 'native/YXWIN64.dll').read_bytes()
     mod = (ROOT / 'YxModDll/bin/Release/YxModDll-x64.dll').read_bytes()
-    values = dict(RuntimeHash=digest(runtime), GuardHash=digest(guard), LoaderHash=digest(loader), ModHash=digest(mod))
+    components = component_version(ROOT)
+    values = dict(RuntimeHash=digest(runtime), GuardHash=digest(guard), LoaderHash=digest(loader), ModHash=digest(mod), Components=components)
     generated = out / 'BuildInfo.g.cs'
     generated.write_text('namespace YxMod64 { internal static class BuildInfo { ' +
                          ' '.join(f'public const string {key} = "{value}";' for key, value in values.items()) +
@@ -47,7 +49,8 @@ def main():
     subprocess.run(command, check=True)
     (out / 'YxModDll-x64.dll').write_bytes(mod)
     manifest = ('format=1\nchannel=x64\nfile=YxModDll-x64.dll\n' +
-                f'version={args.version}\npublished={args.published}\nsize={len(mod)}\nsha256={digest(mod)}\n')
+                f'version={args.version}\npublished={args.published}\nsize={len(mod)}\nsha256={digest(mod)}\n' +
+                f'components={components}\ninstaller_size={exe.stat().st_size}\ninstaller_sha256={digest(exe.read_bytes())}\n')
     (out / 'YxModDll-x64.manifest').write_text(manifest, encoding='ascii')
     readme = (source / 'README.txt').read_bytes()
     with zipfile.ZipFile(out / 'YxModRelease-x64.zip', 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:

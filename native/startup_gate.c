@@ -41,6 +41,18 @@ static int WINAPI startup_gate(HINSTANCE instance, HINSTANCE previous,
         WaitForSingleObject(child.hProcess, 5000);
     }
     CloseHandle(child.hProcess);
+    if (code == 10) {
+        // The verified installer runs independently after this process exits.
+        wsprintfW(helper, L"%s\\.yxmod-x64\\pending\\YxMod-x64-Setup.exe", directory);
+        wsprintfW(command, L"\"%s\" --upgrade \"%s\" %lu", helper, directory, GetCurrentProcessId());
+        if (!CreateProcessW(helper, command, NULL, NULL, FALSE, CREATE_NO_WINDOW,
+                            NULL, directory, &startup, &child)) {
+            MessageBoxW(NULL, L"组件安装器无法启动，请重新运行新版安装器。", L"YxMod x64", MB_OK | MB_ICONERROR);
+            return 1;
+        }
+        CloseHandle(child.hThread); CloseHandle(child.hProcess);
+        return 0;
+    }
     if (code != 0) return 1;
     return original_unity_main(instance, previous, arguments, show);
 #else

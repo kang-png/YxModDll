@@ -381,3 +381,4 @@ FodyWeavers.xsd
 !/distribution/
 !/distribution/x64/
 !/distribution/x64/**
+/tools/x64/__pycache__/

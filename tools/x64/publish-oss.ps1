@@ -25,6 +25,9 @@ try {
     )
     & $taskOssUtil cp "$taskArtifacts/YxModDll-x64.dll" "$taskPrefix/versions/$Version/$taskHash/YxModDll-x64.dll" --config-file $taskConfiguration --force
     if ($LASTEXITCODE -ne 0) { throw 'Immutable x64 DLL upload failed' }
+    $taskInstallerHash = (Get-FileHash "$taskArtifacts/YxMod-x64-Setup.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+    & $taskOssUtil cp "$taskArtifacts/YxMod-x64-Setup.exe" "$taskPrefix/versions/$Version/$taskInstallerHash/YxMod-x64-Setup.exe" --config-file $taskConfiguration --force
+    if ($LASTEXITCODE -ne 0) { throw 'Immutable x64 installer upload failed' }
     foreach ($taskName in @('YxModDll-x64.dll','YxMod-x64-Setup.exe','YxModRelease-x64.zip')) {
         & $taskOssUtil cp (Join-Path $taskArtifacts $taskName) "$taskPrefix/$taskName" --config-file $taskConfiguration --force
         if ($LASTEXITCODE -ne 0) { throw "x64 upload failed: $taskName" }

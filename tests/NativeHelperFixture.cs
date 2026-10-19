@@ -6,13 +6,15 @@ internal static class NativeHelperFixture
 {
     public static int Main(string[] args)
     {
-        if (args[0] == "--repair")
+        if (args[0] == "--repair" || args[0] == "--upgrade")
         {
             try { using (var process = Process.GetProcessById(Int32.Parse(args[2]))) if (!process.WaitForExit(5000)) return 2; }
             catch (ArgumentException) { }
             using (File.Open(Path.Combine(args[1], "Human.exe"), FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
         }
-        File.WriteAllText(Path.Combine(args[1], "helper-result.txt"), String.Join("|", args), Encoding.UTF8);
+        string result = args[0] == "--upgrade" ? "upgrade-result.txt" : "helper-result.txt";
+        File.WriteAllText(Path.Combine(args[1], result), String.Join("|", args), Encoding.UTF8);
+        if (args[0] == "--update" && File.Exists(Path.Combine(args[1], "component-update.flag"))) return 10;
         return 0;
     }
 }

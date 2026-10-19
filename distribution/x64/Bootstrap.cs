@@ -33,8 +33,8 @@ namespace YxMod64
     }
     public sealed class ReleaseManifest
     {
-        public string Version, Hash;
-        public long Size, Published;
+        public string Version, Hash, Components, InstallerHash;
+        public long Size, Published, InstallerSize;
         public static ReleaseManifest Parse(string text)
         {
             var fields = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -56,9 +56,23 @@ namespace YxMod64
                 size < 65536 || size > 32 * 1024 * 1024 ||
                 !Int64.TryParse(fields["published"], NumberStyles.None, CultureInfo.InvariantCulture, out published) || published < 1)
                 throw new InvalidDataException("更新清单缺少有效的版本、大小或 SHA-256。");
-            return new ReleaseManifest { Version = fields["version"], Hash = fields["sha256"], Size = size, Published = published };
+            var result = new ReleaseManifest { Version = fields["version"], Hash = fields["sha256"], Size = size, Published = published };
+            string[] bundle = { "components", "installer_size", "installer_sha256" };
+            if (bundle.Any(key => fields.ContainsKey(key)))
+            {
+                long installerSize;
+                if (bundle.Any(key => !fields.ContainsKey(key)) ||
+                    !Regex.IsMatch(fields["components"], "\\A[0-9a-f]{64}\\z") ||
+                    !Regex.IsMatch(fields["installer_sha256"], "\\A[0-9a-f]{64}\\z") ||
+                    !Int64.TryParse(fields["installer_size"], NumberStyles.None, CultureInfo.InvariantCulture, out installerSize) ||
+                    installerSize < 65536 || installerSize > 128 * 1024 * 1024)
+                    throw new InvalidDataException("配套组件安装器清单无效。");
+                result.Components = fields["components"]; result.InstallerHash = fields["installer_sha256"]; result.InstallerSize = installerSize;
+            }
+            return result;
         }
         public bool Matches(byte[] data) { return data.LongLength == Size && Core.Hash(data) == Hash; }
+        public bool InstallerMatches(byte[] data) { return data.LongLength == InstallerSize && Core.Hash(data) == InstallerHash; }
     }
 
     public static class Core
@@ -66,6 +80,11 @@ namespace YxMod64
         public const string ModName = "YxModDll-x64.dll";
         public const string HelperName = "YxMod-x64.exe";
         public const string ManifestName = "YxModDll-x64.manifest";
+        public const string SetupName = "YxMod-x64-Setup.exe";
+        public const string ComponentVersion = BuildInfo.Components;
+        public const int ComponentUpgradeReady = 10;
+        public static string PendingInstaller(string target) { return Path.Combine(target, @".yxmod-x64\pending", SetupName); }
+        public static string PendingManifest(string target) { return Path.Combine(target, @".yxmod-x64\pending\upgrade.manifest"); }
         public static readonly string[] Sources = {
             "https://fxclient.oss-cn-beijing.aliyuncs.com/YxModDll/x64",
             "https://raw.githubusercontent.com/kang-png/YxModDll-Static/main/x64",
@@ -147,8 +166,13 @@ namespace YxMod64
             {
                 using (var process = Process.GetProcessById(pid))
                 {
+                    if (process.HasExited) return;
                     string exe = Path.GetFullPath(Path.Combine(target, "Human.exe"));
-                    if (!String.Equals(process.MainModule.FileName, exe, StringComparison.OrdinalIgnoreCase))
+                    string actual;
+                    try { actual = process.MainModule.FileName; }
+                    catch (InvalidOperationException) { if (process.HasExited) return; throw; }
+                    catch (System.ComponentModel.Win32Exception) { if (process.HasExited) return; throw; }
+                    if (!String.Equals(actual, exe, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidOperationException("修复请求的游戏进程不匹配。");
                     if (!process.WaitForExit(30000)) throw new IOException("游戏尚未退出，未替换文件。");
                 }
@@ -215,13 +239,36 @@ namespace YxMod64
                 return memory.ToArray();
             }
         }
-        public static void Update(string target, string[] sources, bool force, Action<string> log)
+        public static bool ApplyComponentUpgrade(string target)
+        {
+            if (File.Exists(Path.Combine(target, "skip_update.flag"))) return false;
+            string text = File.ReadAllText(PendingManifest(target));
+            var manifest = ReleaseManifest.Parse(text);
+            byte[] self = File.ReadAllBytes(Assembly.GetExecutingAssembly().Location);
+            if (manifest.Components != ComponentVersion || !manifest.InstallerMatches(self))
+                throw new InvalidDataException("配套组件安装器与更新清单不一致，未安装。");
+            // The game and old updater have exited before this mode runs.
+            byte[] mod = Resource("InitialMod", BuildInfo.ModHash);
+            if (!manifest.Matches(mod)) throw new InvalidDataException("安装器内的 Mod 与更新清单不一致。");
+            Repair(target, true);
+            WriteAtomic(Path.Combine(target, ModName), mod);
+            WriteAtomic(Path.Combine(target, ".yxmod-x64", ManifestName), Encoding.UTF8.GetBytes(text));
+            File.WriteAllText(Path.Combine(target, ".yxmod-x64/update-success.stamp"), "x64");
+            Log(target, "配套组件已更新：" + ComponentVersion);
+            return true;
+        }
+        public static int Update(string target, string[] sources, bool force, Action<string> log)
         {
             string mod = Path.Combine(target, ModName);
             string state = Path.Combine(target, ".yxmod-x64");
             string receipt = Path.Combine(state, ManifestName);
             string stamp = Path.Combine(state, "update-success.stamp");
             if (!File.Exists(mod)) WriteAtomic(mod, Resource("InitialMod", BuildInfo.ModHash));
+            if (File.Exists(Path.Combine(target, "skip_update.flag")))
+            {
+                log("检测到 skip_update.flag，已跳过联网更新。");
+                return 0;
+            }
             ReleaseManifest installed = null;
             if (File.Exists(receipt))
             {
@@ -234,7 +281,7 @@ namespace YxMod64
             }
             byte[] current = File.ReadAllBytes(mod);
             if (!force && installed != null && installed.Matches(current) && File.Exists(stamp) &&
-                DateTime.UtcNow >= File.GetLastWriteTimeUtc(stamp) && DateTime.UtcNow - File.GetLastWriteTimeUtc(stamp) < TimeSpan.FromHours(6)) return;
+                DateTime.UtcNow >= File.GetLastWriteTimeUtc(stamp) && DateTime.UtcNow - File.GetLastWriteTimeUtc(stamp) < TimeSpan.FromHours(6)) return 0;
             foreach (string source in sources)
             {
                 try
@@ -245,6 +292,18 @@ namespace YxMod64
                     { log("跳过早于安装包的镜像版本：" + source); continue; }
                     if (installed != null && manifest.Published < installed.Published && installed.Matches(File.ReadAllBytes(mod)))
                     { log("跳过旧镜像版本：" + source); continue; }
+                    if (manifest.Components != null && manifest.Components != ComponentVersion)
+                    {
+                        string pending = PendingInstaller(target);
+                        byte[] setup = File.Exists(pending) ? File.ReadAllBytes(pending) : new byte[0];
+                        if (!manifest.InstallerMatches(setup))
+                            setup = Download(source + "/versions/" + manifest.Version + "/" + manifest.InstallerHash + "/" + SetupName, 15000, (int)manifest.InstallerSize);
+                        if (!manifest.InstallerMatches(setup)) throw new InvalidDataException("配套组件安装器 SHA-256 或大小不匹配。");
+                        WriteAtomic(pending, setup);
+                        WriteAtomic(PendingManifest(target), Encoding.UTF8.GetBytes(text));
+                        log("配套组件有更新，安装器已下载；等待游戏退出后安装。");
+                        return ComponentUpgradeReady;
+                    }
                     if (!manifest.Matches(File.ReadAllBytes(mod)))
                     {
                         byte[] data = Download(source + "/versions/" + manifest.Version + "/" + manifest.Hash + "/" + ModName, 15000, (int)manifest.Size);
@@ -255,7 +314,7 @@ namespace YxMod64
                     Directory.CreateDirectory(state);
                     WriteAtomic(receipt, Encoding.UTF8.GetBytes(text));
                     File.WriteAllText(stamp, "x64");
-                    return;
+                    return 0;
                 }
                 catch (Exception error)
                 {
@@ -264,6 +323,7 @@ namespace YxMod64
                 }
             }
             log("更新源暂不可用，继续使用已有的 x64 DLL。");
+            return 0;
         }
         public static void Log(string target, string message)
         {
@@ -285,7 +345,7 @@ namespace YxMod64
             {
                 if (!Environment.Is64BitOperatingSystem) throw new InvalidOperationException("YxMod x64 需要64位 Windows。");
                 string mode = args.Length == 0 ? "--install" : args[0];
-                if (mode != "--install" && mode != "--repair" && mode != "--update") throw new ArgumentException("启动参数错误。");
+                if (mode != "--install" && mode != "--repair" && mode != "--update" && mode != "--upgrade") throw new ArgumentException("启动参数错误。");
                 if (args.Length > 1) target = Path.GetFullPath(args[1]);
                 else
                 {
@@ -301,12 +361,17 @@ namespace YxMod64
                     if (!acquired) throw new IOException("另一个 YxMod x64 安装或更新仍在进行。");
                     try
                     {
-                        if (mode == "--repair")
+                        if (mode == "--repair" || mode == "--upgrade")
                         {
                             if (args.Length != 3) throw new ArgumentException("修复请求缺少游戏进程。");
                             Core.WaitForGame(target, Int32.Parse(args[2], CultureInfo.InvariantCulture));
                         }
-                        if (mode == "--update") Core.Update(target, Core.Sources, false, message => Core.Log(target, message));
+                        if (mode == "--update") return Core.Update(target, Core.Sources, false, message => Core.Log(target, message));
+                        else if (mode == "--upgrade")
+                        {
+                            if (Core.ApplyComponentUpgrade(target))
+                                MessageBox.Show("YxMod 配套组件已更新完成，请重新从 Steam 启动游戏。", "YxMod x64", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
                         else
                         {
                             int changed = Core.Repair(target, mode == "--install");

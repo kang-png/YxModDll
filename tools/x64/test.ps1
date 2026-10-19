@@ -6,3 +6,5 @@ $taskCompiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.
 if ($LASTEXITCODE -ne 0) { throw 'Bootstrap test compilation failed' }
 & "$taskOut\X64BootstrapTests.exe" $taskRoot
 if ($LASTEXITCODE -ne 0) { throw 'Bootstrap checks failed' }
+python "$PSScriptRoot/test-components.py"
+if ($LASTEXITCODE -ne 0) { throw 'Companion component version checks failed' }

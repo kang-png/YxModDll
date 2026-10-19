@@ -14,6 +14,10 @@ foreach ($taskName in @('YxModDll-x64.dll','YxMod-x64-Setup.exe','YxModRelease-x
     Copy-Item -LiteralPath (Join-Path $taskArtifacts $taskName) -Destination (Join-Path $taskChannel $taskName) -Force
 }
 Copy-Item -LiteralPath "$taskArtifacts/YxModDll-x64.dll" -Destination "$taskVersionDirectory/YxModDll-x64.dll" -Force
+$taskInstallerHash = (Get-FileHash "$taskArtifacts/YxMod-x64-Setup.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+$taskInstallerDirectory = Join-Path $taskChannel "versions/$Version/$taskInstallerHash"
+New-Item -ItemType Directory -Force -Path $taskInstallerDirectory | Out-Null
+Copy-Item -LiteralPath "$taskArtifacts/YxMod-x64-Setup.exe" -Destination "$taskInstallerDirectory/YxMod-x64-Setup.exe" -Force
 Copy-Item -LiteralPath "$taskRoot/distribution/x64/README.txt" -Destination "$taskChannel/README.txt" -Force
 # The manifest becomes visible together with the immutable version in one commit.
 Copy-Item -LiteralPath "$taskArtifacts/YxModDll-x64.manifest" -Destination "$taskChannel/YxModDll-x64.manifest" -Force

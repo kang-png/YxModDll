@@ -140,6 +140,89 @@ internal static class X64BootstrapTests
                 Check(Core.Hash(File.ReadAllBytes(Path.Combine(target, Core.ModName))) == Core.Hash(mod), "HTTP payload hash mismatch preserves installed DLL");
                 Check(File.GetLastWriteTimeUtc(Path.Combine(target, ".yxmod-x64/update-success.stamp")) == stampBefore, "failed integrity check does not refresh cooldown");
             }
+            using (var server = new Server(new Dictionary<string, byte[]> {
+                { "/" + Core.ManifestName, Encoding.ASCII.GetBytes(online) },
+                { immutable, mod }
+            }))
+            {
+                string skip = Path.Combine(target, "skip_update.flag");
+                File.WriteAllText(skip, "");
+                Core.Update(target, new[] { server.Url }, true, delegate { });
+                Check(server.Requests.Count == 0 && Core.Hash(File.ReadAllBytes(Path.Combine(target, Core.ModName))) == Core.Hash(mod) &&
+                    File.GetLastWriteTimeUtc(Path.Combine(target, ".yxmod-x64/update-success.stamp")) == stampBefore,
+                    "skip_update.flag overrides force: no network, DLL replacement or cooldown change");
+                File.WriteAllText(Path.Combine(target, "Human.exe"), "restored x86 with skip flag");
+                Check(Core.Repair(target, false) == 1 && File.Exists(skip), "skip flag does not disable x86-to-x64 runtime repair");
+                File.Delete(Path.Combine(target, Core.ModName));
+                Core.Update(target, new[] { server.Url }, true, delegate { });
+                Check(server.Requests.Count == 0 && new FileInfo(Path.Combine(target, Core.ModName)).Length >= 65536,
+                    "skip flag preserves verified offline recovery for a missing mod");
+                File.Delete(skip);
+                Core.Update(target, new[] { server.Url }, true, delegate { });
+                Check(server.Requests.Count > 0 && Core.Hash(File.ReadAllBytes(Path.Combine(target, Core.ModName))) == Core.Hash(mod),
+                    "removing skip_update.flag restores normal online updating");
+            }
+            byte[] nextMod = Enumerable.Repeat((byte)44, 70000).ToArray();
+            byte[] setup = Enumerable.Repeat((byte)55, 70000).ToArray();
+            string bundleFields = "components=" + Core.ComponentVersion + "\ninstaller_size=" + setup.Length + "\ninstaller_sha256=" + Core.Hash(setup) + "\n";
+            string modOnly = online.Replace(Core.Hash(mod), Core.Hash(nextMod)) + bundleFields;
+            using (var server = new Server(new Dictionary<string, byte[]> {
+                { "/" + Core.ManifestName, Encoding.ASCII.GetBytes(modOnly) },
+                { "/versions/" + version + "/" + Core.Hash(nextMod) + "/" + Core.ModName, nextMod }
+            }))
+            {
+                int result = Core.Update(target, new[] { server.Url }, true, delegate { });
+                Check(result == 0 && server.Requests.Count == 2 && !server.Requests.Any(path => path.EndsWith(".exe")) &&
+                    Core.Hash(File.ReadAllBytes(Path.Combine(target, Core.ModName))) == Core.Hash(nextMod),
+                    "Mod-only release downloads only the DLL even when installer hash changes");
+            }
+            string newBundle = modOnly.Replace(Core.ComponentVersion, new string('c', 64));
+            string setupUrl = "/versions/" + version + "/" + Core.Hash(setup) + "/" + Core.SetupName;
+            using (var server = new Server(new Dictionary<string, byte[]> {
+                { "/" + Core.ManifestName, Encoding.ASCII.GetBytes(newBundle) }, { setupUrl, setup }
+            }))
+            {
+                int result = Core.Update(target, new[] { server.Url }, true, delegate { });
+                Check(result == Core.ComponentUpgradeReady && server.Requests.Count == 2 && server.Requests.Contains(setupUrl),
+                    "changed companion components download the pinned full installer");
+                Check(Core.Hash(File.ReadAllBytes(Core.PendingInstaller(target))) == Core.Hash(setup) &&
+                    Core.Hash(File.ReadAllBytes(Path.Combine(target, Core.ModName))) == Core.Hash(nextMod),
+                    "installer is staged without replacing in-use runtime or current Mod");
+            }
+            using (var server = new Server(new Dictionary<string, byte[]> {
+                { "/" + Core.ManifestName, Encoding.ASCII.GetBytes(newBundle.Replace(Core.Hash(setup), new string('d', 64))) },
+                { "/versions/" + version + "/" + new string('d', 64) + "/" + Core.SetupName, setup }
+            }))
+            {
+                Check(Core.Update(target, new[] { server.Url }, true, delegate { }) == 0 &&
+                    Core.Hash(File.ReadAllBytes(Core.PendingInstaller(target))) == Core.Hash(setup),
+                    "invalid installer hash does not trigger an upgrade or replace verified staging");
+            }
+            Check(Reject(() => ReleaseManifest.Parse(modOnly.Replace("installer_size=70000\n", ""))), "incomplete companion-component manifest rejected");
+            using (var server = new Server(new Dictionary<string, byte[]> { { "/" + Core.ManifestName, Encoding.ASCII.GetBytes(newBundle) } }))
+            {
+                string flag = Path.Combine(target, "skip_update.flag"); File.WriteAllText(flag, "");
+                Check(Core.Update(target, new[] { server.Url }, true, delegate { }) == 0 && server.Requests.Count == 0,
+                    "skip_update.flag also suppresses companion-component updates");
+                File.Delete(flag);
+            }
+            // Apply an actual embedded installer to the isolated game fixture.
+            byte[] actualSetup = File.ReadAllBytes(typeof(Core).Assembly.Location);
+            byte[] bundledMod;
+            using (var resource = typeof(Core).Assembly.GetManifestResourceStream("InitialMod"))
+            using (var memory = new MemoryStream()) { resource.CopyTo(memory); bundledMod = memory.ToArray(); }
+            string applyManifest = "format=1\nchannel=x64\nfile=" + Core.ModName + "\nversion=" + version +
+                "\npublished=9999999999\nsize=" + bundledMod.Length + "\nsha256=" + Core.Hash(bundledMod) +
+                "\ncomponents=" + Core.ComponentVersion + "\ninstaller_size=" + actualSetup.Length + "\ninstaller_sha256=" + Core.Hash(actualSetup) + "\n";
+            Core.WriteAtomic(Core.PendingInstaller(target), actualSetup);
+            Core.WriteAtomic(Core.PendingManifest(target), Encoding.ASCII.GetBytes(applyManifest));
+            string firstpass = @"Human_Data\Managed\Assembly-CSharp-firstpass.dll";
+            File.WriteAllText(Path.Combine(target, firstpass), "old firstpass");
+            Check(Core.ApplyComponentUpgrade(target) && Core.Hash(File.ReadAllBytes(Path.Combine(target, firstpass))) == Core.Hash(runtime[firstpass.Replace('\\', '/')]),
+                "full installer upgrades a changed firstpass assembly after game exit");
+            Check(Core.Hash(File.ReadAllBytes(Path.Combine(target, Core.HelperName))) == Core.Hash(actualSetup) &&
+                Core.Hash(File.ReadAllBytes(Path.Combine(target, Core.ModName))) == Core.Hash(bundledMod),
+                "full upgrade replaces old helper and installs the matching bundled Mod");
             File.WriteAllText(report, new JavaScriptSerializer().Serialize(new { passed = true, checks = passed }), Encoding.UTF8);
             Console.WriteLine("PASS: " + passed.Count + " x64 bootstrap checks");
             return 0;
