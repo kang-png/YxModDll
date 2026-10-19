@@ -12,7 +12,8 @@
 验证入口：`./tools/x64/test.ps1`、`./tools/x64/test-native.ps1`、`python tools/x64/verify-release.py`。
 构建默认不复制到本机游戏；仅显式传入 MSBuild 属性 `DeployToGame=true` 才部署托管 DLL。
 
-`x64` 分支 push 或手动运行现有 `dotnet.yml` 会在测试通过后发布：
+`x64` 分支 push 只构建、测试并保存 Actions 产物，不更新线上下载、更新清单或 QQ 群文件。
+积累修改后，显式在 `x64` 分支手动运行 `dotnet.yml`（`workflow_dispatch`），才会在测试通过后统一发布：
 
 | 位置 | 64位独立路径 |
 | --- | --- |
