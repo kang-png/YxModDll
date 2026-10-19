@@ -13,18 +13,10 @@ namespace YxModDll.Patches
     [HarmonyPatch(typeof(Level), "Awake")]
     public class Patcher_Level : MonoBehaviour
     {
-        [HarmonyPrefix]
-        [HarmonyPriority(Priority.First)]
-        public static void Prefix(Level __instance)
-        {
-            WorkshopMediaCuller.DisableMapVideoPlayersInLoadedLevel(__instance);
-        }
-
         [HarmonyPostfix]
         [HarmonyPriority(Priority.High)]
         public static void Postfix(Level __instance)
         {
-            WorkshopMediaCuller.DisableBackgroundAudioInLoadedLevel(__instance);
             UI_WuTi.OnLevelChanged();
         }
     }

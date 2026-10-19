@@ -149,10 +149,8 @@ namespace YxModDll.Mod
         public static int zuidarenshu;
         public static bool yaoqing;
         public static bool jinzhijiaru;
-        public static bool blockJoinAfterMapLoad;
         public static bool suodingguanqia;
         public static bool pingbizhafang;
-        public static bool largeRoomSkinCacheOnlyEnabled;
         public static bool bigPacketGuardEnabled;
 
         public static string pingbici;
@@ -193,11 +191,6 @@ namespace YxModDll.Mod
         public static bool haoyoufangjian;
         public static bool dangqianrenshupaixu;
         public static bool duolunsousuofangjian;
-        public static bool skinCheckEnabled;
-        public static bool skinUseRGB24Format;
-        public static bool SkipTextureCompression;
-        //public static bool DelaySkinApply;
-        public static int skinMaxTextureSize;
         public static bool splitScreenEnabled;
 
         public static float playerCamDistance = 300f;
@@ -565,8 +558,6 @@ namespace YxModDll.Mod
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu_AnXia("游戏中禁止加入", ref jinzhijiaru, false, SetJinZhiJiaRu);
                     GUILayout.EndHorizontal();
-                    UI.CreatAnNiu_AnXia("大房间仅用皮肤缓存", ref largeRoomSkinCacheOnlyEnabled, false, SetLargeRoomSkinCacheOnly,
-                        "房主且房间人数大于10时生效。只加载已有512皮肤缓存；新皮肤没有缓存时可沿用该玩家任一套已有完整缓存的旧皮肤，降低32位内存崩溃风险。");
                     UI.CreatAnNiu_AnXia("超大包保护", ref bigPacketGuardEnabled, false, SetBigPacketGuardEnabled,
                         "默认关闭，仅房主有效。检测玩家发来的超大不可靠包，提示玩家名；10秒内达到20次后强踢，但允许重新加入。不会修改或分片数据包。");
                     GUILayout.Space(5);
@@ -686,31 +677,7 @@ namespace YxModDll.Mod
                     GUILayout.Space(5);
                     UI.CreatFenGeXian();
                     GUILayout.Space(5);
-                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("内存与性能")), UI.SetLabelStyle_JuZhong());
-                    UI.CreatAnNiu_AnXia("降低贴图分辨率", ref skinCheckEnabled, false, SaveSkinCheckSetting,
-                        UI.TextureDownscaleTip(GetSkinMaxTextureSize()));
-                    if (skinCheckEnabled)
-                    {
-                        string skinSizeButtonText = $"{UI.TranslateButtonText("贴图尺寸上限")}: {GetSkinMaxTextureSize()}（{UI.TranslateButtonText("点击切换")} 512 / 1024）";
-                        UI.CreatAnNiu(skinSizeButtonText, false, ToggleSkinMaxTextureSize,
-                            UI.Tip.TextureLimit);
-                        UI.CreatAnNiu("清理地图预览缩略图缓存", false, ClearWorkshopThumbnailCache,
-                            UI.Tip.ClearMapThumbCache);
-                    }
-
-                    UI.CreatAnNiu_AnXia("修改贴图格式", ref skinUseRGB24Format, false, () =>
-                    {
-                        PlayerPrefs.SetInt("skinUseRGB24Format", skinUseRGB24Format ? 1 : 0);
-                    },"将贴图格式更改为 RGB24（不支持透明像素），可减少约 25% 的内存占用。可与分辨率压缩叠加，总体节省约 81.25%。重启生效");
-                    UI.CreatAnNiu_AnXia("跳过贴图压缩", ref SkipTextureCompression, false, () =>
-                    {
-                        PlayerPrefs.SetInt("SkipTextureCompression", SkipTextureCompression ? 1 : 0);
-                    }, "跳过贴图压缩，减少 CPU 和内存占用，降低崩溃风险。虽增加 GPU 负担，但更稳定。关闭恢复默认。");
-                    //UI.CreatAnNiu_AnXia("延迟加载皮肤", ref DelaySkinApply, false, () => 
-                    //{ 
-                    //    PlayerPrefs.SetInt("DelaySkinApply", DelaySkinApply ? 1 : 0); 
-                    //}, "玩家生成后延迟 1 秒再加载皮肤，避免 BakeTexture 与初始化叠在一起造成内存峰值。人多或弱设备建议开启，更稳定。");
-
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("稳定性保护")), UI.SetLabelStyle_JuZhong());
                     UI.CreatAnNiu_AnXia("清除Bug玩家", ref FeatureManager.removeBugHuman, false, () =>
                     {
                         PlayerPrefs.SetInt("removeBugHuman", FeatureManager.removeBugHuman ? 1 : 0);
@@ -736,7 +703,6 @@ namespace YxModDll.Mod
                     {
                         PlayerPrefs.SetFloat("freeRoamCamDistance", freeRoamCamDistance);
                     }, yuan: 300f);
-                    GUILayout.Label($"提示：人类为32位程序，最多只能使用2GB内存，内存满后必然崩溃。建议地图大小不要超过{UI_HuanTu.MapSizeLimitMb}MB。每位玩家的皮肤大约包含2-4张2048分辨率的图片，加载后会占用约44-88MB内存。", UI.SetLabelStyle_JuZhong());
                     break;
                 case "全景图管理":
                     PanoramaScreenshot.DrawManagementUI();
@@ -1613,9 +1579,7 @@ namespace YxModDll.Mod
             yaoqing = PlayerPrefs.GetInt("yaoqing", 0) > 0;
             suodingguanqia = PlayerPrefs.GetInt("suodingguanqia", 0) > 0;
             jinzhijiaru = PlayerPrefs.GetInt("jinzhijiaru", 0) > 0;
-            blockJoinAfterMapLoad = PlayerPrefs.GetInt("blockJoinAfterMapLoad", 0) > 0;
             pingbizhafang = PlayerPrefs.GetInt("pingbizhafang", 0) > 0;
-            largeRoomSkinCacheOnlyEnabled = PlayerPrefs.GetInt("largeRoomSkinCacheOnlyEnabled", 0) > 0;
             bigPacketGuardEnabled = PlayerPrefs.GetInt("bigPacketGuardEnabled", 0) > 0;
             pingbici = PlayerPrefs.GetString("pingbici", "大佬炸房|闲人速退|■");
             pingbizishu = PlayerPrefs.GetInt("pingbizishu", 150);
@@ -1646,13 +1610,8 @@ namespace YxModDll.Mod
             duolunsousuofangjian = PlayerPrefs.GetInt("duolunsousuofangjian", 0) > 0;
             danyexianshi = PlayerPrefs.GetInt("danyexianshi", 1) > 0;
             haoyoufangjian = PlayerPrefs.GetInt("haoyoufangjian", 1) > 0;
-            skinCheckEnabled = PlayerPrefs.GetInt("skinCheckEnabled", 1) > 0;
-            skinUseRGB24Format = PlayerPrefs.GetInt("skinUseRGB24Format", 1) > 0;
-            SkipTextureCompression = PlayerPrefs.GetInt("SkipTextureCompression", 1) > 0;
-            //DelaySkinApply = PlayerPrefs.GetInt("DelaySkinApply", 1) > 0;
             FeatureManager.safeForceGuardEnabled = PlayerPrefs.GetInt("safeForceGuardEnabled", 0) > 0;
             FeatureManager.safeForceHeadRescueEnabled = PlayerPrefs.GetInt("safeForceHeadRescueEnabled", 0) > 0;
-            skinMaxTextureSize = NormalizeSkinMaxTextureSize(PlayerPrefs.GetInt("skinMaxTextureSize", 1024));
             splitScreenEnabled = PlayerPrefs.GetInt("splitScreenEnabled", 1) > 0;
             freeRoamCamDistance = PlayerPrefs.GetFloat("freeRoamCamDistance", 300f);
 
@@ -1778,35 +1737,6 @@ namespace YxModDll.Mod
             PlayerPrefs.SetInt("haoyoufangjian", haoyoufangjian ? 1 : 0);
         }
 
-        public static void SaveSkinCheckSetting()
-        {
-            PlayerPrefs.SetInt("skinCheckEnabled", skinCheckEnabled ? 1 : 0);
-        }
-
-        public static int NormalizeSkinMaxTextureSize(int value)
-        {
-            return value >= 1024 ? 1024 : 512;
-        }
-
-        public static int GetSkinMaxTextureSize()
-        {
-            skinMaxTextureSize = NormalizeSkinMaxTextureSize(PlayerPrefs.GetInt("skinMaxTextureSize", skinMaxTextureSize > 0 ? skinMaxTextureSize : 512));
-            return skinMaxTextureSize;
-        }
-
-        public static void ToggleSkinMaxTextureSize()
-        {
-            skinMaxTextureSize = GetSkinMaxTextureSize() >= 1024 ? 512 : 1024;
-            PlayerPrefs.SetInt("skinMaxTextureSize", skinMaxTextureSize);
-            PlayerPrefs.Save();
-        }
-
-        public static void ClearWorkshopThumbnailCache()
-        {
-            FeatureManager.ClearWorkshopThumbnailDiskCache();
-            Chat.TiShi(NetGame.instance.local, "地图预览缩略图缓存已清理");
-        }
-
         public static void Skip_Start()
         {
             if (App.state == AppSate.Startup)
@@ -1925,41 +1855,6 @@ namespace YxModDll.Mod
             else if (NetGame.isClient)
             {
                 Chat.TiShi(NetGame.instance.local, $"游戏中禁止加入已 {(jinzhijiaru ? "打开" : "关闭")}，仅房主有效");
-            }
-        }
-
-        public static void SetBlockJoinAfterMapLoad()
-        {
-            PlayerPrefs.SetInt("blockJoinAfterMapLoad", blockJoinAfterMapLoad ? 1 : 0);
-            PlayerPrefs.Save();
-
-            if (!blockJoinAfterMapLoad)
-            {
-                MapLoadJoinGuard.CancelActiveBlock();
-            }
-
-            if (NetGame.isServer)
-            {
-                Chat.TiShi($"换图后30秒禁止加入已 {(blockJoinAfterMapLoad ? "打开" : "关闭")}", TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"换图后30秒禁止加入已 {(blockJoinAfterMapLoad ? "打开" : "关闭")}，仅房主有效");
-            }
-        }
-
-        private static void SetLargeRoomSkinCacheOnly()
-        {
-            PlayerPrefs.SetInt("largeRoomSkinCacheOnlyEnabled", largeRoomSkinCacheOnlyEnabled ? 1 : 0);
-            PlayerPrefs.Save();
-
-            if (NetGame.isServer)
-            {
-                Chat.TiShi($"大房间皮肤缓存保护已 {(largeRoomSkinCacheOnlyEnabled ? "打开" : "关闭")}", TiShiMsgId.XiTongTiShi);
-            }
-            else if (NetGame.isClient)
-            {
-                Chat.TiShi(NetGame.instance.local, $"大房间皮肤缓存保护已 {(largeRoomSkinCacheOnlyEnabled ? "打开" : "关闭")}，仅房主有效");
             }
         }
 

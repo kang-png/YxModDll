@@ -18,6 +18,7 @@
     <NuGetPackageImportStamp>
     </NuGetPackageImportStamp>
     <TargetFrameworkProfile />
+    <DeployToGame Condition="'$(DeployToGame)' == '' AND '$(BuildingInsideVisualStudio)' == 'true' AND '$(Configuration)' == 'Release'">true</DeployToGame>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <DebugSymbols>true</DebugSymbols>
@@ -198,10 +199,8 @@
     <Compile Include="Mod\SteamRecentlyPlayedWith.cs" />
     <Compile Include="Mod\UI_Bei.cs" />
     <Compile Include="Mod\KeJiQuanXianJoinPatch.cs" />
-    <Compile Include="Mod\MapLoadJoinGuard.cs" />
     <Compile Include="Mod\UI_QinQin.cs" />
     <Compile Include="Mod\Emoji\UrlImage.cs" />
-    <Compile Include="Mod\WorkshopMediaCuller.cs" />
     <Compile Include="Mod\WorkshopAutoMap.cs" />
     <Compile Include="Mod\UI_WorkShop.cs" />
     <Compile Include="Mod\WutiChange.cs" />
@@ -296,10 +295,10 @@
   <ItemGroup>
     <Folder Include="Mod\Features\Movement\" />
   </ItemGroup>
-  <!-- 拷贝合并后的 DLL 到游戏目录 -->
-  <!-- <Target Name="PostBuild" AfterTargets="Build" Condition="'$(DeployToGame)' == 'true' AND Exists('E:\SteamLibrary\steamapps\common\Human Fall Flat')"> -->
+  <!-- VS Release 默认部署；命令行构建需要显式指定 DeployToGame=true。必须在 Reactor 保护完成后复制。 -->
   <Target Name="PostBuild" AfterTargets="RunDotNetReactor_Release" Condition="'$(DeployToGame)' == 'true' AND Exists('E:\SteamLibrary\steamapps\common\Human Fall Flat')">
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="E:\SteamLibrary\steamapps\common\Human Fall Flat" />
+    <Message Text="已复制 $(TargetFileName) 到游戏目录：E:\SteamLibrary\steamapps\common\Human Fall Flat" Importance="High" />
   </Target>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <Import Project="YxModDll.dotnet_reactor.targets" Condition="Exists('YxModDll.dotnet_reactor.targets')" />

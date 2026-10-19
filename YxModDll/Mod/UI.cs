@@ -204,16 +204,13 @@ namespace YxModDll.Mod
             public const string CustomGuiScale = "$tip.custom_gui_scale";
             public const string HostDefaultGuestPermission = "$tip.host.default_guest_permission";
             public const string BlockGuestControl = "$tip.guest.block_control";
-            public const string TextureDownscale = "$tip.texture.downscale";
-            public const string TextureLimit = "$tip.texture.limit";
-            public const string ClearMapThumbCache = "$tip.map_thumb.clear_cache";
             public const string SkinByClone = "$tip.skin.by_clone";
             public const string SkinNoPath = "$tip.skin.no_path";
             public const string HostMapPermission = "$tip.map.host_permission";
             public const string AutoMapAtEnd = "$tip.map.auto_at_end";
             public const string PromptMapChangeAtEnd = "$tip.map.prompt_at_end";
             public const string SequentialMap = "$tip.map.sequential";
-            public const string RandomMapUnderSize = "$tip.map.random_under_size";
+            public const string RandomSubscribedMap = "$tip.map.random_subscribed";
             public const string ClearMapList = "$tip.map.clear_list";
             public const string RefreshSubscribedMaps = "$tip.map.refresh_subscribed";
             public const string AutoSubscribe100To300 = "$tip.map.auto_subscribe_100_300";
@@ -870,10 +867,6 @@ namespace YxModDll.Mod
         private static readonly Dictionary<string, string> translationCache = new Dictionary<string, string>();
         private static string cachedLanguageName;
         private static string cachedLanguageCode;
-        private static int cachedTextureDownscaleLimit = -1;
-        private static string cachedTextureDownscaleTip;
-        private static int cachedRandomMapSizeMb = -1;
-        private static string cachedRandomMapUnderSizeTip;
 
         private static GUIContent GetContent(string text)
         {
@@ -889,28 +882,6 @@ namespace YxModDll.Mod
         {
             string hotkeyText = HotKey.GetKeyName(keycodes, shuzi);
             return hotkeyText == NoHotkeyText ? TranslateButtonText(NoHotkeyText) : hotkeyText;
-        }
-
-        public static string TextureDownscaleTip(int currentLimit)
-        {
-            if (cachedTextureDownscaleLimit != currentLimit || cachedTextureDownscaleTip == null)
-            {
-                cachedTextureDownscaleLimit = currentLimit;
-                cachedTextureDownscaleTip = MakeTextId(Tip.TextureDownscale, currentLimit.ToString());
-            }
-
-            return cachedTextureDownscaleTip;
-        }
-
-        public static string RandomMapUnderSizeTip(int mapSizeMb)
-        {
-            if (cachedRandomMapSizeMb != mapSizeMb || cachedRandomMapUnderSizeTip == null)
-            {
-                cachedRandomMapSizeMb = mapSizeMb;
-                cachedRandomMapUnderSizeTip = MakeTextId(Tip.RandomMapUnderSize, mapSizeMb.ToString());
-            }
-
-            return cachedRandomMapUnderSizeTip;
         }
 
         private static string MakeTextId(string id, string arg)
@@ -1657,16 +1628,13 @@ namespace YxModDll.Mod
             [Tip.CustomGuiScale] = "在自动按分辨率缩放的基础上调整所有 YxMod 界面大小，1.0 为默认大小。",
             [Tip.HostDefaultGuestPermission] = "开启后，所有人默认拥有房主权限。为避免混乱，建议关闭",
             [Tip.BlockGuestControl] = "开启后，其他客机无法控制你，连自己也不行。如需控制自己，请关闭此选项",
-            [Tip.TextureDownscale] = "将过大的贴图缩放到设置的尺寸上限（当前 {0}），可明显降低内存占用并减少 32 位游戏的溢出风险",
-            [Tip.TextureLimit] = "切换贴图缩放的尺寸上限。512 更省内存，1024 画质更高。地图预览磁盘缓存也会按这个尺寸分别保存",
-            [Tip.ClearMapThumbCache] = "删除本地保存的地图预览缩略图缓存文件。切换尺寸后想立刻重建缓存时可手动清理",
             [Tip.SkinByClone] = "通过分身换肤，并只保留当前这一套皮肤",
             [Tip.SkinNoPath] = "该皮肤没有可用路径，不能换肤",
             [Tip.HostMapPermission] = "房主选项。关闭后，客机无法请求单张 / 顺序 / 随机换图",
             [Tip.AutoMapAtEnd] = "房主选项。到达最后一关时，等待30秒后按右侧换图列表顺序切到下一张地图",
             [Tip.PromptMapChangeAtEnd] = "房主选项。到达最后一关时，提示有权限玩家可发送“顺序请求”或“随机请求”，也可在换图界面请求自己的地图及加入房主列表；主机缺图时会自动订阅下载",
             [Tip.SequentialMap] = "按主机右侧换图列表的顺序切到下一张图，成功后会自动从列表移除",
-            [Tip.RandomMapUnderSize] = "从主机已订阅的地图里随机选择一张不超过 {0}MB 的地图",
+            [Tip.RandomSubscribedMap] = "从主机已订阅的地图里随机选择一张，排除当前地图",
             [Tip.ClearMapList] = "清空右侧自定义换图列表",
             [Tip.RefreshSubscribedMaps] = "重新读取当前已订阅的 Workshop 地图列表",
             [Tip.AutoSubscribe100To300] = "按需下载轻量地图表，随机临时订阅 10 张 100-300MB 地图并加入换图列表",
@@ -1716,16 +1684,13 @@ namespace YxModDll.Mod
             [Tip.CustomGuiScale] = new() { ["English"] = "Adjusts all YxMod UI on top of automatic resolution scaling. 1.0 is the default size.", ["Japanese"] = "解像度に応じた自動拡大縮小に加えて、YxModのUI全体を調整します。1.0が標準です。", ["Korean"] = "자동 해상도 배율에 더해 YxMod UI 전체 크기를 조절합니다. 1.0이 기본 크기입니다.", ["Russian"] = "Дополнительно регулирует размер всего интерфейса YxMod после автоподстройки под разрешение. 1.0 — размер по умолчанию.", ["Spanish"] = "Ajusta toda la interfaz de YxMod además del escalado automatico por resolucion. 1.0 es el tamano predeterminado." },
             [Tip.HostDefaultGuestPermission] = new() { ["English"] = "Gives everyone host-level permission by default. Leave this off unless you really need it.", ["Japanese"] = "全員に既定でホスト級権限を付与します。混乱防止のため通常はオフ推奨です。", ["Korean"] = "모든 사람에게 기본으로 호스트급 권한을 줍니다. 혼란을 피하려면 끄는 것이 좋습니다.", ["Russian"] = "По умолчанию дает всем права хоста. Обычно лучше оставить выключенным.", ["Spanish"] = "Da permisos de anfitrion a todos por defecto. Mejor dejarlo apagado salvo necesidad." },
             [Tip.BlockGuestControl] = new() { ["English"] = "Prevents other guests from controlling you. It also blocks self-control through guest controls.", ["Japanese"] = "他のゲストからの操作を防ぎます。ゲスト操作経由では自分の操作もブロックされます。", ["Korean"] = "다른 게스트가 나를 제어하지 못하게 합니다. 게스트 제어를 통한 자기 제어도 막힙니다.", ["Russian"] = "Запрещает другим гостям управлять вами, а также блокирует самоуправление через гостевые права.", ["Spanish"] = "Impide que otros invitados te controlen; tambien bloquea tu propio control por permisos de invitado." },
-            [Tip.TextureDownscale] = new() { ["English"] = "Downscale oversized textures to the selected limit (currently {0}) to reduce memory use and lower 32-bit overflow risk.", ["Japanese"] = "大きすぎるテクスチャを設定上限（現在 {0}）まで縮小し、メモリ使用量と32ビット環境でのオーバーフローリスクを抑えます。", ["Korean"] = "큰 텍스처를 설정한 한도(현재 {0})로 줄여 메모리 사용량과 32비트 환경의 오버플로 위험을 낮춥니다.", ["Russian"] = "Уменьшает слишком большие текстуры до выбранного лимита (сейчас {0}), снижая расход памяти и риск переполнения в 32-битной игре.", ["Spanish"] = "Reduce las texturas demasiado grandes al limite elegido (actualmente {0}) para bajar el uso de memoria y el riesgo en 32 bits." },
-            [Tip.TextureLimit] = new() { ["English"] = "Switch the texture downscale limit. 512 saves more memory; 1024 keeps better quality. Map preview cache is stored separately per size.", ["Japanese"] = "テクスチャ縮小上限を切り替えます。512は省メモリ、1024は高画質です。マッププレビューのキャッシュもサイズ別に保存されます。", ["Korean"] = "텍스처 축소 한도를 전환합니다. 512는 메모리 절약, 1024는 품질 우선입니다. 맵 미리보기 캐시는 크기별로 따로 저장됩니다.", ["Russian"] = "Переключает лимит сжатия текстур. 512 экономит память, 1024 дает выше качество. Кэш превью хранится отдельно по размеру.", ["Spanish"] = "Cambia el limite de reduccion. 512 ahorra memoria; 1024 conserva mas calidad. La cache de vistas previas se guarda por tamano." },
-            [Tip.ClearMapThumbCache] = new() { ["English"] = "Deletes cached map preview thumbnails. Clear this after changing size if you want thumbnails rebuilt immediately.", ["Japanese"] = "保存済みのマッププレビューサムネイルを削除します。サイズ変更後すぐ再生成したい時に使います。", ["Korean"] = "저장된 맵 미리보기 썸네일 캐시를 삭제합니다. 크기 변경 후 바로 다시 만들고 싶을 때 사용하세요.", ["Russian"] = "Удаляет кэш миниатюр карт. Очистите после смены размера, если хотите пересобрать превью сразу.", ["Spanish"] = "Borra la cache local de miniaturas. Usalo tras cambiar el tamano si quieres reconstruirlas de inmediato." },
             [Tip.SkinByClone] = new() { ["English"] = "Changes skin through a clone and keeps only the current skin set.", ["Japanese"] = "分身経由でスキンを変更し、現在のセットだけを残します。", ["Korean"] = "분신을 통해 스킨을 바꾸고 현재 스킨 세트만 남깁니다.", ["Russian"] = "Меняет скин через клона и оставляет только текущий набор.", ["Spanish"] = "Cambia la skin mediante un clon y conserva solo el conjunto actual." },
             [Tip.SkinNoPath] = new() { ["English"] = "This skin has no usable path and cannot be applied.", ["Japanese"] = "このスキンには有効なパスがないため適用できません。", ["Korean"] = "이 스킨에는 사용할 수 있는 경로가 없어 적용할 수 없습니다.", ["Russian"] = "У этого скина нет доступного пути, применить нельзя.", ["Spanish"] = "Esta skin no tiene una ruta utilizable y no se puede aplicar." },
             [Tip.HostMapPermission] = new() { ["English"] = "Host option. When off, guests cannot request single, sequential, or random map changes.", ["Japanese"] = "ホスト用設定。オフにするとゲストは単体/順番/ランダム換図を要求できません。", ["Korean"] = "호스트 옵션입니다. 끄면 게스트가 단일/순차/랜덤 맵 변경을 요청할 수 없습니다.", ["Russian"] = "Опция хоста. Если выключено, гости не могут запрашивать смену карт.", ["Spanish"] = "Opcion del anfitrion. Desactivada, los invitados no pueden pedir cambios de mapa." },
             [Tip.AutoMapAtEnd] = new() { ["English"] = "Host option. At the final level, waits 30 seconds and switches to the next map in the right-side list.", ["Japanese"] = "ホスト用設定。最終ステージ到達時、30秒後に右側リストの次のマップへ切り替えます。", ["Korean"] = "호스트 옵션입니다. 마지막 스테이지에 도달하면 30초 후 오른쪽 목록의 다음 맵으로 전환합니다.", ["Russian"] = "Опция хоста. На последнем уровне через 30 секунд переключает на следующую карту из правого списка.", ["Spanish"] = "Opcion del anfitrion. Al llegar al ultimo nivel espera 30 segundos y cambia al siguiente mapa de la lista derecha." },
             [Tip.PromptMapChangeAtEnd] = new() { ["English"] = "Host option. At the final level, tells permitted guests to send '顺序请求' or '随机请求', request their own subscribed or Workshop maps in the map window, or add maps to the host list. Missing maps are subscribed and downloaded by the host.", ["Japanese"] = "ホスト用設定。最終ステージで、権限のあるゲストに「顺序请求」または「随机请求」の送信、換図画面で自分の購読/Workshopマップをリクエスト、またはホストリストへ追加できることを案内します。未所持マップはホストが購読してダウンロードします。", ["Korean"] = "호스트 옵션입니다. 마지막 스테이지에서 권한이 있는 게스트에게 '顺序请求' 또는 '随机请求' 전송, 맵 창에서 자신의 구독/Workshop 맵 요청, 호스트 목록 추가를 안내합니다. 없는 맵은 호스트가 구독하고 다운로드합니다.", ["Russian"] = "Опция хоста. На последнем уровне подсказывает гостям с правами отправить '顺序请求' или '随机请求', выбрать свою подписанную карту в окне карт либо добавить ее в список хоста. Отсутствующую карту хост подпишет и загрузит.", ["Spanish"] = "Opcion del anfitrion. Al llegar al ultimo nivel indica a invitados con permiso que envien '顺序请求' o '随机请求', soliciten sus mapas en la ventana de mapas o los añadan a la lista del anfitrion. El anfitrion suscribe y descarga mapas faltantes." },
             [Tip.SequentialMap] = new() { ["English"] = "Switches to the next map in the host's right-side list, then removes it after success.", ["Japanese"] = "ホスト右側リストの順番で次のマップへ切替し、成功後にリストから削除します。", ["Korean"] = "호스트 오른쪽 목록 순서대로 다음 맵으로 바꾸고, 성공하면 목록에서 제거합니다.", ["Russian"] = "Переключает на следующую карту из правого списка хоста и удаляет ее после успеха.", ["Spanish"] = "Cambia al siguiente mapa de la lista derecha del anfitrion y lo quita al completarse." },
-            [Tip.RandomMapUnderSize] = new() { ["English"] = "Randomly choose one host-subscribed map under {0}MB.", ["Japanese"] = "ホストが購読済みのマップから {0}MB 以下のものをランダムに選びます。", ["Korean"] = "호스트가 구독한 맵 중 {0}MB 이하인 맵을 무작위로 선택합니다.", ["Russian"] = "Случайно выбирает карту хоста размером до {0}MB.", ["Spanish"] = "Elige al azar un mapa suscrito por el anfitrion que no supere {0}MB." },
+            [Tip.RandomSubscribedMap] = new() { ["English"] = "Randomly choose a host-subscribed map other than the current map.", ["Japanese"] = "ホストが購読済みのマップから現在のマップ以外をランダムに選びます。", ["Korean"] = "호스트가 구독한 맵 중 현재 맵을 제외하고 무작위로 선택합니다.", ["Russian"] = "Случайно выбирает подписанную карту хоста, кроме текущей.", ["Spanish"] = "Elige al azar un mapa suscrito por el anfitrion, excepto el actual." },
             [Tip.ClearMapList] = new() { ["English"] = "Clears the custom map list on the right.", ["Japanese"] = "右側のカスタム換図リストを空にします。", ["Korean"] = "오른쪽 사용자 지정 맵 목록을 비웁니다.", ["Russian"] = "Очищает пользовательский список карт справа.", ["Spanish"] = "Vacia la lista personalizada de mapas de la derecha." },
             [Tip.RefreshSubscribedMaps] = new() { ["English"] = "Reloads the currently subscribed Workshop map list.", ["Korean"] = "현재 구독한 Workshop 맵 목록을 다시 읽습니다." },
             [Tip.AutoSubscribe100To300] = new() { ["English"] = "Downloads the light map list on demand, temporarily subscribes 10 random 100-300MB maps, and adds them to the map list.", ["Korean"] = "가벼운 맵 목록을 필요할 때 받아 100-300MB 맵 10개를 임시 구독하고 목록에 추가합니다." },
@@ -1887,11 +1852,7 @@ namespace YxModDll.Mod
             ["闪现"] = new() { ["English"] = "Blink", ["Korean"] = "점멸" },
             ["陀螺"] = new() { ["English"] = "Gyro", ["Korean"] = "자이로" },
             ["飞天"] = new() { ["English"] = "Fly", ["Korean"] = "비행" },
-            ["降低贴图分辨率"] = new() { ["English"] = "LowTextureRes", ["Korean"] = "텍스쳐해상도↓" },
-            ["贴图尺寸上限"] = new() { ["English"] = "TextureLimit", ["Japanese"] = "テクスチャ上限", ["Korean"] = "텍스처한도", ["Russian"] = "Лимит текстур", ["Spanish"] = "Límite textura" },
             ["点击切换"] = new() { ["English"] = "Switch", ["Japanese"] = "切替", ["Korean"] = "전환", ["Russian"] = "Переключить", ["Spanish"] = "Cambiar" },
-            ["清理地图预览缩略图缓存"] = new() { ["English"] = "ClearMapThumbCache", ["Japanese"] = "マップサムネ削除", ["Korean"] = "맵썸네일캐시삭제", ["Russian"] = "Очистить миниатюры", ["Spanish"] = "Limpiar miniaturas" },
-            ["跳过贴图压缩"] = new() { ["English"] = "SkipTextureCompression", ["Korean"] = "텍스쳐압축생략" },
             ["传送系统"] = new() { ["English"] = "Teleport", ["Korean"] = "순간이동시스템" },
             ["击飞系统"] = new() { ["English"] = "KnockUp", ["Korean"] = "녹업시스템" },
             ["娱乐系统"] = new() { ["English"] = "FunMode", ["Korean"] = "재미시스템" },
@@ -1929,7 +1890,6 @@ namespace YxModDll.Mod
             ["一直显示名字"] = new() { ["English"] = "AlwaysShowName", ["Korean"] = "이름항상표시" },
             ["仅限邀请"] = new() { ["English"] = "InviteOnly", ["Korean"] = "초대전용" },
             ["保速"] = new() { ["English"] = "KeepSpeed", ["Korean"] = "속도유지" },
-            ["修改贴图格式"] = new() { ["English"] = "ChangeTextureFormat", ["Korean"] = "텍스쳐형식변경" },
             ["关闭大厅下载"] = new() { ["English"] = "DisableLobbyDL", ["Korean"] = "로비다운로드끄기" },
             ["去除没订阅地图文件加载失败"] = new() { ["English"] = "SkipMissingMapError", ["Korean"] = "맵로드에러생략" },
             ["去除游戏启动画面"] = new() { ["English"] = "SkipIntro", ["Korean"] = "인트로생략" },
@@ -1960,8 +1920,6 @@ namespace YxModDll.Mod
             ["清除Bug玩家"] = new() { ["English"] = "ClearBugPlayer", ["Korean"] = "버그플레이어제거" },
             ["拉丝自动救援"] = new() { ["English"] = "AutoStretchFix", ["Korean"] = "늘어남자동복구" },
             ["游戏中禁止加入"] = new() { ["English"] = "NoJoinInGame", ["Korean"] = "게임중참여금지" },
-            ["换图后30秒禁止加入"] = new() { ["English"] = "NoJoin30sAfterMap", ["Korean"] = "맵후30초참여금지" },
-            ["新图加载完成后临时关闭加入30秒，降低换图后玩家皮肤加载的内存峰值。"] = new() { ["English"] = "Temporarily closes joining for 30 seconds after a new map loads to reduce skin-loading memory spikes.", ["Korean"] = "새 맵 로드 후 30초 동안 참여를 막아 스킨 로딩 메모리 피크를 낮춥니다." },
             ["粗体"] = new() { ["English"] = "Bold", ["Korean"] = "굵게" },
             ["自定义代码"] = new() { ["English"] = "CustomCode", ["Korean"] = "커스텀코드" },
             ["菜单颜色>>"] = new() { ["English"] = "MenuColors>>", ["Korean"] = "메뉴색상>>" },

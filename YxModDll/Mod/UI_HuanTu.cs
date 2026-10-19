@@ -35,16 +35,12 @@ namespace YxModDll.Mod
         public const int CompactWindowWidth = 1280;
         public const int CompactWindowHeight = 720;
 
-        private const int DefaultMapSizeLimitMb = 500;
-        private const string MapSizeLimitPrefsKey = "YxMod_HuanTu_MapSizeLimitMb";
         private const string SelectedLevelsPrefsKey = "YxMod_HuanTu_SelectedLevels";
         private const string AllowClientMapChangePrefsKey = "YxMod_HuanTu_AllowClientMapChange";
         private const string AutoChangeAtMapEndPrefsKey = "YxMod_HuanTu_AutoChangeAtMapEnd";
         private const string PromptPlayersAtMapEndPrefsKey = "YxMod_HuanTu_PromptPlayersAtMapEnd";
-        private const string LargeSizeColor = "#FF6B6B";
         private const string NormalSizeColor = "#98FF98";
         private const string MissingMapColor = "#B0B0B0";
-        private const float MapChangeCooldownSeconds = 10f;
         private const float AutoChangeAfterLastCheckpointDelaySeconds = 30f;
         private const float RequestedMapDownloadPollSeconds = 5f;
         private const float RequestedMapDownloadTimeoutSeconds = 600f;
@@ -66,23 +62,15 @@ namespace YxModDll.Mod
 
         private static bool huantu = false;
         private static bool selectedLevelsLoaded;
-        private static bool mapSizeLimitLoaded;
-        private static int mapSizeLimitMb = DefaultMapSizeLimitMb;
         private static float nextAutoRefreshTime;
         private static GUIStyle mapRowLabelStyle;
         private static System.Random mapRandom;
         private static bool allowClientMapChange = true;
         private static bool autoChangeAtMapEnd;
         private static bool promptPlayersAtMapEnd;
-        private static bool backgroundMusicCullEnabled;
-        private static bool mapVideoCullEnabled;
         private static bool allowClientMapChangeLoaded;
         private static bool autoChangeAtMapEndLoaded;
         private static bool promptPlayersAtMapEndLoaded;
-        private static bool backgroundMusicCullEnabledLoaded;
-        private static bool mapVideoCullEnabledLoaded;
-        private static float queuedMapStartTime = -1f;
-        private static bool queuedLobbyWaitNoticeShown;
         private static Level lastMapEndTriggerLevel;
         private static int lastMapEndTriggerCheckpoint = -1;
         private static bool pendingAutoChangeAtMapEnd;
@@ -137,24 +125,6 @@ namespace YxModDll.Mod
             currentTab = HuanTuTab.Workshop;
         }
 
-        public static int MapSizeLimitMb
-        {
-            get
-            {
-                EnsureMapSizeLimitLoaded();
-                return mapSizeLimitMb;
-            }
-            set
-            {
-                int clamped = Mathf.Clamp(value, 128, 4096);
-                mapSizeLimitMb = clamped;
-                mapSizeLimitLoaded = true;
-                PlayerPrefs.SetInt(MapSizeLimitPrefsKey, clamped);
-                PlayerPrefs.Save();
-            }
-        }
-
-
         public static bool AllowClientMapChange
         {
             get
@@ -203,17 +173,6 @@ namespace YxModDll.Mod
             }
         }
 
-        private static void EnsureMapSizeLimitLoaded()
-        {
-            if (mapSizeLimitLoaded)
-            {
-                return;
-            }
-
-            mapSizeLimitLoaded = true;
-            mapSizeLimitMb = Mathf.Clamp(PlayerPrefs.GetInt(MapSizeLimitPrefsKey, DefaultMapSizeLimitMb), 128, 4096);
-        }
-
         private static void EnsureToggleSettingsLoaded()
         {
             if (!allowClientMapChangeLoaded)
@@ -234,17 +193,6 @@ namespace YxModDll.Mod
                 promptPlayersAtMapEnd = PlayerPrefs.GetInt(PromptPlayersAtMapEndPrefsKey, 0) > 0;
             }
 
-            if (!backgroundMusicCullEnabledLoaded)
-            {
-                backgroundMusicCullEnabledLoaded = true;
-                backgroundMusicCullEnabled = WorkshopMediaCuller.BackgroundMusicCullEnabled;
-            }
-
-            if (!mapVideoCullEnabledLoaded)
-            {
-                mapVideoCullEnabledLoaded = true;
-                mapVideoCullEnabled = WorkshopMediaCuller.MapVideoCullEnabled;
-            }
         }
 
         private static void OnAllowClientMapChangeChanged()
@@ -274,28 +222,16 @@ namespace YxModDll.Mod
             }
         }
 
-        private static void OnBackgroundMusicCullChanged()
-        {
-            WorkshopMediaCuller.BackgroundMusicCullEnabled = backgroundMusicCullEnabled;
-        }
-
-        private static void OnMapVideoCullChanged()
-        {
-            WorkshopMediaCuller.MapVideoCullEnabled = mapVideoCullEnabled;
-        }
-
         public static bool CancelPendingMapChange(NetHost requester = null)
         {
             bool hadPending = false;
             string pendingTitle = nextlevel != null ? nextlevel.title : null;
 
-            if (huantu || nextlevel != null || queuedMapStartTime >= 0f || queuedLobbyWaitNoticeShown)
+            if (huantu || nextlevel != null)
             {
                 hadPending = true;
                 huantu = false;
                 nextlevel = null;
-                queuedMapStartTime = -1f;
-                queuedLobbyWaitNoticeShown = false;
             }
 
             if (pendingAutoChangeAtMapEnd)
@@ -343,7 +279,6 @@ namespace YxModDll.Mod
         public static void Update()
         {
             EnsureSelectedLevelsLoaded();
-            EnsureMapSizeLimitLoaded();
             EnsureToggleSettingsLoaded();
             WorkshopAutoMap.Update();
             ProcessPendingAutoChangeAtMapEnd();
@@ -360,27 +295,9 @@ namespace YxModDll.Mod
 
             if (huantu && App.state == AppSate.ServerLobby && nextlevel != null)
             {
-                if (queuedMapStartTime < 0f)
-                {
-                    queuedMapStartTime = Time.unscaledTime + MapChangeCooldownSeconds;
-                    if (!queuedLobbyWaitNoticeShown && NetGame.instance != null && NetGame.instance.local != null)
-                    {
-                        queuedLobbyWaitNoticeShown = true;
-                        Chat.TiShi(NetGame.instance.local, $"已回到大厅，等待 {MapChangeCooldownSeconds:0} 秒释放上一张地图资源后，再加载：{nextlevel.title}");
-                    }
-                    return;
-                }
-
-                if (Time.unscaledTime < queuedMapStartTime)
-                {
-                    return;
-                }
-
                 WorkshopLevelMetadata levelToStart = nextlevel;
                 huantu = false;
                 nextlevel = null;
-                queuedMapStartTime = -1f;
-                queuedLobbyWaitNoticeShown = false;
                 StartGameServer(levelToStart.workshopId, levelToStart.levelType);
             }
         }
@@ -695,8 +612,6 @@ namespace YxModDll.Mod
         {
             EnsureSelectedLevelsLoaded();
             EnsureToggleSettingsLoaded();
-            GUILayout.Label($"<b>提示：</b>32位游戏建议地图尽量不要超过 <color={LargeSizeColor}>{MapSizeLimitMb}MB</color>。地图过大、玩家过多或高分辨率皮肤过多时都更容易爆内存。", UI.SetLabelStyle_JuZhong());
-            //GUILayout.Label($"<b>提示：</b>换图会先回大厅，再等待 {MapChangeCooldownSeconds:0} 秒释放旧地图资源，然后才加载下一张图。", UI.SetLabelStyle_JuZhong());
             GUILayout.Space(4f);
 
             GUILayout.BeginHorizontal(GUI.skin.box);
@@ -708,20 +623,14 @@ namespace YxModDll.Mod
             UI.CreatAnNiu_AnXia("允许客机换图", ref allowClientMapChange, false, OnAllowClientMapChangeChanged, UI.Tip.HostMapPermission);
             UI.CreatAnNiu_AnXia("地图结束自动换图", ref autoChangeAtMapEnd, false, OnAutoChangeAtMapEndChanged, UI.Tip.AutoMapAtEnd);
             UI.CreatAnNiu_AnXia("地图结束提示玩家换图", ref promptPlayersAtMapEnd, false, OnPromptPlayersAtMapEndChanged, UI.Tip.PromptMapChangeAtEnd);
-            UI.CreatAnNiu_AnXia("换图后30秒禁止加入", ref UI_SheZhi.blockJoinAfterMapLoad, false, UI_SheZhi.SetBlockJoinAfterMapLoad,
-                "新图加载完成后临时关闭加入30秒，降低换图后玩家皮肤加载的内存峰值。");
             GUI.enabled = true;
-            UI.CreatAnNiu_AnXia("剔除背景音乐", ref backgroundMusicCullEnabled, false, OnBackgroundMusicCullChanged,
-                "默认关闭。实验性功能，可能损坏地图或导致不稳定，也可能降低换图炸房几率。建议只在某些地图因 BGM/长音频疑似炸房时临时开启；会为 data 留备份。");
-            UI.CreatAnNiu_AnXia("剔除地图视频", ref mapVideoCullEnabled, false, OnMapVideoCullChanged,
-                "默认关闭。实验性功能，可能损坏地图或导致不稳定，也可能降低换图炸房几率。建议只在某些地图因视频解码疑似炸房时临时开启；会为 data 留备份。");
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
             if (NetGame.isClient && !NetGame.isLocal && !NetGame.isServer)
             {
-                GUILayout.Label("换图权限、地图结束操作和换图后禁止加入以房主设置为准，客机本地切换不会生效。", UI.SetLabelStyle_JuZhong());
+                GUILayout.Label("换图权限和地图结束操作以房主设置为准，客机本地切换不会生效。", UI.SetLabelStyle_JuZhong());
             }
             GUILayout.Space(6f);
 
@@ -781,7 +690,7 @@ namespace YxModDll.Mod
             string sequentialText = NetGame.isClient ? "顺序请求" : "顺序换图";
             string randomText = NetGame.isClient ? "随机请求" : "随机换图";
             UI.CreatAnNiu(sequentialText, false, TriggerSequentialSelectedLevel, UI.Tip.SequentialMap);
-            UI.CreatAnNiu(randomText, false, TriggerRandomSubscribedLevel, UI.RandomMapUnderSizeTip(MapSizeLimitMb));
+            UI.CreatAnNiu(randomText, false, TriggerRandomSubscribedLevel, UI.Tip.RandomSubscribedMap);
             UI.CreatAnNiu("中断换图", false, TriggerCancelMapChange, "取消正在等待加载的换图、最后一关自动换图倒计时和队首主动登记。");
             GUILayout.EndHorizontal();
 
@@ -935,13 +844,13 @@ namespace YxModDll.Mod
             if (NetGame.isClient)
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("huantusuiji"), "1");
-                Chat.TiShi(NetGame.instance.local, $"已向房主发送随机换图请求（仅抽取不超过 {MapSizeLimitMb}MB 的地图）");
+                Chat.TiShi(NetGame.instance.local, $"已向房主发送随机换图请求");
                 return;
             }
 
             if (!TryRequestOrStartRandomSubscribedMap(null))
             {
-                Chat.TiShi(NetGame.instance.local, $"没有找到已订阅且不超过 {MapSizeLimitMb}MB 的可用地图，先点左边刷新订阅试试");
+                Chat.TiShi(NetGame.instance.local, $"没有找到已订阅的可用地图，先点左边刷新订阅试试");
             }
         }
 
@@ -968,7 +877,6 @@ namespace YxModDll.Mod
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("huantu"), level.workshopId.ToString());
                 Chat.TiShi(NetGame.instance.local, $"已向房主发送换图请求：{level.title}");
-                WarnIfMapLarge(level, NetGame.instance.local);
             }
             else
             {
@@ -1542,13 +1450,7 @@ namespace YxModDll.Mod
                     continue;
                 }
 
-                ulong sizeBytes = CacheLevelSize(level);
-                if (sizeBytes == 0)
-                {
-                    continue;
-                }
-
-                if (sizeBytes <= GetMapSizeLimitBytes() && !IsCurrentLevel(level))
+                if (!IsCurrentLevel(level))
                 {
                     candidates.Add(level);
                 }
@@ -1558,7 +1460,7 @@ namespace YxModDll.Mod
             {
                 if (requester != null)
                 {
-                    Chat.TiShi(requester, $"房主没找到已订阅且不超过 {MapSizeLimitMb}MB 的地图");
+                    Chat.TiShi(requester, $"房主没找到已订阅的地图");
                 }
                 return false;
             }
@@ -1589,7 +1491,7 @@ namespace YxModDll.Mod
 
             if (NetGame.isLocal)
             {
-                if (!TryEnterMapChangeCooldown(requester))
+                if (!CanQueueMapChange(requester))
                 {
                     return false;
                 }
@@ -1601,13 +1503,10 @@ namespace YxModDll.Mod
                 {
                     Chat.TiShi($"准备切换地图：{level.title} ({FormatMapSize(CacheLevelSize(level))})");
                 }
-                WarnIfMapLarge(level, requester);
                 RemoveFromSelectedList(level.workshopId);
                 nextlevel = level;
-                queuedMapStartTime = -1f;
-                queuedLobbyWaitNoticeShown = false;
                 huantu = true;
-                Chat.TiShi($"换图将先回大厅，再等待 {MapChangeCooldownSeconds:0} 秒释放旧地图资源，然后加载：{level.title}");
+                Chat.TiShi($"换图将先回大厅，再加载：{level.title}");
                 YxMod.ChuangJianFangJian();
                 return true;
             }
@@ -1620,7 +1519,7 @@ namespace YxModDll.Mod
 
             if (App.state == AppSate.ServerLobby)
             {
-                if (!TryEnterMapChangeCooldown(requester))
+                if (!CanQueueMapChange(requester))
                 {
                     return false;
                 }
@@ -1632,22 +1531,15 @@ namespace YxModDll.Mod
                 {
                     Chat.TiShi($"准备切换地图：{level.title} ({FormatMapSize(CacheLevelSize(level))})");
                 }
-                WarnIfMapLarge(level, requester);
-                if (requester != null && requester != NetGame.instance.local)
-                {
-                    WarnIfMapLarge(level, NetGame.instance.local);
-                }
                 RemoveFromSelectedList(level.workshopId);
                 nextlevel = level;
-                queuedMapStartTime = -1f;
-                queuedLobbyWaitNoticeShown = false;
                 huantu = true;
-                Chat.TiShi($"已在大厅，等待 {MapChangeCooldownSeconds:0} 秒释放旧地图资源后，再加载：{level.title}");
+                Chat.TiShi($"已在大厅，准备加载：{level.title}");
                 return true;
             }
             if (App.state == AppSate.ServerPlayLevel)
             {
-                if (!TryEnterMapChangeCooldown(requester))
+                if (!CanQueueMapChange(requester))
                 {
                     return false;
                 }
@@ -1659,17 +1551,10 @@ namespace YxModDll.Mod
                 {
                     Chat.TiShi($"准备切换地图：{level.title} ({FormatMapSize(CacheLevelSize(level))})");
                 }
-                WarnIfMapLarge(level, requester);
-                if (requester != null && requester != NetGame.instance.local)
-                {
-                    WarnIfMapLarge(level, NetGame.instance.local);
-                }
                 RemoveFromSelectedList(level.workshopId);
                 nextlevel = level;
-                queuedMapStartTime = -1f;
-                queuedLobbyWaitNoticeShown = false;
                 huantu = true;
-                Chat.TiShi($"换图将先回大厅，再等待 {MapChangeCooldownSeconds:0} 秒释放旧地图资源，然后加载：{level.title}");
+                Chat.TiShi($"换图将先回大厅，再加载：{level.title}");
                 TuiDaoDaTing();
                 return true;
             }
@@ -1688,11 +1573,11 @@ namespace YxModDll.Mod
             return App.state == AppSate.ServerPlayLevel && level.workshopId == NetGame.instance.currentLevel;
         }
 
-        private static bool TryEnterMapChangeCooldown(NetHost requester)
+        private static bool CanQueueMapChange(NetHost requester)
         {
             if (huantu && nextlevel != null)
             {
-                string tip = $"已有排队中的换图：{nextlevel.title}。当前会先回大厅并等待 {MapChangeCooldownSeconds:0} 秒，再加载下一张图。";
+                string tip = $"已有排队中的换图：{nextlevel.title}。当前会先回大厅，再加载下一张图。";
                 if (requester != null)
                 {
                     Chat.TiShi(requester, tip);
@@ -1809,7 +1694,7 @@ namespace YxModDll.Mod
             pendingAutoChangeAtMapEnd = false;
             if (!TryAutoChangeAtMapEnd())
             {
-                Chat.TiShi(NetGame.instance.local, $"已到最后一关，但自动换图失败：右侧换图列表为空，且没有找到已订阅且不超过 {MapSizeLimitMb}MB 的可用地图");
+                Chat.TiShi(NetGame.instance.local, $"已到最后一关，但自动换图失败：右侧换图列表为空，且没有找到已订阅的可用地图");
             }
         }
 
@@ -1829,25 +1714,6 @@ namespace YxModDll.Mod
             }
 
             return TryRequestOrStartRandomSubscribedMap(null);
-        }
-
-        private static void WarnIfMapLarge(WorkshopLevelMetadata level, NetHost target)
-        {
-            ulong sizeBytes = CacheLevelSize(level);
-            if (!IsLargeMap(sizeBytes))
-            {
-                return;
-            }
-
-            string tip = $"注意：{level.title} 约 {FormatMapSize(sizeBytes)}。32位游戏建议地图尽量不要超过 {MapSizeLimitMb}MB，地图太大时更容易爆内存崩溃。";
-            if (target != null)
-            {
-                Chat.TiShi(target, tip);
-            }
-            else
-            {
-                Chat.TiShi(NetGame.instance.local, tip);
-            }
         }
 
         private static ulong CacheLevelSize(WorkshopLevelMetadata level)
@@ -2004,24 +1870,10 @@ namespace YxModDll.Mod
             return size;
         }
 
-        private static bool IsLargeMap(ulong sizeBytes)
-        {
-            if (sizeBytes == 0)
-            {
-                return false;
-            }
-            return sizeBytes >= GetMapSizeLimitBytes();
-        }
-
-        private static ulong GetMapSizeLimitBytes()
-        {
-            return (ulong)MapSizeLimitMb * 1024UL * 1024UL;
-        }
-
         private static string BuildLevelLabel(WorkshopLevelMetadata level, ulong sizeBytes)
         {
             string safeTitle = EscapeRichText(level.title);
-            string sizeColor = IsLargeMap(sizeBytes) ? LargeSizeColor : NormalSizeColor;
+            string sizeColor = NormalSizeColor;
             return $"<size=16><b>{safeTitle}</b></size>\n<size=14><color={sizeColor}>{FormatMapSize(sizeBytes)}</color></size>";
         }
 

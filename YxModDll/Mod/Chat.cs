@@ -3116,7 +3116,7 @@ namespace YxModDll.Mod
                 {
                     string failureMessage = msg == "顺序请求"
                         ? "换图列表里没有可用地图，请检查右侧列表并刷新订阅"
-                        : $"没有找到已订阅且不超过 {UI_HuanTu.MapSizeLimitMb}MB 的可用地图";
+                        : $"没有找到已订阅的可用地图";
                     TiShi(netHost, failureMessage);
                 }
             }

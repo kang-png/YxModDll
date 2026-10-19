@@ -10,7 +10,8 @@
 
 64位构建入口：`./tools/x64/build.ps1`（Release，包含 Reactor、两个原生加载入口及安装器）。
 验证入口：`./tools/x64/test.ps1`、`./tools/x64/test-native.ps1`、`python tools/x64/verify-release.py`。
-构建默认不复制到本机游戏；仅显式传入 MSBuild 属性 `DeployToGame=true` 才部署托管 DLL。
+VS 中生成 Release 时，Reactor 保护完成后默认复制托管 DLL 到本机游戏目录，并在生成输出中提示。
+命令行构建默认不部署；显式传入 MSBuild 属性 `DeployToGame=true` 才复制。`DeployToGame=false` 可关闭自动复制，包含 VS 构建。
 
 `x64` 分支 push 只构建、测试并保存 Actions 产物，不更新线上下载、更新清单或 QQ 群文件。
 积累修改后，显式在 `x64` 分支手动运行 `dotnet.yml`（`workflow_dispatch`），才会在测试通过后统一发布：
@@ -44,9 +45,14 @@ Static 的自动镜像提交不再另发重复通知，Pages 仅在 `main` 部�
 打包脚本会自动生成新的组件标识和 EXE 校验信息，不需要手动维护一个版本数字。
 首次接入需要运行一次新版安装器；旧更新器不会自行获得这套新逻辑。
 
-YxMod 是一个基于 C# 的 Unity 注入模组框架，适用于《人类一败涂地》。该项目旨在提供强大而灵活的功能扩展能力，包括玩家属性控制、自定义 UI、音频卸载优化、多人生效等。
+x64 已移除原32位的贴图缩小、强制 RGB24、跳过压缩、大房间仅用旧皮肤缓存、换图后30秒禁止加入，以及背景音乐和地图视频剔除功能。
+旧版对应设置在 x64 中不再读取。皮肤、贴图格式与压缩按游戏原始逻辑处理；普通原始皮肤缓存及个人皮肤修复保留。
+换图回大厅后不再强制等待10秒，随机换图也不再按500MB上限筛选。地图结束自动换图的30秒倒计时及房主手动禁止加入仍保留。
+旧版媒体剔除曾直接改写创意工坊地图的 `data`；停用功能不会还原已修改的文件。遇到这类地图音视频缺失时，需要重新下载对应地图，旧备份不会被自动覆盖到新版地图上。
 
-YxMod is a C# modding framework for *Human: Fall Flat*. It enables custom gameplay logic, runtime UI, memory optimizations, and multiplayer-compatible enhancements via Harmony patches and UnityDoorstop injection.
+YxMod 是一个基于 C# 的 Unity 注入模组框架，适用于《人类一败涂地》。该项目旨在提供强大而灵活的功能扩展能力，包括玩家属性控制、自定义 UI、多人生效等。
+
+YxMod is a C# modding framework for *Human: Fall Flat*. It enables custom gameplay logic, runtime UI, and multiplayer-compatible enhancements via Harmony patches and UnityDoorstop injection.
 
 ---
 
@@ -55,7 +61,7 @@ YxMod is a C# modding framework for *Human: Fall Flat*. It enables custom gamepl
 - 🔧 Harmony 补丁支持（Prefix / Postfix / Transpiler）
 - 🎮 玩家能力扩展（飞行、超级跳跃、抓力控制、物理参数等）
 - 🖥️ 内置 IMGUI UI 控制面板
-- 🧼 卸载未使用资源，减少内存占用
+- 🎨 x64 保留游戏原始贴图与地图音视频加载逻辑
 - 🤝 支持多人游戏联动逻辑（如扩展 `NetGame`、`NetPlayer` 等）
 - 🔄 自动更新机制（基于 github release）
 - 🪶 插件式架构，支持功能注册与动态启用/禁用
