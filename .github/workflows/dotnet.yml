@@ -109,10 +109,6 @@ jobs:
       NAPCAT_BASE_URL: ${{ secrets.NAPCAT_BASE_URL || vars.NAPCAT_BASE_URL }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: YxMod-x64
-          path: artifacts/x64
       - name: Upload both x64 packages without touching x32
         shell: pwsh
         run: |
@@ -120,7 +116,7 @@ jobs:
             ./.github/scripts/upload-qq-group-file.ps1 `
               -Token $env:ONEBOT_TOKEN -BaseUrl $env:NAPCAT_BASE_URL `
               -GroupId '385272989' -FileName $name `
-              -FileSource (Join-Path $PWD "artifacts/x64/$name") -SkipNotification
+              -FileSource "https://fxclient.oss-cn-beijing.aliyuncs.com/YxModDll/x64/${name}?version=$env:GITHUB_SHA" -SkipNotification
           }
       - name: Announce completed x64 release
         run: python .github/scripts/notify-qq.py --kind release
