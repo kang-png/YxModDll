@@ -3,10 +3,10 @@ name: Build and publish YxMod x64
 on:
   push:
     branches: [x64]
-    paths-ignore: ['docs/**']
+    paths-ignore: ['docs/**', '.github/workflows/static.yml']
   pull_request:
     branches: [x64]
-    paths-ignore: ['docs/**']
+    paths-ignore: ['docs/**', '.github/workflows/static.yml']
   workflow_dispatch:
 
 permissions:

@@ -5,6 +5,9 @@
 游戏被还原为32位且额外 Mod 文件仍在时，自动恢复后会提示重新启动。
 完整删除游戏目录后需要重新运行安装器。适配基线为 v109749307 / Unity 2017.4.13f1。
 
+下载与图文安装教程：[yxmod.cc](https://yxmod.cc/#downloads)。EXE 安装器与 ZIP 解压包分别提供，32位下载位于页面后部。
+网站以本分支 `docs/` 为维护入口，同步到 Static 仓库的 `docs/`（Pages 实际部署目录）及根目录；保留 Static 独立维护的全景页面。
+
 64位构建入口：`./tools/x64/build.ps1`（Release，包含 Reactor、两个原生加载入口及安装器）。
 验证入口：`./tools/x64/test.ps1`、`./tools/x64/test-native.ps1`、`python tools/x64/verify-release.py`。
 构建默认不复制到本机游戏；仅显式传入 MSBuild 属性 `DeployToGame=true` 才部署托管 DLL。
