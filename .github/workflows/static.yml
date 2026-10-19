@@ -2,6 +2,7 @@ name: Publish docs to static repo
 
 on:
   push:
+    branches: [x64]
     paths:
       - 'docs/**'
       - '.github/workflows/static.yml'
@@ -16,6 +17,7 @@ concurrency:
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/x64'
     runs-on: ubuntu-latest
 
     env:
@@ -47,9 +49,23 @@ jobs:
 
           cp -R ../docs/. .
 
-          git add -A .
-          git commit -m "Update YxMod docs from source repo" || {
+          mkdir -p docs
+          cp -R ../docs/. docs/
+
+          # Only stage the website paths copied from the source. x64 releases
+          # and the classic 32-bit files have independent publishers.
+          git add docs
+          while IFS= read -r -d '' file; do
+            git add -- "${file#../docs/}"
+          done < <(find ../docs -type f -print0)
+          if git diff --cached --quiet; then
             echo "No docs changes to publish."
             exit 0
-          }
-          git push origin main
+          fi
+          git commit -m "更新 YxMod 下载与安装网站"
+          for attempt in 1 2 3; do
+            git pull --rebase origin main
+            if git push origin main; then exit 0; fi
+            sleep 2
+          done
+          exit 1

@@ -11,7 +11,8 @@ param(
   [string]$PublicPageUrl = "https://yxmod.cc/",
   [int]$RootFileCount = 500,
   [int]$SourceReadyRetries = 5,
-  [int]$SourceReadyDelaySeconds = 3
+  [int]$SourceReadyDelaySeconds = 3,
+  [switch]$SkipNotification
 )
 
 Set-StrictMode -Version Latest
@@ -117,9 +118,12 @@ function Invoke-NapCatApi {
       "--data-binary", "@$requestFile"
       "--output", $responseFile
       "--write-out", "%{http_code}"
+      "--connect-timeout", "10"
+      "--max-time", "120"
     )
 
     $statusCode = [int]((& curl.exe @curlArgs).Trim())
+    if ($LASTEXITCODE -ne 0) { throw "NapCat transport failed for '$Action'." }
     $content = if (Test-Path -LiteralPath $responseFile) {
       Get-Content -LiteralPath $responseFile -Raw
     } else {
@@ -146,7 +150,7 @@ function Invoke-NapCatApi {
     }
 
     try {
-      return $content | ConvertFrom-Json -Depth 20
+      $parsed = $content | ConvertFrom-Json -Depth 20
     } catch {
       if ($AllowInvalidJson) {
         Write-Warning "NapCat returned non-standard JSON for '$Action'. Continuing without parsing. Raw response: $content"
@@ -155,6 +159,12 @@ function Invoke-NapCatApi {
 
       throw "NapCat returned invalid JSON for '$Action': $content"
     }
+    $apiStatus = Get-PropertyValue -InputObject $parsed -Name "status"
+    $apiCode = Get-PropertyValue -InputObject $parsed -Name "retcode"
+    if ($apiStatus -ne 'ok' -or $null -eq $apiCode -or [int]$apiCode -ne 0) {
+      throw "NapCat rejected '$Action': status=$apiStatus, retcode=$apiCode"
+    }
+    return $parsed
   } finally {
     Remove-Item -LiteralPath $requestFile -ErrorAction Ignore
     Remove-Item -LiteralPath $responseFile -ErrorAction Ignore
@@ -171,7 +181,7 @@ function Get-GroupRootFiles {
     $rootResponse = Invoke-NapCatApi -Action "get_group_root_files" -Body @{
       group_id   = [int64]$GroupId
       file_count = $RootFileCount
-    } -AllowInvalidJson
+    }
 
     $rootData = Get-PropertyValue -InputObject $rootResponse -Name "data"
     $rootFiles = Get-PropertyValue -InputObject $rootData -Name "files"
@@ -181,8 +191,7 @@ function Get-GroupRootFiles {
 
     return @($rootFiles)
   } catch {
-    Write-Warning "Failed to read group root files ${Stage}: $($_.Exception.Message)"
-    return @()
+    throw "Failed to read group root files ${Stage}: $($_.Exception.Message)"
   }
 }
 
@@ -192,10 +201,11 @@ function Send-GroupText {
     [string]$Text
   )
 
+  if ($SkipNotification) { return }
   try {
     Invoke-NapCatApi -Action "send_group_msg" -Body @{
       group_id = [int64]$GroupId
-      message  = $Text
+      message  = @(@{ type = 'text'; data = @{ text = $Text } })
     } | Out-Null
   } catch {
     Write-Warning "Failed to send QQ group message: $($_.Exception.Message)"
@@ -305,109 +315,39 @@ if (Test-IsHttpUrl -Value $FileSource) {
   $uploadSource = Upload-LocalFileToNapCatStream -Path $FileSource -TargetFileName $FileName
 }
 
-$rootFiles = Get-GroupRootFiles -Stage "before upload"
+$rootFiles = @(Get-GroupRootFiles -Stage "before upload")
+$oldFiles = @($rootFiles | Where-Object { $_.file_name -eq $FileName })
+$oldIds = @($oldFiles | ForEach-Object { [string](Get-PropertyValue -InputObject $_ -Name "file_id") })
 
-$existingFile = $rootFiles | Where-Object { $_.file_name -eq $FileName } | Select-Object -First 1
-
-if ($null -ne $existingFile) {
-  try {
-    $existingFileId = [string](Get-PropertyValue -InputObject $existingFile -Name "file_id")
-    $existingBusIdValue = Get-PropertyValue -InputObject $existingFile -Name "busid"
-    $existingBusId = if ($null -ne $existingBusIdValue) { [int]$existingBusIdValue } else { 102 }
-
-    Write-Host "Deleting existing root file '$FileName' (file_id=$existingFileId, busid=$existingBusId)"
-    Invoke-NapCatApi -Action "delete_group_file" -Body @{
-      group_id = [int64]$GroupId
-      file_id  = $existingFileId
-      busid    = $existingBusId
-    } | Out-Null
-
-    Send-GroupText -Text "检测到新的客户端版本，正在替换群文件：$FileName"
-  } catch {
-    Write-Warning "Failed to delete existing group file '$FileName': $($_.Exception.Message)"
-  }
-} else {
-  Write-Host "Existing root file '$FileName' was not found or could not be listed. Upload will continue."
-}
-
+# Keep the previous package until a newly uploaded file has been identified.
 $uploadResponse = Invoke-NapCatApi -Action "upload_group_file" -Body @{
   group_id = [int64]$GroupId
   file     = $uploadSource
   name     = $FileName
 }
-
-$uploadedFileId = $null
-$uploadedBusId = 102
-
-$uploadedFile = $null
-$postUploadRootFiles = Get-GroupRootFiles -Stage "after upload"
-$uploadedFile = $postUploadRootFiles | Where-Object { $_.file_name -eq $FileName } | Select-Object -First 1
-
-if ($null -ne $uploadedFile) {
-  $uploadedFileId = [string](Get-PropertyValue -InputObject $uploadedFile -Name "file_id")
-  $uploadedBusIdValue = Get-PropertyValue -InputObject $uploadedFile -Name "busid"
-  if ($null -ne $uploadedBusIdValue) {
-    $uploadedBusId = [int]$uploadedBusIdValue
-  }
-} else {
-  $uploadData = Get-PropertyValue -InputObject $uploadResponse -Name "data"
-  $uploadFileId = Get-PropertyValue -InputObject $uploadData -Name "file_id"
-  if ($null -ne $uploadFileId) {
-    $uploadedFileId = [string]$uploadFileId
-  }
-
-  $uploadBusId = Get-PropertyValue -InputObject $uploadData -Name "busid"
-  if ($null -ne $uploadBusId) {
-    $uploadedBusId = [int]$uploadBusId
-  }
+$uploadData = Get-PropertyValue -InputObject $uploadResponse -Name "data"
+$uploadedFileId = [string](Get-PropertyValue -InputObject $uploadData -Name "file_id")
+for ($attempt = 0; [string]::IsNullOrWhiteSpace($uploadedFileId) -and $attempt -lt 3; $attempt++) {
+  if ($attempt -gt 0) { Start-Sleep -Seconds 2 }
+  $postFiles = @(Get-GroupRootFiles -Stage "after upload")
+  $newFile = $postFiles | Where-Object {
+    $_.file_name -eq $FileName -and [string](Get-PropertyValue -InputObject $_ -Name "file_id") -notin $oldIds
+  } | Select-Object -First 1
+  $uploadedFileId = [string](Get-PropertyValue -InputObject $newFile -Name "file_id")
 }
-
 if ([string]::IsNullOrWhiteSpace($uploadedFileId)) {
-  Send-GroupText -Text "上传完成：$FileName（上传成功，但未返回文件 ID）"
-  Write-Warning "upload_group_file did not return file_id."
-  exit 0
+  throw "Upload of '$FileName' could not be confirmed. The previous group file was retained."
 }
-
-$downloadUrl = $null
-
-try {
-  $urlResponse = Invoke-NapCatApi -Action "get_group_file_url" -Body @{
+foreach ($oldFile in $oldFiles) {
+  $oldId = [string](Get-PropertyValue -InputObject $oldFile -Name "file_id")
+  if ([string]::IsNullOrWhiteSpace($oldId) -or $oldId -eq $uploadedFileId) { continue }
+  $busId = Get-PropertyValue -InputObject $oldFile -Name "busid"
+  if ($null -eq $busId) { $busId = 102 }
+  Invoke-NapCatApi -Action "delete_group_file" -Body @{
     group_id = [int64]$GroupId
-    file_id  = $uploadedFileId
-    busid    = $uploadedBusId
-  }
-
-  $urlData = Get-PropertyValue -InputObject $urlResponse -Name "data"
-  $resolvedDownloadUrl = Get-PropertyValue -InputObject $urlData -Name "url"
-  if ($null -ne $resolvedDownloadUrl) {
-    $downloadUrl = [string]$resolvedDownloadUrl
-  }
-} catch {
-  Write-Warning "Failed to resolve uploaded group file URL: $($_.Exception.Message)"
+    file_id = $oldId
+    busid = [int]$busId
+  } | Out-Null
 }
-
-if (-not [string]::IsNullOrWhiteSpace($downloadUrl)) {
-  if ($downloadUrl -match 'fname=$' -or $downloadUrl -notmatch 'fname=') {
-    $encodedName = [System.Uri]::EscapeDataString($FileName)
-    if ($downloadUrl -match 'fname=$') {
-      $downloadUrl = $downloadUrl + $encodedName
-    } elseif ($downloadUrl -match '\?') {
-      $downloadUrl = $downloadUrl + "&fname=$encodedName"
-    } else {
-      $downloadUrl = $downloadUrl + "?fname=$encodedName"
-    }
-  }
-
-  $message = "上传完成：$FileName"
-  if (-not [string]::IsNullOrWhiteSpace($PublicPageUrl)) {
-    $message += "`n发布页面：$PublicPageUrl"
-  }
-  $message += "`n群文件下载地址：$downloadUrl"
-  Send-GroupText -Text $message
-} else {
-  $message = "上传完成：$FileName（未能获取群文件下载地址）"
-  if (-not [string]::IsNullOrWhiteSpace($PublicPageUrl)) {
-    $message += "`n发布页面：$PublicPageUrl"
-  }
-  Send-GroupText -Text $message
-}
+Send-GroupText -Text "上传完成：$FileName`n发布页面：$PublicPageUrl"
+Write-Host "Confirmed group file: $FileName (file_id=$uploadedFileId)"

@@ -2,9 +2,16 @@ name: Build YxModDll
 
 on:
   push:
+    branches: [master]
     paths-ignore:
       - 'docs/**'   # docs 改动不触发构建
+      - '.github/workflows/github-to-qq.yml'
+      - '.github/workflows/static.yml'
+      - '.github/scripts/notify-qq.py'
+      - '.github/scripts/upload-qq-group-file.ps1'
+      - 'tests/QqWorkflowTests.py'
   pull_request:
+    branches: [master]
     paths-ignore:
       - 'docs/**'
   workflow_dispatch:
@@ -12,8 +19,13 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: yxmod-x32-release
+  cancel-in-progress: false
+
 jobs:
   build:
+    if: github.ref == 'refs/heads/master' || github.event_name == 'pull_request'
     runs-on: windows-latest
 
     steps:
@@ -28,6 +40,9 @@ jobs:
 
     - name: Restore packages
       run: nuget restore "YxModDll.sln"
+
+    - name: Test QQ notices and safe group-file replacement
+      run: python -B tests/QqWorkflowTests.py
 
     - name: Build project
       run:  msbuild "YxModDll/YxModDll.csproj" /p:Configuration=Release
@@ -103,7 +118,7 @@ jobs:
 
     - name: Upload DLL and ZIP to GitHub Release
       if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-      uses: softprops/action-gh-release@v1
+      uses: softprops/action-gh-release@v2
       with:
         tag_name: 1.0.0
         files: |
@@ -172,7 +187,7 @@ jobs:
     - name: Upload ZIP to QQ group root
       if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
       env:
-        NAPCAT_BASE_URL: ${{ vars.NAPCAT_BASE_URL }}
+        NAPCAT_BASE_URL: ${{ secrets.NAPCAT_BASE_URL || vars.NAPCAT_BASE_URL }}
         NAPCAT_TOKEN: ${{ secrets.ONEBOT_TOKEN }}
       shell: pwsh
       run: |
