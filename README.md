@@ -29,6 +29,9 @@
 Static 的自动镜像提交不再另发重复通知，Pages 仅在 `main` 部署并检查资源、x64 EXE/ZIP 及32位下载入口。
 静态仓库和 OSS 先发布提交及内容哈希固定的 DLL、EXE，最后公布 x64 清单；安装器也保留离线恢复资源。
 运行时补丁固定在 `distribution/x64/runtime.zip`，`runtime.sha256` 校验其完整性。
+`Human.exe` 和安装器均使用 Steam 原版人类图标（`distribution/x64/Human.ico`，Steam App 477160 的 clienticon）。
+发布校验检查图标各分辨率资源，防止再次打入通用 Unity 图标；图标与运行包变动会触发配套组件升级。
+本机窗口验证可运行 `tools/x64/check-window-icon.ps1 -GameDirectory <游戏目录>`，读取实际窗口大小图标并与原版逐像素比较。
 `native/doorstop` 保存当前定制 UnityDoorstop 4.4.0 源码及许可证，原目录不参与此分支构建。
 启动更新通过 `UnityMain` 前的独立进程执行，DLL 初始化期间不运行网络请求或等待子进程。
 游戏目录存在 `skip_update.flag` 时，x64 同样跳过联网更新；删除标记后恢复。

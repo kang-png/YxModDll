@@ -41,7 +41,7 @@ def main():
     command = [str(compiler), '/nologo', '/optimize+', '/platform:x64', '/codepage:65001', '/target:winexe',
                '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll',
                '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll',
-               f'/out:{exe}', f'/win32manifest:{source / "app.manifest"}',
+               f'/out:{exe}', f'/win32manifest:{source / "app.manifest"}', f'/win32icon:{source / "Human.ico"}',
                f'/resource:{source / "runtime.zip"},Runtime', f'/resource:{out / "native/winhttp.dll"},Guard',
                f'/resource:{out / "native/YXWIN64.dll"},Loader',
                f'/resource:{ROOT / "YxModDll/bin/Release/YxModDll-x64.dll"},InitialMod',

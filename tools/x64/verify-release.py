@@ -5,6 +5,7 @@ import struct
 import zipfile
 from pathlib import Path
 from component_version import component_version
+from pe_icons import assert_original_icon
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'artifacts/x64'
@@ -26,6 +27,11 @@ with zipfile.ZipFile(OUT / 'YxModRelease-x64.zip') as archive:
     engine = archive.read('UnityPlayer.dll')
     assert b'YXWIN64.dll\0' in engine and b'WINHTTP.dll\0' not in engine
     assert 'YxMod-x64.exe' in names and 'YxModDll-x64.dll' in names
+    icon = (ROOT / 'distribution/x64/Human.ico').read_bytes()
+    assert hashlib.sha256(icon).hexdigest() == '7f0b097b1868a9e1a094be4f7a9f1fa276b9f2371d6ee2f4b11f7f8f8d868394'
+    assert_original_icon(archive.read('Human.exe'), icon)
+    assert_original_icon(archive.read('YxMod-x64.exe'), icon)
+assert_original_icon((OUT / 'YxMod-x64-Setup.exe').read_bytes(), icon)
 manifest = dict(line.split('=', 1) for line in (OUT / 'YxModDll-x64.manifest').read_text().splitlines())
 assert manifest['channel'] == 'x64' and manifest['file'] == 'YxModDll-x64.dll'
 assert hashlib.sha256((OUT / manifest['file']).read_bytes()).hexdigest() == manifest['sha256']
