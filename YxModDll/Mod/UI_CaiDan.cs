@@ -209,7 +209,8 @@ namespace YxModDll.Mod
                 UI.CreatAnNiu_AnXia("真假剔除", ref ZhenJiaTiChu, false, ZhenJiaTiChu_Mod, UI.Tip.FakeCullConflict);
                 gaodu += UI.buttonHeight;
 
-                UI.CreatAnNiu("关闭鬼图", false, GuanBiGuiTu);
+                UI.CreatAnNiu_AnXia("屏蔽全屏内容", ref FullscreenMediaBlocker.Enabled, false, GuanBiGuiTu,
+                    "屏蔽地图的全屏图片、视频和动画；再点一次恢复显示，播放进度继续运行");
                 gaodu += UI.buttonHeight;
 
                 UI.CreatAnNiu_AnXia("触发器显示", ref FeatureManager.showAirWall, false, FeatureManager.instance.RenderAirWalls, UI.Tip.Triggers);
@@ -291,6 +292,7 @@ namespace YxModDll.Mod
 
         public static void Update()
         {
+            FullscreenMediaBlocker.Update();
             if (!NetGame.isServer && !NetGame.isClient)
             {
                 return;
@@ -995,32 +997,10 @@ namespace YxModDll.Mod
 
         private static void GuanBiGuiTu()
         {
-            int disabledImages = 0;
-            int disabledCanvases = 0;
-            HashSet<Canvas> disabledCanvasSet = new HashSet<Canvas>();
-
-            foreach (Image image in FeatureManager.FindObjects<Image>())
-            {
-                if (image == null || FeatureManager.exceptScenes.Contains(image.gameObject.scene.name))
-                {
-                    continue;
-                }
-
-                if (image.enabled)
-                {
-                    image.enabled = false;
-                    disabledImages++;
-                }
-
-                Canvas canvas = image.GetComponentInParent<Canvas>();
-                if (canvas != null && canvas.enabled && disabledCanvasSet.Add(canvas))
-                {
-                    canvas.enabled = false;
-                    disabledCanvases++;
-                }
-            }
-
-            Chat.TiShi(NetGame.instance.local, $"已关闭鬼图UI：{disabledImages} 个图片，{disabledCanvases} 个画布");
+            FullscreenMediaBlocker.ApplyToggle();
+            Chat.TiShi(NetGame.instance.local, FullscreenMediaBlocker.Enabled
+                ? "已开启全屏内容屏蔽，再点一次恢复显示"
+                : "已关闭全屏内容屏蔽，已恢复显示");
         }
 
         public static bool GameObjectLayerTest(GameObject gameObject)

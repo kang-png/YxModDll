@@ -273,6 +273,7 @@
     <Compile Include="Mod\HeiMingDan.cs" />
     <Compile Include="Mod\BlacklistJoinPatch.cs" />
     <Compile Include="Mod\UI_CaiDan.cs" />
+    <Compile Include="Mod\FullscreenMediaBlocker.cs" />
     <Compile Include="Mod\UI_ChuanSong.cs" />
     <Compile Include="Mod\UI_GongNeng.cs" />
     <Compile Include="Mod\UI_Main.cs" />

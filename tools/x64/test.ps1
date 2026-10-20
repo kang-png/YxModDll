@@ -12,3 +12,4 @@ if ($LASTEXITCODE -ne 0) { throw 'Companion component version checks failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Preview test compilation failed' }
 & "$taskOut\WorkshopPreviewTests.exe" "$taskRoot\YxModDll\obj\Release\YxModDll-x64.dll" "$taskRoot\YxModDll\libs"
 if ($LASTEXITCODE -ne 0) { throw 'Preview and emoji regression checks failed' }
+& "$PSScriptRoot/test-fullscreen.ps1"
