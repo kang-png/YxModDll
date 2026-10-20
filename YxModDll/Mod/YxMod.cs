@@ -92,7 +92,7 @@ namespace YxModDll.Mod
 
         //public static bool KeYong;
 
-        public static float BanBenHao = 3.0f;//当前版本号,每次更新需要手动修改
+        public static float BanBenHao = 4.0f;//当前版本号,每次更新需要手动修改
 
         //public static float newBanBenHao;
         //public static bool QiangZhiGengXin;

@@ -183,6 +183,28 @@ namespace YxModDll.Mod
         private const int MainUiTitlePadding = 20;
         private const int MainUiButtonSpacing = 6;
         private const int MainUiSafetyPadding = 16;
+        private static GUIStyle mainUiTitleStyle;
+        private static string MainUiTitleText => $"YxMod <i><color=grey>{YxMod.BanBenHao:0.0}</color></i>";
+
+        private static GUIStyle GetMainUiTitleStyle()
+        {
+            if (mainUiTitleStyle == null)
+            {
+                mainUiTitleStyle = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 20,
+                    fontStyle = FontStyle.Bold,
+                    richText = true,
+                    wordWrap = false,
+                    stretchWidth = false,
+                    fixedWidth = 0f,
+                    fixedHeight = 0f,
+                    alignment = TextAnchor.MiddleLeft
+                };
+            }
+            return mainUiTitleStyle;
+        }
+
         private static readonly string[] MainUiTabLabels =
         {
             "菜单(Tab)",
@@ -256,14 +278,10 @@ namespace YxModDll.Mod
             int minimumPanelWidth = caidanWidth + minimumWanjiaWidth + BaseGongNengWidth + chuangtiUI_juli * 2;
 
             GUIStyle tabStyle = UI.styleButton_Tab(false) ?? GUI.skin.button;
-            GUIStyle titleStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 20,
-                fontStyle = FontStyle.Bold
-            };
+            GUIStyle titleStyle = GetMainUiTitleStyle();
 
             float contentWidth = MainUiOuterPadding + MainUiHomeButtonWidth + MainUiSafetyPadding;
-            contentWidth += GetControlWidth(titleStyle, $"YxMod {YxMod.BanBenHao:0.0}") + MainUiTitlePadding;
+            contentWidth += GetControlWidth(titleStyle, MainUiTitleText) + MainUiTitlePadding;
 
             for (int i = 0; i < MainUiTabLabels.Length; i++)
             {
@@ -919,9 +937,13 @@ namespace YxModDll.Mod
         //}
         private void mainUiBox_BiaoTi()//创建主界面标题
         {
-            GUILayout.BeginVertical();
+            GUIStyle titleStyle = GetMainUiTitleStyle();
+            string title = MainUiTitleText;
+            // 与主栏宽度计算使用同一内容和样式，避免缩放后版本号换行并被裁掉。
+            Vector2 titleSize = titleStyle.CalcSize(new GUIContent(title));
+            GUILayout.BeginVertical(GUILayout.Width(Mathf.Ceil(titleSize.x) + titleStyle.margin.horizontal));
             GUILayout.FlexibleSpace();
-            GUILayout.Label($"<b><size=20>YxMod <i><color=grey>{YxMod.BanBenHao:0.0}</color></i></size></b>");
+            GUILayout.Label(title, titleStyle, GUILayout.Width(Mathf.Ceil(titleSize.x)), GUILayout.Height(Mathf.Ceil(titleSize.y)));
             GUILayout.FlexibleSpace();
             GUILayout.EndVertical();
             GUILayout.FlexibleSpace();
