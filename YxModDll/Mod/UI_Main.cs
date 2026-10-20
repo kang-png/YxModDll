@@ -865,12 +865,6 @@ namespace YxModDll.Mod
                     //UI_Windows.biaotiUiweith = wanjiaUI_kuan;
                     wanjia.CreatWindowsUi(UiState.WanJiaKongZhi);
                 }
-                if (ShowWuTiUI)
-                {
-                    ShowUI = true; ShowShuBiao = true;
-                    //UI_Windows.biaotiUiweith = wutiUI_kuan;
-                    wuti.CreatWindowsUi(UiState.WuTiKongZhi);
-                }
                 if (ShowSheZhiUI)
                 {
                     ShowUI = true; ShowShuBiao = true;
@@ -888,6 +882,11 @@ namespace YxModDll.Mod
                     shadowFollow.CreatWindowsUi(UiState.ShadowFollow);
                 }
             }
+                if (ShowWuTiUI)
+                {
+                    ShowUI = true; ShowShuBiao = true;
+                    wuti.CreatWindowsUi(UiState.WuTiKongZhi);
+                }
                 UI.DrawTooltip();
             }
 

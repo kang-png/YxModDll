@@ -1,4 +1,4 @@
-﻿using HumanAPI;
+using HumanAPI;
 using Multiplayer;
 using Steamworks;
 using System;
@@ -18,7 +18,7 @@ using static SteelSeriesHFF;
 
 namespace YxModDll.Mod
 {
-    internal class UI_CaiDan
+    internal partial class UI_CaiDan
     {
         private static Vector2 scrollPosition;
         private static bool confirmLeaveGame;
@@ -38,12 +38,6 @@ namespace YxModDll.Mod
         public static int qinqinTop;
         public static bool ChuFaQiXianShi;
         public static bool ZiDongShenShou;
-        public static bool WuPinKongZhi;
-        public static GameObject selectedObject;
-        public static Human selectedHuman; // 存储选中的玩家人物
-        public static GameObject controlLineObject;
-        public static float controlDistance = 15f;
-        public static bool hasSelectedObject = false; // 标记是否已经选中过物体
         public static bool IsClosingChuanSong = false; // 标记：是否正在关闭传送UI
         public static bool ShuBiaoChuanSong; // 鼠标点击传送开关
 
@@ -225,7 +219,7 @@ namespace YxModDll.Mod
                 UI.CreatAnNiu_AnXia("找不同模式", ref JieMi_ZhaoBuTong.FindDifferent, false, null, UI.Tip.FindDifferentNearby);
                 gaodu += UI.buttonHeight;
 
-                UI.CreatAnNiu_AnXia("物品控制", ref WuPinKongZhi, false, OnWuPinKongZhi_CaiDan, UI.Tip.ItemControl);
+                DrawItemControlToggle();
                 gaodu += UI.buttonHeight;
 
                 UI.CreatAnNiu_AnXia("解锁成就", ref JieSuoChengJiu, false, JieSuoChengJiu_CaiDan);
@@ -293,6 +287,8 @@ namespace YxModDll.Mod
         public static void Update()
         {
             FullscreenMediaBlocker.Update();
+            // 在离开关卡、关闭功能或切换输入模式时也要释放选中状态。
+            UpdateWuPinKongZhi();
             if (!NetGame.isServer && !NetGame.isClient)
             {
                 return;
@@ -356,11 +352,6 @@ namespace YxModDll.Mod
                 // 未命中地面时无提示，直接返回
             }
 
-            // 物品控制功能
-            if (WuPinKongZhi)
-            {
-                UpdateWuPinKongZhi();
-            }
         }
         // UI_CaiDan.cs 中 JiXu() 方法（原有代码+新增2行）
         public static void JiXu()
@@ -1103,279 +1094,5 @@ namespace YxModDll.Mod
             }
         }
 
-        private static void OnWuPinKongZhi_CaiDan()
-        {
-            OnWuPinKongZhi(WuPinKongZhi);
-        }
-
-        private static void OnWuPinKongZhi(bool DaKai = true)
-        {
-            if(DaKai)
-            {
-                Debug.Log("[物品控制] 功能已开启");
-                Chat.TiShi(NetGame.instance.local, "物品控制已打开 - 右键瞄准物品，按住右键+J控制，滚轮调整距离");
-            }
-            else
-            {
-                Debug.Log("[物品控制] 功能已关闭");
-                if(selectedObject != null)
-                {
-                    selectedObject = null;
-                }
-                if(controlLineObject != null)
-                {
-                    UnityEngine.Object.Destroy(controlLineObject);
-                    controlLineObject = null;
-                }
-                Chat.TiShi(NetGame.instance.local, "物品控制已关闭");
-            }
-        }
-
-        private static void UpdateWuPinKongZhi()
-        {
-            if(NetGame.instance.local?.players?[0]?.human == null || Camera.main == null)
-            {
-                return;
-            }
-
-            Human player = NetGame.instance.local.players[0].human;
-            bool isRightMousePressed = Input.GetMouseButton(1);
-            bool isJPressed = Input.GetKey(KeyCode.J);
-
-            // 从右手发出线
-            Vector3 handPos = GetRightHandPosition();
-            Vector3 cameraForward = Camera.main.transform.forward;
-
-            if(isRightMousePressed)
-            {
-                float scroll = Input.GetAxis("Mouse ScrollWheel");
-                if(Mathf.Abs(scroll) > 0.01f)
-                {
-                    controlDistance += scroll * 5f;
-                    controlDistance = Mathf.Clamp(controlDistance, 0f, 200f);
-                    Debug.Log($"[物品控制] 控制距离: {controlDistance:F2}");
-                }
-
-                // 始终显示线并实时更新
-                if(controlLineObject == null)
-                {
-                    CreateControlLine();
-                }
-
-                Vector3 lineEnd = handPos + cameraForward * controlDistance;
-
-                if(selectedObject == null)
-                {
-                    Ray ray = new Ray(handPos, cameraForward);
-                    RaycastHit[] hits = Physics.RaycastAll(ray, 500f);
-
-
-                    if(hits.Length > 0)
-                    {
-                        // 找到最近的可控制物体
-                        RaycastHit closestHit = new RaycastHit();
-                        float closestDistance = float.MaxValue;
-                        bool foundValidObject = false;
-
-                        foreach(RaycastHit hit in hits)
-                        {
-                            Human hitHuman = hit.collider.gameObject.GetComponentInParent<Human>();
-                            Human localHuman = player;
-                            bool isLocalPlayer = (hitHuman == localHuman);
-                            bool hasRigidbody = hit.collider.gameObject.GetComponent<Rigidbody>() != null;
-
-                            // 只考虑可控制的物体：其他玩家或有Rigidbody的物品
-                            if((hitHuman != null && !isLocalPlayer) || (hitHuman == null && hasRigidbody))
-                            {
-                                float distance = hit.distance;
-                                if(distance < closestDistance)
-                                {
-                                    closestDistance = distance;
-                                    closestHit = hit;
-                                    foundValidObject = true;
-                                }
-                            }
-                        }
-
-                        if(foundValidObject)
-                        {
-                            if(isJPressed)
-                            {
-                                Human hitHuman = closestHit.collider.gameObject.GetComponentInParent<Human>();
-                                selectedObject = closestHit.collider.gameObject;
-
-                                if(hitHuman != null)
-                                {
-                                    selectedHuman = hitHuman;
-                                    // 清空Rigidbody，防止位置冲突
-                                    Rigidbody humanRb = hitHuman.GetComponent<Rigidbody>();
-                                    if(humanRb != null)
-                                    {
-                                        humanRb.isKinematic = true;
-                                    }
-                                }
-                                else
-                                {
-                                    selectedHuman = null;
-                                }
-
-                                // 只在第一次选中时设置控制距离
-                                if(!hasSelectedObject)
-                                {
-                                    controlDistance = closestHit.distance;
-                                    hasSelectedObject = true;
-                                }
-                                // 不显示物品名称提示
-                                Debug.Log($"[物品控制] 已选中物品");
-                            }
-                        }
-                    }
-                }
-
-                // 控制已选中的物体或人物
-                if(selectedObject != null || selectedHuman != null)
-                {
-                    // 按住J时控制物品/人物，否则只调整控制距离
-                    if(isJPressed)
-                    {
-                        Vector3 targetPos = handPos + cameraForward * controlDistance;
-
-                        // 控制物体或玩家人物
-                        if(selectedHuman != null)
-                        {
-                            // 玩家人物，直接设置位置到人物本身
-                            selectedHuman.transform.position = targetPos;
-                            // 清零速度
-                            Rigidbody humanRb = selectedHuman.GetComponent<Rigidbody>();
-                            if(humanRb != null)
-                            {
-                                humanRb.velocity = Vector3.zero;
-                            }
-                        }
-                        else
-                        {
-                            // 普通物品，控制碰撞器对象
-                            Rigidbody rb = selectedObject.GetComponent<Rigidbody>();
-                            if(rb != null)
-                            {
-                                selectedObject.transform.position = targetPos;
-                                rb.velocity = Vector3.zero;
-                            }
-                        }
-                    }
-                }
-
-                // 始终显示线用于瞄准
-                Vector3 displayEnd = (selectedObject != null || selectedHuman != null) ? lineEnd : handPos + cameraForward * 100f;
-                UpdateControlLine(handPos, displayEnd);
-                LineRenderer lr = controlLineObject.GetComponent<LineRenderer>();
-                if(lr != null)
-                {
-                    lr.enabled = true;
-                    lr.startWidth = 0.02f;
-                    lr.endWidth = 0.02f;
-                }
-
-                return;
-            }
-
-            // 不按右键时关闭线
-            if(!isRightMousePressed)
-            {
-                if(controlLineObject != null)
-                {
-                    UnityEngine.Object.Destroy(controlLineObject);
-                    controlLineObject = null;
-                }
-                if(selectedObject != null || selectedHuman != null)
-                {
-                    Debug.Log("[物品控制] 释放物品");
-
-                    // 释放人物时恢复Rigidbody状态（先恢复再清空）
-                    if(selectedHuman != null)
-                    {
-                        Rigidbody humanRb = selectedHuman.GetComponent<Rigidbody>();
-                        if(humanRb != null)
-                        {
-                            humanRb.isKinematic = false;
-                            humanRb.velocity = new Vector3(0f, -2f, 0f); // 添加一点下落速度
-                        }
-                        selectedHuman = null;
-                    }
-
-                    selectedObject = null;
-                    hasSelectedObject = false; // 重置选中标记
-                }
-            }
-        }
-
-        private static Vector3 GetRightHandPosition()
-        {
-            Human human = NetGame.instance.local?.players?[0]?.human;
-            if(human == null || Camera.main == null)
-            {
-                return Camera.main.transform.position + Camera.main.transform.right * 0.3f + Camera.main.transform.forward * 0.5f;
-            }
-
-            try
-            {
-                Transform[] allTransforms = human.GetComponentsInChildren<Transform>();
-                foreach(Transform t in allTransforms)
-                {
-                    string name = t.name.ToLower();
-                    if(name.Contains("right") && name.Contains("hand"))
-                    {
-                        return t.position;
-                    }
-                }
-            }
-            catch
-            {
-            }
-
-            return Camera.main.transform.position + Camera.main.transform.right * 0.3f + Camera.main.transform.forward * 0.5f;
-        }
-
-        private static void CreateControlLine()
-        {
-            if(controlLineObject != null)
-            {
-                UnityEngine.Object.Destroy(controlLineObject);
-            }
-            controlLineObject = new GameObject("ControlItemLine");
-            LineRenderer lineRenderer = controlLineObject.AddComponent<LineRenderer>();
-            Shader shader = Shader.Find("Unlit/Color");
-            if(shader != null)
-            {
-                lineRenderer.material = new Material(shader);
-                lineRenderer.material.color = new UnityEngine.Color(1f, 1f, 0f, 1f);
-            }
-            else
-            {
-                // 如果找不到shader，使用默认颜色
-                lineRenderer.startColor = UnityEngine.Color.yellow;
-                lineRenderer.endColor = UnityEngine.Color.yellow;
-            }
-            lineRenderer.startWidth = 0.02f;
-            lineRenderer.endWidth = 0.02f;
-            lineRenderer.positionCount = 2;
-            lineRenderer.useWorldSpace = true;
-            lineRenderer.loop = false;
-        }
-
-        private static void UpdateControlLine(Vector3 startPos, Vector3 endPos)
-        {
-            if (controlLineObject == null)
-            {
-                return;
-            }
-
-            LineRenderer lineRenderer = controlLineObject.GetComponent<LineRenderer>();
-            if (lineRenderer != null)
-            {
-                lineRenderer.SetPosition(0, startPos);
-                lineRenderer.SetPosition(1, endPos);
-            }
-        }
     }
 }

@@ -1637,7 +1637,7 @@ namespace YxModDll.Mod
             [Tip.ZoneVisuals] = "包括检查点、过关点、死亡点",
             [Tip.DecryptNearby] = "自动显示5米内的密码",
             [Tip.FindDifferentNearby] = "自动显示8米内的不同处",
-            [Tip.ItemControl] = "右键瞄准物品，按住右键+J控制物品，滚轮调整距离",
+            [Tip.ItemControl] = "关闭菜单后，右键瞄准物品，按住右键+J控制；滚轮向下拉近、向上拉远，松开右键释放",
             [Tip.GuestPermission] = "建议开启，以便手动赋予个别玩家房主级权限。配合使用时，建议关闭 YxMod 设置中的“房主时默认打开客机权限”选项",
             [Tip.ChatPermission] = "建议开启，开启后玩家只能控制自己，仅可使用传送、挂件等功能",
             [Tip.ChatReceiveTranslate] = "开启后，收到的正常聊天会在聊天框追加一行译文",

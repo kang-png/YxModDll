@@ -20,7 +20,7 @@ namespace YxModDll.Mod
 
         private static int wutilist_kuan = 200;
         public static int wutiID = 0;
-        public static bool rigidbodyShow;
+        public static bool rigidbodyShow = true;
 
         private static readonly HashSet<string> ExcludedBodyParts = new HashSet<string>
         {
@@ -69,7 +69,11 @@ namespace YxModDll.Mod
 
         private static Level GetCurrentLevel()
         {
-            if (currentLevel == null)
+            if (Game.currentLevel != null)
+            {
+                currentLevel = Game.currentLevel;
+            }
+            else if (currentLevel == null)
             {
                 currentLevel = UnityEngine.Object.FindObjectOfType<Level>();
             }
@@ -117,7 +121,9 @@ namespace YxModDll.Mod
                 GenerateAllThumbnails();
             }
             GUI.color = Color.white;
+            GUILayout.EndHorizontal();
 
+            GUILayout.BeginHorizontal();
             GUI.color = Color.yellow;
             if (UI.Button("更新位置和排序", GUILayout.Height(30)))
             {
@@ -129,6 +135,8 @@ namespace YxModDll.Mod
 
             rigidbodyShow = GUILayout.Toggle(rigidbodyShow, "显示物体列表", GUILayout.Height(30));
             GUILayout.EndHorizontal();
+
+            UI_CaiDan.DrawItemControlToggle();
 
             if (needsManualRefresh || !isInitialized)
             {
@@ -181,6 +189,7 @@ namespace YxModDll.Mod
 
         public static void OnLevelChanged()
         {
+            UI_CaiDan.ReleaseControlledItem();
             currentLevel = null;
             isInitialized = false;
             needsManualRefresh = true;
@@ -288,6 +297,7 @@ namespace YxModDll.Mod
             SortObjectsByDistance();
 
             isInitialized = true;
+            rigidbodyShow = true;
 
             Debug.Log($"刷新完成，当前共有 {movableObjects.Count} 个可移动物体");
 
@@ -575,7 +585,7 @@ namespace YxModDll.Mod
             GUILayout.Label($"可移动物体数量: {movableObjects.Count}", GUI.skin.box);
             GUILayout.Label($"当前玩家位置: {GetPlayerPosition()}", GUI.skin.box);
 
-            wuti_scrollPosition = GUILayout.BeginScrollView(wuti_scrollPosition, GUILayout.Height(500));
+            wuti_scrollPosition = GUILayout.BeginScrollView(wuti_scrollPosition, GUILayout.ExpandHeight(true));
 
             for (int i = 0; i < movableObjects.Count; i++)
             {

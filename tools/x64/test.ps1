@@ -18,3 +18,4 @@ if ($LASTEXITCODE -ne 0) { throw 'Map test compilation failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Map regression checks failed' }
 & "$PSScriptRoot/test-fullscreen.ps1"
 & "$PSScriptRoot/test-folder-replay.ps1"
+& "$PSScriptRoot/test-object-control.ps1"
