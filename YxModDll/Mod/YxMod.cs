@@ -1355,9 +1355,17 @@ namespace YxModDll.Mod
             int count = Human.all.Count;
             float angleIncrement = 360f / count; // 计算每个单位的角度增量
 
+            // 临时保护独立计时，不改原有无碰撞开关；重复召集延长到本次结束后。
+            float noCollisionUntil = Time.time + 3f;
+            foreach (Human human in Human.all)
+            {
+                human.GetExt().gatherNoCollisionUntil = noCollisionUntil;
+            }
+
             for (int i = 0; i < count; i++)
             {
                 Human currentHuman = Human.all[i];
+                WuPengZhuang_Fun(currentHuman);
 
                 if (currentHuman != centerHuman)
                 {
@@ -1392,9 +1400,11 @@ namespace YxModDll.Mod
 
             foreach (Human human2 in Human.all)
             {
-                if (human2.player.skinUserId != human.player.skinUserId)
+                if (human2 != human)
                 {
-                    if (human.GetExt().wupengzhuang || human2.GetExt().wupengzhuang)
+                    if (human.GetExt().wupengzhuang || human2.GetExt().wupengzhuang ||
+                        Time.time < human.GetExt().gatherNoCollisionUntil ||
+                        Time.time < human2.GetExt().gatherNoCollisionUntil)
                     {
                         IgnoreCollision.Ignore(human.transform, human2.transform);
                     }
@@ -2180,11 +2190,18 @@ namespace YxModDll.Mod
                 // 根节点插值
                 human.transform.position = Vector3.Lerp(rootStart, targetRoot, t);
 
+                // 收尾阶段消除下落和旋转惯性，避免抵达时冲击载具。
+                if (t >= 0.8f)
+                {
+                    ClearTeleportVelocity(human);
+                }
+
                 yield return new WaitForFixedUpdate(); // 跟物理帧对齐
             }
 
             // 最后精确对齐
             human.transform.position = targetRoot;
+            ClearTeleportVelocity(human);
 
             //// 4. 恢复物理
             //for (int i = 0; i < count; i++)
@@ -2199,6 +2216,17 @@ namespace YxModDll.Mod
                     Physics.IgnoreCollision(hc, hitCol, false);
                     //IgnoreCollision.Unignore(hc.transform, hitCol.transform);
                 }
+            }
+            // 路径碰撞恢复后，继续保留召集保护或玩家原有的无碰撞状态。
+            WuPengZhuang_Fun(human);
+        }
+
+        private static void ClearTeleportVelocity(Human human)
+        {
+            foreach (Rigidbody rb in human.rigidbodies)
+            {
+                rb.velocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
             }
         }
 

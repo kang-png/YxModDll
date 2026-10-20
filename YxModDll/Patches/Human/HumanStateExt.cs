@@ -39,6 +39,7 @@ namespace YxModDll.Patches
         public bool jinzhibeikong;
         public bool wujiasi;
         public bool wupengzhuang;
+        public float gatherNoCollisionUntil;
         public DingDian dingdian;//个人定点
 
         public bool zuoxia;//坐下
