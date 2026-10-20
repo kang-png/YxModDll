@@ -130,6 +130,7 @@ namespace YxModDll.Mod
 
         private void OnGUI()
         {
+            if (MiniMap.IsWorldMapOpen) return;
             using (UI.BeginGuiScale())
             {
                 if (!showFPS || FreeRoamCam.allowFreeRoam) return;

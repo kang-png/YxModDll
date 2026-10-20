@@ -31,6 +31,7 @@ namespace YxModDll.Mod
 
         private void Update()
         {
+            if (MiniMap.IsWorldMapOpen) return;
             if (!FreeRoamCam.allowFreeRoam)
             {
                 if (wasFreeRoamActive)
@@ -65,6 +66,7 @@ namespace YxModDll.Mod
 
         private void LateUpdate()
         {
+            if (MiniMap.IsWorldMapOpen) return;
             if (!FreeRoamCam.allowFreeRoam || freeRoamCam == null)
             {
                 if (wasFreeRoamActive)

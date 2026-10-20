@@ -25,6 +25,7 @@ namespace YxModDll.Patches
         [HarmonyPriority(Priority.High)]
         private static bool Prefix(FreeRoamCam __instance, ref FreeRoamUpdateState __state)
         {
+            if (MiniMap.IsWorldMapOpen) return false;
             __state.wasActive = FreeRoamCam.allowFreeRoam;
             if (__state.wasActive)
             {
@@ -41,7 +42,7 @@ namespace YxModDll.Patches
         [HarmonyPostfix]
         private static void Postfix(FreeRoamCam __instance, FreeRoamUpdateState __state)
         {
-            if (YxMod.IsHideAndSeek || !__state.wasActive || !FreeRoamCam.allowFreeRoam)
+            if (MiniMap.IsWorldMapOpen || YxMod.IsHideAndSeek || !__state.wasActive || !FreeRoamCam.allowFreeRoam)
             {
                 currentAltSlowMultiplier = 1f;
                 return;

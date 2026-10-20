@@ -120,7 +120,7 @@ namespace YxModDll.Mod
             }
 
             //if (Input.GetKeyDown(KeyCode.Q))
-            if (HotKey.Is(HotKey.CunDian))
+            if (!MiniMap.IsWorldMapOpen && HotKey.Is(HotKey.CunDian))
             {
                 if (NetGame.isServer || NetGame.isLocal)
                 {

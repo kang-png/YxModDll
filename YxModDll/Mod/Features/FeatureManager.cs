@@ -2272,7 +2272,7 @@ namespace YxModDll.Mod.Features
         public static bool PreFixedUpdateReplace(NetPlayer __instance, ref object ___moveLock, ref float ___walkForward, ref float ___walkRight, ref float ___cameraPitch, ref float ___cameraYaw, ref float ___leftExtend, ref float ___rightExtend, ref bool ___jump, ref bool ___playDead, ref bool ___holding, ref bool ___shooting, ref int ___moveFrames)
         {
             //自由视角 /////修改
-            if (__instance.isLocalPlayer && ((UI_Main.ShowShuBiao && UI_SheZhi.noKong_xianshishubiao) || FreeRoamCam.allowFreeRoam))
+            if (__instance.isLocalPlayer && !MiniMap.MapInputActive && ((UI_Main.ShowShuBiao && UI_SheZhi.noKong_xianshishubiao) || FreeRoamCam.allowFreeRoam))
             {
                 return false;
             }
@@ -2526,6 +2526,15 @@ namespace YxModDll.Mod.Features
                 Utils.grabManager.Invoke(___human).DistributeForce(-vector * 0.5f);
             }
             return false;
+        }
+
+        [HarmonyPatch(typeof(HumanControls), "ReadInput")]
+        [HarmonyPostfix]
+        public static void ReadWorldMapInput(HumanControls __instance, ref float walkForward, ref float walkRight,
+            ref float cameraPitch, ref float cameraYaw, ref float leftExtend, ref float rightExtend, ref bool jump, ref bool playDead, ref bool shooting)
+        {
+            MiniMap.ApplyCharacterInput(__instance, ref walkForward, ref walkRight, ref cameraPitch, ref cameraYaw,
+                ref leftExtend, ref rightExtend, ref jump, ref playDead, ref shooting);
         }
 
         [HarmonyPatch(typeof(HumanControls), "HandleInput")]

@@ -12,4 +12,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Companion component version checks failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Preview test compilation failed' }
 & "$taskOut\WorkshopPreviewTests.exe" "$taskRoot\YxModDll\obj\Release\YxModDll-x64.dll" "$taskRoot\YxModDll\libs"
 if ($LASTEXITCODE -ne 0) { throw 'Preview and emoji regression checks failed' }
+& $taskCompiler /nologo /optimize+ /codepage:65001 "/out:$taskOut\MiniMapTests.exe" "$taskRoot\tests\MiniMapTests.cs"
+if ($LASTEXITCODE -ne 0) { throw 'Map test compilation failed' }
+& "$taskOut\MiniMapTests.exe" "$taskRoot\YxModDll\obj\Release\YxModDll-x64.dll" "$taskRoot\YxModDll\libs"
+if ($LASTEXITCODE -ne 0) { throw 'Map regression checks failed' }
 & "$PSScriptRoot/test-fullscreen.ps1"

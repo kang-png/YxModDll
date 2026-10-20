@@ -41,6 +41,7 @@ namespace YxModDll.Mod
         public static List<KuaiJieJian_Type> QieHuanShiJiao;
         public static List<KuaiJieJian_Type> GuanZhanShangYiWanJia;
         public static List<KuaiJieJian_Type> GuanZhanXiaYiWanJia;
+        public static List<KuaiJieJian_Type> DaDiTu;
 
         // 一个数字键
         public static List<KuaiJieJian_Type> KongZhiFenShen;
@@ -121,6 +122,7 @@ namespace YxModDll.Mod
             QieHuanShiJiao = INI.GetKuaiJieJianList("切换视角", new KuaiJieJian_Type(KeyCode.None));
             GuanZhanShangYiWanJia = INI.GetKuaiJieJianList("观察上一玩家", new KuaiJieJian_Type(KeyCode.LeftBracket));
             GuanZhanXiaYiWanJia = INI.GetKuaiJieJianList("观察下一玩家", new KuaiJieJian_Type(KeyCode.RightBracket));
+            DaDiTu = INI.GetKuaiJieJianList("大地图", new KuaiJieJian_Type(KeyCode.F10));
 
             KongZhiFenShen = INI.GetKuaiJieJianList("控制分身", new KuaiJieJian_Type(KeyCode.LeftAlt));
             QieHuanFenShen = INI.GetKuaiJieJianList("切换分身", new KuaiJieJian_Type(KeyCode.LeftControl));
@@ -439,6 +441,7 @@ namespace YxModDll.Mod
                 UI.CreateHotKey("切换视角", ref QieHuanShiJiao);
                 UI.CreateHotKey("观察上一玩家", ref GuanZhanShangYiWanJia);
                 UI.CreateHotKey("观察下一玩家", ref GuanZhanXiaYiWanJia);
+                UI.CreateHotKey("大地图", ref DaDiTu);
 
                 //一个数字键
                 UI.CreateHotKey("控制分身", ref KongZhiFenShen, 1);

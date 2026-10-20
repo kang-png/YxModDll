@@ -632,7 +632,11 @@ namespace YxModDll.Mod
 
             if (HotKey.Is(HotKey.CaiDan) && !NetChat.typing)
             {
-                if (HasAnyManagedWindowOpen())
+                if (MiniMap.IsWorldMapOpen)
+                {
+                    MiniMap.CloseWorldMap();
+                }
+                else if (HasAnyManagedWindowOpen())
                 {
                     XianShiCaiDan(false);
                 }
@@ -641,7 +645,7 @@ namespace YxModDll.Mod
                     XianShiCaiDan();
                 }
             }
-            if (ShowUI)
+            if (ShowUI && !MiniMap.IsWorldMapOpen)
             {
                 if (HotKey.Is(HotKey.WanJiaKongZhi) && !NetChat.typing)
                 {
@@ -680,7 +684,7 @@ namespace YxModDll.Mod
                     ToggleQinQinWindow();
                 }
             }
-            if ((Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift)) && !NetChat.typing)
+            if ((Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift)) && !NetChat.typing && !MiniMap.IsWorldMapOpen)
             {
                 //Debug.Log("按了shift");
                 if(!HasAnyManagedWindowOpen() && UI_SheZhi.shift_xianshishubiao)
@@ -694,7 +698,7 @@ namespace YxModDll.Mod
                 }
 
             }
-            bool shouldShowMouse = ShowShuBiao || NetChat.typing;
+            bool shouldShowMouse = ShowShuBiao || NetChat.typing || MiniMap.IsWorldMapOpen;
             bool isMouseShown = Utils.useMenuInput.Invoke(MenuSystem.instance);
 
             if (shouldShowMouse != isMouseShown)
@@ -707,7 +711,7 @@ namespace YxModDll.Mod
             UI_CaiDan.Update();//更新头顶灯光跟随
             UI_HuanTu.Update();//
 
-            if (Input.GetKeyDown(KeyCode.F8))
+            if (Input.GetKeyDown(KeyCode.F8) && !MiniMap.IsWorldMapOpen)
             {
                 if (FreeRoamCam.allowFreeRoam)
                 {
@@ -770,6 +774,7 @@ namespace YxModDll.Mod
 
         void OnGUI()
         {
+            if (MiniMap.IsWorldMapOpen) return;
             using (UI.BeginGuiScale())
             {
                 UI.EnsureStyles();

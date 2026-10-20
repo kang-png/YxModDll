@@ -160,7 +160,7 @@ namespace YxModDll.Mod
 
         private void OnGUI()
         {
-            if (!showSpeedometer || FreeRoamCam.allowFreeRoam || Human.Localplayer == null)
+            if (MiniMap.IsWorldMapOpen || !showSpeedometer || FreeRoamCam.allowFreeRoam || Human.Localplayer == null)
             {
                 return;
             }

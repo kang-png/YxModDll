@@ -630,6 +630,7 @@ namespace YxModDll.Mod
 
                     //UI.CreatAnNiu_AnXia("显示关卡进度", ref guanqiajindu, false);
                     UI.CreatAnNiu_AnXia("显示小地图", ref MiniMap.SetMiniMap, false,XianShiXiaoDiTu);
+                    MiniMap.DrawSettingsUI();
                     UI.CreatAnNiu_AnXia("显示按键信息", ref KeyDisplayUI.showKeys, false,XianShiAnJian);
 
                     //UI.CreatAnNiu_AnXia("显示玩家信息", ref wanjia, false);
