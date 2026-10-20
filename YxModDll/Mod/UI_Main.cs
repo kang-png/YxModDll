@@ -884,22 +884,25 @@ namespace YxModDll.Mod
 
             // 设置 GUI 颜色
             Color oldColor = GUI.color;
-            GUI.color = new Color(1f, 1f, 1f, alpha);
+            try
+            {
+                GUI.color = new Color(1f, 1f, 1f, alpha);
 
-            UI.CreatUiBox(mainUiRect, mainUiBoxTexture);
-            //mainUiBox();
-            GUILayout.BeginArea(mainUiRect);
-            GUILayout.BeginHorizontal();
-            GUILayout.Space(10);
+                UI.CreatUiBox(mainUiRect, mainUiBoxTexture);
+                //mainUiBox();
+                GUILayout.BeginArea(mainUiRect);
+                GUILayout.BeginHorizontal();
+                GUILayout.Space(10);
 
-            mainUiBox_BiaoTi();
-            mainUiBox_Tabs();
-            mainUiBox_Close();
+                mainUiBox_BiaoTi();
+                mainUiBox_Tabs();
+                mainUiBox_Close();
 
-            GUILayout.Space(5);
-            GUILayout.EndHorizontal();
-            GUILayout.EndArea();
-
+                GUILayout.Space(5);
+                GUILayout.EndHorizontal();
+                GUILayout.EndArea();
+            }
+            finally { GUI.color = oldColor; }
         }
         //private void mainUiBox()//创建主界面Box
         //{

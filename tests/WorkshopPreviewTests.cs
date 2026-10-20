@@ -75,6 +75,15 @@ public static class WorkshopPreviewTests
         Check((int)emoji.GetField("MaxCachedThumbnails", Static).GetRawConstantValue() == 128, "Emoji picker capacity");
         Check((int)chat.GetField("ChatThumbnailSize", Static).GetRawConstantValue() == 256, "Chat image quality");
         Console.WriteLine("PASS: viewport culling, bounded LRU, selected/detail pinning, duplicate hits and 128/256 emoji quality");
+        Type imageUi = assembly.GetType("YxModDll.Mod.UI", true);
+        MethodInfo drawImage = imageUi.GetMethod("DrawImage", Static);
+        Check(drawImage != null && drawImage.GetParameters()[0].ParameterType.FullName == "UnityEngine.Rect&",
+            "Shared map/preview image renderer must use ref Rect on x64 Mono");
+        bool restoresState = false;
+        foreach (ExceptionHandlingClause clause in drawImage.GetMethodBody().ExceptionHandlingClauses)
+            if (clause.Flags == ExceptionHandlingClauseOptions.Finally) restoresState = true;
+        Check(restoresState, "Image rendering must restore GUI and GPU state even after a drawing error");
+        Console.WriteLine("PASS: shared image renderer ref Rect ABI and exception-safe state restoration");
         return 0;
     }
 }

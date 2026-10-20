@@ -272,9 +272,13 @@ namespace YxModDll.Mod.Emoji
             Rect imageRect = new Rect(tileRect.x + 2f, tileRect.y + 2f, CellSize, CellSize);
             Texture2D texture;
             bool loaded = thumbnailCache.TryGetValue(url, out texture) && texture != null;
-            bool clicked = loaded
-                ? GUI.Button(imageRect, texture, emojiButtonStyle)
-                : GUI.Button(imageRect, "...", emojiButtonStyle);
+            // 点击区域保持不变，图片单独绘制，避免 GUI.Button 的贴图颜色转换和灰色染色。
+            bool clicked = GUI.Button(imageRect, loaded ? "" : "...", emojiButtonStyle);
+            if (loaded)
+            {
+                Rect contentRect = new Rect(imageRect.x + 1f, imageRect.y + 1f, imageRect.width - 2f, imageRect.height - 2f);
+                UI.DrawImage(ref contentRect, texture, ScaleMode.ScaleToFit);
+            }
 
             if (imageRect.Contains(Event.current.mousePosition))
             {

@@ -1234,6 +1234,29 @@ namespace YxModDll.Mod
         private static GUIStyle tooltipStyle;
         private static GUIStyle uiBoxStyle;
 
+        // IMGUI 在本游戏的 Linear 项目中绘图时需要显式启用 sRGB 写入。
+        // 图片不继承按钮的灰色/禁用态；绘制后恢复调用者的所有状态。
+        public static void DrawImage(ref Rect rect, Texture texture, ScaleMode scaleMode, bool alphaBlend = true)
+        {
+            if (Event.current.type != EventType.Repaint || texture == null) return;
+            Color previousColor = GUI.color;
+            bool previousEnabled = GUI.enabled;
+            bool previousSrgbWrite = GL.sRGBWrite;
+            try
+            {
+                GUI.color = Color.white;
+                GUI.enabled = true;
+                GL.sRGBWrite = QualitySettings.activeColorSpace == ColorSpace.Linear;
+                GUI.DrawTexture(rect, texture, scaleMode, alphaBlend);
+            }
+            finally
+            {
+                GL.sRGBWrite = previousSrgbWrite;
+                GUI.enabled = previousEnabled;
+                GUI.color = previousColor;
+            }
+        }
+
         public static void CreatUiBox(Rect rect, Texture2D texture)
         {
             if (uiBoxStyle == null || uiBoxStyle.normal.background != texture)

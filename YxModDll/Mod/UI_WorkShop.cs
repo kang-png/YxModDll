@@ -810,7 +810,7 @@ namespace YxModDll.Mod
             Texture2D texture = workshopId != 0UL && EnsureInitialized()
                 ? GetOrRequestPreviewTexture(new PublishedFileId_t(workshopId)) : null;
             if (texture != null)
-                GUI.DrawTexture(rect, texture, ScaleMode.ScaleToFit, true);
+                UI.DrawImage(ref rect, texture, ScaleMode.ScaleToFit);
             else
             {
                 PublishedFileId_t fileId = new PublishedFileId_t(workshopId);
@@ -861,7 +861,7 @@ namespace YxModDll.Mod
                 GUILayout.BeginHorizontal();
                 GUILayout.FlexibleSpace();
                 Rect rect = GUILayoutUtility.GetRect(FocusedPreviewWidth, FocusedPreviewHeight, GUILayout.Width(FocusedPreviewWidth), GUILayout.Height(FocusedPreviewHeight));
-                GUI.DrawTexture(rect, previewTexture, ScaleMode.ScaleToFit, true);
+                UI.DrawImage(ref rect, previewTexture, ScaleMode.ScaleToFit);
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
             }
@@ -1095,7 +1095,7 @@ namespace YxModDll.Mod
                 GUILayout.BeginHorizontal();
                 GUILayout.FlexibleSpace();
                 Rect rect = GUILayoutUtility.GetRect(684, 486, GUILayout.Width(684), GUILayout.Height(486));
-                GUI.DrawTexture(rect, currentDetailThumbnail, ScaleMode.StretchToFill, true);
+                UI.DrawImage(ref rect, currentDetailThumbnail, ScaleMode.StretchToFill);
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
                 GUILayout.Space(10);

@@ -119,7 +119,11 @@ namespace YxModDll.Mod
                 Texture previewTexture = preset.thumbnailTexture;
                 if (previewTexture != null)
                 {
-                    GUILayout.Box(previewTexture, GUILayout.Width(SkinItemThumbSize), GUILayout.Height(SkinItemThumbSize));
+                    Rect previewRect = GUILayoutUtility.GetRect(SkinItemThumbSize, SkinItemThumbSize,
+                        GUILayout.Width(SkinItemThumbSize), GUILayout.Height(SkinItemThumbSize));
+                    GUI.Box(previewRect, GUIContent.none);
+                    previewRect = new Rect(previewRect.x + 4f, previewRect.y + 4f, previewRect.width - 8f, previewRect.height - 8f);
+                    UI.DrawImage(ref previewRect, previewTexture, ScaleMode.ScaleToFit);
                 }
                 else
                 {
