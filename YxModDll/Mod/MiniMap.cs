@@ -29,7 +29,6 @@ namespace YxModDll.Mod
         private GameObject levelObject;
         private Bounds levelBounds;
         private bool hasBounds;
-        private float nextLevelCheck;
         private float nextRender;
         private Vector3 worldCenter;
         private float worldRange = DefaultWorldRange;
@@ -142,7 +141,14 @@ namespace YxModDll.Mod
         {
             if (IsWorldMapOpen) { CloseWorldMap(); return; }
             MiniMap map = EnsureInstance();
-            if (map == null || !map.HasLevel()) return;
+            if (map == null || !map.HasLevel())
+            {
+                const string message = "大地图暂时无法打开：当前关卡尚未加载完成。";
+                Debug.LogWarning("[YxMod] " + message);
+                if (NetGame.instance != null && NetGame.instance.local != null)
+                    Chat.TiShi(NetGame.instance.local, message, TiShiMsgId.Null);
+                return;
+            }
             IsWorldMapOpen = true;
             map.enabled = true;
             map.worldAspect = Mathf.Max(0.1f, (UI.GuiScreenWidth - 24f) / Mathf.Max(32f, UI.GuiScreenHeight - 152f));
@@ -191,16 +197,15 @@ namespace YxModDll.Mod
 
         private bool HasLevel()
         {
-            if (levelObject != null) return true;
-            if (Time.unscaledTime < nextLevelCheck) return false;
-            nextLevelCheck = Time.unscaledTime + 1f;
-            levelObject = GameObject.Find("Level");
-            if (levelObject == null) return false;
+            // 工坊关卡根对象不一定叫 Level；使用游戏登记的关卡，同时识别切图。
+            GameObject currentLevelObject = Game.currentLevel != null ? Game.currentLevel.gameObject : null;
+            if (levelObject == currentLevelObject) return levelObject != null;
+            levelObject = currentLevelObject;
             hasBounds = false;
             fitPending = false;
             playerViewPending = IsWorldMapOpen;
             nextRender = 0f;
-            return true;
+            return levelObject != null;
         }
 
         private static Human GetLocalHuman()
