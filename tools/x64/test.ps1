@@ -17,3 +17,4 @@ if ($LASTEXITCODE -ne 0) { throw 'Map test compilation failed' }
 & "$taskOut\MiniMapTests.exe" "$taskRoot\YxModDll\obj\Release\YxModDll-x64.dll" "$taskRoot\YxModDll\libs"
 if ($LASTEXITCODE -ne 0) { throw 'Map regression checks failed' }
 & "$PSScriptRoot/test-fullscreen.ps1"
+& "$PSScriptRoot/test-folder-replay.ps1"

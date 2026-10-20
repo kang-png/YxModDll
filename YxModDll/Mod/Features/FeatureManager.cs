@@ -2274,15 +2274,21 @@ namespace YxModDll.Mod.Features
             //自由视角 /////修改
             if (__instance.isLocalPlayer && !MiniMap.MapInputActive && ((UI_Main.ShowShuBiao && UI_SheZhi.noKong_xianshishubiao) || FreeRoamCam.allowFreeRoam))
             {
+                FolderReplay.SetRecordedUnconscious(__instance.human, false);
                 return false;
             }
             if (!autoReach && !modifyHand && !modifySpeed && loadCheckpointState == 0 && !autoClimb && !aiMode && !enableHotkeys && !FolderReplay.IsPlaying && !FolderReplay.IsRecording)
             {
+                if (__instance.isLocalPlayer)
+                {
+                    FolderReplay.SetRecordedUnconscious(__instance.human, false);
+                }
                 return true;
             }
             object obj = ___moveLock;
             lock (obj)
             {
+                bool recordedUnconscious = false;
                 if (__instance.isLocalPlayer && !__instance.human.disableInput)
                 {
                     bool replayFrameApplied = false;
@@ -2375,7 +2381,8 @@ namespace YxModDll.Mod.Features
                         if (FolderReplay.IsPlaying)
                         {
                             replayFrameApplied = true;
-                            FolderReplay.ApplyCurrentFrame(ref walkForward, ref walkRight, ref cameraPitch, ref cameraYaw, ref leftExtend, ref rightExtend, ref jump);
+                            FolderReplay.ApplyCurrentFrame(ref walkForward, ref walkRight, ref cameraPitch, ref cameraYaw, ref leftExtend, ref rightExtend, ref jump, ref recordedUnconscious);
+                            playDead = false; // 回放的晕倒直接执行，不触发当前自定义 Y 动作。
                         }
                         ___walkForward = walkForward;
                         ___walkRight = walkRight;
@@ -2395,7 +2402,8 @@ namespace YxModDll.Mod.Features
                                 leftExtend,
                                 rightExtend,
                                 cameraPitch,
-                                cameraYaw
+                                cameraYaw,
+                                playDead
                             );
                         }
                     }
@@ -2411,6 +2419,10 @@ namespace YxModDll.Mod.Features
                         ___leftExtend = 1f;
                         ___rightExtend = 1f;
                     }
+                }
+                if (__instance.isLocalPlayer)
+                {
+                    FolderReplay.SetRecordedUnconscious(__instance.human, recordedUnconscious);
                 }
                 if (NetGame.isClient)
                 {

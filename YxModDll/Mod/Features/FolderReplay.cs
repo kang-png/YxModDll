@@ -7,6 +7,7 @@ using System.IO;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
+using YxModDll.Patches;
 
 namespace YxModDll.Mod.Features
 {
@@ -19,6 +20,7 @@ namespace YxModDll.Mod.Features
         public float rightExtend;
         public float cameraPitch;
         public float cameraYaw;
+        public bool unconscious;
     }
 
     public static class FolderReplay
@@ -44,6 +46,7 @@ namespace YxModDll.Mod.Features
         private static int lastRequestedSlot = -1;
         private static bool hasPlaybackYawOffset;
         private static float playbackYawOffset;
+        private static Human unconsciousHuman;
 
         public static bool IsPlaying
         {
@@ -231,16 +234,17 @@ namespace YxModDll.Mod.Features
                 {
                     foreach (ReplayFrame frame in frames)
                     {
-                        // 格式: walkForward walkRight jump leftExtend rightExtend cameraPitch cameraYaw
+                        // 最后一列为普通晕倒，不代表玩家当前绑定的 Y 键动作。
                         writer.WriteLine(string.Format(CultureInfo.InvariantCulture,
-                            "{0} {1} {2} {3} {4} {5} {6}",
+                            "{0} {1} {2} {3} {4} {5} {6} {7}",
                             frame.walkForward,
                             frame.walkRight,
                             frame.jump ? "True" : "False",
                             frame.leftExtend,
                             frame.rightExtend,
                             frame.cameraPitch,
-                            frame.cameraYaw));
+                            frame.cameraYaw,
+                            frame.unconscious ? "True" : "False"));
                     }
                 }
                 return true;
@@ -253,11 +257,11 @@ namespace YxModDll.Mod.Features
         }
 
         /// <summary>
-        /// 录制当前帧（需要在Update中每帧调用）
+        /// 记录本次物理更新的操作输入。
         /// </summary>
         public static void RecordFrame(float walkForward, float walkRight, bool jump,
                                        float leftExtend, float rightExtend,
-                                       float cameraPitch, float cameraYaw)
+                                       float cameraPitch, float cameraYaw, bool unconscious)
         {
             if (!isRecording)
             {
@@ -272,7 +276,8 @@ namespace YxModDll.Mod.Features
                 leftExtend = leftExtend,
                 rightExtend = rightExtend,
                 cameraPitch = cameraPitch,
-                cameraYaw = cameraYaw
+                cameraYaw = cameraYaw,
+                unconscious = unconscious
             };
 
             recordingFrames.Add(frame);
@@ -324,6 +329,15 @@ namespace YxModDll.Mod.Features
 
         public static void Stop(string message = null)
         {
+            StopPlayback(message, true);
+        }
+
+        private static void StopPlayback(string message, bool releaseUnconscious)
+        {
+            if (releaseUnconscious)
+            {
+                SetRecordedUnconscious(unconsciousHuman, false);
+            }
             currentFrames.Clear();
             currentSlot = -1;
             currentFrameIndex = 0;
@@ -350,7 +364,7 @@ namespace YxModDll.Mod.Features
             }
         }
 
-        public static void ApplyCurrentFrame(ref float walkForward, ref float walkRight, ref float cameraPitch, ref float cameraYaw, ref float leftExtend, ref float rightExtend, ref bool jump)
+        public static void ApplyCurrentFrame(ref float walkForward, ref float walkRight, ref float cameraPitch, ref float cameraYaw, ref float leftExtend, ref float rightExtend, ref bool jump, ref bool unconscious)
         {
             if (!IsPlaying)
             {
@@ -374,6 +388,7 @@ namespace YxModDll.Mod.Features
             walkForward = frame.walkForward;
             walkRight = frame.walkRight;
             jump = frame.jump;
+            unconscious = frame.unconscious;
             leftExtend = frame.leftExtend;
             rightExtend = frame.rightExtend;
             cameraPitch = frame.cameraPitch;
@@ -383,7 +398,30 @@ namespace YxModDll.Mod.Features
             if (currentFrameIndex >= currentFrames.Count)
             {
                 int finishedSlot = currentSlot;
-                Stop($"动作 {finishedSlot} 播放完成");
+                // 本帧还要交给 Human 执行；晕倒由下一次输入更新释放。
+                StopPlayback($"动作 {finishedSlot} 播放完成", false);
+            }
+        }
+
+        public static void SetRecordedUnconscious(Human human, bool held)
+        {
+            if (human == null)
+            {
+                return;
+            }
+
+            var ext = human.GetExt();
+            if (ext.folderReplayUnconscious == held)
+            {
+                return;
+            }
+
+            ext.folderReplayUnconscious = held;
+            unconsciousHuman = held ? human : null;
+            if (NetGame.isClient)
+            {
+                // 主机直接执行普通晕倒，不能把它当成可自定义的 Y 键。
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("replayunconscious"), held ? "1" : "0");
             }
         }
 
@@ -528,6 +566,13 @@ namespace YxModDll.Mod.Features
             if (!TryParseFloat(parts[6], out frame.cameraYaw))
             {
                 error = "cameraYaw 不是有效数字";
+                return false;
+            }
+
+            // 旧七列录制没有晕倒数据，按未晕倒处理。
+            if (parts.Length >= 8 && !TryParseBool(parts[7], out frame.unconscious))
+            {
+                error = "unconscious 不是有效布尔值";
                 return false;
             }
 
