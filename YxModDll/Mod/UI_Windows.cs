@@ -13,10 +13,10 @@ namespace YxModDll.Mod
 {
     public class UI_Windows
     {
-        public static Texture2D WindowsTexture = new Texture2D(1, 1);//Box窗体 背景色
-        private Texture2D yincangTexture = new Texture2D(1, 1);
-        public static Texture2D gongnengquTexture = new Texture2D(1, 1);
-        public static Texture2D gongnengquTexture2 = new Texture2D(1, 1);
+        public static Texture2D WindowsTexture = RoundedUI.Texture(50, 50, 50, 250);//Box窗体 背景色
+        private Texture2D yincangTexture = RoundedUI.Texture(150, 150, 150);
+        public static Texture2D gongnengquTexture = RoundedUI.Texture(90, 90, 90);
+        public static Texture2D gongnengquTexture2 = RoundedUI.Texture(110, 110, 110);
         public static int biaotiUiheight = 35;
         public static int biaotiUiweith;
         public static int biankuangsize = 5;
@@ -33,16 +33,6 @@ namespace YxModDll.Mod
             this.rect = rect;
             //Debug.Log(this.biaoti);
             //Debug.Log(this.rect.width);
-            WindowsTexture.SetPixel(0, 0, new Color32(50, 50, 50, 250));//UI背景色
-            WindowsTexture.Apply();
-
-            yincangTexture.SetPixel(0, 0, new Color32(150, 150, 150, 255));//关闭
-            yincangTexture.Apply();
-
-            gongnengquTexture.SetPixel(0, 0, new Color32(90, 90, 90, 255));//功能区
-            gongnengquTexture.Apply();
-            gongnengquTexture2.SetPixel(0, 0, new Color32(110, 110, 110, 255));//功能区
-            gongnengquTexture2.Apply();
         }
         public void CreatWindowsUi(UiState state)//创建菜单界面
         {

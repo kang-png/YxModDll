@@ -25,7 +25,7 @@ namespace YxModDll.Patches
         [HarmonyPriority(Priority.High)]
         private static bool Prefix(FreeRoamCam __instance, ref FreeRoamUpdateState __state)
         {
-            if (MiniMap.IsWorldMapOpen) return false;
+            if (MiniMap.IsWorldMapOpen || HotKeyEditor.BlockGameplayInput) return false;
             __state.wasActive = FreeRoamCam.allowFreeRoam;
             if (__state.wasActive)
             {

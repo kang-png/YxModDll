@@ -18,7 +18,7 @@ namespace YxModDll.Mod
 
         private void Update()
         {
-            if (resolved || NetChat.typing || Shell.visible || !Input.GetKeyDown(KeyCode.F12))
+            if (HotKeyEditor.BlockGameplayInput || resolved || NetChat.typing || Shell.visible || !Input.GetKeyDown(KeyCode.F12))
             {
                 return;
             }
@@ -54,7 +54,7 @@ namespace YxModDll.Mod
 
         private void Update()
         {
-            if (!capturing && !NetChat.typing && !Shell.visible && Input.GetKeyDown(KeyCode.F12))
+            if (!HotKeyEditor.BlockGameplayInput && !capturing && !NetChat.typing && !Shell.visible && Input.GetKeyDown(KeyCode.F12))
             {
                 CaptureNow();
             }

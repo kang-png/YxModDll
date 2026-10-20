@@ -27,6 +27,7 @@ namespace YxModDll.Patches
 
         public void NetChat_Update()
         {
+            if (HotKeyEditor.BlockGameplayInput) return;
             EnsureReflection();
             NetChat chat = ResolveChatInstance();
             if (chat == null || !HasRequiredReflection())

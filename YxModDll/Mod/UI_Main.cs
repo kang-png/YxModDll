@@ -16,10 +16,10 @@ namespace YxModDll.Mod
 {
     public class UI_Main : MonoBehaviour
     {
-        public static Texture2D mainUiBoxTexture = new Texture2D(1, 1);
+        public static Texture2D mainUiBoxTexture = RoundedUI.Texture(100, 100, 100);
         public static Texture2D anniuTexture = new Texture2D(1, 1);
         public static Texture2D anniuTexture2 = new Texture2D(1, 1);
-        public static Texture2D closeTexture = new Texture2D(1, 1);
+        public static Texture2D closeTexture = RoundedUI.Texture(234, 132, 123);
 
     
         public static bool ShowUI = true;
@@ -584,11 +584,8 @@ namespace YxModDll.Mod
         void Start()
         {
 
-            mainUiBoxTexture.SetPixel(0, 0, new Color32(100, 100, 100, 255));//UI背景色
-            mainUiBoxTexture.Apply();
-
-            closeTexture.SetPixel(0, 0, new Color32(0xea, 0x84, 0x7b, 255));//关闭
-            closeTexture.Apply();
+            mainUiBoxTexture = RoundedUI.Texture(100, 100, 100);
+            closeTexture = RoundedUI.Texture(234, 132, 123);
             UI.UI_ChuShiHua();
             UI_SheZhi.ChuShiHua();
             UI_GongNeng.ChuShiHua();
@@ -603,6 +600,11 @@ namespace YxModDll.Mod
 
         void Update()
         {
+            if (HotKeyEditor.BlockGameplayInput)
+            {
+                if (MenuSystem.instance != null) MenuSystem.instance.EnterMenuInputMode();
+                return;
+            }
             
 
             if (Input.GetKeyDown(KeyCode.Home))
@@ -790,9 +792,12 @@ namespace YxModDll.Mod
             //Debug.Log("YxMod被卸载!");
         }
 
+        private void OnApplicationQuit() => RoundedUI.Release();
+
 
         void OnGUI()
         {
+            if (HotKeyEditor.IsOpen) return;
             if (MiniMap.IsWorldMapOpen) return;
             using (UI.BeginGuiScale())
             {

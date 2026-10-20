@@ -10,6 +10,7 @@ namespace YxModDll.Mod
     internal class HotKey : MonoBehaviour
     {
         private static bool initialized;
+        internal static readonly List<HotKeyBinding> Bindings = new List<HotKeyBinding>();
         private static readonly Dictionary<KuaiJieJian_Type, int> pendingNumber1 = new Dictionary<KuaiJieJian_Type, int>();
 
         public static List<KuaiJieJian_Type> CaiDan;
@@ -62,6 +63,25 @@ namespace YxModDll.Mod
             EnsureLoaded();
         }
 
+        private void Update() => HotKeyEditor.Update();
+
+        private void OnGUI() => HotKeyEditor.Draw();
+
+        internal static void ResetNumberInput() => pendingNumber1.Clear();
+
+        private void OnDestroy()
+        {
+            HotKeyEditor.Close();
+            KeyboardVisual.Release();
+        }
+
+        private static List<KuaiJieJian_Type> Bind(string configKey, string name, int group, int numbers, params KuaiJieJian_Type[] defaults)
+        {
+            var keys = INI.GetKuaiJieJianList(configKey, new List<KuaiJieJian_Type>(defaults));
+            Bindings.Add(new HotKeyBinding(configKey, name, group, numbers, keys, defaults));
+            return keys;
+        }
+
         private static List<KuaiJieJian_Type> KJ(params object[] keys)
         {
             var list = new List<KuaiJieJian_Type>();
@@ -89,57 +109,55 @@ namespace YxModDll.Mod
             DuQuKuaiJieJian();
         }
 
-        private static void DuQuKuaiJieJian()
+        internal static void DuQuKuaiJieJian()
         {
             pendingNumber1.Clear();
+            Bindings.Clear();
             initialized = true;
-            CaiDan = INI.GetKuaiJieJianList("菜单", new KuaiJieJian_Type(KeyCode.Tab));
-            WanJiaKongZhi = INI.GetKuaiJieJianList("玩家控制", new KuaiJieJian_Type(KeyCode.P));
-            GongNengKaiGuan = INI.GetKuaiJieJianList("功能开关", new KuaiJieJian_Type(KeyCode.K));
-            WuTiKongZhi = INI.GetKuaiJieJianList("物体控制", new KuaiJieJian_Type(KeyCode.I));
-            HuanTu = INI.GetKuaiJieJianList("换图", new KuaiJieJian_Type(KeyCode.H));
-            SheZhi = INI.GetKuaiJieJianList("设置", new KuaiJieJian_Type(KeyCode.O));
-            ChuanSongChuangKou = INI.GetKuaiJieJianList("传送界面", new KuaiJieJian_Type(KeyCode.C));
-            XuanFuChuangKou = INI.GetKuaiJieJianList("悬浮界面", new KuaiJieJian_Type(KeyCode.X));
-            QianShouChuangKou = INI.GetKuaiJieJianList("牵手界面", new KuaiJieJian_Type(KeyCode.Z));
-            QinQinChuangKou = INI.GetKuaiJieJianList("亲亲界面", new KuaiJieJian_Type(KeyCode.G));
-
-            CunDian = INI.GetKuaiJieJianList("存点", new KuaiJieJian_Type(KeyCode.Q));
-            UP = INI.GetKuaiJieJianList("UP", KJ(KeyCode.Mouse2, KeyCode.Mouse3));
-            IFG = INI.GetKuaiJieJianList("IFG", KJ(KeyCode.B, KeyCode.Mouse4));
-            ZaiRuZiJi = INI.GetKuaiJieJianList("载入自己", new KuaiJieJian_Type(KeyCode.LeftControl, KeyCode.F));
-            JiHe = INI.GetKuaiJieJianList("召集玩家", new KuaiJieJian_Type(KeyCode.F2));
-            ChongZhiWuPin = INI.GetKuaiJieJianList("重置物品", new KuaiJieJian_Type(KeyCode.F3));
-            ShangYiGuan = INI.GetKuaiJieJianList("上一关", new KuaiJieJian_Type(KeyCode.PageUp));
-            XiaYiGuan = INI.GetKuaiJieJianList("下一关", new KuaiJieJian_Type(KeyCode.PageDown));
-            ChuangJianFangJian = INI.GetKuaiJieJianList("创建房间", new KuaiJieJian_Type(KeyCode.F7));
-            QuanYuanFeiTian = INI.GetKuaiJieJianList("全员飞天", new KuaiJieJian_Type(KeyCode.F4));
-            QuanYuanChaoRen = INI.GetKuaiJieJianList("全员超人", new KuaiJieJian_Type(KeyCode.F5));
-            QuanYuanShanXian = INI.GetKuaiJieJianList("全员闪现", new KuaiJieJian_Type(KeyCode.F6));
-            QuanJiZiShi = INI.GetKuaiJieJianList("拳击姿势", new KuaiJieJian_Type(KeyCode.R));
-            WuPinGuaJian = INI.GetKuaiJieJianList("物品挂件", new KuaiJieJian_Type(KeyCode.M));
-            AutoReach = INI.GetKuaiJieJianList("自动伸手", new KuaiJieJian_Type(KeyCode.L));
-            QieHuanShiJiao = INI.GetKuaiJieJianList("切换视角", new KuaiJieJian_Type(KeyCode.None));
-            GuanZhanShangYiWanJia = INI.GetKuaiJieJianList("观察上一玩家", new KuaiJieJian_Type(KeyCode.LeftBracket));
-            GuanZhanXiaYiWanJia = INI.GetKuaiJieJianList("观察下一玩家", new KuaiJieJian_Type(KeyCode.RightBracket));
-            DaDiTu = INI.GetKuaiJieJianList("大地图", new KuaiJieJian_Type(KeyCode.F10));
-
-            KongZhiFenShen = INI.GetKuaiJieJianList("控制分身", new KuaiJieJian_Type(KeyCode.LeftAlt));
-            QieHuanFenShen = INI.GetKuaiJieJianList("切换分身", new KuaiJieJian_Type(KeyCode.LeftControl));
-            ZhiDingFeiTian = INI.GetKuaiJieJianList("指定飞", new KuaiJieJian_Type(KeyCode.F));
-            ZhiDingChaoRen = INI.GetKuaiJieJianList("指定超人", new KuaiJieJian_Type(KeyCode.C));
-            ZhiDingShanXian = INI.GetKuaiJieJianList("指定闪现", new KuaiJieJian_Type(KeyCode.B));
-
-            ChuanSong = INI.GetKuaiJieJianList("传送至", new KuaiJieJian_Type(KeyCode.Mouse0));
-            XuanFu = INI.GetKuaiJieJianList("悬浮于", new KuaiJieJian_Type(KeyCode.Mouse1));
-            QianShou = INI.GetKuaiJieJianList("牵手", new KuaiJieJian_Type(KeyCode.Z));
-            QinQin = INI.GetKuaiJieJianList("亲亲", new KuaiJieJian_Type(KeyCode.G));
-            Bei = INI.GetKuaiJieJianList("背人", new KuaiJieJian_Type(KeyCode.N));
+            CaiDan = Bind("菜单", "菜单", 0, 0, new KuaiJieJian_Type(KeyCode.Tab));
+            WanJiaKongZhi = Bind("玩家控制", "玩家控制", 0, 0, new KuaiJieJian_Type(KeyCode.P));
+            GongNengKaiGuan = Bind("功能开关", "功能开关", 0, 0, new KuaiJieJian_Type(KeyCode.K));
+            WuTiKongZhi = Bind("物体控制", "物体控制", 0, 0, new KuaiJieJian_Type(KeyCode.I));
+            HuanTu = Bind("换图", "换图", 0, 0, new KuaiJieJian_Type(KeyCode.H));
+            SheZhi = Bind("设置", "设置", 0, 0, new KuaiJieJian_Type(KeyCode.O));
+            ChuanSongChuangKou = Bind("传送界面", "传送界面", 0, 0, new KuaiJieJian_Type(KeyCode.C));
+            XuanFuChuangKou = Bind("悬浮界面", "悬浮界面", 0, 0, new KuaiJieJian_Type(KeyCode.X));
+            QianShouChuangKou = Bind("牵手界面", "牵手界面", 0, 0, new KuaiJieJian_Type(KeyCode.Z));
+            QinQinChuangKou = Bind("亲亲界面", "亲亲界面", 0, 0, new KuaiJieJian_Type(KeyCode.G));
+            CunDian = Bind("存点", "存点", 1, 0, new KuaiJieJian_Type(KeyCode.Q));
+            UP = Bind("UP", "UP", 1, 0, new KuaiJieJian_Type(KeyCode.Mouse2), new KuaiJieJian_Type(KeyCode.Mouse3));
+            IFG = Bind("IFG", "IFG", 1, 0, new KuaiJieJian_Type(KeyCode.B), new KuaiJieJian_Type(KeyCode.Mouse4));
+            ZaiRuZiJi = Bind("载入自己", "载入自己", 1, 0, new KuaiJieJian_Type(KeyCode.LeftControl, KeyCode.F));
+            JiHe = Bind("召集玩家", "召集玩家", 1, 0, new KuaiJieJian_Type(KeyCode.F2));
+            ChongZhiWuPin = Bind("重置物品", "重置物品", 1, 0, new KuaiJieJian_Type(KeyCode.F3));
+            ShangYiGuan = Bind("上一关", "上一关", 1, 0, new KuaiJieJian_Type(KeyCode.PageUp));
+            XiaYiGuan = Bind("下一关", "下一关", 1, 0, new KuaiJieJian_Type(KeyCode.PageDown));
+            ChuangJianFangJian = Bind("创建房间", "创建房间", 1, 0, new KuaiJieJian_Type(KeyCode.F7));
+            QuanYuanFeiTian = Bind("全员飞天", "全员飞天", 1, 0, new KuaiJieJian_Type(KeyCode.F4));
+            QuanYuanChaoRen = Bind("全员超人", "全员超人", 1, 0, new KuaiJieJian_Type(KeyCode.F5));
+            QuanYuanShanXian = Bind("全员闪现", "全员闪现", 1, 0, new KuaiJieJian_Type(KeyCode.F6));
+            QuanJiZiShi = Bind("拳击姿势", "拳击姿势", 1, 0, new KuaiJieJian_Type(KeyCode.R));
+            WuPinGuaJian = Bind("物品挂件", "物品挂件", 1, 0, new KuaiJieJian_Type(KeyCode.M));
+            AutoReach = Bind("自动伸手", "自动伸手", 1, 0, new KuaiJieJian_Type(KeyCode.L));
+            QieHuanShiJiao = Bind("切换视角", "切换视角", 1, 0, new KuaiJieJian_Type(KeyCode.None));
+            GuanZhanShangYiWanJia = Bind("观察上一玩家", "观察上一玩家", 1, 0, new KuaiJieJian_Type(KeyCode.LeftBracket));
+            GuanZhanXiaYiWanJia = Bind("观察下一玩家", "观察下一玩家", 1, 0, new KuaiJieJian_Type(KeyCode.RightBracket));
+            DaDiTu = Bind("大地图", "大地图", 1, 0, new KuaiJieJian_Type(KeyCode.F10));
+            KongZhiFenShen = Bind("控制分身", "控制分身", 2, 1, new KuaiJieJian_Type(KeyCode.LeftAlt));
+            QieHuanFenShen = Bind("切换分身", "切换分身", 2, 1, new KuaiJieJian_Type(KeyCode.LeftControl));
+            ZhiDingFeiTian = Bind("指定飞", "指定飞天", 2, 1, new KuaiJieJian_Type(KeyCode.F));
+            ZhiDingChaoRen = Bind("指定超人", "指定超人", 2, 1, new KuaiJieJian_Type(KeyCode.C));
+            ZhiDingShanXian = Bind("指定闪现", "指定闪现", 2, 1, new KuaiJieJian_Type(KeyCode.B));
+            ChuanSong = Bind("传送至", "传送至", 2, 2, new KuaiJieJian_Type(KeyCode.Mouse0));
+            XuanFu = Bind("悬浮于", "悬浮于", 2, 2, new KuaiJieJian_Type(KeyCode.Mouse1));
+            QianShou = Bind("牵手", "牵手", 2, 2, new KuaiJieJian_Type(KeyCode.Z));
+            QinQin = Bind("亲亲", "亲亲", 2, 2, new KuaiJieJian_Type(KeyCode.G));
+            Bei = Bind("背人", "背人", 2, 2, new KuaiJieJian_Type(KeyCode.N));
         }
         public static ShuZi_Type Is1(List<KuaiJieJian_Type> kuaijiejianList)
         {
             EnsureLoaded();
-            if (kuaijiejianList == null)
+            if (HotKeyEditor.BlockGameplayInput || kuaijiejianList == null)
             {
                 return new ShuZi_Type();
             }
@@ -157,7 +175,7 @@ namespace YxModDll.Mod
         public static ShuZi_Type Is2(List<KuaiJieJian_Type> kuaijiejianList)
         {
             EnsureLoaded();
-            if (kuaijiejianList == null)
+            if (HotKeyEditor.BlockGameplayInput || kuaijiejianList == null)
             {
                 return new ShuZi_Type();
             }
@@ -306,7 +324,7 @@ namespace YxModDll.Mod
         public static bool Is(List<KuaiJieJian_Type> list)
         {
             EnsureLoaded();
-            if (list == null) return false;
+            if (HotKeyEditor.BlockGameplayInput || list == null) return false;
             foreach (var kjj in list)
             {
                 if (kjj.keyCode1 == KeyCode.None)
@@ -351,7 +369,7 @@ namespace YxModDll.Mod
             return string.Join(" | ", keyStrings);
         }
 
-        private static string FormatKeyCodeName(KeyCode keyCode)
+        internal static string FormatKeyCodeName(KeyCode keyCode)
         {
             return keyCode switch
             {
@@ -368,6 +386,21 @@ namespace YxModDll.Mod
                 KeyCode.Mouse0 => "LMB",
                 KeyCode.Mouse1 => "RMB",
                 KeyCode.Mouse2 => "MMB",
+                KeyCode.Mouse3 => "侧键1",
+                KeyCode.Mouse4 => "侧键2",
+                KeyCode.Mouse5 => "侧键3",
+                KeyCode.Mouse6 => "侧键4",
+                KeyCode.Space => "Space",
+                KeyCode.Return => "Enter",
+                KeyCode.BackQuote => "`",
+                KeyCode.Minus => "-",
+                KeyCode.Equals => "=",
+                KeyCode.Backslash => "\\",
+                KeyCode.Semicolon => ";",
+                KeyCode.Quote => "'",
+                KeyCode.Comma => ",",
+                KeyCode.Period => ".",
+                KeyCode.Slash => "/",
                 KeyCode.Keypad0 => "Num0",
                 KeyCode.Keypad1 => "Num1",
                 KeyCode.Keypad2 => "Num2",
@@ -395,71 +428,17 @@ namespace YxModDll.Mod
 
         public static void Draw()
         {
-
-            using (UI.Vertical())
+            EnsureLoaded();
+            UI.CreatAnNiu("键盘布局 / 游戏内改键", false, HotKeyEditor.Open);
+            GUILayout.Label("查看每个按键绑定的功能，点击功能即可改键。更改自动保存，下次启动仍然有效。", UI.SetLabelStyle_JuZhong());
+            UI.CreatAnNiu("重新读取快捷键", false, DuQuKuaiJieJian);
+            foreach (var binding in Bindings)
             {
-                using (UI.Horizontal())
-                {
-                    UI.CreatAnNiu("修改快捷键", false, () =>
-                    {
-                        INI.OpenIni();
-                    });
-                    UI.CreatAnNiu("重新读取快捷键", false, () =>
-                    {
-                        DuQuKuaiJieJian();
-                    });
-                }
-                ;
-
-                //using (UI.ScrollView(ref scrollPosition, GUILayout.ExpandWidth(true)))
-                //{
-                UI.CreateHotKey("菜单", ref CaiDan);
-                UI.CreateHotKey("玩家控制", ref WanJiaKongZhi);
-                UI.CreateHotKey("功能开关", ref GongNengKaiGuan);
-                UI.CreateHotKey("物体控制", ref WuTiKongZhi);
-                UI.CreateHotKey("换图", ref HuanTu);
-                UI.CreateHotKey("设置", ref SheZhi);
-                UI.CreateHotKey("传送界面", ref ChuanSongChuangKou);
-                UI.CreateHotKey("悬浮界面", ref XuanFuChuangKou);
-                UI.CreateHotKey("牵手界面", ref QianShouChuangKou);
-                UI.CreateHotKey("亲亲界面", ref QinQinChuangKou);
-                UI.CreateHotKey("存点", ref CunDian);
-                UI.CreateHotKey("创建房间", ref ChuangJianFangJian);
-                UI.CreateHotKey("UP", ref UP);
-                    UI.CreateHotKey("IFG", ref IFG);
-                UI.CreateHotKey("载入自己", ref ZaiRuZiJi);
-                UI.CreateHotKey("召集玩家", ref JiHe);
-                UI.CreateHotKey("重置物品", ref ChongZhiWuPin);
-                UI.CreateHotKey("全员飞天", ref QuanYuanFeiTian);
-                UI.CreateHotKey("全员超人", ref QuanYuanChaoRen);
-                UI.CreateHotKey("全员闪现", ref QuanYuanShanXian);
-                UI.CreateHotKey("上一关", ref ShangYiGuan);
-                UI.CreateHotKey("下一关", ref XiaYiGuan);
-                UI.CreateHotKey("拳击姿势", ref QuanJiZiShi);
-                UI.CreateHotKey("物体挂件", ref WuPinGuaJian);
-                UI.CreateHotKey("自动伸手", ref AutoReach);
-                UI.CreateHotKey("切换视角", ref QieHuanShiJiao);
-                UI.CreateHotKey("观察上一玩家", ref GuanZhanShangYiWanJia);
-                UI.CreateHotKey("观察下一玩家", ref GuanZhanXiaYiWanJia);
-                UI.CreateHotKey("大地图", ref DaDiTu);
-
-                //一个数字键
-                UI.CreateHotKey("控制分身", ref KongZhiFenShen, 1);
-                UI.CreateHotKey("切换分身", ref QieHuanFenShen, 1);
-                UI.CreateHotKey("指定飞天", ref ZhiDingFeiTian, 1);
-                UI.CreateHotKey("指定超人", ref ZhiDingChaoRen, 1);
-                UI.CreateHotKey("指定闪现", ref ZhiDingShanXian, 1);
-                //两个数字键
-                UI.CreateHotKey("传送至", ref ChuanSong, 2);
-                UI.CreateHotKey("悬浮于", ref XuanFu, 2);
-                UI.CreateHotKey("牵手", ref QianShou, 2);
-                UI.CreateHotKey("亲亲", ref QinQin, 2);
-                UI.CreateHotKey("背人", ref Bei, 2);
-
+                var keys = binding.Keys;
+                UI.CreateHotKey(binding.Name, ref keys, binding.Numbers);
             }
-            ;
-
         }
+
     }
 
 

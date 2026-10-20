@@ -220,6 +220,38 @@ namespace YxModDll.Mod
             return GetKuaiJieJianList(key, new List<KuaiJieJian_Type> { defaultSingle });
         }
 
+        // Only update this binding; keep comments, unknown settings and alternative keys intact.
+        // Let IO errors reach the editor so it never reports an unsaved change as saved.
+        internal static void SaveHotKeyList(string key, List<KuaiJieJian_Type> keys)
+        {
+            string value = string.Join("|", keys.Select(k => k.keyCode1.ToString()
+                + (k.keyCode2 == KeyCode.None ? "" : "+" + k.keyCode2)));
+            if (value.Length == 0) value = "None";
+            var lines = File.Exists(kuaijiejianFilePath)
+                ? new List<string>(File.ReadAllLines(kuaijiejianFilePath))
+                : new List<string> { kuaijiejianstr };
+            bool found = false;
+            for (int i = lines.Count - 1; i >= 0; i--)
+            {
+                int separator = lines[i].IndexOf('=');
+                if (separator < 0 || lines[i].Substring(0, separator).Trim() != key) continue;
+                if (found) lines.RemoveAt(i);
+                else { lines[i] = key + " = " + value; found = true; }
+            }
+            if (!found) lines.Add(key + " = " + value);
+            string temporary = kuaijiejianFilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllLines(temporary, lines.ToArray(), new System.Text.UTF8Encoding(false));
+                if (File.Exists(kuaijiejianFilePath)) File.Replace(temporary, kuaijiejianFilePath, null);
+                else File.Move(temporary, kuaijiejianFilePath);
+            }
+            finally
+            {
+                if (File.Exists(temporary)) File.Delete(temporary);
+            }
+        }
+
 
 
         public static bool GetBoolValue(string key, bool moren = false)

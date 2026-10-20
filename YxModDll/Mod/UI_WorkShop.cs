@@ -140,10 +140,7 @@ namespace YxModDll.Mod
             labelSmallLeft.normal.textColor = GUI.skin.label.normal.textColor;
 
             darkBoxStyle = new GUIStyle(GUI.skin.box);
-            Color darkBg = new Color(0.12f, 0.12f, 0.12f, 0.7f);
-            darkBoxBackgroundTexture = new Texture2D(1, 1);
-            darkBoxBackgroundTexture.SetPixel(0, 0, darkBg);
-            darkBoxBackgroundTexture.Apply();
+            darkBoxBackgroundTexture = RoundedUI.Texture(31, 31, 31, 179);
             darkBoxStyle.normal.background = darkBoxBackgroundTexture;
 
             labelNameStyle = new GUIStyle(UI.SetLabelStyle_JuZhong());
@@ -290,7 +287,6 @@ namespace YxModDll.Mod
 
             if (darkBoxBackgroundTexture != null)
             {
-                UnityEngine.Object.Destroy(darkBoxBackgroundTexture);
                 darkBoxBackgroundTexture = null;
             }
 

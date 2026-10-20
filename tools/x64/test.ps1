@@ -19,3 +19,5 @@ if ($LASTEXITCODE -ne 0) { throw 'Map regression checks failed' }
 & "$PSScriptRoot/test-fullscreen.ps1"
 & "$PSScriptRoot/test-folder-replay.ps1"
 & "$PSScriptRoot/test-object-control.ps1"
+& "$PSScriptRoot/test-hotkeys.ps1"
+& "$PSScriptRoot/test-rounded-ui.ps1"

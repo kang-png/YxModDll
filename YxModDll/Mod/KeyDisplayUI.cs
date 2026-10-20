@@ -1,99 +1,72 @@
 ﻿using Multiplayer;
 using UnityEngine;
-using YxModDll.Patches;
 
 namespace YxModDll.Mod
 {
     public class KeyDisplayUI : MonoBehaviour
     {
         public static bool showKeys;
-        public Texture2D triangleTexture;
-        public Texture2D rectangleTexture;
+        private Rect panel;
+        private Vector2 dragOffset;
+        private bool dragging;
+        private bool loadedPosition;
 
-        private void Update()
-        {
-            //if (Input.GetKey(KeyCode.LeftShift) && Input.GetKeyDown(KeyCode.G))
-            //{
-            //    ToggleKeyDisplay();
-            //}
-        }
         private void OnGUI()
         {
-            if (MiniMap.IsWorldMapOpen) return;
+            if (!showKeys || MiniMap.IsWorldMapOpen || HotKeyEditor.IsOpen) return;
             using (UI.BeginGuiScale())
             {
-                if (showKeys)
+                KeyboardVisual.EnsureStyles();
+                if (!loadedPosition)
                 {
-                    float currentX = 50f;
-                    float yOffset = 150f;
-                    float num = 100f;
-                    float width = 80f;
-                    float height = 50f;
-                    DrawKeyIfPressed(KeyCode.A, "A", triangleTexture, ref currentX, yOffset, num);
-                    DrawKeyIfPressed(KeyCode.S, "S", triangleTexture, ref currentX, yOffset, num);
-                    DrawKeyIfPressed(KeyCode.D, "D", triangleTexture, ref currentX, yOffset, num);
-                    DrawKeyIfPressed(KeyCode.W, "W", triangleTexture, ref currentX, yOffset, num);
-                    DrawKeyIfPressed(KeyCode.Space, "空格", rectangleTexture, ref currentX, yOffset, num * 2f);
-                    DrawMouseKeyIfPressed(0, "左键", rectangleTexture, ref currentX, yOffset, width, height);
-                    DrawMouseKeyIfPressed(1, "右键", rectangleTexture, ref currentX, yOffset, width, height);
-                    DrawKeyIfPressed(KeyCode.Y, "Y", triangleTexture, ref currentX, yOffset, num);
+                    panel = new Rect(PlayerPrefs.GetFloat("yxmod_keys_x", 32), PlayerPrefs.GetFloat("yxmod_keys_y", 230), 314, 332);
+                    loadedPosition = true;
                 }
+                panel.x = Mathf.Clamp(panel.x, 0, Mathf.Max(0, UI.GuiScreenWidth - panel.width));
+                panel.y = Mathf.Clamp(panel.y, 0, Mathf.Max(0, UI.GuiScreenHeight - panel.height));
+                HandleDrag();
+                KeyboardVisual.Box(ref panel, 1);
+                KeyboardVisual.Label(panel.x + 18, panel.y + 8, 280, 36, "按键", 1);
+                DrawKey(122, 56, 64, 62, KeyCode.W, "W");
+                DrawKey(50, 124, 64, 62, KeyCode.A, "A");
+                DrawKey(122, 124, 64, 62, KeyCode.S, "S");
+                DrawKey(194, 124, 64, 62, KeyCode.D, "D");
+                DrawKey(18, 192, 90, 54, KeyCode.LeftShift, "Shift");
+                DrawKey(114, 192, 182, 54, KeyCode.Space, "Space");
+                DrawKey(18, 252, 136, 58, KeyCode.Mouse0, "鼠标左键");
+                DrawKey(160, 252, 136, 58, KeyCode.Mouse1, "鼠标右键");
             }
         }
 
-        private void DrawKey(Rect position, string keyText, Texture2D keyTexture)
+        private void DrawKey(float x, float y, float width, float height, KeyCode code, string name)
         {
-            GUIStyle gUIStyle = new GUIStyle((GUI.skin).button);
-            (gUIStyle).normal.background = MakeTex(2, 2, new Color(1f, 1f, 1f, 0.6f));
-            gUIStyle.normal.textColor = Color.black;
-            gUIStyle.fontSize = 20;
-            gUIStyle.border = new RectOffset(10, 10, 10, 10);
-            GUI.Box(position, keyText, gUIStyle);
-            GUI.DrawTexture(position, keyTexture, ScaleMode.ScaleToFit, alphaBlend: true);
+            var rect = new Rect(panel.x + x, panel.y + y, width, height);
+            KeyboardVisual.HudKey(ref rect, code, name);
         }
 
-        private void DrawKeyIfPressed(KeyCode keyCode, string keyText, Texture2D keyTexture, ref float currentX, float yOffset, float keySize)
+        private void HandleDrag()
         {
-            if (Input.GetKey(keyCode))
+            // Only the header consumes mouse input, and only while the menu cursor is shown.
+            if (!UI_Main.ShowShuBiao) { dragging = false; return; }
+            var e = Event.current;
+            var header = new Rect(panel.x, panel.y, panel.width, 44);
+            if (e.type == EventType.MouseDown && e.button == 0 && header.Contains(e.mousePosition))
+            { dragging = true; dragOffset = e.mousePosition - panel.position; e.Use(); }
+            else if (e.type == EventType.MouseDrag && dragging)
+            { panel.position = e.mousePosition - dragOffset; e.Use(); }
+            else if (e.type == EventType.MouseUp && e.button == 0 && dragging)
             {
-                DrawKey(new Rect(currentX, 100f + yOffset, keySize, keySize), keyText, keyTexture);
-                currentX += keySize + 20f;
+                dragging = false;
+                PlayerPrefs.SetFloat("yxmod_keys_x", panel.x);
+                PlayerPrefs.SetFloat("yxmod_keys_y", panel.y);
+                e.Use();
             }
-        }
-
-        private void DrawMouseKeyIfPressed(int mouseButton, string keyText, Texture2D keyTexture, ref float currentX, float yOffset, float width, float height)
-        {
-            if (Input.GetMouseButton(mouseButton))
-            {
-                DrawKey(new Rect(currentX, 100f + yOffset, width, height), keyText, keyTexture);
-                currentX += width + 20f;
-            }
-        }
-
-        private static Texture2D MakeTex(int width, int height, Color color)
-        {
-            Color[] array = new Color[width * height];
-            for (int i = 0; i < array.Length; i++)
-            {
-                array[i] = color;
-            }
-            Texture2D texture2D = new Texture2D(width, height);
-            texture2D.SetPixels(array);
-            texture2D.Apply();
-            return texture2D;
         }
 
         public static void ToggleKeyDisplay()
         {
-            //KeyDisplayUI keyDisplayUI = Object.FindObjectOfType<KeyDisplayUI>();
-            //if (keyDisplayUI != null)
-            //{
             showKeys = !showKeys;
-            //string msg = (showKeys ? "显示按键信息已 开启" : "显示按键信息已 关闭");
-            //Chat.TiShi(NetGame.instance.local, msg);
-            //Host_Func.Custom_Messages(0u, ColorfulSpeek.colorshow(msg), "");
-            //}
+            UI_SheZhi.XianShiAnJian();
         }
-
     }
 }

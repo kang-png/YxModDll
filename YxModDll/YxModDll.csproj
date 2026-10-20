@@ -192,6 +192,10 @@
     <Compile Include="Mod\InfectState.cs" />
     <Compile Include="Mod\INI.cs" />
     <Compile Include="Mod\HotKey.cs" />
+    <Compile Include="Mod\HotKeyEditor.cs" />
+    <Compile Include="Mod\KeyboardVisual.cs" />
+    <Compile Include="Mod\RoundedUI.cs" />
+    <Compile Include="Patches\Patcher_HotKeyEditor.cs" />
     <Compile Include="Mod\IPUtils.cs" />
     <Compile Include="Mod\Skill.cs" />
     <Compile Include="Mod\SkillType.cs" />

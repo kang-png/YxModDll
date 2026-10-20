@@ -188,7 +188,7 @@ namespace YxModDll.Mod
                 bool hover = PlayerMarkerHit(ref marker, ref image, ref nameRect, ref bodyRect);
                 string name = MapPlayerName(marker.human);
                 GUI.color = new Color(0f, 0f, 0f, hover ? 0.85f : 0.55f);
-                GUI.DrawTexture(nameRect, Texture2D.whiteTexture);
+                RoundedUI.Panel(ref nameRect);
                 GUI.color = previous;
                 GUI.Label(nameRect, name, labelStyle);
             }
@@ -233,7 +233,7 @@ namespace YxModDll.Mod
             if (local == null) { contextOpen = false; return; }
             Color previous = GUI.color;
             GUI.color = new Color(0.09f, 0.1f, 0.12f, 0.97f);
-            GUI.DrawTexture(contextRect, Texture2D.whiteTexture);
+            RoundedUI.Panel(ref contextRect);
             GUI.color = previous;
             GUILayout.BeginArea(contextRect);
             contextScroll = GUILayout.BeginScrollView(contextScroll);

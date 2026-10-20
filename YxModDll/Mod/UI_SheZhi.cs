@@ -632,6 +632,8 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu_AnXia("显示小地图", ref MiniMap.SetMiniMap, false,XianShiXiaoDiTu);
                     MiniMap.DrawSettingsUI();
                     UI.CreatAnNiu_AnXia("显示按键信息", ref KeyDisplayUI.showKeys, false,XianShiAnJian);
+                    UI.CreatAnNiu("键盘布局 / 游戏内改键", false, HotKeyEditor.Open);
+                    GUILayout.Label("按键面板可在显示鼠标时拖动标题调整位置。", UI.SetLabelStyle_JuZhong());
 
                     //UI.CreatAnNiu_AnXia("显示玩家信息", ref wanjia, false);
                     //UI.CreatAnNiu_AnXia("显示玩家速度", ref sudu, false);

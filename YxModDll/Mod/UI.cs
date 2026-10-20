@@ -79,12 +79,14 @@ namespace YxModDll.Mod
         public static IDisposable BeginGuiScale()
         {
             Matrix4x4 previousMatrix = GUI.matrix;
+            GUISkin previousSkin = GUI.skin;
+            GUI.skin = RoundedUI.Skin(previousSkin);
             float scale = GuiScale;
             GUI.matrix = Matrix4x4.TRS(
                 Vector3.zero,
                 Quaternion.identity,
                 new Vector3(scale, scale, 1f));
-            return new GuiScaleScope(previousMatrix);
+            return new GuiScaleScope(previousMatrix, previousSkin);
         }
 
         // Camera.WorldToScreenPoint 和 Input.mousePosition 使用左下角原点，
@@ -145,11 +147,13 @@ namespace YxModDll.Mod
         private sealed class GuiScaleScope : IDisposable
         {
             private readonly Matrix4x4 _previousMatrix;
+            private readonly GUISkin _previousSkin;
             private bool _disposed;
 
-            public GuiScaleScope(Matrix4x4 previousMatrix)
+            public GuiScaleScope(Matrix4x4 previousMatrix, GUISkin previousSkin)
             {
                 _previousMatrix = previousMatrix;
+                _previousSkin = previousSkin;
             }
 
             public void Dispose()
@@ -160,13 +164,14 @@ namespace YxModDll.Mod
                 }
 
                 GUI.matrix = _previousMatrix;
+                GUI.skin = _previousSkin;
                 _disposed = true;
             }
         }
 
-        public static Texture2D anniuTexture = new Texture2D(1, 1);
-        public static Texture2D anniuTexture2 = new Texture2D(1, 1);//选中按下时
-        public static Texture2D anniuTexture3 = new Texture2D(1, 1);//移动至按钮时
+        public static Texture2D anniuTexture = RoundedUI.Texture(130, 130, 130);
+        public static Texture2D anniuTexture2 = RoundedUI.Texture(0, 190, 146);//选中按下时
+        public static Texture2D anniuTexture3 = RoundedUI.Texture(0, 112, 215);//移动至按钮时
 
         private static string[] humanNames = new string[0]; // 初始为空的按钮名称数组
         public static int ZiJiId;
@@ -268,6 +273,8 @@ namespace YxModDll.Mod
                 fontSize = _styleButton.fontSize,
                 wordWrap = false
             };
+            RoundedUI.InputStyle(_styleNumberInput);
+            SetReadableTextColors(_styleNumberInput);
             _styleHotKeyLabel = new GUIStyle(GUI.skin.label)
             {
                 fontSize = _styleButton.fontSize,
@@ -331,14 +338,9 @@ namespace YxModDll.Mod
         }
         public static void UI_ChuShiHua()
         {
-            anniuTexture.SetPixel(0, 0, new Color32(130, 130, 130, 255));//按钮未按下背景色
-            anniuTexture.Apply();
-
-            anniuTexture2.SetPixel(0, 0, new Color32(0, 0xbe, 0x92, 255));//按钮按下
-            anniuTexture2.Apply();
-
-            anniuTexture3.SetPixel(0, 0, new Color32(0, 0x70, 0xd7, 255));//按钮按下
-            anniuTexture3.Apply();
+            anniuTexture = RoundedUI.Texture(130, 130, 130);
+            anniuTexture2 = RoundedUI.Texture(0, 190, 146);
+            anniuTexture3 = RoundedUI.Texture(0, 112, 215);
 
             //LoadCacheFromFile(); // 加载翻译缓存
             //Debug.Log("buttonHeight : " + buttonHeight);
@@ -1238,7 +1240,7 @@ namespace YxModDll.Mod
 
         // 缓存样式
         private static GUIStyle tooltipStyle;
-        private static GUIStyle uiBoxStyle;
+        private static readonly Dictionary<Texture2D, GUIStyle> uiBoxStyles = new Dictionary<Texture2D, GUIStyle>();
 
         // IMGUI 在本游戏的 Linear 项目中绘图时需要显式启用 sRGB 写入。
         // 图片不继承按钮的灰色/禁用态；绘制后恢复调用者的所有状态。
@@ -1265,12 +1267,14 @@ namespace YxModDll.Mod
 
         public static void CreatUiBox(Rect rect, Texture2D texture)
         {
-            if (uiBoxStyle == null || uiBoxStyle.normal.background != texture)
+            if (!uiBoxStyles.TryGetValue(texture, out var uiBoxStyle))
             {
-                uiBoxStyle = new GUIStyle(GUI.skin.box)
+                uiBoxStyle = new GUIStyle
                 {
-                    normal = { background = texture }
+                    normal = { background = texture },
+                    border = new RectOffset(RoundedUI.Radius, RoundedUI.Radius, RoundedUI.Radius, RoundedUI.Radius)
                 };
+                uiBoxStyles[texture] = uiBoxStyle;
             }
             GUI.Box(rect, GUIContent.none, uiBoxStyle);
         }
