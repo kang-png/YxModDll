@@ -1167,6 +1167,12 @@ namespace YxModDll.Mod
             return Button(name, styleButton(), options);
         }
 
+        public static void Label(string text, params GUILayoutOption[] options)
+        {
+            // 动态数值不进入名称缓存；字号、菜单配色和全局 GUI 缩放与其他控件一致。
+            GUILayout.Label(ColorfulSpeek.colorshows(text), _styleHotKeyLabel, options);
+        }
+
         public static bool Button(string name, GUIStyle style, params GUILayoutOption[] options)
         {
             string translatedName = TranslateButtonText(name);

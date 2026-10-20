@@ -20,7 +20,6 @@ namespace YxModDll.Mod
 
         private static int wutilist_kuan = 200;
         public static int wutiID = 0;
-        public static bool rigidbodyShow = true;
 
         private static readonly HashSet<string> ExcludedBodyParts = new HashSet<string>
         {
@@ -65,7 +64,7 @@ namespace YxModDll.Mod
         private static Level currentLevel;
 
         private static Camera thumbnailCamera;
-        private const int THUMBNAIL_SIZE = 64;
+        private const int THUMBNAIL_SIZE = 128;
 
         private static Level GetCurrentLevel()
         {
@@ -115,37 +114,33 @@ namespace YxModDll.Mod
                 RefreshMovableObjects();
             }
 
-            GUI.color = Color.cyan;
-            if (UI.Button("生成缩略图", GUILayout.Height(30)))
-            {
-                GenerateAllThumbnails();
-            }
-            GUI.color = Color.white;
-            GUILayout.EndHorizontal();
-
-            GUILayout.BeginHorizontal();
-            GUI.color = Color.yellow;
             if (UI.Button("更新位置和排序", GUILayout.Height(30)))
             {
                 UpdateObjectsPositionAndDistance();
                 SortObjectsByDistance();
                 //Debug.Log("已更新物体位置和排序");
             }
-            GUI.color = Color.white;
-
-            rigidbodyShow = GUILayout.Toggle(rigidbodyShow, "显示物体列表", GUILayout.Height(30));
             GUILayout.EndHorizontal();
 
             UI_CaiDan.DrawItemControlToggle();
+            if (UI_CaiDan.WuPinKongZhi)
+            {
+                UI.Label("关闭菜单后，右键瞄准并按住右键＋J；滚轮向下拉近、向上拉远，松开右键释放。");
+            }
 
             if (needsManualRefresh || !isInitialized)
             {
-                GUILayout.Label("当前关卡物体列表未加载，点击上方“刷新物体列表”后才会扫描全部物体。", UI.SetLabelStyle_JuZhong());
+                UI.Label("等待关卡物体加载，可点击“刷新物体列表”重新扫描。");
             }
 
-            if (rigidbodyShow)
+            DisplayObjectsList();
+        }
+
+        public static void Update()
+        {
+            if (UI_Main.ShowWuTiUI && needsManualRefresh && Game.currentLevel != null && Game.currentLevel.chains != null)
             {
-                DisplayObjectsList();
+                RefreshMovableObjects();
             }
         }
 
@@ -297,11 +292,11 @@ namespace YxModDll.Mod
             SortObjectsByDistance();
 
             isInitialized = true;
-            rigidbodyShow = true;
 
             Debug.Log($"刷新完成，当前共有 {movableObjects.Count} 个可移动物体");
 
             InitializeThumbnailCamera();
+            GenerateAllThumbnails();
         }
 
         private static void SortObjectsByDistance()
@@ -373,7 +368,7 @@ namespace YxModDll.Mod
                 thumbnailCamera.transform.position = cameraPos;
                 thumbnailCamera.transform.LookAt(bounds.center);
 
-                rt = RenderTexture.GetTemporary(THUMBNAIL_SIZE, THUMBNAIL_SIZE, 24, RenderTextureFormat.ARGB32);
+                rt = RenderTexture.GetTemporary(THUMBNAIL_SIZE, THUMBNAIL_SIZE, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
                 thumbnailCamera.targetTexture = rt;
 
                 thumbnailCamera.Render();
@@ -578,206 +573,106 @@ namespace YxModDll.Mod
         {
             if (movableObjects.Count == 0)
             {
-                GUILayout.Label("暂无可移动物体，请点击刷新按钮");
+                UI.Label("暂无可移动物体，请点击刷新按钮");
                 return;
             }
 
-            GUILayout.Label($"可移动物体数量: {movableObjects.Count}", GUI.skin.box);
-            GUILayout.Label($"当前玩家位置: {GetPlayerPosition()}", GUI.skin.box);
-
+            UI.Label($"可移动物体数量: {movableObjects.Count}");
+            UI.Label($"当前玩家位置: {GetPlayerPosition()}");
             wuti_scrollPosition = GUILayout.BeginScrollView(wuti_scrollPosition, GUILayout.ExpandHeight(true));
 
             for (int i = 0; i < movableObjects.Count; i++)
             {
                 var obj = movableObjects[i];
-
-                if (obj.rb == null || obj.rb.gameObject == null)
-                    continue;
+                if (obj.rb == null || obj.rb.gameObject == null) continue;
 
                 GUILayout.BeginVertical(GUI.skin.box);
-
                 GUILayout.BeginHorizontal();
-
+                Rect imageRect = GUILayoutUtility.GetRect(64f, 64f, GUILayout.Width(64f), GUILayout.Height(64f));
                 if (obj.thumbnail != null)
                 {
-                    GUILayout.Box(obj.thumbnail, GUILayout.Width(50), GUILayout.Height(50));
+                    UI.DrawImage(ref imageRect, obj.thumbnail, ScaleMode.ScaleToFit);
                 }
                 else
                 {
-                    GUI.color = Color.gray;
-                    GUILayout.Box("", GUILayout.Width(50), GUILayout.Height(50));
-                    GUI.color = Color.white;
+                    GUI.Box(imageRect, GUIContent.none);
                 }
 
-                GUILayout.BeginVertical();
-
-                if (obj.isCopy)
-                {
-                    GUI.color = Color.cyan;
-                }
-                GUILayout.Label($"【{obj.name}】", GUILayout.Width(150));
-                GUI.color = Color.white;
-
-                if (obj.distanceToPlayer < 5f)
-                    GUI.color = Color.green;
-                else if (obj.distanceToPlayer < 15f)
-                    GUI.color = Color.yellow;
-                else
-                    GUI.color = Color.white;
-
-                GUILayout.Label($"距离: {obj.distanceToPlayer:F2}米", GUILayout.Width(80));
-                GUI.color = Color.white;
-
-                GUILayout.Label($"质量: {obj.mass:F2}", GUILayout.Width(60));
-
+                GUILayout.Space(6f);
+                GUILayout.BeginVertical(GUILayout.ExpandWidth(true));
+                UI.Label($"【{obj.name}】");
+                UI.Label($"距离: {obj.distanceToPlayer:F2}米  质量: {obj.mass:F2}");
                 if (obj.netBody != null && obj.netIdentity != null)
-                {
-                    GUI.color = Color.green;
-                    GUILayout.Label($"✓ Net (ID:{obj.netIdentity.sceneId})", GUILayout.Width(100));
-                }
+                    UI.Label($"网络 ID: {obj.netIdentity.sceneId}");
                 else if (obj.netBody != null)
-                {
-                    GUI.color = Color.yellow;
-                    GUILayout.Label("⚠ 缺NetIdentity", GUILayout.Width(100));
-                }
+                    UI.Label("缺少网络标识");
                 else
-                {
-                    GUI.color = Color.red;
-                    GUILayout.Label("✗ 无网络组件", GUILayout.Width(100));
-                }
-                GUI.color = Color.white;
-
+                    UI.Label("无网络组件");
                 GUILayout.EndVertical();
 
-                if (GUILayout.Button(ColorfulSpeek.colorshows(obj.showDetails ? "▼" : "▶"), UI.styleButton(), GUILayout.Width(25), GUILayout.Height(50)))
+                if (UI.Button(obj.showDetails ? "▼" : "▶", GUILayout.Width(28), GUILayout.Height(32)))
                 {
                     obj.showDetails = !obj.showDetails;
                 }
-
                 GUILayout.EndHorizontal();
 
                 GUILayout.BeginHorizontal();
-
-                GUI.color = Color.green;
-                if (UI.Button("起飞", GUILayout.Width(60), GUILayout.Height(25)))
-                {
-                    MakeObjectFly(obj.rb);
-                }
-
-                GUI.color = Color.yellow;
-                if (UI.Button("拉近", GUILayout.Width(60), GUILayout.Height(25)))
-                {
-                    PullObjectToPlayer(obj.rb);
-                }
-
-                GUI.color = Color.red;
-                if (UI.Button("停止", GUILayout.Width(60), GUILayout.Height(25)))
-                {
-                    StopObject(obj.rb);
-                }
-
-                GUI.color = Color.blue;
-                if (UI.Button("复制", GUILayout.Width(60), GUILayout.Height(25)))
-                {
-                    CopyObject(obj);
-                }
-
+                if (UI.Button("起飞", GUILayout.Width(60), GUILayout.Height(30))) MakeObjectFly(obj.rb);
+                if (UI.Button("拉近", GUILayout.Width(60), GUILayout.Height(30))) PullObjectToPlayer(obj.rb);
+                if (UI.Button("停止", GUILayout.Width(60), GUILayout.Height(30))) StopObject(obj.rb);
+                if (UI.Button("复制", GUILayout.Width(60), GUILayout.Height(30))) CopyObject(obj);
                 if (obj.isCopy)
                 {
-                    GUI.color = Color.red;
-                    if (UI.Button("删除", GUILayout.Width(60), GUILayout.Height(25)))
-                    {
-                        DeleteObject(obj);
-                    }
+                    if (UI.Button("删除", GUILayout.Width(60), GUILayout.Height(30))) DeleteObject(obj);
                 }
-
-                if (!obj.isCopy)
+                else
                 {
-                    GUI.color = new Color(1f, 0.5f, 0f); // 橙色
-                    if (UI.Button("复原", GUILayout.Width(60), GUILayout.Height(25)))
-                    {
-                        RestoreObjectToOriginal(obj);
-                    }
+                    if (UI.Button("复原", GUILayout.Width(60), GUILayout.Height(30))) RestoreObjectToOriginal(obj);
                 }
-
-                GUI.color = Color.white;
                 GUILayout.EndHorizontal();
 
                 if (obj.showDetails)
                 {
                     GUILayout.Space(5);
                     GUILayout.BeginVertical(GUI.skin.box);
-
-                    GUILayout.Label($"当前位置: X={obj.position.x:F2}, Y={obj.position.y:F2}, Z={obj.position.z:F2}");
+                    UI.Label($"当前位置: X={obj.position.x:F2}, Y={obj.position.y:F2}, Z={obj.position.z:F2}");
                     if (!obj.isCopy)
-                    {
-                        GUILayout.Label($"初始位置: X={obj.initialPosition.x:F2}, Y={obj.initialPosition.y:F2}, Z={obj.initialPosition.z:F2}");
-                    }
-
-                    GUILayout.Label($"速度: {obj.rb.velocity.magnitude:F2} m/s");
-                    GUILayout.Label($"角速度: {obj.rb.angularVelocity.magnitude:F2}");
-                    GUILayout.Label($"是否睡眠: {obj.rb.IsSleeping()}");
-                    GUILayout.Label($"阻力: {obj.rb.drag:F2}");
-                    GUILayout.Label($"角阻力: {obj.rb.angularDrag:F2}");
-
-                    GUILayout.Label($"标签: {obj.rb.gameObject.tag}");
-                    GUILayout.Label($"层级: {LayerMask.LayerToName(obj.rb.gameObject.layer)}");
-
+                        UI.Label($"初始位置: X={obj.initialPosition.x:F2}, Y={obj.initialPosition.y:F2}, Z={obj.initialPosition.z:F2}");
+                    UI.Label($"速度: {obj.rb.velocity.magnitude:F2} m/s");
+                    UI.Label($"角速度: {obj.rb.angularVelocity.magnitude:F2}");
+                    UI.Label($"是否睡眠: {obj.rb.IsSleeping()}");
+                    UI.Label($"阻力: {obj.rb.drag:F2}  角阻力: {obj.rb.angularDrag:F2}");
+                    UI.Label($"标签: {obj.rb.gameObject.tag}");
+                    UI.Label($"层级: {LayerMask.LayerToName(obj.rb.gameObject.layer)}");
                     if (obj.netIdentity != null)
-                    {
-                        GUILayout.Label($"NetIdentity ID: {obj.netIdentity.sceneId}");
-                    }
+                        UI.Label($"网络 ID: {obj.netIdentity.sceneId}");
                     if (obj.netBody != null)
                     {
-                        GUILayout.Label($"NetBody: 同步位置={obj.netBody.syncPosition}, 同步旋转={obj.netBody.syncRotation}");
-                        GUILayout.Label($"重生={obj.netBody.respawn}, 重生高度={obj.netBody.respawnHeight}");
-                        GUILayout.Label($"位置范围: {obj.netBody.posRangeOverride}, 精度: {obj.netBody.posPrecision}");
+                        UI.Label($"同步位置: {obj.netBody.syncPosition}, 同步旋转: {obj.netBody.syncRotation}");
+                        UI.Label($"重生: {obj.netBody.respawn}, 重生高度: {obj.netBody.respawnHeight}");
+                        UI.Label($"位置范围: {obj.netBody.posRangeOverride}, 精度: {obj.netBody.posPrecision}");
                     }
-
                     Renderer[] renderers = obj.rb.gameObject.GetComponentsInChildren<Renderer>();
                     if (renderers.Length > 0)
                     {
                         Bounds bounds = renderers[0].bounds;
-                        foreach (var renderer in renderers)
-                        {
-                            bounds.Encapsulate(renderer.bounds);
-                        }
-                        GUILayout.Label($"尺寸: {bounds.size.x:F2} x {bounds.size.y:F2} x {bounds.size.z:F2}");
+                        foreach (var renderer in renderers) bounds.Encapsulate(renderer.bounds);
+                        UI.Label($"尺寸: {bounds.size.x:F2} x {bounds.size.y:F2} x {bounds.size.z:F2}");
                     }
-
                     GUILayout.BeginHorizontal();
-
                     if (UI.Button("重置速度"))
                     {
                         obj.rb.velocity = Vector3.zero;
                         obj.rb.angularVelocity = Vector3.zero;
                     }
-
-                    if (UI.Button("冻结"))
-                    {
-                        obj.rb.constraints = RigidbodyConstraints.FreezeAll;
-                    }
-
-                    if (UI.Button("解冻"))
-                    {
-                        obj.rb.constraints = RigidbodyConstraints.None;
-                    }
-
-                    if (UI.Button("生成缩略图"))
-                    {
-                        DestroyThumbnail(obj.thumbnail);
-                        obj.thumbnail = GenerateThumbnail(obj.rb.gameObject);
-                    }
-
+                    if (UI.Button("冻结")) obj.rb.constraints = RigidbodyConstraints.FreezeAll;
+                    if (UI.Button("解冻")) obj.rb.constraints = RigidbodyConstraints.None;
                     GUILayout.EndHorizontal();
-
                     GUILayout.EndVertical();
                 }
-
                 GUILayout.EndVertical();
                 GUILayout.Space(5);
             }
-
             GUILayout.EndScrollView();
         }
 

@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Reflection;
+using System.Reflection.Emit;
+using System.Collections.Generic;
 
 // Run against obj/Release (unprotected) without starting Steam or the game.
 public static class WorkshopPreviewTests
@@ -84,6 +86,45 @@ public static class WorkshopPreviewTests
             if (clause.Flags == ExceptionHandlingClauseOptions.Finally) restoresState = true;
         Check(restoresState, "Image rendering must restore GUI and GPU state even after a drawing error");
         Console.WriteLine("PASS: shared image renderer ref Rect ABI and exception-safe state restoration");
+        Type objects = assembly.GetType("YxModDll.Mod.UI_WuTi", true);
+        Check(Calls(objects.GetMethod("DisplayObjectsList", Static), imageUi.GetMethod("DrawImage", Static)),
+            "Object thumbnails must use the same color-corrected image renderer as workshop previews");
+        Check(Calls(objects.GetMethod("DisplayObjectsList", Static), imageUi.GetMethod("Label", Static)),
+            "Object text must use the shared menu label system");
+        Check(Calls(objects.GetMethod("RefreshMovableObjects", Static), objects.GetMethod("GenerateAllThumbnails", Static)),
+            "Refreshing object rows must generate their thumbnails automatically");
+        Check(Calls(imageUi.GetMethod("Label", Static), assembly.GetType("YxModDll.Mod.ColorfulSpeek", true).GetMethod("colorshows", Static)),
+            "Shared labels must follow the current menu color settings");
+        Console.WriteLine("PASS: object thumbnails, automatic generation and shared menu text/color integration");
         return 0;
+    }
+
+    private static bool Calls(MethodInfo source, MethodInfo target)
+    {
+        var codes = new Dictionary<short, OpCode>();
+        foreach (FieldInfo field in typeof(OpCodes).GetFields(BindingFlags.Static | BindingFlags.Public))
+            if (field.FieldType == typeof(OpCode)) { var code = (OpCode)field.GetValue(null); codes[code.Value] = code; }
+        byte[] il = source.GetMethodBody().GetILAsByteArray();
+        for (int p = 0; p < il.Length;)
+        {
+            short value = il[p++];
+            if (value == 0xfe) value = (short)(0xfe00 | il[p++]);
+            OpCode code = codes[value];
+            if (code.OperandType == OperandType.InlineMethod)
+            {
+                MethodBase called = source.Module.ResolveMethod(BitConverter.ToInt32(il, p));
+                if (called == target) return true;
+            }
+            switch (code.OperandType)
+            {
+                case OperandType.InlineNone: break;
+                case OperandType.ShortInlineBrTarget: case OperandType.ShortInlineI: case OperandType.ShortInlineVar: p++; break;
+                case OperandType.InlineVar: p += 2; break;
+                case OperandType.InlineI8: case OperandType.InlineR: p += 8; break;
+                case OperandType.InlineSwitch: int count = BitConverter.ToInt32(il, p); p += 4 + 4 * count; break;
+                default: p += 4; break;
+            }
+        }
+        return false;
     }
 }

@@ -727,6 +727,7 @@ namespace YxModDll.Mod
                     MenuSystem.instance.ExitMenuInputMode();
             }
             UI_CaiDan.Update();//更新头顶灯光跟随
+            UI_WuTi.Update();
             UI_HuanTu.Update();//
 
             if (Input.GetKeyDown(KeyCode.F8) && !MiniMap.IsWorldMapOpen)
