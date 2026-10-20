@@ -22,7 +22,7 @@ namespace YxModDll.Patches
         {
             if (!UI_GongNeng.cundangdian_KaiGuan)
             {
-                return true;
+                return false;
             }
 
             if (__instance == null || other == null || !IsCheckpointActive(__instance) || other.tag != "Player")
@@ -62,6 +62,17 @@ namespace YxModDll.Patches
             }
 
             return checkpoint.enabled && checkpoint.gameObject != null && checkpoint.gameObject.activeInHierarchy;
+        }
+    }
+
+    // 所有自动保存入口（包括信号和物品交付检查点）最终汇入这里。
+    [HarmonyPatch(typeof(Game), nameof(Game.EnterCheckpoint))]
+    public static class Patcher_CheckpointSave
+    {
+        [HarmonyPrefix]
+        public static bool Prefix()
+        {
+            return UI_GongNeng.cundangdian_KaiGuan;
         }
     }
 }
