@@ -223,6 +223,86 @@ internal static class X64BootstrapTests
             Check(Core.Hash(File.ReadAllBytes(Path.Combine(target, Core.HelperName))) == Core.Hash(actualSetup) &&
                 Core.Hash(File.ReadAllBytes(Path.Combine(target, Core.ModName))) == Core.Hash(bundledMod),
                 "full upgrade replaces old helper and installs the matching bundled Mod");
+
+            string modPath = Path.Combine(target, Core.ModName);
+            string installedReceipt = Path.Combine(target, ".yxmod-x64", Core.ManifestName);
+            string successStamp = Path.Combine(target, ".yxmod-x64/update-success.stamp");
+            var installLog = new List<string>();
+            using (var server = new Server(new Dictionary<string, byte[]> {
+                { "/" + Core.ManifestName, Encoding.ASCII.GetBytes(modOnly) },
+                { "/versions/" + version + "/" + Core.Hash(nextMod) + "/" + Core.ModName, nextMod }
+            }))
+            {
+                File.WriteAllText(modPath, "old 3.0 mod");
+                File.WriteAllText(Path.Combine(target, firstpass), "old companion DLL");
+                Check(Core.Install(target, new[] { server.Url }, installLog.Add) == 0 &&
+                    Core.Hash(File.ReadAllBytes(modPath)) == Core.Hash(nextMod) &&
+                    Core.Hash(File.ReadAllBytes(Path.Combine(target, firstpass))) == Core.Hash(runtime[firstpass.Replace('\\', '/')]),
+                    "explicit install replaces an existing old Mod with the online release and repairs companion DLLs");
+                int requests = server.Requests.Count;
+                Core.Install(target, new[] { server.Url }, installLog.Add);
+                Check(server.Requests.Count == requests + 1,
+                    "explicit reinstall checks online despite a fresh six-hour update cooldown");
+                File.WriteAllText(Path.Combine(target, "BuildVersion.txt"), "unknown game");
+                requests = server.Requests.Count;
+                Check(Reject(() => Core.Install(target, new[] { server.Url }, installLog.Add)) && server.Requests.Count == requests,
+                    "install validates the original game before network requests or writes");
+                File.WriteAllText(Path.Combine(target, "BuildVersion.txt"), manifest.baseline_build);
+            }
+            File.WriteAllText(modPath, "old unverified Mod");
+            Check(Core.Install(target, new[] { "http://127.0.0.1:1" }, installLog.Add) == Core.InstalledOffline &&
+                Core.Hash(File.ReadAllBytes(modPath)) == Core.Hash(bundledMod) &&
+                !File.Exists(installedReceipt) && !File.Exists(successStamp),
+                "offline explicit install replaces an unverified old Mod with bundled files without claiming update success");
+            File.Delete(modPath);
+            Check(Core.Install(target, new[] { "http://127.0.0.1:1" }, installLog.Add) == Core.InstalledOffline &&
+                Core.Hash(File.ReadAllBytes(modPath)) == Core.Hash(bundledMod),
+                "fresh offline install includes the verified embedded Mod");
+            File.WriteAllBytes(modPath, nextMod);
+            File.WriteAllText(installedReceipt, newBundle);
+            File.WriteAllText(Path.Combine(target, firstpass), "verified newer runtime");
+            Check(Core.Install(target, new[] { "http://127.0.0.1:1" }, installLog.Add) == Core.InstalledOffline &&
+                Core.Hash(File.ReadAllBytes(modPath)) == Core.Hash(nextMod) &&
+                File.ReadAllText(Path.Combine(target, firstpass)) == "verified newer runtime",
+                "old offline installer preserves a verified newer Mod and its different companion runtime");
+            File.Delete(installedReceipt);
+            using (var server = new Server(new Dictionary<string, byte[]> {
+                { "/" + Core.ManifestName, Encoding.ASCII.GetBytes(newBundle) }, { setupUrl, setup }
+            }))
+            {
+                File.WriteAllText(Path.Combine(target, firstpass), "runtime before installer handoff");
+                Check(Core.Install(target, new[] { server.Url }, installLog.Add) == Core.ComponentUpgradeReady &&
+                    server.Requests.Contains(setupUrl) &&
+                    File.ReadAllText(Path.Combine(target, firstpass)) == "runtime before installer handoff" &&
+                    Core.Hash(File.ReadAllBytes(modPath)) == Core.Hash(nextMod),
+                    "old installer stages the newest full bundle before changing installed Mod or companion files");
+                string skip = Path.Combine(target, "skip_update.flag");
+                File.WriteAllText(skip, "");
+                int requests = server.Requests.Count;
+                Check(Core.Install(target, new[] { server.Url }, installLog.Add) == Core.InstalledOffline &&
+                    server.Requests.Count == requests && Core.Hash(File.ReadAllBytes(modPath)) == Core.Hash(nextMod),
+                    "explicit install respects skip_update.flag while retaining the installed Mod");
+                File.Delete(skip);
+            }
+            using (var server = new Server(new Dictionary<string, byte[]> {
+                { "/" + Core.ManifestName, Encoding.ASCII.GetBytes(modOnly) },
+                { "/versions/" + version + "/" + Core.Hash(nextMod) + "/" + Core.ModName, mod }
+            }))
+            {
+                File.WriteAllText(modPath, "old Mod before corrupt download");
+                Check(Core.Install(target, new[] { server.Url }, installLog.Add) == Core.InstalledOffline &&
+                    Core.Hash(File.ReadAllBytes(modPath)) == Core.Hash(bundledMod),
+                    "install rejects a corrupt online DLL and reports verified bundled fallback");
+            }
+            using (var server = new Server(new Dictionary<string, byte[]> {
+                { "/" + Core.ManifestName, Encoding.ASCII.GetBytes(text) }
+            }))
+            {
+                File.WriteAllText(modPath, "old Mod with stale online mirror");
+                Check(Core.Install(target, new[] { server.Url }, installLog.Add) == Core.InstalledOffline &&
+                    server.Requests.Count == 1 && Core.Hash(File.ReadAllBytes(modPath)) == Core.Hash(bundledMod),
+                    "explicit install uses bundled files instead of a mirror older than the installer even with an existing old Mod");
+            }
             File.WriteAllText(report, new JavaScriptSerializer().Serialize(new { passed = true, checks = passed }), Encoding.UTF8);
             Console.WriteLine("PASS: " + passed.Count + " x64 bootstrap checks");
             return 0;
