@@ -5390,8 +5390,8 @@ namespace YxModDll.Mod
                     break;
             }
 
-            //StringBuilder sb = new StringBuilder();
-            if (str.Length <= 1)
+            var elements = Emoji.EmojiUnicode.TextElements(str);
+            if (elements.Count <= 1)
             {
                 // 单字符：颜色/大小渐变应取中值而不是使用起始色
                 int daxiao;
@@ -5445,7 +5445,7 @@ namespace YxModDll.Mod
                     }
                     else
                     {
-                        int Length = str.Length;
+                        int Length = elements.Count;
                         int colorStep = GetColorStep(Length);
                         for (int i = 0; i < Length; i++)
                         {
@@ -5472,7 +5472,7 @@ namespace YxModDll.Mod
                             {
                                 currentColor = SuiJiLiangSe(liangdu);
                             }
-                            retStr = retStr + $"<color={currentColor}>{str[i]}</color>";
+                            retStr = retStr + $"<color={currentColor}>{elements[i]}</color>";
                             //Debug.Log(retStr);
                         }
                     }
@@ -5483,7 +5483,7 @@ namespace YxModDll.Mod
                 {
                     if (yanseID == 0)
                     {
-                        int Length = str.Length;
+                        int Length = elements.Count;
                         int colorStep = GetColorStep(Length);
                         for (int i = 0; i < Length; i++)
                         {
@@ -5500,13 +5500,13 @@ namespace YxModDll.Mod
                             {
                                 currentSize = _random.Next(size1, size2 + 1);
                             }
-                            retStr = retStr + $"<size={currentSize}>{str[i]}</size>";
+                            retStr = retStr + $"<size={currentSize}>{elements[i]}</size>";
                         }
                         retStr = $"<color={yanse1}>{retStr}</color>";
                     }
                     else
                     {
-                        int Length = str.Length;
+                        int Length = elements.Count;
                         int colorStep = GetColorStep(Length);
                         for (int i = 0; i < Length; i++)
                         {
@@ -5547,7 +5547,7 @@ namespace YxModDll.Mod
                             {
                                 currentColor = SuiJiLiangSe(liangdu);
                             }
-                            retStr = retStr + $"<size={currentSize}><color={currentColor}>{str[i]}</color></size>";
+                            retStr = retStr + $"<size={currentSize}><color={currentColor}>{elements[i]}</color></size>";
                         }
                     }
                 }

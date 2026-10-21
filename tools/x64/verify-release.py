@@ -4,7 +4,7 @@ import json
 import struct
 import zipfile
 from pathlib import Path
-from component_version import component_version
+from component_version import component_version, updater_version
 from pe_icons import assert_original_icon
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,8 +37,26 @@ assert manifest['channel'] == 'x64' and manifest['file'] == 'YxModDll-x64.dll'
 assert hashlib.sha256((OUT / manifest['file']).read_bytes()).hexdigest() == manifest['sha256']
 assert int(manifest['size']) == (OUT / manifest['file']).stat().st_size
 assert manifest['components'] == component_version(ROOT)
+assert manifest['updater'] == updater_version(ROOT)
 assert int(manifest['installer_size']) == (OUT / 'YxMod-x64-Setup.exe').stat().st_size
 assert manifest['installer_sha256'] == hashlib.sha256((OUT / 'YxMod-x64-Setup.exe').read_bytes()).hexdigest()
+assets = (OUT / 'YxModAssets-x64.dll').read_bytes()
+assert manifest['assets_file'] == 'YxModAssets-x64.dll'
+assert manifest['assets_sha256'] == hashlib.sha256(assets).hexdigest()
+assert int(manifest['assets_size']) == len(assets)
+with zipfile.ZipFile(OUT / 'YxModRelease-x64.zip') as archive:
+    assert archive.read(f'.yxmod-x64/assets/{manifest["assets_sha256"]}/YxModAssets-x64.dll') == assets
+catalog = json.loads((OUT / 'component-files.json').read_text())
+assert manifest['component_format'] == '1'
+with zipfile.ZipFile(OUT / 'YxModRelease-x64.zip') as archive:
+    for item in catalog:
+        data = (OUT / item['artifact']).read_bytes()
+        assert hashlib.sha256(data).hexdigest() == item['sha256'] and len(data) == item['size']
+        assert archive.read(item['path']) == data
+        for key in ('path', 'url', 'size', 'sha256', 'when'):
+            assert manifest[f'entry.{item["id"]}.{key}'] == str(item[key])
+for name in ('publish-static.ps1', 'publish-oss.ps1'):
+    assert 'Get-ComponentPayloads $taskArtifacts' in (ROOT / 'tools/x64' / name).read_text(encoding='utf-8')
 workflow = (ROOT / '.github/workflows/dotnet.yml').read_text(encoding='utf-8')
 assert 'branches: [x64]' in workflow and 'tag_name: x64-latest' in workflow
 assert 'YxModRelease.zip' not in workflow and 'refs/heads/master' not in workflow

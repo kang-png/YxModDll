@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
+using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 using YxMod64;
 
@@ -18,7 +20,10 @@ internal static class X64BootstrapTests
         private readonly Thread thread;
         public readonly string Url;
         public readonly List<string> Requests = new List<string>();
-        public Server(Dictionary<string, byte[]> routes)
+        public int MaxConcurrent;
+        private int active;
+        private readonly List<Thread> clients = new List<Thread>();
+        public Server(Dictionary<string, byte[]> routes, bool ranges = false, int delay = 0, bool badRange = false, bool truncated = false, bool chunked = false)
         {
             listener = new TcpListener(IPAddress.Loopback, 0); listener.Start();
             Url = "http://127.0.0.1:" + ((IPEndPoint)listener.LocalEndpoint).Port;
@@ -27,26 +32,62 @@ internal static class X64BootstrapTests
                 try
                 {
                     while (true)
-                    using (var client = listener.AcceptTcpClient())
-                    using (var stream = client.GetStream())
                     {
+                        var client = listener.AcceptTcpClient();
+                        var worker = new Thread(() =>
+                        {
+                        try
+                        {
+                        using (client)
+                        using (var stream = client.GetStream())
+                        {
+                        lock (Requests) { ++active; MaxConcurrent = Math.Max(active, MaxConcurrent); }
                         var reader = new StreamReader(stream, Encoding.ASCII, false, 1024, true);
                         string first = reader.ReadLine();
-                        if (first == null) continue;
-                        string path = first.Split(' ')[1]; Requests.Add(path);
-                        while (!String.IsNullOrEmpty(reader.ReadLine())) { }
+                        if (first == null) return;
+                        string path = first.Split(' ')[1]; lock (Requests) Requests.Add(path);
+                        string line, range = null;
+                        while (!String.IsNullOrEmpty(line = reader.ReadLine()))
+                            if (line.StartsWith("Range:", StringComparison.OrdinalIgnoreCase)) range = line.Substring(6).Trim();
                         byte[] data; bool found = routes.TryGetValue(path, out data);
                         if (!found) data = new byte[0];
-                        byte[] header = Encoding.ASCII.GetBytes("HTTP/1.1 " + (found ? "200 OK" : "404 Not Found") + "\r\nContent-Length: " + data.Length + "\r\nConnection: close\r\n\r\n");
-                        stream.Write(header, 0, header.Length); stream.Write(data, 0, data.Length);
+                        int start = 0, count = data.Length;
+                        bool partial = found && ranges && range != null;
+                        if (partial)
+                        {
+                            var match = Regex.Match(range, @"bytes=(\d+)-(\d+)");
+                            start = Int32.Parse(match.Groups[1].Value); count = Int32.Parse(match.Groups[2].Value) - start + 1;
+                        }
+                        string headers = chunked ? "Transfer-Encoding: chunked\r\n" : "Content-Length: " + count + "\r\n";
+                        if (partial) headers += String.Format("Content-Range: bytes {0}-{1}/{2}\r\n", start + (badRange ? 1 : 0), start + count - 1, data.Length);
+                        byte[] header = Encoding.ASCII.GetBytes("HTTP/1.1 " + (!found ? "404 Not Found" : partial ? "206 Partial Content" : "200 OK") + "\r\n" + headers + "Connection: close\r\n\r\n");
+                        stream.Write(header, 0, header.Length);
+                        int end = start + (truncated ? count / 2 : count);
+                        for (int offset = start; offset < end;)
+                        {
+                            if (delay > 0) Thread.Sleep(delay);
+                            int length = Math.Min(16384, end - offset);
+                            if (chunked) { byte[] size = Encoding.ASCII.GetBytes(length.ToString("x") + "\r\n"); stream.Write(size, 0, size.Length); }
+                            stream.Write(data, offset, length); offset += length;
+                            if (chunked) stream.Write(new byte[] { 13, 10 }, 0, 2);
+                        }
+                        if (chunked) { byte[] endChunk = Encoding.ASCII.GetBytes("0\r\n\r\n"); stream.Write(endChunk, 0, endChunk.Length); }
+                        }
+                        }
+                        catch (IOException) { } // Client cancellation closes the connection.
+                        catch (SocketException) { }
+                        finally { lock (Requests) --active; }
+                        });
+                        worker.IsBackground = true; clients.Add(worker); worker.Start();
                     }
                 }
                 catch (SocketException) { }
                 catch (ObjectDisposedException) { }
+                catch (InvalidOperationException) { } // Listener stopped just before AcceptTcpClient.
             });
             thread.IsBackground = true; thread.Start();
         }
-        public void Dispose() { listener.Stop(); thread.Join(5000); }
+        public void Dispose() { listener.Stop(); thread.Join(5000); foreach (var client in clients) client.Join(5000); }
     }
     private static void Check(bool ok, string description)
     {
@@ -58,6 +99,12 @@ internal static class X64BootstrapTests
         try { action(); return false; }
         catch (InvalidDataException) { return true; }
         catch (InvalidOperationException) { return true; }
+    }
+    private static string Entry(string id, string path, string url, byte[] bytes, string when)
+    {
+        return "entry." + id + ".path=" + path + "\nentry." + id + ".url=" + url +
+            "\nentry." + id + ".size=" + bytes.Length + "\nentry." + id + ".sha256=" + Core.Hash(bytes) +
+            "\nentry." + id + ".when=" + when + "\n";
     }
     public static int Main(string[] args)
     {
@@ -89,6 +136,10 @@ internal static class X64BootstrapTests
             Check(changed > 0 && runtime.All(pair => Core.Hash(File.ReadAllBytes(Core.SafePath(target, pair.Key))) == Core.Hash(pair.Value)), "x86-restoration scenario installs every x64 runtime file");
             Check(File.ReadAllText(Path.Combine(target, "YxModDll.dll")) == "legacy x32 mod" && File.ReadAllText(Path.Combine(target, "personal-config.ini")) == "preserve me", "legacy x32 mod and personal configuration preserved");
             Check(File.Exists(Path.Combine(target, Core.ModName)), "missing x64 mod recovered from verified embedded resource");
+            var packaged = ReleaseManifest.Parse(File.ReadAllText(Path.Combine(root, "artifacts/x64/YxModDll-x64.manifest")));
+            Check(packaged.AssetsInstalled(target), "offline repair installs and verifies the separate emoji resource bundle");
+            File.Delete(ReleaseManifest.AssetsPath(target, packaged.AssetsHash));
+            Check(Core.Repair(target, false) == 1 && packaged.AssetsInstalled(target), "offline repair recovers missing assets without replacing the Mod");
             File.WriteAllText(Path.Combine(target, Core.ModName), "newer auto-updated x64 mod");
             Check(Core.Repair(target, false) == 0 && File.ReadAllText(Path.Combine(target, Core.ModName)) == "newer auto-updated x64 mod", "repeat repair does not downgrade installed x64 mod");
             File.WriteAllText(Path.Combine(target, "Human.exe"), "redownloaded x86");
@@ -101,6 +152,63 @@ internal static class X64BootstrapTests
             string text = "format=1\nchannel=x64\nfile=" + Core.ModName + "\nversion=" + version + "\nsize=" + mod.Length + "\nsha256=" + Core.Hash(mod) + "\npublished=100\n";
             var release = ReleaseManifest.Parse(text);
             Check(release.Matches(mod), "x64 manifest parsed and size plus SHA256 verified");
+            byte[] large = Enumerable.Repeat((byte)71, 2 * 1024 * 1024 + 13).ToArray();
+            long lastProgress = 0; bool monotonic = true; int updates = 0;
+            long parallelMs, singleMs; var downloadTime = Stopwatch.StartNew();
+            using (var server = new Server(new Dictionary<string, byte[]> { { "/large", large } }, true, 2))
+            {
+                byte[] result = Core.Download(server.Url + "/large", 3000, large.Length, (received, total) =>
+                { monotonic &= received >= lastProgress && total == large.Length; lastProgress = received; ++updates; });
+                Check(Core.Hash(result) == Core.Hash(large) && server.Requests.Count == 4 && server.MaxConcurrent >= 2,
+                    "large HTTP download uses four concurrent exact ranges and reconstructs uneven boundaries");
+                Check(monotonic && updates > 4 && lastProgress == large.Length, "parallel download reports monotonic byte progress through completion");
+                parallelMs = downloadTime.ElapsedMilliseconds;
+            }
+            downloadTime.Restart();
+            using (var server = new Server(new Dictionary<string, byte[]> { { "/large", large } }, false, 2))
+                Check(Core.Hash(Core.Download(server.Url + "/large", 3000, large.Length)) == Core.Hash(large) && server.Requests.Count == 1,
+                    "server ignoring Range reuses the full response without a duplicate download");
+            singleMs = downloadTime.ElapsedMilliseconds;
+            Console.WriteLine("Throttled local HTTP (2 MiB): parallel=" + parallelMs + "ms, single=" + singleMs + "ms");
+            using (var server = new Server(new Dictionary<string, byte[]> { { "/large", large } }, true, 0, true))
+                Check(Reject(() => Core.Download(server.Url + "/large", 3000, large.Length)), "incorrect Content-Range is rejected");
+            using (var server = new Server(new Dictionary<string, byte[]> { { "/large", large } }, true, 0, false, true))
+                Check(Reject(() => Core.Download(server.Url + "/large", 3000, large.Length)), "truncated ranged response is rejected");
+            using (var server = new Server(new Dictionary<string, byte[]> { { "/chunked", large } }, false, 0, false, false, true))
+                Check(Core.Hash(Core.Download(server.Url + "/chunked", 3000, large.Length)) == Core.Hash(large), "chunked full response without Content-Length is supported");
+            using (var server = new Server(new Dictionary<string, byte[]> { { "/large", large } }, true, 5))
+            using (var cancel = new CancellationTokenSource())
+            {
+                bool canceled = false;
+                try { Core.Download(server.Url + "/large", 3000, large.Length, (received, total) => { if (received > 0) cancel.Cancel(); }, cancel.Token); }
+                catch (OperationCanceledException) { canceled = true; }
+                Check(canceled, "cancel aborts all concurrent ranged requests and returns only after workers stop");
+            }
+            using (var server = new Server(new Dictionary<string, byte[]> { { "/large", large } }, false, 5))
+            using (var cancel = new CancellationTokenSource())
+            {
+                bool canceled = false;
+                try { Core.Download(server.Url + "/large", 3000, large.Length, (received, total) => { if (received > 0) cancel.Cancel(); }, cancel.Token); }
+                catch (OperationCanceledException) { canceled = true; }
+                catch (WebException) { canceled = cancel.IsCancellationRequested; }
+                Check(canceled, "cancel also aborts a single-stream fallback");
+            }
+            string largeManifest = text.Replace("size=70000", "size=" + large.Length).Replace(release.Hash, Core.Hash(large)).Replace("published=100", "published=9999999999");
+            byte[] beforeCancel = File.ReadAllBytes(Path.Combine(target, Core.ModName));
+            using (var server = new Server(new Dictionary<string, byte[]> {
+                { "/" + Core.ManifestName, Encoding.ASCII.GetBytes(largeManifest) },
+                { "/versions/" + version + "/" + Core.Hash(large) + "/" + Core.ModName, large }
+            }, true, 5))
+            using (var cancel = new CancellationTokenSource())
+            {
+                bool canceled = false;
+                try { Core.Update(target, new[] { server.Url, server.Url + "/unused" }, true, delegate { }, false,
+                    value => { if (value.Received > 0) cancel.Cancel(); }, cancel.Token); }
+                catch (OperationCanceledException) { canceled = true; }
+                Check(canceled && Core.Hash(File.ReadAllBytes(Path.Combine(target, Core.ModName))) == Core.Hash(beforeCancel) &&
+                    !File.Exists(Path.Combine(target, ".yxmod-x64/update-success.stamp")) && !server.Requests.Any(path => path.Contains("/unused")),
+                    "skip update preserves installed DLL, does not set success cooldown and does not try another mirror");
+            }
             mod[10] ^= 1;
             Check(!release.Matches(mod), "same-sized tampered DLL rejected");
             Check(Reject(() => ReleaseManifest.Parse(text.Replace("channel=x64", "channel=x32"))), "x32 channel rejected");
@@ -111,8 +219,9 @@ internal static class X64BootstrapTests
             Check(Core.Hash(before) == Core.Hash(File.ReadAllBytes(Path.Combine(target, Core.ModName))), "unavailable update source preserves existing DLL");
             Check(!File.Exists(Path.Combine(target, ".yxmod-x64/update-success.stamp")), "failed update does not start success cooldown");
             File.Delete(Path.Combine(target, Core.ModName));
+            File.Delete(ReleaseManifest.AssetsPath(target, packaged.AssetsHash));
             Core.Update(target, new[] { "http://127.0.0.1:1" }, true, delegate { });
-            Check(File.Exists(Path.Combine(target, Core.ModName)), "offline startup restores a missing mod without unverified download");
+            Check(File.Exists(Path.Combine(target, Core.ModName)) && packaged.AssetsInstalled(target), "offline startup restores missing Mod and assets without unverified download");
             // Real HTTP, with a malformed first mirror and a working fallback.
             mod = Enumerable.Repeat((byte)43, 70000).ToArray();
             string online = text.Replace("published=100", "published=9999999999").Replace(release.Hash, Core.Hash(mod));
@@ -178,6 +287,40 @@ internal static class X64BootstrapTests
             }
             string newBundle = modOnly.Replace(Core.ComponentVersion, new string('c', 64));
             string setupUrl = "/versions/" + version + "/" + Core.Hash(setup) + "/" + Core.SetupName;
+            string selfRelease = modOnly + "updater=" + new string('d', 64) + "\n";
+            File.WriteAllText(Path.Combine(target, Core.HelperName), "old helper before independent self-update");
+            using (var server = new Server(new Dictionary<string, byte[]> {
+                { "/" + Core.ManifestName, Encoding.ASCII.GetBytes(selfRelease) }, { setupUrl, setup }
+            }))
+            {
+                byte[] helperBefore = File.ReadAllBytes(Path.Combine(target, Core.HelperName));
+                int result = Core.Update(target, new[] { server.Url }, true, delegate { });
+                Check(result == Core.SelfUpdateReady && server.Requests.Contains(setupUrl), "updater-only release stages an independently versioned updater");
+                Check(Core.Hash(File.ReadAllBytes(Path.Combine(target, Core.HelperName))) == Core.Hash(helperBefore) &&
+                    Core.Hash(File.ReadAllBytes(Path.Combine(target, Core.ModName))) == Core.Hash(nextMod), "self-update staging preserves the running helper and installed Mod");
+                int requests = server.Requests.Count;
+                Core.Update(target, new[] { server.Url }, true, delegate { });
+                Check(server.Requests.Count == requests + 1, "verified cached updater is reused without downloading again");
+                File.WriteAllText(Path.Combine(target, ".yxmod-x64", Core.ManifestName), selfRelease);
+                File.WriteAllText(Path.Combine(target, ".yxmod-x64/update-success.stamp"), "x64");
+                Check(Core.Update(target, new[] { server.Url }, false, delegate { }) == Core.SelfUpdateReady,
+                    "receipt for a different updater bypasses the six-hour cooldown");
+            }
+            Check(Reject(() => ReleaseManifest.Parse(modOnly + "updater=../invalid\n")), "invalid independent updater version is rejected");
+            string currentUpdaterRelease = modOnly + "updater=" + Core.UpdaterVersion + "\n";
+            using (var server = new Server(new Dictionary<string, byte[]> {
+                { "/" + Core.ManifestName, Encoding.ASCII.GetBytes(currentUpdaterRelease) }, { setupUrl, setup }
+            }))
+            {
+                string loader = Path.Combine(target, "YXWIN64.dll"); byte[] native = File.ReadAllBytes(loader);
+                File.WriteAllText(loader, "old native loader still on disk");
+                File.WriteAllText(Path.Combine(target, ".yxmod-x64", Core.ManifestName), currentUpdaterRelease);
+                Check(Core.Update(target, new[] { server.Url }, false, delegate { }) == Core.ComponentUpgradeReady,
+                    "a legacy loader bypasses a fresh receipt cooldown even after the helper has been replaced");
+                File.WriteAllBytes(loader, native);
+                File.Delete(Core.PendingInstaller(target));
+                File.Delete(Core.PendingManifest(target));
+            }
             using (var server = new Server(new Dictionary<string, byte[]> {
                 { "/" + Core.ManifestName, Encoding.ASCII.GetBytes(newBundle) }, { setupUrl, setup }
             }))
@@ -214,6 +357,13 @@ internal static class X64BootstrapTests
             string applyManifest = "format=1\nchannel=x64\nfile=" + Core.ModName + "\nversion=" + version +
                 "\npublished=9999999999\nsize=" + bundledMod.Length + "\nsha256=" + Core.Hash(bundledMod) +
                 "\ncomponents=" + Core.ComponentVersion + "\ninstaller_size=" + actualSetup.Length + "\ninstaller_sha256=" + Core.Hash(actualSetup) + "\n";
+            Core.WriteAtomic(Core.PendingUpdaterManifest(target), Encoding.ASCII.GetBytes(applyManifest + "updater=" + Core.UpdaterVersion + "\n"));
+            byte[] modBeforeSelf = File.ReadAllBytes(Path.Combine(target, Core.ModName));
+            Check(Core.ApplySelfUpdate(target) && Core.Hash(File.ReadAllBytes(Path.Combine(target, Core.HelperName))) == Core.Hash(actualSetup) &&
+                Core.Hash(File.ReadAllBytes(Path.Combine(target, Core.ModName))) == Core.Hash(modBeforeSelf), "self-update replaces only the helper with the verified running staged installer");
+            Check(File.ReadAllText(Path.Combine(target, ".yxmod-x64/updater.receipt")).Contains(Core.UpdaterVersion), "self-update records independently verifiable updater identity");
+            Core.WriteAtomic(Core.PendingUpdaterManifest(target), Encoding.ASCII.GetBytes(applyManifest + "updater=" + new string('e', 64) + "\n"));
+            Check(Reject(() => Core.ApplySelfUpdate(target)), "staged executable cannot claim another updater version");
             Core.WriteAtomic(Core.PendingInstaller(target), actualSetup);
             Core.WriteAtomic(Core.PendingManifest(target), Encoding.ASCII.GetBytes(applyManifest));
             string firstpass = @"Human_Data\Managed\Assembly-CSharp-firstpass.dll";
@@ -303,6 +453,121 @@ internal static class X64BootstrapTests
                     server.Requests.Count == 1 && Core.Hash(File.ReadAllBytes(modPath)) == Core.Hash(bundledMod),
                     "explicit install uses bundled files instead of a mirror older than the installer even with an existing old Mod");
             }
+            byte[] assets = Enumerable.Repeat((byte)81, 4096).ToArray();
+            string assetsHash = Core.Hash(assets);
+            string assetsUrl = "/assets/" + assetsHash + "/" + ReleaseManifest.AssetsName;
+            byte[] thin = Enumerable.Repeat((byte)82, 70000).ToArray();
+            string thinManifest = "format=1\nchannel=x64\nfile=" + Core.ModName + "\nversion=" + version +
+                "\nsize=" + thin.Length + "\nsha256=" + Core.Hash(thin) + "\npublished=20000000000\n" +
+                "assets_file=" + ReleaseManifest.AssetsName + "\nassets_size=" + assets.Length + "\nassets_sha256=" + assetsHash + "\n" +
+                "components=" + Core.ComponentVersion + "\nupdater=" + Core.UpdaterVersion + "\ninstaller_size=70000\ninstaller_sha256=" + new string('9', 64) + "\n";
+            string thinUrl = "/versions/" + version + "/" + Core.Hash(thin) + "/" + Core.ModName;
+            using (var server = new Server(new Dictionary<string, byte[]> {
+                { "/" + Core.ManifestName, Encoding.ASCII.GetBytes(thinManifest) }, { thinUrl, thin }, { assetsUrl, assets }
+            }))
+            {
+                Check(Core.Update(target, new[] { server.Url }, true, delegate { }) == 0 &&
+                    ReleaseManifest.Parse(thinManifest).AssetsInstalled(target) && server.Requests.Contains(assetsUrl),
+                    "first thin release installs its independently hash-verified asset bundle");
+            }
+            byte[] nextThin = Enumerable.Repeat((byte)83, 70000).ToArray();
+            string nextThinManifest = thinManifest.Replace(Core.Hash(thin), Core.Hash(nextThin)).Replace("published=20000000000", "published=20000000001");
+            string nextThinUrl = "/versions/" + version + "/" + Core.Hash(nextThin) + "/" + Core.ModName;
+            DateTime assetsWritten = File.GetLastWriteTimeUtc(ReleaseManifest.AssetsPath(target, assetsHash));
+            using (var server = new Server(new Dictionary<string, byte[]> {
+                { "/" + Core.ManifestName, Encoding.ASCII.GetBytes(nextThinManifest) }, { nextThinUrl, nextThin }
+            }))
+            {
+                Check(Core.Update(target, new[] { server.Url }, true, delegate { }) == 0 &&
+                    server.Requests.Count == 2 && !server.Requests.Any(path => path.StartsWith("/assets/")) &&
+                    File.GetLastWriteTimeUtc(ReleaseManifest.AssetsPath(target, assetsHash)) == assetsWritten,
+                    "code-only release downloads only manifest and thin DLL, never unchanged PNG assets");
+            }
+            File.WriteAllBytes(ReleaseManifest.AssetsPath(target, assetsHash), Enumerable.Repeat((byte)0, assets.Length).ToArray());
+            using (var server = new Server(new Dictionary<string, byte[]> {
+                { "/" + Core.ManifestName, Encoding.ASCII.GetBytes(nextThinManifest) }, { assetsUrl, assets }
+            }))
+            {
+                Check(Core.Update(target, new[] { server.Url }, false, delegate { }) == 0 &&
+                    server.Requests.Count == 2 && server.Requests.Contains(assetsUrl) &&
+                    ReleaseManifest.Parse(nextThinManifest).AssetsInstalled(target),
+                    "corrupt cached assets bypass cooldown and recover without downloading the unchanged DLL");
+            }
+            string badAssetHash = new string('e', 64);
+            string brokenAssetsManifest = thinManifest.Replace(assetsHash, badAssetHash).Replace("published=20000000000", "published=20000000002");
+            using (var server = new Server(new Dictionary<string, byte[]> {
+                { "/" + Core.ManifestName, Encoding.ASCII.GetBytes(brokenAssetsManifest) }, { thinUrl, thin },
+                { "/assets/" + badAssetHash + "/" + ReleaseManifest.AssetsName, assets }
+            }))
+            {
+                Core.Update(target, new[] { server.Url }, true, delegate { });
+                Check(Core.Hash(File.ReadAllBytes(modPath)) == Core.Hash(nextThin) &&
+                    !File.Exists(ReleaseManifest.AssetsPath(target, badAssetHash)) && ReleaseManifest.Parse(nextThinManifest).AssetsInstalled(target),
+                    "bad asset hash cannot replace the working DLL or its existing resource version");
+            }
+            Check(Reject(() => ReleaseManifest.Parse(thinManifest.Replace("assets_file=" + ReleaseManifest.AssetsName, "assets_file=../escape.dll"))) &&
+                Reject(() => ReleaseManifest.Parse(thinManifest.Replace("assets_size=4096\n", ""))) &&
+                Reject(() => ReleaseManifest.AssetsPath(target, "../escape")), "asset filename, complete descriptor and content-hash paths are validated");
+            byte[] nextAssets = Enumerable.Repeat((byte)84, assets.Length).ToArray();
+            string nextAssetsHash = Core.Hash(nextAssets);
+            string assetsOnlyManifest = nextThinManifest.Replace(assetsHash, nextAssetsHash).Replace("published=20000000001", "published=20000000003");
+            string assetsOnlyUrl = "/assets/" + nextAssetsHash + "/" + ReleaseManifest.AssetsName;
+            using (var server = new Server(new Dictionary<string, byte[]> {
+                { "/" + Core.ManifestName, Encoding.ASCII.GetBytes(assetsOnlyManifest) }, { assetsOnlyUrl, nextAssets }
+            }))
+            {
+                Check(Core.Update(target, new[] { server.Url }, true, delegate { }) == 0 && server.Requests.Count == 2 &&
+                    ReleaseManifest.Parse(assetsOnlyManifest).AssetsInstalled(target) && ReleaseManifest.Parse(nextThinManifest).AssetsInstalled(target),
+                    "new resource descriptor stages only missing assets, retains old versions and does not rewrite unchanged code or installer");
+            }
+            string registry = nextThinManifest.Replace("published=20000000001", "published=20000000004") + "component_format=1\n" + Entry("emoji", ".yxmod-x64/assets/" + assetsHash + "/" + ReleaseManifest.AssetsName,
+                "assets/" + assetsHash + "/" + ReleaseManifest.AssetsName, assets, "runtime");
+            File.Delete(ReleaseManifest.AssetsPath(target, assetsHash));
+            using (var server = new Server(new Dictionary<string, byte[]> { { "/" + Core.ManifestName, Encoding.ASCII.GetBytes(registry) } }))
+            {
+                Check(Core.Update(target, new[] { server.Url }, true, delegate { }) == 0 && server.Requests.Count == 1 &&
+                    !File.Exists(ReleaseManifest.AssetsPath(target, assetsHash)) && File.ReadAllText(installedReceipt) == registry,
+                    "runtime emoji never waits for or downloads through the updater");
+            }
+            byte[] extra = Encoding.UTF8.GetBytes("new component without updater changes");
+            string expanded = registry + Entry("future_data", ".yxmod-x64/data/new.bin", "files/new.bin", extra, "startup");
+            string extraPath = Path.Combine(target, ".yxmod-x64/data/new.bin");
+            using (var server = new Server(new Dictionary<string, byte[]> {
+                { "/" + Core.ManifestName, Encoding.ASCII.GetBytes(expanded) }, { "/files/new.bin", extra }
+            }))
+            {
+                Check(Core.Update(target, new[] { server.Url }, true, delegate { }) == 0 && File.Exists(extraPath) && File.ReadAllBytes(extraPath).SequenceEqual(extra) && server.Requests.Count == 2,
+                    "unknown new startup component ID installs from the declarative list without a new updater");
+                int count = server.Requests.Count;
+                Core.Update(target, new[] { server.Url }, true, delegate { });
+                Check(server.Requests.Count == count + 1, "unchanged generic startup component is never downloaded twice");
+                File.WriteAllText(extraPath, "corrupt cache"); count = server.Requests.Count;
+                Core.Update(target, new[] { server.Url }, false, delegate { });
+                Check(server.Requests.Count == count + 2 && File.ReadAllBytes(extraPath).SequenceEqual(extra), "generic startup corruption bypasses update cooldown and repairs only that file");
+            }
+            var parsedFiles = ReleaseManifest.Parse(expanded).Files;
+            int fetches = 0;
+            Check(ComponentStore.Prepare(target, parsedFiles, item => { fetches++; return extra; }).Count == 0 && fetches == 0,
+                "generic preparation skips runtime entries and valid installed files");
+            File.WriteAllText(extraPath, "keep existing");
+            Check(Reject(() => ComponentStore.Prepare(target, parsedFiles, item => new byte[1])) && File.ReadAllText(extraPath) == "keep existing",
+                "invalid new component leaves the existing file untouched");
+            var startup = parsedFiles.Single(f => f.When == "startup");
+            var second = new ComponentFile { Id = "second", Path = ".yxmod-x64/data/second.bin", Size = extra.Length, Hash = Core.Hash(extra), When = "startup" };
+            var pending = new List<KeyValuePair<ComponentFile, byte[]>> {
+                new KeyValuePair<ComponentFile, byte[]>(startup, extra), new KeyValuePair<ComponentFile, byte[]>(second, extra) };
+            Check(Reject(() => ComponentStore.Commit(target, pending, () => { throw new InvalidDataException("simulated final failure"); })) &&
+                File.ReadAllText(extraPath) == "keep existing" && !File.Exists(second.Destination(target)), "failed startup transaction rolls back replaced and newly created files");
+            foreach (string path in new[] { "../escape.bin", "/absolute.bin", "C:/escape.bin", "x/../escape.bin", "x/a:stream", "x/NUL.bin", "x/space /file", "x/end.", "x//double", "Human.exe" })
+                Check(Reject(() => ReleaseManifest.Parse(registry + Entry("invalid", path, "files/ok.bin", extra, "startup"))), "registry rejects unsafe or reserved destination " + path);
+            Check(Reject(() => ReleaseManifest.Parse(expanded.Replace("component_format=1", "component_format=2"))) &&
+                Reject(() => ReleaseManifest.Parse(nextThinManifest + "component_format=2\n")), "unsupported component protocol is rejected with or without entries");
+            Check(Reject(() => ReleaseManifest.Parse(registry + Entry("duplicate", ".yxmod-x64/assets/" + assetsHash + "/" + ReleaseManifest.AssetsName, "files/new", assets, "runtime"))),
+                "duplicate component destinations cannot overwrite each other");
+            Check(Reject(() => ReleaseManifest.Parse(registry + Entry("wrong_runtime", ".yxmod-x64/data/unversioned.bin", "files/new", extra, "runtime"))),
+                "runtime components require content-addressed cache paths");
+            Check(Reject(() => ReleaseManifest.Parse(expanded.Replace("entry.future_data.size=" + extra.Length, "entry.future_data.size=67108865"))) &&
+                Reject(() => ReleaseManifest.Parse(expanded + new string('x', 65536))), "component and manifest size bounds are enforced");
             File.WriteAllText(report, new JavaScriptSerializer().Serialize(new { passed = true, checks = passed }), Encoding.UTF8);
             Console.WriteLine("PASS: " + passed.Count + " x64 bootstrap checks");
             return 0;

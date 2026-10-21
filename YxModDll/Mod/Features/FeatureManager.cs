@@ -1300,14 +1300,7 @@ namespace YxModDll.Mod.Features
             {
                 for (int j = i + 1; j < Human.all.Count; j++)
                 {
-                    if (ignoreCollision)
-                    {
-                        IgnoreCollision.Ignore(Human.all[i].transform, Human.all[j].transform);
-                    }
-                    else
-                    {
-                        IgnoreCollision.Unignore(Human.all[i].transform, Human.all[j].transform);
-                    }
+                    HumanCollision.Apply(Human.all[i], Human.all[j]);
                 }
             }
         }

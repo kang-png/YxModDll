@@ -62,6 +62,8 @@ namespace YxModDll.Mod
         // Token: 0x060051C5 RID: 20933 RVA: 0x0013EEF4 File Offset: 0x0013D0F4
         public string Out_Gradual_Name(string name, int gradual_num, int size_in)
         {
+            var elements = Emoji.EmojiUnicode.TextElements(name ?? string.Empty);
+            if (elements.Count == 0) return name ?? string.Empty;
             if (gradual_num == 0)
             {
                 return name;
@@ -69,18 +71,18 @@ namespace YxModDll.Mod
             string text = size_in.ToString();
             string[] list = ColorfulSpeek.NameSeed.list;
             string text2 = "";
-            if (name.Length < list.Length - 2)
+            if (elements.Count < list.Length - 2)
             {
-                int num = list.Length / name.Length;
+                int num = list.Length / elements.Count;
                 int num2 = 0;
                 int i = 0;
                 while (i < list.Length)
                 {
-                    if (num2 >= name.Length)
+                    if (num2 >= elements.Count)
                     {
                         break;
                     }
-                    string text3 = string.Format("<color={0}>{1}</color>", list[i], name[num2].ToString());
+                    string text3 = string.Format("<color={0}>{1}</color>", list[i], elements[num2]);
                     text2 += text3;
                     i += num;
                     num2++;
@@ -88,9 +90,9 @@ namespace YxModDll.Mod
             }
             else
             {
-                for (int j = 0; j < name.Length; j++)
+                for (int j = 0; j < elements.Count; j++)
                 {
-                    string text4 = string.Format("<color={0}>{1}</color>", list[j % list.Length], name[j].ToString());
+                    string text4 = string.Format("<color={0}>{1}</color>", list[j % list.Length], elements[j]);
                     text2 += text4;
                 }
             }
@@ -377,6 +379,8 @@ namespace YxModDll.Mod
         // Token: 0x060051D0 RID: 20944 RVA: 0x0013F7FC File Offset: 0x0013D9FC
         public static string colorshows(string msg)
         {
+            var elements = Emoji.EmojiUnicode.TextElements(msg ?? string.Empty);
+            if (elements.Count == 0) return msg ?? string.Empty;
             if (ColorfulSpeek.Gradual_Change)
             {
                 if (msg.Contains("<color="))
@@ -387,18 +391,18 @@ namespace YxModDll.Mod
                 string text = "";
                 int num = ColorfulSpeek.Size_Words;
                 num = 20;
-                if (ColorfulSpeek.Func_05(msg) < list.Length - 2)
+                if (elements.Count < list.Length - 2)
                 {
-                    int num2 = list.Length / ColorfulSpeek.Func_05(msg);
+                    int num2 = list.Length / elements.Count;
                     int num3 = 0;
                     int i = 0;
                     while (i < list.Length)
                     {
-                        if (num3 >= ColorfulSpeek.Func_05(msg))
+                        if (num3 >= elements.Count)
                         {
                             break;
                         }
-                        string text2 = string.Format("<size={2}><color={0}>{1}</color></size>", list[i], ColorfulSpeek.Func_07(msg, num3).ToString(), num);
+                        string text2 = string.Format("<size={2}><color={0}>{1}</color></size>", list[i], elements[num3], num);
                         text += text2;
                         i += num2;
                         num3++;
@@ -406,9 +410,9 @@ namespace YxModDll.Mod
                 }
                 else
                 {
-                    for (int j = 0; j < msg.Length; j++)
+                    for (int j = 0; j < elements.Count; j++)
                     {
-                        string text3 = string.Format("<size={2}><color={0}>{1}</color></size>", list[j % list.Length], msg[j].ToString(), num);
+                        string text3 = string.Format("<size={2}><color={0}>{1}</color></size>", list[j % list.Length], elements[j], num);
                         text += text3;
                     }
                 }
@@ -428,6 +432,8 @@ namespace YxModDll.Mod
         // Token: 0x060051D1 RID: 20945 RVA: 0x0013F91C File Offset: 0x0013DB1C
         public static string colorshowss(string msg)
         {
+            var elements = Emoji.EmojiUnicode.TextElements(msg ?? string.Empty);
+            if (elements.Count == 0) return msg ?? string.Empty;
             if (!ColorfulSpeek.Gradual_Change)
             {
                 return msg;
@@ -436,18 +442,18 @@ namespace YxModDll.Mod
             int num = ColorfulSpeek.Size_Words;
             num = 12;
             string text = "";
-            if (ColorfulSpeek.Func_05(msg) < list.Length - 2)
+            if (elements.Count < list.Length - 2)
             {
-                int num2 = list.Length / ColorfulSpeek.Func_05(msg);
+                int num2 = list.Length / elements.Count;
                 int num3 = 0;
                 int i = 0;
                 while (i < list.Length)
                 {
-                    if (num3 >= ColorfulSpeek.Func_05(msg))
+                    if (num3 >= elements.Count)
                     {
                         break;
                     }
-                    string text2 = string.Format("<size={2}><color={0}>{1}</color></size>", list[i], ColorfulSpeek.Func_07(msg, num3).ToString(), num);
+                    string text2 = string.Format("<size={2}><color={0}>{1}</color></size>", list[i], elements[num3], num);
                     text += text2;
                     i += num2;
                     num3++;
@@ -455,9 +461,9 @@ namespace YxModDll.Mod
             }
             else
             {
-                for (int j = 0; j < msg.Length; j++)
+                for (int j = 0; j < elements.Count; j++)
                 {
-                    string text3 = string.Format("<size={2}><color={0}>{1}</color></size>", list[j % list.Length], msg[j].ToString(), num);
+                    string text3 = string.Format("<size={2}><color={0}>{1}</color></size>", list[j % list.Length], elements[j], num);
                     text += text3;
                 }
             }

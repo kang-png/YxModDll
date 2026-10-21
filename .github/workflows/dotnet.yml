@@ -50,11 +50,14 @@ jobs:
           path: |
             artifacts/x64/YxModDll-x64.dll
             artifacts/x64/YxModDll-x64.manifest
+            artifacts/x64/YxModAssets-x64.dll
             artifacts/x64/YxMod-x64-Setup.exe
             artifacts/x64/YxModRelease-x64.zip
 
             artifacts/x64/*-tests.json
             artifacts/x64/build-receipt.json
+            artifacts/x64/component-files.json
+            artifacts/x64/components/**
       - name: Checkout static repository for isolated x64 publication
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/x64'
         uses: actions/checkout@v4
@@ -92,6 +95,7 @@ jobs:
           files: |
             artifacts/x64/YxModDll-x64.dll
             artifacts/x64/YxModDll-x64.manifest
+            artifacts/x64/YxModAssets-x64.dll
             artifacts/x64/YxMod-x64-Setup.exe
             artifacts/x64/YxModRelease-x64.zip
 

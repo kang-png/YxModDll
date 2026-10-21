@@ -78,6 +78,7 @@ namespace YxModDll.Mod
         // 在单个 OnGUI 调用内建立统一的逻辑坐标系，并在结束时恢复游戏原来的矩阵。
         public static IDisposable BeginGuiScale()
         {
+            Emoji.EmojiModGui.Enter();
             Matrix4x4 previousMatrix = GUI.matrix;
             GUISkin previousSkin = GUI.skin;
             GUI.skin = RoundedUI.Skin(previousSkin);
@@ -165,6 +166,7 @@ namespace YxModDll.Mod
 
                 GUI.matrix = _previousMatrix;
                 GUI.skin = _previousSkin;
+                Emoji.EmojiModGui.Exit();
                 _disposed = true;
             }
         }

@@ -18,6 +18,12 @@ $taskInstallerHash = (Get-FileHash "$taskArtifacts/YxMod-x64-Setup.exe" -Algorit
 $taskInstallerDirectory = Join-Path $taskChannel "versions/$Version/$taskInstallerHash"
 New-Item -ItemType Directory -Force -Path $taskInstallerDirectory | Out-Null
 Copy-Item -LiteralPath "$taskArtifacts/YxMod-x64-Setup.exe" -Destination "$taskInstallerDirectory/YxMod-x64-Setup.exe" -Force
+. "$PSScriptRoot/component-payloads.ps1"
+foreach ($taskPayload in Get-ComponentPayloads $taskArtifacts) {
+    $taskDestination = Join-Path $taskChannel $taskPayload.Url
+    New-Item -ItemType Directory -Force -Path (Split-Path $taskDestination -Parent) | Out-Null
+    Copy-Item -LiteralPath $taskPayload.File -Destination $taskDestination -Force
+}
 Copy-Item -LiteralPath "$taskRoot/distribution/x64/README.txt" -Destination "$taskChannel/README.txt" -Force
 # The manifest becomes visible together with the immutable version in one commit.
 Copy-Item -LiteralPath "$taskArtifacts/YxModDll-x64.manifest" -Destination "$taskChannel/YxModDll-x64.manifest" -Force

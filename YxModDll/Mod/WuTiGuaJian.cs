@@ -72,7 +72,7 @@ namespace YxModDll.Mod
 
                     foreach (Rigidbody rigidbody in UnityEngine.Object.FindObjectsOfType(Type.GetTypeFromHandle(typeof(Rigidbody).TypeHandle)))
                     {
-                        HuLue(human, wuti, rigidbody);
+                        HuLue(wuti, rigidbody);
                     }
                 }
                 else
@@ -91,29 +91,16 @@ namespace YxModDll.Mod
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("wutiguajian"));
             }
         }
-        private static void HuLue(Human human, Rigidbody wuti, Rigidbody targetRigidbody)
+        private static void HuLue(Rigidbody wuti, Rigidbody targetRigidbody)
         {
 
-            // 获取目标刚体的所有碰撞器
-            Collider[] targetColliders = targetRigidbody.GetComponents<Collider>();
-
-            foreach (Collider targetCollider in targetColliders)
+            // Work on owned colliders rather than recursive Human transforms.
+            // Restoring a pair also preserves another active pendant's policy.
+            foreach (var target in targetRigidbody.GetComponents<Collider>())
             {
-                Human componentInParent = targetCollider.GetComponentInParent<Human>();
-                if (componentInParent != null)
-                {
-                    if (componentInParent == human)
-                    {
-                        IgnoreCollision.Ignore(componentInParent.transform, wuti.transform);
-                        //break;
-                    }
-                }
-                else
-                {
-                    IgnoreCollision.Ignore(targetCollider.transform, wuti.transform);
-
-                }
-
+                if (target.transform.IsChildOf(wuti.transform)) continue;
+                foreach (var item in HumanCollision.ObjectColliders(wuti))
+                    HumanCollision.RestorePair(target, item);
             }
         }
         public static void QuXiaoWuTiGuaJian(Human human)
@@ -131,23 +118,8 @@ namespace YxModDll.Mod
         private static void QuXiaoXuanFu(Rigidbody wuti)
         {
             wuti.isKinematic = false;
-            foreach (Rigidbody rigidbody in UnityEngine.Object.FindObjectsOfType(Type.GetTypeFromHandle(typeof(Rigidbody).TypeHandle)))
-            {
-                bool isguajian = false;
-                foreach (Human human2 in Human.all)
-                {
-                    if (human2.GetExt().ntp_wuti == rigidbody)
-                    {
-                        isguajian = true;
-                        break;
-                    }
-                }
-                if (!isguajian)
-                {
-                    IgnoreCollision.Unignore(rigidbody.transform, wuti.transform);
-                }
-
-            }
+            foreach (Rigidbody rigidbody in UnityEngine.Object.FindObjectsOfType(typeof(Rigidbody)))
+                HuLue(wuti, rigidbody);
 
             //wuti.gameObject.GetComponent<NetBody>().Respawn();
         }

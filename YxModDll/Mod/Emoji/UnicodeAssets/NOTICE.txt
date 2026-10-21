@@ -1,0 +1,5 @@
+Twemoji 17.0.3 graphics: Copyright Twitter, Inc. and other contributors.
+https://github.com/jdecked/twemoji/tree/v17.0.3
+Graphics licensed under CC BY 4.0; see LICENSE-GRAPHICS.txt.
+Changes: original 72x72 PNGs arranged into padded atlas pages.
+Unicode Emoji 17.0 and grapheme properties: Unicode, Inc.; see LICENSE-UNICODE.txt.

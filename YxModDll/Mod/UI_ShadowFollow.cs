@@ -1,6 +1,7 @@
 using Multiplayer;
 using System.Collections.Generic;
 using UnityEngine;
+using YxModDll.Patches;
 
 namespace YxModDll.Mod
 {
@@ -86,7 +87,7 @@ namespace YxModDll.Mod
                 foreach (Rigidbody rb in source.rigidbodies)
                 {
                     if (rb != null)
-                        rb.isKinematic = false;
+                        rb.isKinematic = source.GetExt().ntp || source.GetExt().bei_human != null;
                 }
             }
             // 恢复碰撞体
@@ -137,8 +138,8 @@ namespace YxModDll.Mod
             var follow = follows.Find(f => f.source == source);
             if (follow != null)
             {
-                follow.Clean();
                 follows.Remove(follow);
+                follow.Clean();
             }
         }
 
@@ -158,8 +159,9 @@ namespace YxModDll.Mod
             {
                 if (follows[i].source == null || follows[i].target == null)
                 {
-                    follows[i].Clean();
+                    var follow = follows[i];
                     follows.RemoveAt(i);
+                    follow.Clean();
                 }
                 else
                 {

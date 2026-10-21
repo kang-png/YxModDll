@@ -48,8 +48,10 @@ namespace YxModDll.Mod.Emoji
             }
             删除旧的();//测试的时候用
             InitUI();
+            EmojiChatInput.Attach(NetChat.instance.input);
 
         }
+        private void OnApplicationQuit() { EmojiAtlas.Release(); EmojiFont.Release(); }
         void Update()
         {
             if(NetGame.isLocal && content !=null)
@@ -264,7 +266,7 @@ namespace YxModDll.Mod.Emoji
             le.minHeight = 16;
             le.preferredHeight = -1;
 
-            Text txt = item.AddComponent<Text>();
+            Text txt = item.AddComponent<EmojiText>();
             txt.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
             txt.fontSize = 16;
             txt.color = Color.white;
@@ -301,7 +303,7 @@ namespace YxModDll.Mod.Emoji
             // 昵称
             GameObject nameObj = new GameObject("Sender");
             nameObj.transform.SetParent(item.transform, false);
-            Text nameText = nameObj.AddComponent<Text>();
+            Text nameText = nameObj.AddComponent<EmojiText>();
             nameText.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
             nameText.fontSize = 16;
             nameText.color = Color.white;

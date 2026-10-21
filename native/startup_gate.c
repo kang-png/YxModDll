@@ -33,7 +33,12 @@ static int WINAPI startup_gate(HINSTANCE instance, HINSTANCE previous,
     }
     CloseHandle(child.hThread);
 #ifdef _WIN64
-    DWORD status = WaitForSingleObject(child.hProcess, 90000), code = 1;
+    // The updater displays progress and supports skipping. Network requests
+    // have inactivity timeouts; a healthy slow transfer may exceed 90 seconds.
+    BOOL self_updated = FALSE;
+    DWORD code = 1;
+wait_for_updater:;
+    DWORD status = WaitForSingleObject(child.hProcess, INFINITE);
     if (status == WAIT_OBJECT_0) GetExitCodeProcess(child.hProcess, &code);
     else {
         // Stop the updater before Unity can load a DLL it might still replace.
@@ -41,6 +46,19 @@ static int WINAPI startup_gate(HINSTANCE instance, HINSTANCE previous,
         WaitForSingleObject(child.hProcess, 5000);
     }
     CloseHandle(child.hProcess);
+    if (code == 11) {
+        if (self_updated) return 1;
+        self_updated = TRUE;
+        wsprintfW(helper, L"%s\\.yxmod-x64\\pending\\updater\\YxMod-x64-Setup.exe", directory);
+        wsprintfW(command, L"\"%s\" --self-update \"%s\"", helper, directory);
+        if (!CreateProcessW(helper, command, NULL, NULL, FALSE, CREATE_NO_WINDOW,
+                            NULL, directory, &startup, &child)) {
+            MessageBoxW(NULL, L"新版更新器无法启动，请重新运行新版安装器。", L"YxMod x64", MB_OK | MB_ICONERROR);
+            return 1;
+        }
+        CloseHandle(child.hThread);
+        goto wait_for_updater;
+    }
     if (code == 10) {
         // The verified installer runs independently after this process exits.
         wsprintfW(helper, L"%s\\.yxmod-x64\\pending\\YxMod-x64-Setup.exe", directory);

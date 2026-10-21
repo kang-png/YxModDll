@@ -314,7 +314,10 @@ paket-files/
 
 # Python Tools for Visual Studio (PTVS)
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
 # Cake - Uncomment if you are using it
 # tools/**
@@ -371,14 +374,17 @@ FodyWeavers.xsd
 /build-release.cmd
 /docs/REMOTE_DEVELOPMENT.md
 
-# Reproducible x64 build output
-/artifacts/
-
-# Source and pinned baseline for the isolated x64 distribution.
+# Keep tests, build scripts and pinned runtime inputs versioned.
+# Reopen only these source directories: recursive exceptions would also
+# override the cache, log and compiler-output rules above.
 !/tools/
 !/tools/x64/
-!/tools/x64/**
 !/distribution/
 !/distribution/x64/
-!/distribution/x64/**
-/tools/x64/__pycache__/
+
+# Test/helper executables are generated locally; reusable source stays visible.
+# Build receipts, screenshots and packaged releases belong in artifacts/.
+/tests/**/*.exe
+/tests/**/*.dll
+/tools/**/*.exe
+/tools/**/*.dll

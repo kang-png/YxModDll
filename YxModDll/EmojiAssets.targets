@@ -1,0 +1,21 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Target Name="BuildEmojiAssets" BeforeTargets="BeforeBuild">
+    <MSBuild Projects="$(MSBuildProjectDirectory)\..\YxModAssets\YxModAssets.csproj" Targets="Build" Properties="Configuration=$(Configuration);Platform=AnyCPU" />
+    <PropertyGroup>
+      <EmojiAssetsFile>$(MSBuildProjectDirectory)\..\YxModAssets\bin\$(Configuration)\YxModAssets-x64.dll</EmojiAssetsFile>
+    </PropertyGroup>
+    <GetFileHash Files="$(EmojiAssetsFile)" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="EmojiAssetsHash" />
+    </GetFileHash>
+    <PropertyGroup>
+      <EmojiAssetsHash>$(EmojiAssetsHash.ToLowerInvariant())</EmojiAssetsHash>
+      <EmojiAssetsDestination>.yxmod-x64\assets\$(EmojiAssetsHash)\YxModAssets-x64.dll</EmojiAssetsDestination>
+      <EmojiAssetsSize>$([System.IO.File]::ReadAllBytes('$(EmojiAssetsFile)').Length)</EmojiAssetsSize>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)EmojiAssetVersion.g.cs" Lines="namespace YxModDll.Mod.Emoji { internal static class EmojiAssetVersion { internal const string Hash = &quot;$(EmojiAssetsHash)&quot;%3B internal const long Size = $(EmojiAssetsSize)L%3B } }" Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)EmojiAssetVersion.g.cs" />
+    </ItemGroup>
+    <Copy SourceFiles="$(EmojiAssetsFile)" DestinationFiles="$(OutputPath)$(EmojiAssetsDestination)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

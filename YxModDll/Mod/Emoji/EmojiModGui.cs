@@ -1,0 +1,356 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using UnityEngine;
+
+namespace YxModDll.Mod.Emoji
+{
+    // Patches Unity's common IMGUI entrypoints, gated by YxMod's own GUI scope.
+    // Native backgrounds, control IDs, click handling and tooltips stay native.
+    // Unity 2017 Mono cannot safely tail-call its Rect/Vector interop methods
+    // through Reactor's dynamic proxies. Other protection features stay active.
+    [Obfuscation(Exclude = true, Feature = "renaming,hidemethods", ApplyToMembers = true)]
+    internal static class EmojiModGui
+    {
+        private static bool installed, drawing, global;
+        private static int depth;
+        private static readonly Dictionary<string, bool> emojiCache = new Dictionary<string, bool>();
+        internal static int DrawCount;
+        internal static int WindowRepaints;
+        internal sealed class DrawState
+        {
+            internal Rect Position;
+            internal string Text;
+            internal GUIStyle Style;
+            internal bool On;
+        }
+
+        internal static void Enter() { Install(); depth++; }
+        internal static void EnableGlobal() { Install(); global = true; }
+        internal static void Exit() { depth = Math.Max(0, depth - 1); }
+        internal static void Install()
+        {
+            if (installed) return;
+            var harmony = new Harmony("YxMod.EmojiModGui");
+            foreach (string name in new[] { "Label", "Box", "Button", "RepeatButton" })
+                harmony.Patch(AccessTools.Method(typeof(GUI), name, new[] { typeof(Rect), typeof(GUIContent), typeof(GUIStyle) }),
+                    new HarmonyMethod(typeof(EmojiModGui), nameof(DrawPrefix)), new HarmonyMethod(typeof(EmojiModGui), nameof(DrawPostfix)));
+            harmony.Patch(AccessTools.Method(typeof(GUI), "Toggle", new[] { typeof(Rect), typeof(bool), typeof(GUIContent), typeof(GUIStyle) }),
+                new HarmonyMethod(typeof(EmojiModGui), nameof(TogglePrefix)), new HarmonyMethod(typeof(EmojiModGui), nameof(DrawPostfix)));
+            harmony.Patch(AccessTools.Method(typeof(GUIStyle), "Draw", new[] { typeof(Rect), typeof(GUIContent), typeof(bool), typeof(bool), typeof(bool), typeof(bool) }),
+                new HarmonyMethod(typeof(EmojiModGui), nameof(StyleDrawPrefix)), new HarmonyMethod(typeof(EmojiModGui), nameof(DrawPostfix)));
+            harmony.Patch(AccessTools.Method(typeof(GUIStyle), "CalcSize", new[] { typeof(GUIContent) }), new HarmonyMethod(typeof(EmojiModGui), nameof(SizePrefix)));
+            harmony.Patch(AccessTools.Method(typeof(GUIStyle), "CalcHeight", new[] { typeof(GUIContent), typeof(float) }), new HarmonyMethod(typeof(EmojiModGui), nameof(HeightPrefix)));
+            harmony.Patch(AccessTools.Method(typeof(GUIStyle), "CalcMinMaxWidth"), new HarmonyMethod(typeof(EmojiModGui), nameof(MinMaxPrefix)));
+            harmony.Patch(AccessTools.Method(typeof(GUIStyle), "CalcSizeWithConstraints"), new HarmonyMethod(typeof(EmojiModGui), nameof(ConstraintsPrefix)));
+            harmony.Patch(AccessTools.Method(typeof(GUI), "DoWindow"),
+                new HarmonyMethod(typeof(EmojiModGui), nameof(WindowPrefix)));
+            harmony.Patch(AccessTools.Method(typeof(GUI), "DoTextField", new[] { typeof(Rect), typeof(int), typeof(GUIContent), typeof(bool), typeof(int), typeof(GUIStyle), typeof(string), typeof(char) }),
+                new HarmonyMethod(typeof(EmojiModGui), nameof(TextFieldPrefix)));
+            installed = true;
+        }
+
+        internal static bool ContainsEmoji(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return false;
+            bool candidate = false;
+            for (int i = 0; i < value.Length; i++)
+                if (value[i] >= '\u2300' || value[i] == '\u00A9' || value[i] == '\u00AE') { candidate = true; break; }
+            if (!candidate) return false;
+            bool found;
+            if (emojiCache.TryGetValue(value, out found)) return found;
+            found = EmojiNameTags.HasEmoji(value);
+            if (emojiCache.Count >= 512) emojiCache.Clear();
+            emojiCache.Add(value, found); return found;
+        }
+        private static bool Applies(GUIContent content)
+        { return (global || depth > 0) && !drawing && content != null && ContainsEmoji(content.text); }
+
+        private static DrawState Prepare(ref Rect position, ref GUIContent content, GUIStyle style, bool on)
+        {
+            if (!Applies(content) || style.imagePosition == ImagePosition.ImageOnly) return null;
+            // A window body can repaint after every other control. Warm its
+            // glyphs on Layout so a late font rebuild cannot invalidate those
+            // controls' already submitted UVs.
+            if (Event.current.type == EventType.Layout)
+                Layout(content.text, style, Math.Max(1, position.width - style.padding.horizontal), style.wordWrap, style.richText, on, ref position);
+            if (Event.current.type != EventType.Repaint) return null;
+            var state = new DrawState { Position = position, Text = content.text, Style = style, On = on };
+            content = new GUIContent(string.Empty, content.image, content.tooltip);
+            return state;
+        }
+        private static void DrawPrefix(ref Rect __0, ref GUIContent __1, GUIStyle __2, out DrawState __state)
+        { __state = Prepare(ref __0, ref __1, __2, false); }
+        private static void TogglePrefix(ref Rect __0, bool __1, ref GUIContent __2, GUIStyle __3, out DrawState __state)
+        { __state = Prepare(ref __0, ref __2, __3, __1); }
+        private static void StyleDrawPrefix(GUIStyle __instance, ref Rect __0, ref GUIContent __1, bool __4, out DrawState __state)
+        { __state = Prepare(ref __0, ref __1, __instance, __4); }
+        private static void DrawPostfix(DrawState __state)
+        {
+            if (__state == null) return;
+            Draw(ref __state.Position, __state.Text, __state.Style, __state.On, -1, -1, -1, 0);
+            DrawCount++;
+        }
+        private static void WindowPrefix(ref Rect __1, ref GUI.WindowFunction __2, ref GUIContent __3, GUIStyle __4)
+        {
+            if ((!global && depth == 0) || drawing) return;
+            string title = Applies(__3) ? __3.text : null;
+            var headerStyle = new GUIStyle(__4) { padding = new RectOffset(__4.padding.left, __4.padding.right, 0, 0),
+                alignment = TextAnchor.MiddleCenter, wordWrap = false, contentOffset = Vector2.zero };
+            float height = Math.Max((headerStyle.fontSize > 0 ? headerStyle.fontSize : 16) * 1.25f, __4.padding.top);
+            float width = __1.width;
+            // Native window callbacks repaint after the surrounding OnGUI has
+            // finished. Request their font glyphs during Layout as well, before
+            // any of the surrounding controls submit texture coordinates.
+            Rect header = new Rect(0, 0, width, height);
+            if (title != null) Layout(title, headerStyle, width, false, headerStyle.richText, false, ref header);
+            GUI.WindowFunction body = __2;
+            __2 = id =>
+            {
+                depth++;
+                try
+                {
+                    if (title != null && Event.current.type == EventType.Repaint)
+                    {
+                        WindowRepaints++;
+                        Rect rect = new Rect(0, 0, width, height);
+                        Draw(ref rect, title, headerStyle, false, -1, -1, -1, 0);
+                        DrawCount++;
+                    }
+                    body(id);
+                }
+                finally { depth = Math.Max(0, depth - 1); }
+            };
+            if (title != null) __3 = new GUIContent(string.Empty, __3.image, __3.tooltip);
+        }
+
+        private static EmojiStyle Initial(GUIStyle style, bool rich, bool on, ref Rect position)
+        {
+            bool hover = position.Contains(Event.current.mousePosition);
+            bool active = hover && GUIUtility.hotControl != 0;
+            GUIStyleState state = on ? (active ? style.onActive : hover ? style.onHover : style.onNormal) :
+                active ? style.active : hover ? style.hover : style.normal;
+            Color color = state.textColor;
+            int size = style.fontSize > 0 ? style.fontSize : style.font != null && style.font.fontSize > 0 ? style.font.fontSize : 16;
+            return new EmojiStyle { Size = size, Color = EmojiFont.ColorValue(color.r, color.g, color.b, color.a),
+                Bold = style.fontStyle == FontStyle.Bold || style.fontStyle == FontStyle.BoldAndItalic,
+                Italic = style.fontStyle == FontStyle.Italic || style.fontStyle == FontStyle.BoldAndItalic };
+        }
+
+        internal static EmojiLayout Layout(string text, GUIStyle style, float width, bool wrap, bool rich, bool on, ref Rect position)
+        {
+            var initial = Initial(style, rich, on, ref position);
+            Font font = ResolveFont(style);
+            return EmojiLayout.Build(text, initial, Math.Max(1, width), wrap, rich, (value, s) => EmojiFont.Measure(font, value, s), units => EmojiFont.Prime(font, units));
+        }
+        private static Font ResolveFont(GUIStyle style)
+        {
+            Font font = style.font != null ? style.font : GUI.skin.font;
+            return EmojiFont.Rendering(font != null ? font : Resources.GetBuiltinResource<Font>("Arial.ttf"));
+        }
+        private static bool SizePrefix(GUIStyle __instance, GUIContent __0, ref Vector2 __result)
+        {
+            if (!Applies(__0)) return true;
+            Rect position = new Rect();
+            var layout = Layout(__0.text, __instance, float.MaxValue, false, __instance.richText, false, ref position);
+            __result = new Vector2(layout.Width + __instance.padding.horizontal, layout.Height + __instance.padding.vertical);
+            return false;
+        }
+        private static bool HeightPrefix(GUIStyle __instance, GUIContent __0, float __1, ref float __result)
+        {
+            if (!Applies(__0)) return true;
+            Rect position = new Rect();
+            __result = Layout(__0.text, __instance, __1 - __instance.padding.horizontal, __instance.wordWrap, __instance.richText, false, ref position).Height + __instance.padding.vertical;
+            return false;
+        }
+        private static bool MinMaxPrefix(GUIStyle __instance, GUIContent __0, ref float __1, ref float __2)
+        {
+            if (!Applies(__0)) return true;
+            Rect position = new Rect();
+            var layout = Layout(__0.text, __instance, float.MaxValue, false, __instance.richText, false, ref position);
+            float minimum = 0;
+            foreach (var unit in layout.Units) minimum = Math.Max(minimum, unit.Width);
+            __1 = minimum + __instance.padding.horizontal; __2 = layout.Width + __instance.padding.horizontal;
+            return false;
+        }
+        private static bool ConstraintsPrefix(GUIStyle __instance, GUIContent __0, ref Vector2 __1, ref Vector2 __result)
+        {
+            if (!Applies(__0)) return true;
+            Rect position = new Rect();
+            float width = __1.x > 0 ? __1.x - __instance.padding.horizontal : float.MaxValue;
+            var layout = Layout(__0.text, __instance, width, __instance.wordWrap, __instance.richText, false, ref position);
+            __result = new Vector2(layout.Width + __instance.padding.horizontal, layout.Height + __instance.padding.vertical);
+            return false;
+        }
+
+        // Text is clipped to the native content rectangle. Draw calls below are
+        // guarded, so they cannot recursively enter the patched GUI methods.
+        internal static void Draw(ref Rect position, string text, GUIStyle style, bool on, int selectionFirst, int selectionLast, int caret, float scroll)
+        {
+            bool previous = drawing; drawing = true;
+            Color original = GUI.color;
+            Rect inner = style.padding.Remove(position);
+            try
+            {
+                var layout = Layout(text, style, inner.width, style.wordWrap, selectionFirst < 0 && style.richText, on, ref position);
+                int vertical = (int)style.alignment / 3, horizontal = (int)style.alignment % 3;
+                float top = Math.Max(0, inner.height - layout.Height) * (vertical == 1 ? .5f : vertical == 2 ? 1 : 0);
+                Font font = ResolveFont(style);
+                GUI.BeginGroup(inner);
+                try
+                {
+                    if (selectionFirst >= 0) foreach (var unit in layout.Units)
+                    {
+                        if (unit.Newline || unit.Start >= selectionLast || unit.Start + unit.Length <= selectionFirst) continue;
+                        float left = Math.Max(0, inner.width - layout.Lines[unit.Line].Width) * (horizontal == 1 ? .5f : horizontal == 2 ? 1 : 0);
+                        GUI.color = GUI.skin.settings.selectionColor;
+                        GUI.DrawTexture(new Rect(unit.X + left + style.contentOffset.x - scroll, unit.Y + top + style.contentOffset.y, unit.Width, unit.Height), Texture2D.whiteTexture);
+                    }
+                    for (int index = 0; index < layout.Units.Count; index++)
+                    {
+                        var unit = layout.Units[index];
+                        if (unit.Newline) continue;
+                        float left = Math.Max(0, inner.width - layout.Lines[unit.Line].Width) * (horizontal == 1 ? .5f : horizontal == 2 ? 1 : 0);
+                        float x = unit.X + left + style.contentOffset.x - scroll, y = unit.Y + top + style.contentOffset.y;
+                        if (x + unit.Width < 0 || x > inner.width || y + unit.Height < 0 || y > inner.height) continue;
+                        if (unit.Image != null)
+                        {
+                            GUI.color = new Color(1, 1, 1, original.a * ((byte)unit.Style.Color / 255f) * (GUI.enabled ? 1 : .5f));
+                            GUI.DrawTextureWithTexCoords(new Rect(x, y + unit.Baseline - unit.Style.Size * .9f, unit.Style.Size, unit.Style.Size),
+                                EmojiAtlas.Get(unit.Image.Page), new Rect(unit.Image.X / 2048f, 1 - (unit.Image.Y + 72) / 2048f, 72 / 2048f, 72 / 2048f));
+                        }
+                        else
+                        {
+                            Color tint = EmojiFont.Color(unit.Style.Color);
+                            GUI.color = new Color(original.r * tint.r, original.g * tint.g, original.b * tint.b, original.a * tint.a);
+                            EmojiFont.DrawGui(font, layout.Units, ref index, x, y);
+                        }
+                    }
+                    if (caret >= 0 && Time.realtimeSinceStartup % 1f < .55f)
+                    {
+                        float x, y, height; layout.Caret(caret, out x, out y, out height);
+                        GUI.color = GUI.skin.settings.cursorColor;
+                        GUI.DrawTexture(new Rect(x - scroll, y + top, 1, height), Texture2D.whiteTexture);
+                    }
+                }
+                finally { GUI.EndGroup(); }
+            }
+            finally { GUI.color = original; drawing = previous; }
+        }
+
+        private static readonly Dictionary<int, EditState> editors = new Dictionary<int, EditState>();
+        private static readonly PropertyInfo visibleRect = AccessTools.Property(typeof(GUI).Assembly.GetType("UnityEngine.GUIClip"), "visibleRect");
+        internal sealed class EditState
+        {
+            internal string Text;
+            internal int Anchor, Focus;
+            internal float Scroll;
+            internal char PendingHigh;
+        }
+        private static bool TextFieldPrefix(ref Rect __0, int __1, GUIContent __2, bool __3, int __4, GUIStyle __5, string __6)
+        {
+            if ((!global && depth == 0) || drawing || __6 != null) return true; // password fields stay native
+            int id = __1; var content = __2; bool multiline = __3;
+            bool focused = GUIUtility.keyboardControl == id;
+            Event e = Event.current;
+            if (focused && e.type == EventType.KeyDown && e.keyCode == KeyCode.Tab) return true;
+            EditState state;
+            editors.TryGetValue(id, out state);
+            bool paste = focused && e.type == EventType.KeyDown && (e.control || e.command) && e.keyCode == KeyCode.V;
+            bool incoming = focused && e.type == EventType.KeyDown && char.IsSurrogate(e.character);
+            if (state == null && !ContainsEmoji(content.text) && !incoming && !(paste && ContainsEmoji(GUIUtility.systemCopyBuffer))) return true;
+            // GUILayout returns a dummy rectangle for Layout/Used. Its width
+            // must never change the real input's caret viewport or IME anchor.
+            if (e.type == EventType.Layout || e.type == EventType.Used) return false;
+            var native = (TextEditor)GUIUtility.GetStateObject(typeof(TextEditor), id);
+            if (state == null)
+            {
+                if (editors.Count > 512) editors.Clear();
+                state = new EditState { Text = content.text ?? "", Anchor = native.selectIndex, Focus = native.cursorIndex };
+                editors[id] = state;
+            }
+            if (state.Text != content.text) state.Text = content.text ?? "";
+            state.Anchor = EmojiUnicode.Floor(state.Text, state.Anchor); state.Focus = EmojiUnicode.Floor(state.Text, state.Focus);
+            Rect inner = __5.padding.Remove(__0);
+            var layout = Layout(state.Text, __5, inner.width, multiline, false, false, ref __0);
+            bool changed = false;
+            if (GUI.enabled && e.type == EventType.MouseDown && e.button == 0 && __0.Contains(e.mousePosition) && ((Rect)visibleRect.GetValue(null, null)).Contains(e.mousePosition))
+            {
+                GUIUtility.keyboardControl = GUIUtility.hotControl = id; focused = true;
+                int hit = layout.Hit(e.mousePosition.x - inner.x + state.Scroll, e.mousePosition.y - inner.y);
+                if (!e.shift) state.Anchor = hit;
+                state.Focus = hit; e.Use();
+            }
+            if (GUI.enabled && e.type == EventType.MouseDrag && GUIUtility.hotControl == id)
+            { state.Focus = layout.Hit(e.mousePosition.x - inner.x + state.Scroll, e.mousePosition.y - inner.y); e.Use(); }
+            if (e.type == EventType.MouseUp && GUIUtility.hotControl == id) { GUIUtility.hotControl = 0; e.Use(); }
+            if (GUI.enabled && focused && e.type == EventType.KeyDown)
+            {
+                changed = Edit(state, e, multiline, __4); e.Use();
+            }
+            content.text = state.Text;
+            native.text = state.Text; native.cursorIndex = state.Focus; native.selectIndex = state.Anchor;
+            native.position = __0; native.style = __5; native.multiline = multiline;
+            if (changed) GUI.changed = true;
+            string composition = focused ? Input.compositionString ?? "" : "";
+            string visible = state.Text.Insert(state.Focus, composition);
+            layout = Layout(visible, __5, inner.width, multiline, false, false, ref __0);
+            float cx, cy, ch; layout.Caret(state.Focus + composition.Length, out cx, out cy, out ch);
+            if (!multiline && e.type == EventType.Repaint) state.Scroll = layout.ScrollToCaret(state.Scroll, cx, inner.width);
+            if (focused && e.type == EventType.Repaint) Input.compositionCursorPos = GUIUtility.GUIToScreenPoint(new Vector2(inner.x + cx - state.Scroll, inner.y + cy + ch));
+            if (e.type == EventType.Repaint)
+            {
+                bool previous = drawing; drawing = true;
+                try { __5.Draw(__0, GUIContent.none, __0.Contains(e.mousePosition), GUIUtility.hotControl == id, false, focused); }
+                finally { drawing = previous; }
+                Draw(ref __0, visible, __5, false, focused ? Math.Min(state.Anchor, state.Focus) : 0,
+                    focused ? Math.Max(state.Anchor, state.Focus) : 0, focused && state.Anchor == state.Focus ? state.Focus + composition.Length : -1, state.Scroll);
+            }
+            return false;
+        }
+
+        internal static bool Edit(EditState state, Event e, bool multiline, int limit)
+        {
+            string before = state.Text;
+            bool ctrl = e.control || e.command;
+            if (!string.IsNullOrEmpty(Input.compositionString) && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.Backspace || e.keyCode == KeyCode.Delete || e.keyCode == KeyCode.LeftArrow || e.keyCode == KeyCode.RightArrow)) return false;
+            string insert = null;
+            if (ctrl && e.keyCode == KeyCode.A) { state.Anchor = 0; state.Focus = state.Text.Length; }
+            else if (ctrl && (e.keyCode == KeyCode.C || e.keyCode == KeyCode.X))
+            {
+                int first = Math.Min(state.Anchor, state.Focus);
+                GUIUtility.systemCopyBuffer = state.Text.Substring(first, Math.Abs(state.Anchor - state.Focus));
+                if (e.keyCode == KeyCode.X) insert = "";
+            }
+            else if (ctrl && e.keyCode == KeyCode.V) insert = EmojiUnicode.CleanInput(GUIUtility.systemCopyBuffer ?? "", multiline);
+            else if (e.keyCode == KeyCode.Backspace || e.keyCode == KeyCode.Delete)
+            {
+                if (state.Anchor == state.Focus)
+                {
+                    if (e.keyCode == KeyCode.Backspace) state.Anchor = EmojiUnicode.Previous(state.Text, state.Focus);
+                    else state.Focus = EmojiUnicode.Next(state.Text, state.Focus);
+                }
+                insert = "";
+            }
+            else if (e.keyCode == KeyCode.LeftArrow || e.keyCode == KeyCode.RightArrow)
+            {
+                if (!e.shift && state.Anchor != state.Focus) state.Focus = e.keyCode == KeyCode.LeftArrow ? Math.Min(state.Anchor, state.Focus) : Math.Max(state.Anchor, state.Focus);
+                else state.Focus = e.keyCode == KeyCode.LeftArrow ? EmojiUnicode.Previous(state.Text, state.Focus) : EmojiUnicode.Next(state.Text, state.Focus);
+                if (!e.shift) state.Anchor = state.Focus;
+            }
+            else if (e.keyCode == KeyCode.Home || e.keyCode == KeyCode.End)
+            { state.Focus = e.keyCode == KeyCode.Home ? 0 : state.Text.Length; if (!e.shift) state.Anchor = state.Focus; }
+            else if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) { if (multiline) insert = "\n"; }
+            else if (!ctrl)
+            {
+                char c = e.character;
+                if (char.IsHighSurrogate(c)) state.PendingHigh = c;
+                else if (char.IsLowSurrogate(c)) { if (state.PendingHigh != '\0') insert = new string(new[] { state.PendingHigh, c }); state.PendingHigh = '\0'; }
+                else if (c >= ' ') { state.PendingHigh = '\0'; insert = c.ToString(); }
+            }
+            if (insert != null) { state.PendingHigh = '\0'; state.Text = EmojiUnicode.ReplaceSelection(state.Text, ref state.Anchor, ref state.Focus, insert, limit); }
+            return state.Text != before;
+        }
+    }
+}

@@ -1,4 +1,4 @@
-
+﻿
 using HumanAPI;
 using Multiplayer;
 using Steamworks;
@@ -225,6 +225,8 @@ namespace YxModDll.Mod
                 Application.Quit();
                 return;
             }
+
+            StartCoroutine(UpdaterBridgeUnity.Run(System.IO.Path.GetDirectoryName(Application.dataPath)));
 
             //Debug.Log("[YxMod] 1111111");
             // 注册编码支持（只需调用一次）
@@ -1307,47 +1309,15 @@ namespace YxModDll.Mod
         //}
         public static void DiShu(Human human)
         {
-            if (human.GetExt().dishu)
-            {
-                for (int i = 0; i < human.rigidbodies.Length; i++)
-                {
-                    human.rigidbodies[i].detectCollisions = false;
-                }
-                human.ragdoll.partHead.rigidbody.detectCollisions = true;
-                //human.SetPosition(human.transform.position - Vector3.up * 0.99F);
-
-                return;
-            }
-            human.SetPosition(human.transform.position + Vector3.up * 1.3f);
-            for (int i = 0; i < human.rigidbodies.Length; i++)
-            {
-                human.rigidbodies[i].detectCollisions = true;
-            }
-
+            if (!human.GetExt().dishu)
+                human.SetPosition(human.transform.position + Vector3.up * 1.3f);
+            HumanCollision.RestoreBodyDetection(human);
         }
 
         public static void DiShu(Human human, bool KaiGuan)
         {
             human.GetExt().dishu = KaiGuan;
-            if (KaiGuan)
-            {
-                //human.SetPosition(human.transform.position - Vector3.up * 0.99F);
-                for (int i = 0; i < human.rigidbodies.Length; i++)
-                {
-                    human.rigidbodies[i].detectCollisions = false;
-                }
-                human.ragdoll.partHead.rigidbody.detectCollisions = true;
-
-            }
-            else
-            {
-                human.SetPosition(human.transform.position + Vector3.up * 1.3f);
-                for (int i = 0; i < human.rigidbodies.Length; i++)
-                {
-                    human.rigidbodies[i].detectCollisions = true;
-                }
-
-            }
+            DiShu(human);
         }
 
         public static void JiHe(Human centerHuman)
@@ -1402,16 +1372,7 @@ namespace YxModDll.Mod
             {
                 if (human2 != human)
                 {
-                    if (human.GetExt().wupengzhuang || human2.GetExt().wupengzhuang ||
-                        Time.time < human.GetExt().gatherNoCollisionUntil ||
-                        Time.time < human2.GetExt().gatherNoCollisionUntil)
-                    {
-                        IgnoreCollision.Ignore(human.transform, human2.transform);
-                    }
-                    else
-                    {
-                        IgnoreCollision.Unignore(human.transform, human2.transform);
-                    }
+                    HumanCollision.Apply(human, human2);
                 }
             }
         }
@@ -1432,7 +1393,7 @@ namespace YxModDll.Mod
                 {
                     human.GetExt().zuoxia = false;
                     human.GetExt().yizuoxia = false;
-                    human.ragdoll.partBall.collider.enabled = true;
+                    HumanCollision.EnableCollider(human, human.ragdoll.partBall.collider);
                     human.GetExt().zuoxiaTime = 0f;
                 }
             }
@@ -1475,7 +1436,7 @@ namespace YxModDll.Mod
             human.ragdoll.partBall.collider.enabled = false;
             //return;
             //}
-            //human.ragdoll.partBall.collider.enabled = true;
+            //HumanCollision.EnableCollider(human, human.ragdoll.partBall.collider);
         }
         public static void YiZiMa_Fun(Human human)
         {
@@ -1492,8 +1453,8 @@ namespace YxModDll.Mod
 
 
                 human.GetExt().yizima = false;
-                human.ragdoll.partBall.collider.enabled = true;
-                //human.ragdoll.partBall.collider.enabled = true;
+                HumanCollision.EnableCollider(human, human.ragdoll.partBall.collider);
+                //HumanCollision.EnableCollider(human, human.ragdoll.partBall.collider);
                 //human.ragdoll.partHips .rigidbody.SafeAddForce(-human.ragdoll.partHead.transform.up * 1500f);
             }
         }
@@ -1552,7 +1513,7 @@ namespace YxModDll.Mod
 
             // 一次性执行后关闭状态
             human.GetExt().ninjarun = false;
-            human.ragdoll.partBall.collider.enabled = true;
+            HumanCollision.EnableCollider(human, human.ragdoll.partBall.collider);
         }
         public static void FanChiBang(Human human)
         {
@@ -1618,7 +1579,7 @@ namespace YxModDll.Mod
         {
             var ext = human.GetExt();
             ext.fanchibang = false;
-            human.ragdoll.partBall.collider.enabled = true;
+            HumanCollision.EnableCollider(human, human.ragdoll.partBall.collider);
             ext.baibiTime = 0f;
         }
 
@@ -1882,6 +1843,9 @@ namespace YxModDll.Mod
         }
         public static void enThrowing(Human human, bool flag)//去掉各个部位的碰撞器
         {
+            // A feature finishing cannot restore colliders still owned by
+            // head attachment, AFK, shadow follow or a flight mode.
+            flag &= HumanCollision.CanEnableColliders(human);
             human.ragdoll.partHead.collider.enabled = flag;
             human.ragdoll.partChest.collider.enabled = flag;
             human.ragdoll.partWaist.collider.enabled = flag;
@@ -1899,8 +1863,8 @@ namespace YxModDll.Mod
             human.ragdoll.partRightFoot.collider.enabled = flag;
             human.ragdoll.partBall.collider.enabled = flag;
             human.ragdoll.partHips.collider.enabled = flag;
-            Collider[] componentsInChildren = human.GetComponentsInChildren<Collider>();
-            for (int i = 0; i < componentsInChildren.Length; i++)
+            var componentsInChildren = HumanCollision.OwnColliders(human);
+            for (int i = 0; i < componentsInChildren.Count; i++)
             {
                 if (componentsInChildren[i].name.Equals("LeftHip"))
                 {
@@ -1921,17 +1885,7 @@ namespace YxModDll.Mod
             {
                 if (human.GetExt().ntp || human.GetExt().ntp_human != null)
                 {
-                    human.GetExt().ntp = false;
-
-                    foreach (Rigidbody rigidbody in human.rigidbodies)
-                    {
-                        rigidbody.position += new Vector3(0f, 1f, 0f);
-                    }
-                    human.GetExt().ntp_Offset = Vector3.zero;
-                    human.GetExt().ntp_FormationOffset = Vector3.zero;
-                    human.GetExt().ntp_UseFormationOffset = false;
-                    human.GetExt().ntp_human = null;
-                    enThrowing(human, true);
+                    QuXiaoGuaJian(human);
                 }
                 return;
             }
@@ -2145,80 +2099,46 @@ namespace YxModDll.Mod
 
         public static IEnumerator SmoothMove(Human human, Vector3 targetRoot, float duration, float checkRadius = 1f)
         {
-            int count = human.rigidbodies.Length;
             Vector3 rootStart = human.transform.position;
-
-            // 1. 找到 human 身上的所有 Collider
-            Collider[] humanColliders = human.GetComponentsInChildren<Collider>();
-
-            // 2. 路径检测，找到路径上的所有物体
+            var humanColliders = HumanCollision.OwnColliders(human);
+            var ignoredPairs = new List<IDisposable>();
             Vector3 dir = targetRoot - rootStart;
             float distance = dir.magnitude;
             dir.Normalize();
-
-            List<Collider> ignoredColliders = new List<Collider>();
-            //RaycastHit[] hits = Physics.SphereCastAll(rootStart, checkRadius, dir, distance, mask, QueryTriggerInteraction.Ignore);
-            // ⚠️ 不再传 mask，直接检测所有层
-            RaycastHit[] hits = Physics.SphereCastAll(rootStart, checkRadius, dir, distance, ~0, QueryTriggerInteraction.Ignore);
-
-            foreach (var hit in hits)
+            try
             {
-                Collider hitCol = hit.collider;
-                if (hitCol == null) continue;
-
-                // 跳过自己
-                bool isSelf = humanColliders.Any(hc => hc == hitCol);
-                if (isSelf) continue;
-
-                // 忽略 human 和路径上物体的碰撞
-                foreach (var hc in humanColliders)
+                RaycastHit[] hits = Physics.SphereCastAll(rootStart, checkRadius, dir, distance, ~0, QueryTriggerInteraction.Ignore);
+                foreach (var hit in hits)
                 {
-                    Physics.IgnoreCollision(hc, hitCol, true);
-                    //IgnoreCollision.Ignore(hc.transform, hitCol.transform);
+                    Collider hitCol = hit.collider;
+                    if (hitCol == null || humanColliders.Contains(hitCol)) continue;
+                    foreach (var hc in humanColliders)
+                    {
+                        var lease = HumanCollision.BeginTemporaryIgnore(hc, hitCol);
+                        if (lease != null) ignoredPairs.Add(lease);
+                    }
                 }
 
-                ignoredColliders.Add(hitCol);
-            }
-
-            // 3. 平滑移动
-            float elapsed = 0f;
-            while (elapsed < duration)
-            {
-                elapsed += Time.deltaTime;
-                float t = elapsed / duration;
-
-                // 根节点插值
-                human.transform.position = Vector3.Lerp(rootStart, targetRoot, t);
-
-                // 收尾阶段消除下落和旋转惯性，避免抵达时冲击载具。
-                if (t >= 0.8f)
+                float elapsed = 0f;
+                while (elapsed < duration && human != null)
                 {
+                    elapsed += Time.deltaTime;
+                    float t = elapsed / duration;
+                    human.transform.position = Vector3.Lerp(rootStart, targetRoot, t);
+                    if (t >= 0.8f) ClearTeleportVelocity(human);
+                    yield return new WaitForFixedUpdate();
+                }
+                if (human != null)
+                {
+                    human.transform.position = targetRoot;
                     ClearTeleportVelocity(human);
                 }
-
-                yield return new WaitForFixedUpdate(); // 跟物理帧对齐
             }
-
-            // 最后精确对齐
-            human.transform.position = targetRoot;
-            ClearTeleportVelocity(human);
-
-            //// 4. 恢复物理
-            //for (int i = 0; i < count; i++)
-            //{
-            //    human.rigidbodies[i].useGravity = true;
-            //}
-
-            foreach (var hitCol in ignoredColliders)
+            finally
             {
-                foreach (var hc in humanColliders)
-                {
-                    Physics.IgnoreCollision(hc, hitCol, false);
-                    //IgnoreCollision.Unignore(hc.transform, hitCol.transform);
-                }
+                foreach (var pair in ignoredPairs) pair.Dispose();
+                if (human != null) WuPengZhuang_Fun(human);
             }
-            // 路径碰撞恢复后，继续保留召集保护或玩家原有的无碰撞状态。
-            WuPengZhuang_Fun(human);
         }
 
         private static void ClearTeleportVelocity(Human human)
@@ -2507,35 +2427,7 @@ namespace YxModDll.Mod
         }
         public static void enShan(Human human, bool shan)
         {
-            human.ragdoll.partBall.collider.enabled = !shan;
-            human.ragdoll.partChest.collider.enabled = !shan;
-            human.ragdoll.partHead.collider.enabled = !shan;
-            human.ragdoll.partHips.collider.enabled = !shan;
-            human.ragdoll.partLeftArm.collider.enabled = !shan;
-            human.ragdoll.partLeftFoot.collider.enabled = !shan;
-            human.ragdoll.partLeftForearm.collider.enabled = !shan;
-            human.ragdoll.partLeftHand.collider.enabled = !shan;
-            human.ragdoll.partLeftLeg.collider.enabled = !shan;
-            human.ragdoll.partLeftThigh.collider.enabled = !shan;
-            human.ragdoll.partRightArm.collider.enabled = !shan;
-            human.ragdoll.partRightFoot.collider.enabled = !shan;
-            human.ragdoll.partRightForearm.collider.enabled = !shan;
-            human.ragdoll.partRightHand.collider.enabled = !shan;
-            human.ragdoll.partRightLeg.collider.enabled = !shan;
-            human.ragdoll.partRightThigh.collider.enabled = !shan;
-            human.ragdoll.partWaist.collider.enabled = !shan;
-            Collider[] componentsInChildren = human.GetComponentsInChildren<Collider>();
-            for (int i = 0; i < componentsInChildren.Length; i++)
-            {
-                if (componentsInChildren[i].name.Equals("LeftHip"))
-                {
-                    componentsInChildren[i].enabled = !shan;
-                }
-                if (componentsInChildren[i].name.Equals("RightHip"))
-                {
-                    componentsInChildren[i].enabled = !shan;
-                }
-            }
+            enThrowing(human, !shan);
             if (shan)
             {
                 Rigidbody[] rigidbodies = human.rigidbodies;
@@ -2975,7 +2867,7 @@ namespace YxModDll.Mod
             }
             else
             {
-                headPart.collider.enabled = true;
+                HumanCollision.EnableCollider(human, headPart.collider);
                 headPart.rigidbody.isKinematic = false;
                 if (ext.touzhuan180_headJoint != null)
                 {

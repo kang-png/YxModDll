@@ -9,6 +9,7 @@ using Steamworks;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.UI;
+using YxModDll.Mod.Emoji;
 
 namespace YxModDll.Mod
 {
@@ -1150,6 +1151,7 @@ namespace YxModDll.Mod
         private static ChatRecordsUI instance;
 
         private bool showHistoryPanel;
+        private readonly EmojiHistoryView emojiHistory = new EmojiHistoryView();
         private bool showTranslatePanel;
         private Vector2 historyScroll;
         private Vector2 translateScroll;
@@ -1199,6 +1201,7 @@ namespace YxModDll.Mod
             {
                 if (!UI.TryGetChatInputRect(out Rect inputRect))
                 {
+                    EmojiHistoryView.ClearFocus();
                     showHistoryPanel = false;
                     showTranslatePanel = false;
                     historyPanelDragging = false;
@@ -1207,6 +1210,8 @@ namespace YxModDll.Mod
                 }
 
                 EnsureStyles();
+                if (Event.current.type == EventType.MouseDown && showHistoryPanel && !historyPanelRect.Contains(Event.current.mousePosition))
+                    EmojiHistoryView.ClearFocus();
                 // Reactor 的隐藏调用使用动态尾调用；旧版 Mono x64 按值传 Rect 会损坏坐标。
                 DrawButtons(ref inputRect);
 
@@ -1214,6 +1219,7 @@ namespace YxModDll.Mod
                 {
                     DrawHistoryPanel(ref inputRect);
                 }
+                else EmojiHistoryView.ClearFocus();
 
                 if (showTranslatePanel)
                 {
@@ -1226,6 +1232,7 @@ namespace YxModDll.Mod
 
         private void OnDisable()
         {
+            EmojiHistoryView.ClearFocus();
             showHistoryPanel = false;
             showTranslatePanel = false;
         }
@@ -1411,7 +1418,7 @@ namespace YxModDll.Mod
 
             Rect viewRect = new Rect(innerX, innerY + 52f, innerWidth, innerHeight - 52f);
             float contentWidth = viewRect.width - 18f;
-            float contentHeight = Mathf.Max(viewRect.height - 4f, textAreaStyle.CalcHeight(new GUIContent(historyText), contentWidth) + 8f);
+            float contentHeight = Mathf.Max(viewRect.height - 4f, emojiHistory.Measure(historyText, contentWidth, textAreaStyle) + 8f);
             Rect scrollContentRect = new Rect(0f, 0f, contentWidth, contentHeight);
             if (historyScrollToBottomPending)
             {
@@ -1420,7 +1427,9 @@ namespace YxModDll.Mod
             }
 
             historyScroll = GUI.BeginScrollView(viewRect, historyScroll, scrollContentRect);
-            GUI.TextArea(new Rect(0f, 0f, contentWidth, contentHeight), historyText, textAreaStyle);
+            Rect historyTextRect = new Rect(0f, 0f, contentWidth, contentHeight);
+            Rect historyVisibleRect = new Rect(0f, historyScroll.y, contentWidth, viewRect.height);
+            emojiHistory.Draw(ref historyTextRect, ref historyVisibleRect, textAreaStyle);
             GUI.EndScrollView();
         }
 
@@ -1676,6 +1685,7 @@ namespace YxModDll.Mod
 
         private static void ReactivateInputField()
         {
+            EmojiHistoryView.ClearFocus();
             if (NetChat.instance == null || NetChat.instance.input == null)
             {
                 return;

@@ -113,9 +113,10 @@ namespace YxModDll.Mod
             foreach (var rb in human.rigidbodies)
             {
                 rb.isKinematic = false;
-                rb.detectCollisions = true;
                 rb.useGravity = true;
             }
+            HumanCollision.RestoreBodyDetection(human);
+            HumanCollision.EnforceModes(human);
 
         }
         public static void BeiRen(Human human1, Human human2) //human1 背在 human2 身上

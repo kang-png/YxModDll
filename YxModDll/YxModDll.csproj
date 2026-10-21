@@ -178,6 +178,18 @@
     <Compile Include="Mod\Emoji\EmojiConfig.cs" />
     <Compile Include="Mod\Emoji\EmojiManager.cs" />
     <Compile Include="Mod\Emoji\HookNetChat.cs" />
+    <Compile Include="Mod\Emoji\EmojiUnicode.cs" />
+    <Compile Include="Mod\Emoji\EmojiAssetBundle.cs" />
+    <Compile Include="Mod\Emoji\EmojiLayout.cs" />
+    <Compile Include="Mod\Emoji\EmojiText.cs" />
+    <Compile Include="Mod\Emoji\EmojiChatInput.cs" />
+    <Compile Include="Mod\Emoji\EmojiHistoryView.cs" />
+    <Compile Include="Mod\Emoji\EmojiNameTags.cs" />
+    <Compile Include="Mod\Emoji\EmojiGameUi.cs" />
+    <Compile Include="Mod\Emoji\EmojiTmp.cs" />
+    <Compile Include="Mod\Emoji\EmojiModGui.cs" />
+    <Compile Include="Mod\NameTagDepth.cs" />
+    <Compile Include="Mod\HumanCollision.cs" />
     <Compile Include="Mod\SteamOverlayFallbackScreenshot.cs" />
     <Compile Include="Mod\ChatLevel.cs" />
     <Compile Include="Mod\ChatRecordsUI.cs" />
@@ -292,6 +304,13 @@
     <Compile Include="Mod\UI_ShadowFollow.cs" />
     <Compile Include="Mod\YanSe.cs" />
     <Compile Include="Mod\YxMod.cs" />
+    <Compile Include="Mod\UpdaterBridge.cs" />
+    <Compile Include="Mod\RuntimeComponents.cs" />
+    <Compile Include="Mod\UpdaterBridgeUnity.cs" />
+    <Compile Include="..\distribution\x64\UpdateProtocol.cs">
+      <Link>Mod\UpdateProtocol.cs</Link>
+    </Compile>
+    <Compile Include="..\distribution\x64\ComponentFiles.cs"><Link>Mod\ComponentFiles.cs</Link></Compile>
     <Compile Include="YxModScriptManager\YxModScriptManager.cs" />
     <Compile Include="YxModScriptManager\YxModScriptProxy.cs" />
   </ItemGroup>
@@ -300,13 +319,21 @@
     <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Mod\Emoji\UnicodeAssets\sequences.tsv;Mod\Emoji\UnicodeAssets\properties.tsv;Mod\Emoji\UnicodeAssets\NOTICE.txt;Mod\Emoji\UnicodeAssets\LICENSE-*.txt;Mod\Emoji\UnicodeAssets\sources.json;Mod\Emoji\UnicodeAssets\variation-sources.json">
+      <LogicalName>YxModDll.EmojiAssets.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <None Include="Mod\Emoji\UnicodeAssets\emoji-test.txt" />
+  </ItemGroup>
+  <ItemGroup>
     <Folder Include="Mod\Features\Movement\" />
   </ItemGroup>
   <!-- VS Release 默认部署；命令行构建需要显式指定 DeployToGame=true。必须在 Reactor 保护完成后复制。 -->
   <Target Name="PostBuild" AfterTargets="RunDotNetReactor_Release" Condition="'$(DeployToGame)' == 'true' AND Exists('E:\SteamLibrary\steamapps\common\Human Fall Flat')">
+    <Copy SourceFiles="$(EmojiAssetsFile)" DestinationFiles="E:\SteamLibrary\steamapps\common\Human Fall Flat\$(EmojiAssetsDestination)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="E:\SteamLibrary\steamapps\common\Human Fall Flat" />
     <Message Text="已复制 $(TargetFileName) 到游戏目录：E:\SteamLibrary\steamapps\common\Human Fall Flat" Importance="High" />
   </Target>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <Import Project="EmojiAssets.targets" />
   <Import Project="YxModDll.dotnet_reactor.targets" Condition="Exists('YxModDll.dotnet_reactor.targets')" />
 </Project>

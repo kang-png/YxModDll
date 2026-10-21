@@ -334,7 +334,7 @@ namespace YxModDll.Patches
                 if (ext.zhuanquan) { ext.zhuanquan = false; }
                 if (ext.tuoluo) { ext.tuoluo = false; }
                 if (ext.ketouguai) { ext.ketouguai = false; }
-                if (ext.touzhuan180) { ext.touzhuan180 = false; ext.touzhuan180_angle = 0f; instance.ragdoll.partHead.collider.enabled = true; instance.ragdoll.partHead.rigidbody.isKinematic = false; if (ext.touzhuan180_headJoint != null) { ext.touzhuan180_headJoint.connectedBody = ext.touzhuan180_headJointConnectedBody; ext.touzhuan180_headJoint = null; } }
+                if (ext.touzhuan180) { ext.touzhuan180 = false; ext.touzhuan180_angle = 0f; HumanCollision.EnableCollider(instance, instance.ragdoll.partHead.collider); instance.ragdoll.partHead.rigidbody.isKinematic = false; if (ext.touzhuan180_headJoint != null) { ext.touzhuan180_headJoint.connectedBody = ext.touzhuan180_headJointConnectedBody; ext.touzhuan180_headJoint = null; } }
                 if (ext.diaosigui) { YxMod.DiaoSiGui(instance); }
                 if (ext.daoli) { YxMod.DaoLi(instance); }
                 if (ext.chaichu) { ext.chaichu = false; }
@@ -381,6 +381,9 @@ namespace YxModDll.Patches
 
             //YxMod.BanShen_Fun(instance);
             YxMod.QuXiaoBanShen(instance);
+            // Apply attachment/AFK collision restrictions after Y and other
+            // actions have restored individual body parts this tick.
+            HumanCollision.EnforceModes(instance);
         }
         private static void LimitFallSpeed(Human instance)
         {

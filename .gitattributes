@@ -8,6 +8,14 @@
 *.csproj text eol=crlf
 *.sln text eol=crlf
 
+# Pinned/generated emoji metadata and upstream test data are byte-checked.
+# Preserve their actual bytes across Windows and CI checkout.
+YxModDll/Mod/Emoji/UnicodeAssets/** -text
+tests/data/** -text
+# Preserve whitespace in verbatim upstream license/test fixtures.
+YxModDll/Mod/Emoji/UnicodeAssets/LICENSE-GRAPHICS.txt whitespace=-blank-at-eol
+tests/data/GraphemeBreakTest-17.0.txt whitespace=-blank-at-eol
+
 ###############################################################################
 # Set default behavior for command prompt diff.
 #

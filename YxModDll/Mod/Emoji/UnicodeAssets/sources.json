@@ -1,0 +1,17 @@
+{
+  "twemoji": "17.0.3",
+  "unicode": "17.0",
+  "sequences": 5225,
+  "images": 3953,
+  "pages": 6,
+  "page_size": 2048,
+  "glyph_size": 72,
+  "source_sha256": {
+    "https://codeload.github.com/jdecked/twemoji/zip/refs/tags/v17.0.3": "d8a269885d95c78123cc0981c8c76a4c55466cdcb6c7c939434323533e6cd754",
+    "https://www.unicode.org/Public/17.0.0/emoji/emoji-test.txt": "1d8a944f88d7952f7ef7c5167fef3c67995bcae24543949710231b03a201acda",
+    "https://www.unicode.org/Public/17.0.0/ucd/emoji/emoji-data.txt": "2cb2bb9455cda83e8481541ecf5b6dfda66a3bb89efa3fa7c5297eccf607b72b",
+    "https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakProperty.txt": "d6b51d1d2ae5c33b451b7ed994b48f1f4dc62b2272a5831e7fd418514a6bae89",
+    "https://www.unicode.org/Public/17.0.0/ucd/DerivedCoreProperties.txt": "24c7fed1195c482faaefd5c1e7eb821c5ee1fb6de07ecdbaa64b56a99da22c08",
+    "https://www.unicode.org/license.txt": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96"
+  }
+}

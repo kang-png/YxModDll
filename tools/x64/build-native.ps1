@@ -12,14 +12,14 @@ $taskFlags = @('/nologo','/LD','/O1','/GS-','/Gs9999999','/utf-8','/std:c11','/D
 Push-Location $taskOut
 try {
     Set-YxCompilerEnvironment $taskVcVars 'x86'
-    & cl.exe @taskFlags "$taskRoot/native/guard.c" "$taskRoot/native/startup_gate.c" /link /NODEFAULTLIB /ENTRY:DllEntry "/DEF:$taskRoot/native/guard.def" /OUT:winhttp.dll kernel32.lib user32.lib
+    & cl.exe @taskFlags "$taskRoot/native/guard.c" "$taskRoot/native/startup_gate.c" /link /Brepro /NODEFAULTLIB /ENTRY:DllEntry "/DEF:$taskRoot/native/guard.def" /OUT:winhttp.dll kernel32.lib user32.lib
     if ($LASTEXITCODE -ne 0) { throw 'x86 guard compilation failed' }
     Set-YxCompilerEnvironment $taskVcVars 'x64'
     $taskSource = Join-Path $taskRoot 'native/doorstop/src'
     $taskFiles = @()
     foreach ($taskFolder in @('', 'windows', 'config', 'util', 'runtimes')) {
-        $taskFiles += Get-ChildItem -LiteralPath (Join-Path $taskSource $taskFolder) -Filter '*.c' -File | ForEach-Object FullName
+        $taskFiles += Get-ChildItem -LiteralPath (Join-Path $taskSource $taskFolder) -Filter '*.c' -File | Sort-Object Name | ForEach-Object FullName
     }
-    & cl.exe @taskFlags @taskFiles "$taskRoot/native/proxy.c" "$taskRoot/native/startup_gate.c" /link /NODEFAULTLIB /ENTRY:DllEntry "/DEF:$taskRoot/native/doorstop.def" /OUT:YXWIN64.dll kernel32.lib user32.lib shell32.lib advapi32.lib
+    & cl.exe @taskFlags @taskFiles "$taskRoot/native/proxy.c" "$taskRoot/native/startup_gate.c" /link /Brepro /NODEFAULTLIB /ENTRY:DllEntry "/DEF:$taskRoot/native/doorstop.def" /OUT:YXWIN64.dll kernel32.lib user32.lib shell32.lib advapi32.lib
     if ($LASTEXITCODE -ne 0) { throw 'x64 Doorstop compilation failed' }
 } finally { Pop-Location }

@@ -2046,6 +2046,7 @@ namespace YxModDll.Mod
                 }
                 else if (guajidongzuoID == 4)//挂件
                 {
+                    human.GetExt().guajiNtpHuman = null;
                     for (int i = 0; i < Human.all.Count; i++)
                     {
                         if (Human.all[i].GetExt().guajiNtpHuman != human && Human.all[i] != human)

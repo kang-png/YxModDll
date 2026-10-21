@@ -1,0 +1,9 @@
+[
+  {
+    "id": "emoji",
+    "source": "YxModAssets/bin/Release/YxModAssets-x64.dll",
+    "path": ".yxmod-x64/assets/{sha256}/YxModAssets-x64.dll",
+    "url": "assets/{sha256}/YxModAssets-x64.dll",
+    "when": "runtime"
+  }
+]

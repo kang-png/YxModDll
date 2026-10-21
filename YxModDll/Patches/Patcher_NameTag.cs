@@ -4,6 +4,7 @@ using System.Reflection;
 using UnityEngine;
 using YxModDll.Mod;
 using YxModDll.Mod.Features;
+using YxModDll.Mod.Emoji;
 using YxModDll.Patches;
 using static NameTag;
 
@@ -25,6 +26,8 @@ namespace YxModDll.Patches
 
         private void Awake()
         {
+            EmojiNameTags.Install();
+            NameTagDepth.Install();
 
 
             _forceShow = typeof(NameTag).GetField("forceShow", BindingFlags.NonPublic | BindingFlags.Instance);
@@ -41,6 +44,8 @@ namespace YxModDll.Patches
 
         }
 
+
+        private void OnApplicationQuit() { EmojiNameTags.Release(); }
 
         public static void NameTag_Update(NameTag instance)
         {

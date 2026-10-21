@@ -4,6 +4,7 @@ using System.Collections;
 using System.Reflection;
 using UnityEngine;
 using YxModDll.Mod;
+using YxModDll.Mod.Emoji;
 
 namespace YxModDll.Patches
 {
@@ -93,6 +94,7 @@ namespace YxModDll.Patches
             }
             else if (Input.GetKeyDown(KeyCode.Return) && NetChat.typing && chat.input != null)
             {
+                if (EmojiChatInput.IsComposing(chat.input) || EmojiHistoryView.HasFocus) return;
                 string text = chat.input.text.Trim();
                 if (string.IsNullOrEmpty(text))
                 {
@@ -120,6 +122,7 @@ namespace YxModDll.Patches
             }
             else if (Input.GetKeyDown(KeyCode.Escape) && NetChat.typing && chat.input != null)
             {
+                if (EmojiChatInput.IsComposing(chat.input)) return;
                 chat.input.text = string.Empty;
                 chat.input.DeactivateInputField();
                 Show(chat, showMessages: false, showType: false);
