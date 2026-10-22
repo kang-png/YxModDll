@@ -231,6 +231,8 @@
     <Compile Include="Mod\Features\INodeDisplay.cs" />
     <Compile Include="Mod\Features\FeatureManager.cs" />
     <Compile Include="Mod\Features\FolderReplay.cs" />
+    <Compile Include="Mod\Features\ReplayLibrary.cs" />
+    <Compile Include="Mod\Features\ReplayMenu.cs" />
     <Compile Include="Mod\Features\NodeDisplay.cs" />
     <Compile Include="Mod\Features\NodeGraphDisplay.cs" />
     <Compile Include="Mod\Features\NodeGraphViewer.cs" />

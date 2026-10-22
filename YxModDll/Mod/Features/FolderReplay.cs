@@ -7,7 +7,6 @@ using System.IO;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
-using YxModDll.Patches;
 
 namespace YxModDll.Mod.Features
 {
@@ -46,7 +45,16 @@ namespace YxModDll.Mod.Features
         private static int lastRequestedSlot = -1;
         private static bool hasPlaybackYawOffset;
         private static float playbackYawOffset;
-        private static Human unconsciousHuman;
+        private static ReplayLibrary library;
+        internal static ReplayLibrary Library
+        {
+            get
+            {
+                string root = GetFolderPath();
+                if (library == null || library.Root != root) library = new ReplayLibrary(root);
+                return library;
+            }
+        }
 
         public static bool IsPlaying
         {
@@ -57,6 +65,7 @@ namespace YxModDll.Mod.Features
         {
             get { return isRecording; }
         }
+        internal static int RecordingSlot => recordingSlot;
 
         public static bool IsReplayComboHeld()
         {
@@ -96,6 +105,10 @@ namespace YxModDll.Mod.Features
 
         public static void TryHandleHotkeys()
         {
+            if (ReplayMenu.BlockGameplayInput || HotKeyEditor.BlockGameplayInput)
+            {
+                return;
+            }
             if (NetChat.typing || MenuSystem.keyboardState != KeyboardState.None)
             {
                 return;
@@ -158,13 +171,6 @@ namespace YxModDll.Mod.Features
             }
             else
             {
-                // 开始录制前检查文件是否存在，提示用户
-                string folderPath = GetFolderPath();
-                string filePath = Path.Combine(folderPath, slot.ToString() + ".txt");
-                if (File.Exists(filePath))
-                {
-                    Tip($"动作 {slot} 已有录制文件，将覆盖保存");
-                }
                 StartRecording(slot);
             }
         }
@@ -200,10 +206,15 @@ namespace YxModDll.Mod.Features
             }
 
             // 保存到文件
-            string saveError;
-            if (SaveRecordingToFile(recordingSlot, recordingFrames, out saveError))
+            string saveError, savedFile;
+            if (SaveRecordingToFile(recordingSlot, recordingFrames, out savedFile, out saveError))
             {
-                Tip($"动作 {recordingSlot} 录制完成并保存，共 {recordingFrames.Count} 帧");
+                try
+                {
+                    Library.Bind(recordingSlot, savedFile);
+                    Tip($"已另存 {savedFile}，共 {recordingFrames.Count} 帧，已绑定 U+{recordingSlot}（原文件保留）");
+                }
+                catch (Exception ex) { Tip($"已保存 {savedFile}，但绑定失败：{ex.Message}，请在动作管理中重新绑定"); }
             }
             else
             {
@@ -217,24 +228,18 @@ namespace YxModDll.Mod.Features
         /// <summary>
         /// 保存录制数据到文件
         /// </summary>
-        private static bool SaveRecordingToFile(int slot, List<ReplayFrame> frames, out string error)
+        private static bool SaveRecordingToFile(int slot, List<ReplayFrame> frames, out string fileName, out string error)
         {
+            fileName = null;
             error = null;
-            string folderPath = GetFolderPath();
-            string filePath = Path.Combine(folderPath, slot.ToString() + ".txt");
 
             try
             {
-                if (!Directory.Exists(folderPath))
-                {
-                    Directory.CreateDirectory(folderPath);
-                }
-
-                using (StreamWriter writer = new StreamWriter(filePath, false, Encoding.UTF8))
+                using (StreamWriter writer = new StreamWriter(Library.CreateRecording(slot, out fileName), Encoding.UTF8))
                 {
                     foreach (ReplayFrame frame in frames)
                     {
-                        // 最后一列为普通晕倒，不代表玩家当前绑定的 Y 键动作。
+                        // 最后一列保存原生 Y 输入，回放时同样走 playDead/SendMove。
                         writer.WriteLine(string.Format(CultureInfo.InvariantCulture,
                             "{0} {1} {2} {3} {4} {5} {6} {7}",
                             frame.walkForward,
@@ -329,15 +334,12 @@ namespace YxModDll.Mod.Features
 
         public static void Stop(string message = null)
         {
-            StopPlayback(message, true);
+            lastRequestedSlot = -1;
+            StopPlayback(message);
         }
 
-        private static void StopPlayback(string message, bool releaseUnconscious)
+        private static void StopPlayback(string message)
         {
-            if (releaseUnconscious)
-            {
-                SetRecordedUnconscious(unconsciousHuman, false);
-            }
             currentFrames.Clear();
             currentSlot = -1;
             currentFrameIndex = 0;
@@ -398,30 +400,8 @@ namespace YxModDll.Mod.Features
             if (currentFrameIndex >= currentFrames.Count)
             {
                 int finishedSlot = currentSlot;
-                // 本帧还要交给 Human 执行；晕倒由下一次输入更新释放。
-                StopPlayback($"动作 {finishedSlot} 播放完成", false);
-            }
-        }
-
-        public static void SetRecordedUnconscious(Human human, bool held)
-        {
-            if (human == null)
-            {
-                return;
-            }
-
-            var ext = human.GetExt();
-            if (ext.folderReplayUnconscious == held)
-            {
-                return;
-            }
-
-            ext.folderReplayUnconscious = held;
-            unconsciousHuman = held ? human : null;
-            if (NetGame.isClient)
-            {
-                // 主机直接执行普通晕倒，不能把它当成可自定义的 Y 键。
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("replayunconscious"), held ? "1" : "0");
+                // 清理播放列表不改变本帧输出；下一帧恢复实时输入。
+                StopPlayback($"动作 {finishedSlot} 播放完成");
             }
         }
 
@@ -449,7 +429,11 @@ namespace YxModDll.Mod.Features
             error = null;
 
             string folderPath = GetFolderPath();
-            string filePath = Path.Combine(folderPath, slot.ToString() + ".txt");
+            string fileName;
+            try { fileName = Library.GetBinding(slot); }
+            catch (Exception ex) { error = "读取动作绑定失败: " + ex.Message; return false; }
+            if (fileName.Length == 0) { error = $"动作 {slot} 未绑定文件，请在动作管理中选择"; return false; }
+            string filePath = Path.Combine(folderPath, fileName);
 
             try
             {
@@ -499,7 +483,7 @@ namespace YxModDll.Mod.Features
                 string parseError;
                 if (!TryParseLine(trimmed, out frame, out parseError))
                 {
-                    error = $"{slot}.txt 第 {i + 1} 行解析失败: {parseError}";
+                    error = $"{fileName} 第 {i + 1} 行解析失败: {parseError}";
                     return false;
                 }
 
@@ -508,7 +492,7 @@ namespace YxModDll.Mod.Features
 
             if (frames.Count == 0)
             {
-                error = $"{slot}.txt 没有可用动作帧";
+                error = $"{fileName} 没有可用动作帧";
                 return false;
             }
 
@@ -617,6 +601,9 @@ namespace YxModDll.Mod.Features
                 return false;
             }
 
+            // Only the original numbered defaults have remote downloads.
+            if (Library.GetBinding(slot) != slot + ".txt") return false;
+
             if (!fileDownloadUrls.TryGetValue(slot, out string[] urls) || urls == null || urls.Length == 0)
             {
                 return false;
@@ -654,6 +641,12 @@ namespace YxModDll.Mod.Features
                     yield break;
                 }
 
+                if (lastRequestedSlot != slot || Library.GetBinding(slot) != Path.GetFileName(savePath))
+                {
+                    Tip($"动作 {slot} 下载完成");
+                    yield break;
+                }
+
                 List<ReplayFrame> loadedFrames;
                 string error;
                 if (!TryLoadSlot(slot, out loadedFrames, out error))
@@ -662,14 +655,7 @@ namespace YxModDll.Mod.Features
                     yield break;
                 }
 
-                if (lastRequestedSlot == slot)
-                {
-                    StartPlayback(slot, loadedFrames, true);
-                }
-                else
-                {
-                    Tip($"动作 {slot} 下载完成");
-                }
+                StartPlayback(slot, loadedFrames, true);
             }
             finally
             {

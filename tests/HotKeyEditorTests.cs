@@ -132,6 +132,26 @@ public static class HotKeyEditorTests
             Check(movement.Take(6).All(v => (float)v == 0) && movement.Skip(6).All(v => !(bool)v), "editing blocks movement, camera, grabs and jump");
             editor.GetProperty("IsOpen", All).SetValue(null, false, null);
             Check((bool)Call(pausePatch, null, "Prefix"), "normal pause input restored when editor is closed");
+            Type replayMenu = assembly.GetType("YxModDll.Mod.Features.ReplayMenu", true);
+            replayMenu.GetProperty("EditorOpen", All).SetValue(null, true, null);
+            Check(!(bool)Call(hotkey, null, "Is", Field(menu, "Keys")), "ordinary hotkey blocked in replay manager");
+            Check((int)Field(Call(hotkey, null, "Is1", Field(menu, "Keys")), "num1") == -1, "number hotkey blocked in replay manager");
+            Check((int)Field(Call(hotkey, null, "Is2", Field(menu, "Keys")), "num2") == -1, "two-number hotkey blocked in replay manager");
+            Check(!(bool)Call(pausePatch, null, "Prefix"), "Escape closes replay menu without opening pause");
+            Type controlsType = Assembly.LoadFrom(Path.Combine(libs, "Assembly-CSharp.dll")).GetType("HumanControls", true);
+            object controls = System.Runtime.Serialization.FormatterServices.GetUninitializedObject(controlsType);
+            controlsType.GetField("cameraPitchAngle", All).SetValue(controls, -42f);
+            controlsType.GetField("cameraYawAngle", All).SetValue(controls, 135f);
+            controlsType.GetField("leftExtend", All).SetValue(controls, 1f);
+            controlsType.GetField("rightExtend", All).SetValue(controls, 0f);
+            object[] replayMovement = { controls, 1f, 2f, 3f, 4f, 5f, 6f, true, true, true };
+            Call(assembly.GetType("YxModDll.Patches.ReplayMenuCharacterPatch", true), null, "Postfix", replayMovement);
+            Check((float)replayMovement[1] == 0 && (float)replayMovement[2] == 0, "replay menu blocks movement");
+            Check((float)replayMovement[3] == -42f && (float)replayMovement[4] == 135f, "replay menu preserves camera angles");
+            Check((float)replayMovement[5] == 1f && (float)replayMovement[6] == 0f, "replay menu preserves existing grip and ignores UI clicks");
+            Check(replayMovement.Skip(7).All(v => !(bool)v), "replay menu blocks jump, Y and shooting while choosing");
+            replayMenu.GetProperty("EditorOpen", All).SetValue(null, false, null);
+            Check((bool)Call(pausePatch, null, "Prefix"), "replay menu input block releases");
             Capture("Q", null, "None", "Q", "None");
             Capture("LeftAlt", null, "None", "LeftAlt", "None");
             Capture("RightControl", "F", "RightControl", "RightControl", "F");
@@ -148,7 +168,7 @@ public static class HotKeyEditorTests
                 float x = (float)Field(key, "X"), y = (float)Field(key, "Y"), w = (float)Field(key, "Width"), h = (float)Field(key, "Height");
                 Check(x >= 0 && y >= 0 && x + w <= 23 && y + h <= 6, "keyboard bounds");
             }
-            foreach (string name in new[] { "YxModDll.Mod.KeyboardVisual", "YxModDll.Mod.HotKeyEditor", "YxModDll.Mod.KeyDisplayUI" })
+            foreach (string name in new[] { "YxModDll.Mod.KeyboardVisual", "YxModDll.Mod.HotKeyEditor", "YxModDll.Mod.KeyDisplayUI", "YxModDll.Mod.Features.ReplayMenu" })
                 foreach (var method in assembly.GetType(name).GetMethods(All | BindingFlags.DeclaredOnly))
                     foreach (var parameter in method.GetParameters())
                         Check(parameter.ParameterType.FullName != "UnityEngine.Rect", "x64 Rect must be passed by reference: " + method.Name);

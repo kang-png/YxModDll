@@ -692,15 +692,6 @@ namespace YxModDll.Mod
                 }
                 return;
             }
-            else if (nick == YxModMsgStr("replayunconscious"))
-            {
-                // 只影响网络层发送者本人，不接受消息中的玩家 ID。
-                if (msg == "0" || msg == "1")
-                {
-                    human.GetExt().folderReplayUnconscious = msg == "1";
-                }
-                return;
-            }
             else if (nick == YxModMsgStr("glistlocrsp") && msg.Length != 0)
             {
                 IPUtils.LogTrace($"主机收到客机归属地响应: hostId={client.hostId}, name={PreviewForGListLog(client.name)}, msg={PreviewForGListLog(msg)}");

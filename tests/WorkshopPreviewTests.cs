@@ -95,6 +95,21 @@ public static class WorkshopPreviewTests
             "Refreshing object rows must generate their thumbnails automatically");
         Check(Calls(imageUi.GetMethod("Label", Static), assembly.GetType("YxModDll.Mod.ColorfulSpeek", true).GetMethod("colorshows", Static)),
             "Shared labels must follow the current menu color settings");
+        Type replay = assembly.GetType("YxModDll.Mod.Features.ReplayMenu", true);
+        MethodInfo fixedLabel = imageUi.GetMethod("LabelAt", Static), fixedButton = imageUi.GetMethod("ButtonAt", Static);
+        Check(fixedLabel.GetParameters()[0].ParameterType.FullName == "UnityEngine.Rect&"
+            && fixedButton.GetParameters()[0].ParameterType.FullName == "UnityEngine.Rect&", "Fixed menu controls retain x64 ref Rect ABI");
+        Check(Calls(replay.GetMethod("Label", Static), fixedLabel)
+            && Calls(fixedLabel, assembly.GetType("YxModDll.Mod.ColorfulSpeek", true).GetMethod("colorshows", Static)),
+            "Wheel and editor labels follow live menu colors through the shared UI");
+        Check(Calls(replay.GetMethod("Button", Static), fixedButton)
+            && Calls(fixedButton, imageUi.GetMethod("TranslateColoredText", Static))
+            && Calls(fixedButton, imageUi.GetMethod("styleButton", Static))
+            && Calls(fixedButton, imageUi.GetMethod("styleButton_Tab", Static)), "Replay buttons reuse menu colors and normal/selected styles");
+        Check(Calls(replay.GetMethod("DrawEditorWindow", Static), imageUi.GetMethod("TabButton", Static))
+            && Calls(replay.GetMethod("DrawEditorWindow", Static), imageUi.GetMethod("SetTxtStyle", Static))
+            && Calls(replay.GetMethod("DrawEditorWindow", Static), imageUi.GetMethod("CreatUiBox", Static)),
+            "Replay file picker, search and panels reuse the existing UI");
         Console.WriteLine("PASS: object thumbnails, automatic generation and shared menu text/color integration");
         return 0;
     }

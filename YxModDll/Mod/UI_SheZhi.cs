@@ -633,6 +633,7 @@ namespace YxModDll.Mod
                     MiniMap.DrawSettingsUI();
                     UI.CreatAnNiu_AnXia("显示按键信息", ref KeyDisplayUI.showKeys, false,XianShiAnJian);
                     UI.CreatAnNiu("键盘布局 / 游戏内改键", false, HotKeyEditor.Open);
+                    UI.CreatAnNiu("动作管理 / 录制与数字绑定", false, YxModDll.Mod.Features.ReplayMenu.OpenEditor);
                     GUILayout.Label("按键面板可在显示鼠标时拖动标题调整位置。", UI.SetLabelStyle_JuZhong());
 
                     //UI.CreatAnNiu_AnXia("显示玩家信息", ref wanjia, false);

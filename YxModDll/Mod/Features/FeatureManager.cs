@@ -794,10 +794,8 @@ namespace YxModDll.Mod.Features
             }
 
             CleanupHumanCache();
-            if (MenuSystem.keyboardState == KeyboardState.None && enableHotkeys)
+            if (MenuSystem.keyboardState == KeyboardState.None && enableHotkeys && !ReplayMenu.BlockGameplayInput)
             {
-                FolderReplay.TryHandleHotkeys();
-
                 if (Input.GetKeyDown(KeyCode.H) && Human.Localplayer.hasGrabbed)
                 {
                     foreach (GameObject grabbedObject in Utils.grabManager.Invoke(Human.Localplayer).grabbedObjects)
@@ -2268,21 +2266,15 @@ namespace YxModDll.Mod.Features
             //自由视角 /////修改
             if (__instance.isLocalPlayer && !MiniMap.MapInputActive && ((UI_Main.ShowShuBiao && UI_SheZhi.noKong_xianshishubiao) || FreeRoamCam.allowFreeRoam))
             {
-                FolderReplay.SetRecordedUnconscious(__instance.human, false);
                 return false;
             }
             if (!autoReach && !modifyHand && !modifySpeed && loadCheckpointState == 0 && !autoClimb && !aiMode && !enableHotkeys && !FolderReplay.IsPlaying && !FolderReplay.IsRecording)
             {
-                if (__instance.isLocalPlayer)
-                {
-                    FolderReplay.SetRecordedUnconscious(__instance.human, false);
-                }
                 return true;
             }
             object obj = ___moveLock;
             lock (obj)
             {
-                bool recordedUnconscious = false;
                 if (__instance.isLocalPlayer && !__instance.human.disableInput)
                 {
                     bool replayFrameApplied = false;
@@ -2375,8 +2367,8 @@ namespace YxModDll.Mod.Features
                         if (FolderReplay.IsPlaying)
                         {
                             replayFrameApplied = true;
-                            FolderReplay.ApplyCurrentFrame(ref walkForward, ref walkRight, ref cameraPitch, ref cameraYaw, ref leftExtend, ref rightExtend, ref jump, ref recordedUnconscious);
-                            playDead = false; // 回放的晕倒直接执行，不触发当前自定义 Y 动作。
+                            FolderReplay.ApplyCurrentFrame(ref walkForward, ref walkRight, ref cameraPitch, ref cameraYaw, ref leftExtend, ref rightExtend, ref jump, ref playDead);
+                            // Y 输入随原生 SendMove 同步，由主机按当前绑定处理。
                         }
                         ___walkForward = walkForward;
                         ___walkRight = walkRight;
@@ -2413,10 +2405,6 @@ namespace YxModDll.Mod.Features
                         ___leftExtend = 1f;
                         ___rightExtend = 1f;
                     }
-                }
-                if (__instance.isLocalPlayer)
-                {
-                    FolderReplay.SetRecordedUnconscious(__instance.human, recordedUnconscious);
                 }
                 if (NetGame.isClient)
                 {

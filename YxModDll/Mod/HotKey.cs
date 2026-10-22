@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using YxModDll.Mod;
+using YxModDll.Mod.Features;
 
 
 namespace YxModDll.Mod
@@ -63,15 +64,24 @@ namespace YxModDll.Mod
             EnsureLoaded();
         }
 
-        private void Update() => HotKeyEditor.Update();
+        private void Update()
+        {
+            HotKeyEditor.Update();
+            ReplayMenu.Update();
+        }
 
-        private void OnGUI() => HotKeyEditor.Draw();
+        private void OnGUI()
+        {
+            HotKeyEditor.Draw();
+            ReplayMenu.Draw();
+        }
 
         internal static void ResetNumberInput() => pendingNumber1.Clear();
 
         private void OnDestroy()
         {
             HotKeyEditor.Close();
+            ReplayMenu.Release();
             KeyboardVisual.Release();
         }
 
@@ -157,7 +167,7 @@ namespace YxModDll.Mod
         public static ShuZi_Type Is1(List<KuaiJieJian_Type> kuaijiejianList)
         {
             EnsureLoaded();
-            if (HotKeyEditor.BlockGameplayInput || kuaijiejianList == null)
+            if (HotKeyEditor.BlockGameplayInput || ReplayMenu.BlockGameplayInput || kuaijiejianList == null)
             {
                 return new ShuZi_Type();
             }
@@ -175,7 +185,7 @@ namespace YxModDll.Mod
         public static ShuZi_Type Is2(List<KuaiJieJian_Type> kuaijiejianList)
         {
             EnsureLoaded();
-            if (HotKeyEditor.BlockGameplayInput || kuaijiejianList == null)
+            if (HotKeyEditor.BlockGameplayInput || ReplayMenu.BlockGameplayInput || kuaijiejianList == null)
             {
                 return new ShuZi_Type();
             }
@@ -324,7 +334,7 @@ namespace YxModDll.Mod
         public static bool Is(List<KuaiJieJian_Type> list)
         {
             EnsureLoaded();
-            if (HotKeyEditor.BlockGameplayInput || list == null) return false;
+            if (HotKeyEditor.BlockGameplayInput || ReplayMenu.BlockGameplayInput || list == null) return false;
             foreach (var kjj in list)
             {
                 if (kjj.keyCode1 == KeyCode.None)

@@ -70,7 +70,6 @@ namespace YxModDll.Patches
         public bool naosini;
         public float naosini_zhuanquanTime;
         public int numY;//Y   0 晕倒    1 坐下     2 跪下    3 一字马   4 踢腿   5拳王
-        public bool folderReplayUnconscious; // 动作录制中的普通晕倒，独立于自定义 Y 动作。
 
         public bool serverHandForceEnabled;
         public float serverHandForceValue;

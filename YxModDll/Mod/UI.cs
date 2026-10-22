@@ -1177,6 +1177,22 @@ namespace YxModDll.Mod
             GUILayout.Label(ColorfulSpeek.colorshows(text), _styleHotKeyLabel, options);
         }
 
+        // Fixed-position widgets share the same menu colors and styles as GUILayout controls.
+        // Keep Rect by reference for the protected x64 build on the game's Mono runtime.
+        public static void LabelAt(ref Rect rect, string text, GUIStyle style = null)
+        {
+            GUIStyle labelStyle = style ?? _styleHotKeyLabel;
+            string colored = ColorfulSpeek.colorshows(text);
+            if (labelStyle.fontSize > 0 && labelStyle.fontSize != 20)
+                colored = colored.Replace("<size=20>", "<size=" + labelStyle.fontSize + ">");
+            GUI.Label(rect, colored, labelStyle);
+        }
+
+        public static bool ButtonAt(ref Rect rect, string name, bool selected = false)
+        {
+            return GUI.Button(rect, TranslateColoredText(name), selected ? styleButton_Tab(true) : styleButton());
+        }
+
         public static bool Button(string name, GUIStyle style, params GUILayoutOption[] options)
         {
             string translatedName = TranslateButtonText(name);
