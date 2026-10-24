@@ -1,4 +1,4 @@
-﻿<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="..\packages\Net4x.AsyncBridge.1.5.0\build\Net4x.AsyncBridge.props" Condition="Exists('..\packages\Net4x.AsyncBridge.1.5.0\build\Net4x.AsyncBridge.props')" />
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
@@ -279,6 +279,13 @@
     <Compile Include="Mod\ColorfulSpeek.cs" />
     <Compile Include="Mod\DingDian.cs" />
     <Compile Include="Mod\FPSCounter.cs" />
+    <Compile Include="Mod\EngineScheduling.cs" />
+    <Compile Include="Mod\NativeEngineCopies.cs" />
+    <Compile Include="Mod\ParallelRenderPreparation.cs" />
+    <Compile Include="Mod\CollisionRecovery.cs" />
+    <Compile Include="Mod\PlayerBodyRebuilder.cs" />
+    <Compile Include="Mod\HostNetworkScheduling.cs" />
+    <Compile Include="Mod\NetworkReceiveWorker.cs" />
     <Compile Include="Mod\SkinModule.cs" />
     <Compile Include="Mod\SpeedometerUI.cs" />
     <Compile Include="Mod\FreeRoamSpectator.cs" />
@@ -287,6 +294,7 @@
     <Compile Include="Mod\KeJiQuanXianJiYi.cs" />
     <Compile Include="Mod\MiniMap.cs" />
     <Compile Include="Mod\WorldMapInteractions.cs" />
+    <Compile Include="Mod\PausePlayerList.cs" />
     <Compile Include="Mod\state.cs" />
     <Compile Include="Mod\UI.cs" />
     <Compile Include="Mod\HeiMingDan.cs" />

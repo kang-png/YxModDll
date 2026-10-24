@@ -1,4 +1,4 @@
-using Multiplayer;
+﻿using Multiplayer;
 using Steamworks;
 using System;
 using System.Collections.Generic;
@@ -631,6 +631,10 @@ namespace YxModDll.Mod
                     //UI.CreatAnNiu_AnXia("显示关卡进度", ref guanqiajindu, false);
                     UI.CreatAnNiu_AnXia("显示小地图", ref MiniMap.SetMiniMap, false,XianShiXiaoDiTu);
                     MiniMap.DrawSettingsUI();
+                    UI.CreatAnNiu_AnXia("渲染调度优化（重启生效）", ref EngineScheduling.Enabled, false, EngineScheduling.ApplySetting,
+                        "改善多核 CPU 上的渲染任务调度开销，适用于本64位版本。关闭并重启游戏可恢复原线程配置，不减少画面物体或物理计算。");
+                    UI.CreatAnNiu_AnXia("多线程渲染数据准备", ref ParallelRenderPreparation.Enabled, false, ParallelRenderPreparation.ApplySetting,
+                        "大型渲染数据由后台线程并行整理，按实际数据量自动启用。保留原画面、动态变化和物理行为，可随时关闭恢复。");
                     UI.CreatAnNiu_AnXia("显示按键信息", ref KeyDisplayUI.showKeys, false,XianShiAnJian);
                     UI.CreatAnNiu("键盘布局 / 游戏内改键", false, HotKeyEditor.Open);
                     UI.CreatAnNiu("动作管理 / 录制与数字绑定", false, YxModDll.Mod.Features.ReplayMenu.OpenEditor);
@@ -688,6 +692,11 @@ namespace YxModDll.Mod
                     },"移除异常玩家对象。通常因为网络问题没有正确加入房间，导致主机信息和玩家信息对不上。比如头顶ID不一致，同时接收两个房间的消息。");
                     UI.CreatAnNiu_AnXia("安全Force保护", ref FeatureManager.safeForceGuardEnabled, false, SetSafeForceGuardEnabled,
                         "默认关闭。开启后会拦截 NaN、Infinity 或异常大的 SafeForces 力/力矩，属于底层物理保护，遇到奇怪手感或地图机制异常时请关闭。");
+                    // 暂停开放，待找到稳定复现方法后再测试。
+                    // UI.CreatAnNiu_AnXia("异常碰撞全员重生", ref CollisionRecovery.Enabled, false, () =>
+                    // {
+                    //     PlayerPrefs.SetInt("collisionRecoveryEnabled", CollisionRecovery.Enabled ? 1 : 0);
+                    // }, "默认关闭，仅房主/单机有效。检测异常后销毁旧身体并重新生成，两次恢复至少间隔15秒。");
                     UI.CreatAnNiu_AnXia("拉丝自动救援", ref FeatureManager.safeForceHeadRescueEnabled, false, SetSafeForceHeadRescueEnabled,
                         "默认关闭。仅房主有效。开启后会自动检测拉丝/坏力玩家，短暂挂到房主头上再放下。");
                     GUILayout.Space(5);

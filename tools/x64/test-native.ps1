@@ -24,6 +24,7 @@ foreach ($taskArch in @('x86','x64')) {
         if ($LASTEXITCODE -ne 0) { throw 'Engine fixture compilation failed' }
         & cl.exe /nologo /MT /O1 /DUNICODE /D_UNICODE "$taskRoot/tests/native_human.c" /link /OUT:Human.exe UnityPlayer.lib kernel32.lib user32.lib /SUBSYSTEM:WINDOWS
         if ($LASTEXITCODE -ne 0) { throw 'Player fixture compilation failed' }
+        if ($taskArch -eq 'x64') { Set-Content -LiteralPath YxModEngineWorkerProbe.ini -Value "[Renderer]`nWorkerCount=4" -Encoding ascii }
         $taskProcess = Start-Process -FilePath "$taskFixture/Human.exe" -WorkingDirectory $taskFixture -WindowStyle Hidden -PassThru
         if (-not $taskProcess.WaitForExit(15000)) { $taskProcess.Kill(); throw 'Native startup gate hung' }
         $taskDeadline = [DateTime]::UtcNow.AddSeconds(10)
@@ -34,13 +35,22 @@ foreach ($taskArch in @('x86','x64')) {
             if ($taskProcess.ExitCode -ne 0 -or (Test-Path engine-entered.txt) -or -not $taskResult.StartsWith('--repair|')) { throw 'x86 guard did not block UnityMain' }
         } else {
             if ($taskProcess.ExitCode -ne 37 -or -not (Test-Path engine-entered.txt) -or -not $taskResult.StartsWith('--update|')) { throw 'x64 loader did not invoke updater then UnityMain' }
+            if ((Get-Content -LiteralPath YxModEngineWorkerProbeResult.txt -Raw) -notmatch 'requested=4; applied=0;') { throw 'An unknown engine must reject the worker-count patch.' }
         }
         $taskReports += @{ architecture = $taskArch; exit_code = $taskProcess.ExitCode; helper = $taskResult.Trim(); passed = $true }
         if ($taskArch -eq 'x64') {
+            Remove-Item -LiteralPath "$taskFixture/engine-entered.txt"
+            Move-Item -LiteralPath "$taskFixture/YxMod-x64.exe" -Destination "$taskFixture/YxMod-helper-disabled.exe"
+            try {
+                $taskHeadlessFailure = Start-Process -FilePath "$taskFixture/Human.exe" -ArgumentList '-batchmode' -WorkingDirectory $taskFixture -WindowStyle Hidden -PassThru
+                if (-not $taskHeadlessFailure.WaitForExit(5000)) { $taskHeadlessFailure.Kill(); throw 'Headless startup failure displayed a blocking dialog.' }
+                if ($taskHeadlessFailure.ExitCode -ne 1 -or (Test-Path engine-entered.txt)) { throw 'Headless startup failure did not exit before Unity.' }
+                $taskReports += @{ architecture = 'x64-headless-startup-failure'; exit_code = 1; passed = $true }
+            } finally { Move-Item -LiteralPath "$taskFixture/YxMod-helper-disabled.exe" -Destination "$taskFixture/YxMod-x64.exe" }
             $taskSelfPending = Join-Path $taskFixture '.yxmod-x64/pending/updater'
             New-Item -ItemType Directory -Force -Path $taskSelfPending | Out-Null
             Copy-Item -LiteralPath "$taskFixture/YxMod-x64.exe" -Destination "$taskSelfPending/YxMod-x64-Setup.exe"
-            Remove-Item -LiteralPath "$taskFixture/engine-entered.txt"
+            if (Test-Path -LiteralPath "$taskFixture/engine-entered.txt") { Remove-Item -LiteralPath "$taskFixture/engine-entered.txt" }
             Set-Content -LiteralPath "$taskFixture/self-update.flag" -Value ''
             $taskSelfGame = Start-Process -FilePath "$taskFixture/Human.exe" -WorkingDirectory $taskFixture -WindowStyle Hidden -PassThru
             if (-not $taskSelfGame.WaitForExit(15000)) { $taskSelfGame.Kill(); throw 'Self-update gate hung' }

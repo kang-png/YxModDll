@@ -454,7 +454,7 @@ namespace YxModDll.Mod
             return "当前不能创建分身";
         }
 
-        private static string[] SetTemporarySkinPaths(string skinFolder)
+        internal static string[] SetTemporarySkinPaths(string skinFolder)
         {
             if (PresetRepository.skinPaths == null || PresetRepository.skinPaths.Length == 0)
             {
@@ -470,7 +470,7 @@ namespace YxModDll.Mod
             return oldSkinPaths;
         }
 
-        private static void RestoreSkinPaths(string[] oldSkinPaths)
+        internal static void RestoreSkinPaths(string[] oldSkinPaths)
         {
             if (oldSkinPaths == null || PresetRepository.skinPaths == null)
             {

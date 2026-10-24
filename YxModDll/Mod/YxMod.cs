@@ -237,10 +237,12 @@ namespace YxModDll.Mod
             gameObject.AddComponent<ChatRecordsUI>();//聊天记录与表情扩展
             gameObject.AddComponent<ColorfulSpeek>();//颜色发言
             gameObject.AddComponent<SteamRecentlyPlayedWith>();//记录近期共同游戏玩家
-            gameObject.AddComponent<SteamOverlayScreenshotBootstrap>();//首次F12时判断Steam覆盖层，再决定是否启用相机截图
+            gameObject.AddComponent<SteamOverlayScreenshotBootstrap>();//Steam截图请求与无覆盖层F12共用相机截图
             HeiMingDan.Initialize();
             KeJiQuanXianJiYi.Initialize();
             gameObject.AddComponent<FPSCounter>();//FPS
+            gameObject.AddComponent<ParallelRenderPreparation>();
+            gameObject.AddComponent<CollisionRecovery>();
             gameObject.AddComponent<YxModDll.Mod.Features.FeatureManager>();
             gameObject.AddComponent<PanoramaScreenshot>();
             gameObject.AddComponent<FreeRoamSpectator>();

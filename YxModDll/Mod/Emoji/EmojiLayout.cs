@@ -131,9 +131,10 @@ namespace YxModDll.Mod.Emoji
             else if (key == "i") next.Italic = true;
             else if (key.StartsWith("size="))
             {
-                int size;
-                if (!int.TryParse(key.Substring(5), out size)) return false;
-                next.Size = Math.Max(1, Math.Min(300, size)); key = "size";
+                float size;
+                if (!float.TryParse(key.Substring(5), NumberStyles.Float, CultureInfo.InvariantCulture, out size) || float.IsNaN(size) || float.IsInfinity(size)) return false;
+                // Legacy chat can send fractional sizes; font APIs use whole pixels.
+                next.Size = (int)Math.Max(1, Math.Min(300, size)); key = "size";
             }
             else if (key.StartsWith("color="))
             {

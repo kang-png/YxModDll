@@ -2,10 +2,7 @@
 using InControl;
 using Multiplayer;
 using System;
-using System.Collections;
-using System.Globalization;
 using System.Reflection;
-using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 using YxModDll.Mod;
@@ -48,7 +45,7 @@ namespace YxModDll.Patches
 
         /// <summary>
         /// 原版只创建并刷新 8 个纵向玩家槽位。这里隐藏原槽位，
-        /// 改由一个完整文本框显示所有名字并自动换行。
+        /// 改由带头像、滚动条和玩家操作图标的名单显示。
         /// </summary>
         public static void UpdateAllPlayerSlots(PopulatePlayer instance)
         {
@@ -65,9 +62,9 @@ namespace YxModDll.Patches
                     slots[i].gameObject.SetActive(false);
             }
 
-            CompactPlayerListLayout layout = instance.GetComponent<CompactPlayerListLayout>();
+            PausePlayerList layout = instance.GetComponent<PausePlayerList>();
             if (layout == null)
-                layout = instance.gameObject.AddComponent<CompactPlayerListLayout>();
+                layout = instance.gameObject.AddComponent<PausePlayerList>();
             layout.Bind(slots);
         }
 
@@ -167,149 +164,4 @@ namespace YxModDll.Patches
         }
     }
 
-    /// <summary>
-    /// 用一个完整 Text 显示玩家名单，绕开原玩家按钮内部各自的偏移、缩放和布局规则。
-    /// </summary>
-    internal sealed class CompactPlayerListLayout : MonoBehaviour
-    {
-        private const string NonBreakingSeparator = "\u2060、\u2060";
-        private const char SoftBreak = '\u200B';
-        private const float HorizontalPadding = 8f;
-        private const float VerticalPadding = 4f;
-
-        private UpdatePlayerStatus[] slots = Array.Empty<UpdatePlayerStatus>();
-        private Text playerListText;
-        private RectTransform container;
-        private string lastPlayerList = string.Empty;
-
-        private void Awake()
-        {
-            container = transform as RectTransform;
-            DisableOriginalLayout();
-            EnsurePlayerListText();
-        }
-
-        public void Bind(UpdatePlayerStatus[] playerSlots)
-        {
-            slots = playerSlots ?? Array.Empty<UpdatePlayerStatus>();
-            HideOriginalSlots();
-            EnsurePlayerListText();
-            RefreshPlayerList();
-        }
-
-        private void LateUpdate()
-        {
-            HideOriginalSlots();
-            RefreshPlayerList();
-        }
-
-        private void DisableOriginalLayout()
-        {
-            LayoutGroup[] layoutGroups = GetComponents<LayoutGroup>();
-            for (int i = 0; i < layoutGroups.Length; i++)
-            {
-                layoutGroups[i].enabled = false;
-            }
-        }
-
-        private void HideOriginalSlots()
-        {
-            for (int i = 0; i < slots.Length; i++)
-            {
-                if (slots[i] != null && slots[i].gameObject.activeSelf)
-                    slots[i].gameObject.SetActive(false);
-            }
-        }
-
-        private void EnsurePlayerListText()
-        {
-            if (playerListText != null || container == null)
-                return;
-
-            Text template = null;
-            UpdatePlayerStatus[] existingSlots = GetComponentsInChildren<UpdatePlayerStatus>(true);
-            for (int i = 0; i < existingSlots.Length; i++)
-            {
-                if (existingSlots[i] != null && existingSlots[i].PlayerSlotText != null)
-                {
-                    template = existingSlots[i].PlayerSlotText;
-                    break;
-                }
-            }
-
-            // 只使用原版玩家槽位字体，不创建额外字体或备用字体。
-            if (template == null)
-            {
-                Debug.LogWarning("[YxMod] 未找到原版 ESC 玩家列表字体，取消创建紧凑名单");
-                return;
-            }
-
-            playerListText = UnityEngine.Object.Instantiate(template, transform, false);
-            playerListText.name = "YxModCompactPlayerListText";
-
-            RectTransform textRect = playerListText.rectTransform;
-            textRect.anchorMin = Vector2.zero;
-            textRect.anchorMax = Vector2.one;
-            textRect.pivot = new Vector2(0f, 1f);
-            textRect.offsetMin = new Vector2(HorizontalPadding, VerticalPadding);
-            textRect.offsetMax = new Vector2(-HorizontalPadding, -VerticalPadding);
-            textRect.localScale = Vector3.one;
-
-            playerListText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            playerListText.verticalOverflow = VerticalWrapMode.Overflow;
-            playerListText.alignment = TextAnchor.UpperLeft;
-            playerListText.resizeTextForBestFit = false;
-            playerListText.supportRichText = false;
-            playerListText.raycastTarget = false;
-            playerListText.gameObject.SetActive(true);
-        }
-
-        private void RefreshPlayerList()
-        {
-            if (playerListText == null || ChatManager.Instance == null)
-                return;
-
-            int count = ChatManager.Instance.GetChatUserCount();
-            string[] names = new string[count];
-            var users = ChatManager.Instance.GetChatUserList();
-            for (int i = 0; i < count; i++)
-            {
-                string name = users[i].GamerTag;
-                string numberedName = (i + 1) + "." + (string.IsNullOrEmpty(name) ? "加入中" : name);
-                names[i] = AddCharacterBreakOpportunities(numberedName);
-            }
-
-            string text = string.Join(NonBreakingSeparator, names);
-            if (text == lastPlayerList)
-                return;
-
-            lastPlayerList = text;
-            playerListText.text = text;
-        }
-
-        private static string AddCharacterBreakOpportunities(string text)
-        {
-            if (string.IsNullOrEmpty(text))
-                return string.Empty;
-
-            StringBuilder result = new StringBuilder(text.Length * 2);
-            TextElementEnumerator elements = StringInfo.GetTextElementEnumerator(text);
-            bool first = true;
-            bool previousWasSpace = false;
-            while (elements.MoveNext())
-            {
-                string element = elements.GetTextElement();
-                bool isSpace = element == " ";
-                if (!first && !isSpace && !previousWasSpace)
-                    result.Append(SoftBreak);
-
-                result.Append(isSpace ? '\u00A0' : element);
-                first = false;
-                previousWasSpace = isSpace;
-            }
-
-            return result.ToString();
-        }
-    }
 }
-

@@ -152,6 +152,28 @@ internal static class EmojiUnicodeTests
         Check(layout.Units.Count == 3 && layout.Units[0].Style.Bold && layout.Units[0].Style.Color == 0xFF0000FF, "Rich styles");
         Check(layout.Units[1].Image != null && layout.Units[1].Style.Size == 32 && !layout.Units[1].Style.Bold, "Sized emoji");
         Check(layout.Units[2].Style.Size == 16 && layout.Units[2].Style.Color == 0xFFFFFFFF, "Style restoration");
+        string reportedChat = "<size=25.22059><color=#00FF0C>·</color><color=#FF004E>✯</color><color=#94CBFF>熊</color><color=#F0935B>喵</color><color=#03FFFF>♪</color></size>  <color=#FFFFFF><size=25><color=#67909B>飞</color><color=#6E8D99>鱼</color><color=#748997>昨</color><color=#7A8595>天</color><color=#818193>你</color><color=#877D91>又</color><color=#8D798F>搞</color><color=#94758D>框</color><color=#9A718B>架</color><color=#A16E89>了</color><color=#A76A87>？</color><color=#AD6685>字</color><color=#B46283>体</color><color=#BA5E81>代</color><color=#C05A7F>码</color><color=#C7567D>都</color><color=#CD527A>显</color><color=#D44F78>示</color><color=#DA4B76>出</color><color=#E04774>来</color><color=#E74372>了</color></size></color>";
+        CultureInfo previousCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+            layout = EmojiLayout.Build(reportedChat, style, 2000, false, true, measure);
+            Check(string.Concat(layout.Units.Select(u => u.Text)) == "·✯熊喵♪  飞鱼昨天你又搞框架了？字体代码都显示出来了", "Reported decimal-size chat has no visible tags, independent of locale");
+            Check(layout.Units.Take(5).All(u => u.Style.Size == 25) && layout.Units[2].Style.Color == 0x94CBFFFF, "Decimal nickname keeps size and per-character colors");
+            Check(layout.Units[5].Style.Size == 16 && layout.Units[7].Style.Size == 25, "Decimal size closes before separately styled message");
+            layout = EmojiLayout.Build("<size=25.9>中<size=32>👍🏽</size>文</size>末", style, 500, false, true, measure);
+            Check(layout.Units.Count == 4 && layout.Units[0].Style.Size == 25 && layout.Units[1].Image != null && layout.Units[1].Style.Size == 32 &&
+                layout.Units[2].Style.Size == 25 && layout.Units[3].Style.Size == 16, "Nested decimal, integer and emoji sizes restore correctly");
+            layout = EmojiLayout.Build("<size=0.5>小</size><size=300.5>大</size>", style, 1000, false, true, measure);
+            Check(layout.Units.Count == 2 && layout.Units[0].Style.Size == 1 && layout.Units[1].Style.Size == 300, "Decimal sizes keep existing size bounds");
+            foreach (string invalid in new[] { "NaN", "Infinity", "invalid" })
+            {
+                string markup = "<size=" + invalid + ">中</size>";
+                layout = EmojiLayout.Build(markup, style, 1000, false, true, measure);
+                Check(string.Concat(layout.Units.Select(u => u.Text)) == markup, "Invalid size remains literal: " + invalid);
+            }
+        }
+        finally { CultureInfo.CurrentCulture = previousCulture; }
         layout = EmojiLayout.Build("中♊️👍️🏽🏄️‍♀️文", style, 500, false, false, measure);
         Check(layout.Units.Count == 5 && layout.Units.Skip(1).Take(3).All(u => u.Image != null) && layout.Units[1].Text == "♊️" &&
             layout.Units[2].Text == "👍️🏽", "Variant rendering preserves raw Unicode and complete layout units");

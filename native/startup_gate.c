@@ -3,6 +3,17 @@
 typedef int (WINAPI *UnityMainFn)(HINSTANCE, HINSTANCE, LPWSTR, int);
 static UnityMainFn original_unity_main;
 
+static void startup_error(const WCHAR *message) {
+    const WCHAR *command = GetCommandLineW();
+    const WCHAR marker[] = L"-batchmode";
+    for (DWORD i = 0; command[i]; ++i) {
+        DWORD j = 0;
+        while (marker[j] && command[i + j] == marker[j]) ++j;
+        if (!marker[j]) { OutputDebugStringW(message); return; }
+    }
+    MessageBoxW(NULL, message, L"YxMod x64", MB_OK | MB_ICONERROR);
+}
+
 /* The hook runs after the loader releases its lock, before Unity initializes.
  * DllMain only installs the hook; it never starts a process or waits. */
 static int WINAPI startup_gate(HINSTANCE instance, HINSTANCE previous,
@@ -27,8 +38,7 @@ static int WINAPI startup_gate(HINSTANCE instance, HINSTANCE previous,
 #endif
     if (!CreateProcessW(helper, command, NULL, NULL, FALSE, CREATE_NO_WINDOW,
                         NULL, directory, &startup, &child)) {
-        MessageBoxW(NULL, L"YxMod 64位修复程序缺失或无法启动，请重新运行64位安装器。",
-                    L"YxMod x64", MB_OK | MB_ICONERROR);
+        startup_error(L"YxMod 64位修复程序缺失或无法启动，请重新运行64位安装器。");
         return 1;
     }
     CloseHandle(child.hThread);
@@ -53,7 +63,7 @@ wait_for_updater:;
         wsprintfW(command, L"\"%s\" --self-update \"%s\"", helper, directory);
         if (!CreateProcessW(helper, command, NULL, NULL, FALSE, CREATE_NO_WINDOW,
                             NULL, directory, &startup, &child)) {
-            MessageBoxW(NULL, L"新版更新器无法启动，请重新运行新版安装器。", L"YxMod x64", MB_OK | MB_ICONERROR);
+            startup_error(L"新版更新器无法启动，请重新运行新版安装器。");
             return 1;
         }
         CloseHandle(child.hThread);
@@ -65,13 +75,14 @@ wait_for_updater:;
         wsprintfW(command, L"\"%s\" --upgrade \"%s\" %lu", helper, directory, GetCurrentProcessId());
         if (!CreateProcessW(helper, command, NULL, NULL, FALSE, CREATE_NO_WINDOW,
                             NULL, directory, &startup, &child)) {
-            MessageBoxW(NULL, L"组件安装器无法启动，请重新运行新版安装器。", L"YxMod x64", MB_OK | MB_ICONERROR);
+            startup_error(L"组件安装器无法启动，请重新运行新版安装器。");
             return 1;
         }
         CloseHandle(child.hThread); CloseHandle(child.hProcess);
         return 0;
     }
     if (code != 0) return 1;
+    yx_configure_engine_workers(directory);
     return original_unity_main(instance, previous, arguments, show);
 #else
     // Returning from UnityMain lets the game exit. The helper waits for this

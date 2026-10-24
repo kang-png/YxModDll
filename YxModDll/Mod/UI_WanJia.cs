@@ -1056,7 +1056,7 @@ namespace YxModDll.Mod
             if (humanID == 0)
             {
                 bool developerClient = IsDeveloperClient();
-                if (NetGame.isServer || developerClient)
+                if (NetGame.isServer || NetGame.isLocal || developerClient)
                 {
                     if (NetGame.isServer || developerClient)
                     {
@@ -1141,6 +1141,9 @@ namespace YxModDll.Mod
 
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu_AnXia("御剑飞行", ref allControlSword, false, ControlSword);
+                    UI.CreatAnNiu("重生", false, () => CollisionRecovery.Instance?.RespawnAll(),
+                        "删除所有玩家的旧身体并重新生成，保留原皮肤。重生过程中会白屏一段时间。");
+                    GUILayoutUtility.GetRect(GUIContent.none, UI.styleButton(), GUILayout.ExpandWidth(true));
                     GUILayout.EndHorizontal();
 
                     if (NetGame.isServer || developerClient)
@@ -1482,6 +1485,9 @@ namespace YxModDll.Mod
 
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu_AnXia("御剑飞行", ref human.GetExt().controlSword, false, ControlSword);
+                    UI.CreatAnNiu("重生", false, () => CollisionRecovery.Instance?.Respawn(human),
+                        "删除这个玩家的旧身体并重新生成，保留原皮肤。重生过程中会白屏一段时间。");
+                    GUILayoutUtility.GetRect(GUIContent.none, UI.styleButton(), GUILayout.ExpandWidth(true));
                     GUILayout.EndHorizontal();
                 }
 
@@ -1783,7 +1789,7 @@ namespace YxModDll.Mod
             }
         }
 
-        private static void OpenSteamProfile(ulong steamId)
+        internal static void OpenSteamProfile(ulong steamId)
         {
             if (steamId == 0UL)
             {
@@ -1803,7 +1809,7 @@ namespace YxModDll.Mod
             OpenSteamUrl("steam://url/SteamIDPage/" + steamId, "https://steamcommunity.com/profiles/" + steamId);
         }
 
-        private static void OpenSteamFriendAdd(ulong steamId)
+        internal static void OpenSteamFriendAdd(ulong steamId)
         {
             if (steamId == 0UL)
             {
