@@ -8,6 +8,18 @@ using System.Text.RegularExpressions;
 
 namespace YxMod64
 {
+    public static class ReleaseSources
+    {
+        // Qiniu's free tier is HTTP-only. Expected hashes must still come
+        // from a TLS-authenticated manifest, never from the HTTP mirror.
+        public static string ManifestSource(string source)
+        {
+            var uri = new Uri(source);
+            return uri.Scheme == Uri.UriSchemeHttp && !uri.IsLoopback
+                ? "https://fxclient.oss-cn-beijing.aliyuncs.com/YxModDll/x64" : source;
+        }
+    }
+
     public sealed class ReleaseManifest
     {
         public const int MaximumBytes = 65536;

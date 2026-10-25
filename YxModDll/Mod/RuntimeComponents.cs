@@ -15,6 +15,9 @@ namespace YxModDll.Mod
     internal sealed class RuntimeComponents : MonoBehaviour
     {
         internal static string[] Sources = {
+            "https://download.mc1.top/x64",
+            "https://cdn.mc1.top/x64",
+            "http://cdn2.mc1.top/x64",
             "https://fxclient.oss-cn-beijing.aliyuncs.com/YxModDll/x64",
             "https://raw.githubusercontent.com/kang-png/YxModDll-Static/main/x64",
             "https://edgeone.gh-proxy.com/https://raw.githubusercontent.com/kang-png/YxModDll-Static/main/x64"
@@ -114,7 +117,7 @@ namespace YxModDll.Mod
             foreach (string source in Sources)
             {
                 string text;
-                using (var request = UnityWebRequest.Get(source.TrimEnd('/') + "/YxModDll-x64.manifest"))
+                using (var request = UnityWebRequest.Get(ReleaseSources.ManifestSource(source).TrimEnd('/') + "/YxModDll-x64.manifest"))
                 {
                     request.timeout = 5; yield return request.SendWebRequest();
                     if (request.isNetworkError || request.isHttpError || request.downloadHandler.data.Length > ReleaseManifest.MaximumBytes) continue;

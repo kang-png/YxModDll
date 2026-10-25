@@ -25,7 +25,7 @@ def commit_message(event, repository, branch, sha):
 def release_message(repository, sha, failed=False):
     if failed:
         return (f'[YxMod x64] QQ 群文件同步失败（{sha[:7]}）。\n'
-                '已发布的 OSS / Static / GitHub 文件可正常下载：\nhttps://yxmod.cc/#downloads\n'
+                '已发布的下载服务器 / Static / GitHub 文件可正常下载：\nhttps://yxmod.cc/#downloads\n'
                 f'https://github.com/{repository}/actions/runs/{os.environ.get("GITHUB_RUN_ID", "")}')
     return (f'[YxMod x64] 新版本已发布：{sha[:7]}\n'
             'QQ 群文件已更新，EXE / ZIP 任选一种：\n'

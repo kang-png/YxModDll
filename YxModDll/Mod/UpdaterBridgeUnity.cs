@@ -38,7 +38,7 @@ namespace YxModDll.Mod
             {
                 if (UpdaterBridge.Skipped(target)) yield break;
                 string text;
-                using (var request = UnityWebRequest.Get(source + "/YxModDll-x64.manifest"))
+                using (var request = UnityWebRequest.Get(ReleaseSources.ManifestSource(source) + "/YxModDll-x64.manifest"))
                 {
                     request.timeout = 5;
                     yield return request.SendWebRequest();

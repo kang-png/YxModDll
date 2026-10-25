@@ -23,6 +23,11 @@ internal static class UpdaterBridgeTests
     }
     private static void Pure(string root)
     {
+        Check(ReleaseSources.ManifestSource("http://cdn2.mc1.top/x64").StartsWith("https://"),
+            "HTTP payload mirror cannot supply its own expected hashes");
+        Check(ReleaseSources.ManifestSource("https://cdn.mc1.top/x64") == "https://cdn.mc1.top/x64" &&
+            ReleaseSources.ManifestSource("http://127.0.0.1:1234") == "http://127.0.0.1:1234",
+            "HTTPS catalogs and loopback test fixtures retain their original source");
         byte[] setup = Enumerable.Repeat((byte)53, 70000).ToArray();
         string text = Manifest(setup), helper = Path.Combine(root, "YxMod-x64.exe");
         var manifest = ReleaseManifest.Parse(text);

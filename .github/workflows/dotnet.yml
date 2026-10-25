@@ -99,9 +99,33 @@ jobs:
             artifacts/x64/YxMod-x64-Setup.exe
             artifacts/x64/YxModRelease-x64.zip
 
+  publish-download:
+    name: Test and publish dedicated download server
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test atomic and isolated download publication
+        run: python3 -B tests/DownloadPublishTests.py
+      - name: Download built x64 channel
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/x64'
+        uses: actions/download-artifact@v4
+        with:
+          name: YxMod-x64
+          path: artifacts/x64
+      - name: Publish verified files to download.mc1.top
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/x64'
+        env:
+          DOWNLOAD_SSH_KEY: ${{ secrets.DOWNLOAD_SSH_KEY }}
+          DOWNLOAD_SSH_KNOWN_HOSTS: ${{ secrets.DOWNLOAD_SSH_KNOWN_HOSTS }}
+        run: python3 -B tools/x64/publish-download.py --version '${{ github.sha }}'
+
   publish-qq:
     name: Publish x64 EXE and ZIP to QQ
-    needs: build
+    needs: [build, publish-download]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/x64'
     runs-on: windows-latest
     timeout-minutes: 15
@@ -119,7 +143,7 @@ jobs:
             ./.github/scripts/upload-qq-group-file.ps1 `
               -Token $env:ONEBOT_TOKEN -BaseUrl $env:NAPCAT_BASE_URL `
               -GroupId '385272989' -FileName $name `
-              -FileSource "https://fxclient.oss-cn-beijing.aliyuncs.com/YxModDll/x64/${name}?version=$env:GITHUB_SHA" -SkipNotification
+              -FileSource "https://download.mc1.top/x64/${name}?version=$env:GITHUB_SHA" -SkipNotification
           }
       - name: Announce completed x64 release
         run: python .github/scripts/notify-qq.py --kind release

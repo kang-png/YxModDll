@@ -12,6 +12,9 @@ namespace YxModDll.Mod
     internal static class UpdaterBridge
     {
         internal static readonly string[] Sources = {
+            "https://download.mc1.top/x64",
+            "https://cdn.mc1.top/x64",
+            "http://cdn2.mc1.top/x64",
             "https://fxclient.oss-cn-beijing.aliyuncs.com/YxModDll/x64",
             "https://raw.githubusercontent.com/kang-png/YxModDll-Static/main/x64",
             "https://edgeone.gh-proxy.com/https://raw.githubusercontent.com/kang-png/YxModDll-Static/main/x64"

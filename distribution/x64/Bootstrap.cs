@@ -128,6 +128,9 @@ namespace YxMod64
         public static string PendingUpdater(string target) { return Path.Combine(target, @".yxmod-x64\pending\updater", SetupName); }
         public static string PendingUpdaterManifest(string target) { return Path.Combine(target, @".yxmod-x64\pending\updater\upgrade.manifest"); }
         public static readonly string[] Sources = {
+            "https://download.mc1.top/x64",
+            "https://cdn.mc1.top/x64",
+            "http://cdn2.mc1.top/x64",
             "https://fxclient.oss-cn-beijing.aliyuncs.com/YxModDll/x64",
             "https://raw.githubusercontent.com/kang-png/YxModDll-Static/main/x64",
             "https://edgeone.gh-proxy.com/https://raw.githubusercontent.com/kang-png/YxModDll-Static/main/x64"
@@ -494,7 +497,7 @@ namespace YxMod64
                 {
                     cancellation.ThrowIfCancellationRequested();
                     if (progress != null) progress(new UpdateProgress("正在检查更新：" + new Uri(source).Host));
-                    string text = Encoding.UTF8.GetString(Download(source + "/" + ManifestName, 3000, ReleaseManifest.MaximumBytes, null, cancellation));
+                    string text = Encoding.UTF8.GetString(Download(ReleaseSources.ManifestSource(source) + "/" + ManifestName, 3000, ReleaseManifest.MaximumBytes, null, cancellation));
                     var manifest = ReleaseManifest.Parse(text);
                     if ((install || Core.Hash(current) == BuildInfo.ModHash) && manifest.Published < BuildInfo.Published)
                     { log("跳过早于安装包的镜像版本：" + source); continue; }
