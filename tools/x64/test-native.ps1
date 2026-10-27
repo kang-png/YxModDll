@@ -7,6 +7,15 @@ $taskVcVars = Join-Path $taskVs 'VC\Auxiliary\Build\vcvarsall.bat'
 . "$PSScriptRoot/compiler-env.ps1"
 $taskCompiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $taskReports = @()
+function Wait-NativeFixtureHelper([string]$Path) {
+    $taskHelperPath = [IO.Path]::GetFullPath($Path)
+    $taskHelperName = [IO.Path]::GetFileNameWithoutExtension($taskHelperPath)
+    foreach ($taskHelper in @(Get-Process -Name $taskHelperName -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $taskHelperPath })) {
+        try {
+            if (-not $taskHelper.WaitForExit(10000)) { throw "Native fixture helper did not exit: $taskHelperPath" }
+        } finally { $taskHelper.Dispose() }
+    }
+}
 foreach ($taskArch in @('x86','x64')) {
     $taskFixture = Join-Path $taskOut "native-fixture-$taskArch"
     New-Item -ItemType Directory -Force -Path $taskFixture | Out-Null
@@ -30,6 +39,7 @@ foreach ($taskArch in @('x86','x64')) {
         $taskDeadline = [DateTime]::UtcNow.AddSeconds(10)
         while (-not (Test-Path -LiteralPath helper-result.txt) -and [DateTime]::UtcNow -lt $taskDeadline) { Start-Sleep -Milliseconds 100 }
         if (-not (Test-Path -LiteralPath helper-result.txt)) { throw "Native $taskArch helper was not called; exit=$($taskProcess.ExitCode)" }
+        Wait-NativeFixtureHelper "$taskFixture/YxMod-x64.exe"
         $taskResult = Get-Content -LiteralPath helper-result.txt -Raw
         if ($taskArch -eq 'x86') {
             if ($taskProcess.ExitCode -ne 0 -or (Test-Path engine-entered.txt) -or -not $taskResult.StartsWith('--repair|')) { throw 'x86 guard did not block UnityMain' }
@@ -55,6 +65,7 @@ foreach ($taskArch in @('x86','x64')) {
             $taskSelfGame = Start-Process -FilePath "$taskFixture/Human.exe" -WorkingDirectory $taskFixture -WindowStyle Hidden -PassThru
             if (-not $taskSelfGame.WaitForExit(15000)) { $taskSelfGame.Kill(); throw 'Self-update gate hung' }
             if ($taskSelfGame.ExitCode -ne 37 -or -not (Test-Path engine-entered.txt) -or -not (Test-Path self-result.txt)) { throw 'Self-update did not release the old helper and resume UnityMain' }
+            Wait-NativeFixtureHelper "$taskSelfPending/YxMod-x64-Setup.exe"
             $taskReports += @{ architecture = 'x64-self-update'; exit_code = $taskSelfGame.ExitCode; passed = $true }
             Remove-Item -LiteralPath "$taskFixture/self-update.flag"
             $taskPending = Join-Path $taskFixture '.yxmod-x64/pending'
@@ -67,6 +78,7 @@ foreach ($taskArch in @('x86','x64')) {
             $taskDeadline = [DateTime]::UtcNow.AddSeconds(10)
             while (-not (Test-Path -LiteralPath upgrade-result.txt) -and [DateTime]::UtcNow -lt $taskDeadline) { Start-Sleep -Milliseconds 100 }
             if ($taskUpgradeGame.ExitCode -ne 0 -or (Test-Path engine-entered.txt) -or -not (Test-Path upgrade-result.txt)) { throw 'Component upgrade did not wait for game exit' }
+            Wait-NativeFixtureHelper "$taskPending/YxMod-x64-Setup.exe"
             $taskReports += @{ architecture = 'x64-upgrade'; exit_code = $taskUpgradeGame.ExitCode; helper = (Get-Content upgrade-result.txt -Raw).Trim(); passed = $true }
         }
     } finally { Pop-Location }
