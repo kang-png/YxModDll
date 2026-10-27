@@ -2,6 +2,7 @@ using Steamworks;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -91,6 +92,7 @@ namespace YxModDll.Mod
         private static Dictionary<PublishedFileId_t, string> previewUrlCache = new Dictionary<PublishedFileId_t, string>();
         private static readonly Dictionary<PublishedFileId_t, Texture2D> previewTextureCache = new Dictionary<PublishedFileId_t, Texture2D>();
         private static readonly HashSet<PublishedFileId_t> previewDownloadsInFlight = new HashSet<PublishedFileId_t>();
+        private static readonly HashSet<PublishedFileId_t> localPreviewsChecked = new HashSet<PublishedFileId_t>();
         private static readonly LinkedList<PublishedFileId_t> previewLru = new LinkedList<PublishedFileId_t>();
         private static readonly Dictionary<PublishedFileId_t, float> previewRetryAt = new Dictionary<PublishedFileId_t, float>();
         private static readonly HashSet<PublishedFileId_t> pendingPreviewIds = new HashSet<PublishedFileId_t>();
@@ -191,13 +193,13 @@ namespace YxModDll.Mod
 
             if (wasVisibleLastFrame)
             {
-                ReleaseRuntimeResources();
+                ReleaseRuntimeResources(false);
             }
 
             wasVisibleLastFrame = false;
         }
 
-        public static void ReleaseRuntimeResources()
+        public static void ReleaseRuntimeResources(bool releasePreviewCache = true)
         {
             if (coroutineRunner != null)
             {
@@ -214,7 +216,6 @@ namespace YxModDll.Mod
                 previewQueryHandle = UGCQueryHandle_t.Invalid;
             }
             pendingPreviewIds.Clear();
-            previewLru.Clear();
             previewRetryAt.Clear();
             previewQueryRunning = false;
             previewQueryWaiting = false;
@@ -248,17 +249,25 @@ namespace YxModDll.Mod
                 unsubscribeCallResult = null;
             }
 
-            foreach (Texture2D texture in previewTextureCache.Values)
+            // Closing the menu cancels work, but keeps downloaded previews for the next opening.
+            // The existing LRU limit still bounds texture memory; plugin shutdown releases it all.
+            if (releasePreviewCache)
             {
-                if (texture != null)
+                foreach (Texture2D texture in previewTextureCache.Values)
                 {
-                    UnityEngine.Object.Destroy(texture);
+                    if (texture != null)
+                    {
+                        UnityEngine.Object.Destroy(texture);
+                    }
                 }
+
+                previewTextureCache.Clear();
+                previewUrlCache.Clear();
+                previewLru.Clear();
             }
 
-            previewTextureCache.Clear();
-            previewUrlCache.Clear();
             previewDownloadsInFlight.Clear();
+            localPreviewsChecked.Clear();
             subscribedIds.Clear();
             subscribedItems.Clear();
             browseResults.Clear();
@@ -413,6 +422,7 @@ namespace YxModDll.Mod
                 {
                     previewTextureCache.TryGetValue(fileId, out texture);
                     previewTextureCache.Remove(fileId);
+                    localPreviewsChecked.Remove(fileId);
                     previewLru.Remove(node);
                     return true;
                 }
@@ -907,6 +917,17 @@ namespace YxModDll.Mod
                 return cachedTexture;
             }
 
+            if (localPreviewsChecked.Add(fileId)
+                && SteamUGC.GetItemInstallInfo(fileId, out ulong sizeOnDisk, out string installFolder, 1024u, out uint timeStamp))
+            {
+                Texture2D localTexture = LoadLocalPreview(installFolder);
+                if (localTexture != null)
+                {
+                    CachePreview(fileId, localTexture);
+                    return localTexture;
+                }
+            }
+
             if (previewRetryAt.TryGetValue(fileId, out float retryAt) && Time.unscaledTime < retryAt)
                 return null;
 
@@ -928,6 +949,59 @@ namespace YxModDll.Mod
             }
 
             return null;
+        }
+
+        private static Texture2D LoadLocalPreview(string installFolder)
+        {
+            if (string.IsNullOrEmpty(installFolder))
+                return null;
+            string path = Path.Combine(installFolder, "thumbnail.png");
+            if (!File.Exists(path))
+                return null;
+
+            byte[] bytes;
+            try
+            {
+                bytes = File.ReadAllBytes(path);
+            }
+            catch (IOException error)
+            {
+                Debug.LogWarning("[YxMod] 读取地图预览失败: " + path + " - " + error.Message);
+                return null;
+            }
+            catch (UnauthorizedAccessException error)
+            {
+                Debug.LogWarning("[YxMod] 读取地图预览失败: " + path + " - " + error.Message);
+                return null;
+            }
+
+            Texture2D source = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            if (!source.LoadImage(bytes, true))
+            {
+                UnityEngine.Object.Destroy(source);
+                return null;
+            }
+
+            Texture2D thumbnail = Emoji.UrlImage.ResizeToMaxSize(source, 512);
+            if (thumbnail != source)
+            {
+                UnityEngine.Object.Destroy(source);
+                if (thumbnail != null)
+                    thumbnail.Apply(false, true);
+            }
+            return thumbnail;
+        }
+
+        private static void CachePreview(PublishedFileId_t fileId, Texture2D texture)
+        {
+            if (previewTextureCache.TryGetValue(fileId, out Texture2D oldTexture) && oldTexture != null && oldTexture != texture)
+                UnityEngine.Object.Destroy(oldTexture);
+            previewTextureCache[fileId] = texture;
+            previewRetryAt.Remove(fileId);
+            TouchPreview(fileId);
+            TrimPreviewTextureCache(fileId.m_PublishedFileId);
+            if (currentDetail.m_nPublishedFileId == fileId)
+                currentDetailThumbnail = texture;
         }
 
         private static IEnumerator QueryMissingPreviewUrls()
@@ -1049,17 +1123,7 @@ namespace YxModDll.Mod
                     yield break;
                 }
 
-                if (previewTextureCache.TryGetValue(fileId, out Texture2D oldTexture) && oldTexture != null && oldTexture != texture)
-                {
-                    UnityEngine.Object.Destroy(oldTexture);
-                }
-
-                previewTextureCache[fileId] = texture;
-                previewRetryAt.Remove(fileId);
-                TouchPreview(fileId);
-                TrimPreviewTextureCache(fileId.m_PublishedFileId);
-                if (currentDetail.m_nPublishedFileId == fileId)
-                    currentDetailThumbnail = texture;
+                CachePreview(fileId, texture);
             }
         }
 

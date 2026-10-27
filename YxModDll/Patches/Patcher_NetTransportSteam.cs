@@ -1,9 +1,11 @@
 using Multiplayer;
+using HarmonyLib;
 using Steamworks;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using UnityEngine;
 using YxModDll.Mod;
@@ -15,6 +17,54 @@ using static Multiplayer.NetTransportSteam;
 
 namespace YxModDll.Patches
 {
+    // Capture the game's IL before Patcher2 installs native entry-point jumps.
+    // Session selection stays fixed until StopThread, including reads by Worker.
+    [Obfuscation(Exclude = true, Feature = "renaming,hidemethods", ApplyToMembers = true)]
+    internal static class OriginalSteamReceive
+    {
+        private static readonly HashSet<NetTransportSteam> sessions = new HashSet<NetTransportSteam>();
+
+        internal static void Install()
+        {
+            var harmony = new Harmony("yxmod.original-steam-receive");
+            foreach (string name in new[] { "StartThread", "StopThread", "OnUpdate", "ReadPackets" })
+                harmony.CreateReversePatcher(AccessTools.DeclaredMethod(typeof(NetTransportSteam), name),
+                    new HarmonyMethod(typeof(OriginalSteamReceive).GetMethod("Original" + name, BindingFlags.Static | BindingFlags.NonPublic)))
+                    .Patch(HarmonyReversePatchType.Original);
+        }
+
+        internal static bool IsActive(NetTransportSteam instance)
+        {
+            lock (sessions) return sessions.Contains(instance);
+        }
+
+        internal static void Start(NetTransportSteam instance)
+        {
+            lock (sessions) sessions.Add(instance);
+            OriginalStartThread(instance);
+        }
+
+        internal static void Stop(NetTransportSteam instance)
+        {
+            if (!IsActive(instance)) return;
+            // Worker may still call ReadPackets while StopThread is joining it.
+            OriginalStopThread(instance);
+            lock (sessions) sessions.Remove(instance);
+        }
+
+        internal static void Update(NetTransportSteam instance) { OriginalOnUpdate(instance); }
+        internal static void Read(NetTransportSteam instance, bool threaded) { OriginalReadPackets(instance, threaded); }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void OriginalStartThread(NetTransportSteam instance) { throw new NotSupportedException("Original StartThread is not installed"); }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void OriginalStopThread(NetTransportSteam instance) { throw new NotSupportedException("Original StopThread is not installed"); }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void OriginalOnUpdate(NetTransportSteam instance) { throw new NotSupportedException("Original OnUpdate is not installed"); }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void OriginalReadPackets(NetTransportSteam instance, bool threaded) { throw new NotSupportedException("Original ReadPackets is not installed"); }
+    }
+
     public class Patcher_NetTransportSteam : MonoBehaviour
     {
 
@@ -111,6 +161,7 @@ namespace YxModDll.Patches
             Patcher2.MethodPatch(typeof(NetTransportSteam), "ListLobbies", new[] { typeof(Action<List<ILobbyEntry>>) }, typeof(Patcher_NetTransportSteam), "ListLobbies", new[] { typeof(NetTransportSteam), typeof(Action<List<ILobbyEntry>>) });
             Patcher2.MethodPatch(typeof(NetTransportSteam), "OnLobbyList", new[] { typeof(LobbyMatchList_t), typeof(bool) }, typeof(Patcher_NetTransportSteam), "OnLobbyList", new[] { typeof(NetTransportSteam), typeof(LobbyMatchList_t), typeof(bool) });
             HostNetworkScheduling.Install();
+            OriginalSteamReceive.Install();
             Patcher2.MethodPatch(typeof(NetTransportSteam), "StartThread", null, typeof(Patcher_NetTransportSteam), "StartThread", new[] { typeof(NetTransportSteam) });
             Patcher2.MethodPatch(typeof(NetTransportSteam), "StopThread", null, typeof(Patcher_NetTransportSteam), "StopThread", null);
             Patcher2.MethodPatch(typeof(NetTransportSteam), "OnUpdate", null, typeof(Patcher_NetTransportSteam), "OnUpdate", null);
@@ -130,6 +181,11 @@ namespace YxModDll.Patches
         public static void StartThread(NetTransportSteam instance)
         {
             StopThread(instance);
+            if (PlayerPrefs.GetInt("yxmodUseCustomSteamReceive", 0) == 0)
+            {
+                OriginalSteamReceive.Start(instance);
+                return;
+            }
             // HostGame/JoinGame already select the user's original thread setting.
             // Do not force it off. All Unity callbacks still run in OnUpdate.
             if (NetGame.instance.multithreading)
@@ -139,6 +195,7 @@ namespace YxModDll.Patches
         public static void StopThread(NetTransportSteam instance)
         {
             HostNetworkScheduling.StopAll();
+            OriginalSteamReceive.Stop(instance);
             NetworkReceiveWorker worker;
             if (NetworkReceiveWorker.Active.TryGetValue(instance, out worker))
             {
@@ -158,6 +215,14 @@ namespace YxModDll.Patches
 
         public static void OnUpdate(NetTransportSteam instance)
         {
+            if (OriginalSteamReceive.IsActive(instance))
+            {
+                if (!NetGame.isNetStarting && !NetGame.isNetStarted)
+                { StopThread(instance); return; }
+                OriginalSteamReceive.Update(instance);
+                HostNetworkScheduling.ReportFailures();
+                return;
+            }
             NetworkReceiveWorker worker;
             if (NetworkReceiveWorker.Active.TryGetValue(instance, out worker))
             {
@@ -387,6 +452,11 @@ namespace YxModDll.Patches
 
         public static void ReadPackets(NetTransportSteam instance, bool multithreaded)
         {
+            if (OriginalSteamReceive.IsActive(instance))
+            {
+                OriginalSteamReceive.Read(instance, multithreaded);
+                return;
+            }
             for (int channel = 0; channel < 2; channel++)
             {
                 uint packetSize;

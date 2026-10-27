@@ -36,13 +36,14 @@ namespace Doorstop
     }
 }
 
-public sealed class HostNetworkGameProbe : MonoBehaviour
+public sealed partial class HostNetworkGameProbe : MonoBehaviour
 {
     private static readonly List<string> runtimeErrors=new List<string>();
     private static WireCaptureTransport syntheticCapture;
     private const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
     private static Type Scheduling { get { return Doorstop.Entrypoint.Product.GetType("YxModDll.Mod.HostNetworkScheduling", true); } }
     private static Type Receiver { get { return Doorstop.Entrypoint.Product.GetType("YxModDll.Mod.NetworkReceiveWorker", true); } }
+    private static Type OriginalReceiver { get { return Doorstop.Entrypoint.Product.GetType("YxModDll.Patches.OriginalSteamReceive", true); } }
     private static Type SteamPatch { get { foreach(var type in Doorstop.Entrypoint.Product.GetTypes()) if(type.GetMethod("ProcessPacket",Flags)!=null)return type; throw new MissingMethodException("ProcessPacket"); } }
     private static void Log(string text) { File.AppendAllText(Path.Combine(Doorstop.Entrypoint.Output, "host-network-game.txt"), text + "\n"); }
     private static void Check(bool value, string message) { if (!value) throw new InvalidOperationException(message); Log("PASS " + message); }
@@ -67,6 +68,8 @@ public sealed class HostNetworkGameProbe : MonoBehaviour
     }
     private IEnumerator Run()
     {
+        bool measureLoad = File.Exists(Path.Combine(Doorstop.Entrypoint.Output, "measure-load.flag"));
+        bool testSwitch = File.Exists(Path.Combine(Doorstop.Entrypoint.Output, "receive-switch.flag"));
         Check(Array.IndexOf(Environment.GetCommandLineArgs(), "-batchmode") >= 0, "no-window batch mode");
         float deadline = Time.realtimeSinceStartup + 70;
         bool skipped = false;
@@ -79,13 +82,29 @@ public sealed class HostNetworkGameProbe : MonoBehaviour
         }
         Log("RUNTIME Unity=" + Application.unityVersion + "; pointerBytes=" + IntPtr.Size + "; serverThreads=" + NetGame.instance.serverThreads + "; clientThreads=" + NetGame.instance.clientThreads);
         Check(SteamManager.Initialized, "Steam initialized");
-        TestScopeIndex();
-        TestWireAndWorkers();
-        TestReceiveAndFragments();
-        TestMainThreadReceive();
-        TestReceiveBackpressure();
-        TestReceiveDisconnectDuringPump();
-        TestCancelledStart();
+        if (File.Exists(Path.Combine(Doorstop.Entrypoint.Output, "thread-tuning.flag")))
+        {
+            var tuning = TuneNetworkThreads();
+            while (tuning.MoveNext()) yield return tuning.Current;
+            yield break;
+        }
+        if (testSwitch) TestReceiveModeRouting();
+        if (!measureLoad && !testSwitch)
+        {
+            bool hadCustom=PlayerPrefs.HasKey("yxmodUseCustomSteamReceive");int oldCustom=PlayerPrefs.GetInt("yxmodUseCustomSteamReceive",0);
+            PlayerPrefs.SetInt("yxmodUseCustomSteamReceive",1);
+            try
+            {
+            TestScopeIndex();
+            TestWireAndWorkers();
+            TestReceiveAndFragments();
+            TestMainThreadReceive();
+            TestReceiveBackpressure();
+            TestReceiveDisconnectDuringPump();
+            TestCancelledStart();
+            }
+            finally { if(hadCustom)PlayerPrefs.SetInt("yxmodUseCustomSteamReceive",oldCustom);else PlayerPrefs.DeleteKey("yxmodUseCustomSteamReceive"); }
+        }
         // Exercise genuine Steam host startup/shutdown twice, without other users.
         int max = Options.lobbyMaxPlayers;
         FieldInfo friendly = typeof(NetGame).GetField("friendly", Flags);
@@ -93,13 +112,17 @@ public sealed class HostNetworkGameProbe : MonoBehaviour
         bool hadServerThreads = PlayerPrefs.HasKey("serverThreads");
         int threads = NetGame.instance.serverThreads;
         bool hadLastLobby=PlayerPrefs.HasKey("LastLobby");string lastLobby=PlayerPrefs.GetString("LastLobby","");
+        bool hadReceiveMode=PlayerPrefs.HasKey("yxmodUseCustomSteamReceive");int priorReceiveMode=PlayerPrefs.GetInt("yxmodUseCustomSteamReceive",0);
         try
         {
+            if(!testSwitch)PlayerPrefs.SetInt("yxmodUseCustomSteamReceive",1);
             new Harmony("yxmod.private-network-test").Patch(AccessTools.DeclaredMethod(typeof(NetTransportSteam), "CalculateLobbyType"), prefix: new HarmonyMethod(typeof(HostNetworkGameProbe).GetMethod("PrivateLobby")));
             friendly.SetValue(null, true); Options.lobbyMaxPlayers = 2;
             NetGame.instance.serverThreads = 2;
             for (int cycle = 0; cycle < 2; cycle++)
             {
+                bool originalMode=testSwitch && cycle==1;
+                if(testSwitch)PlayerPrefs.SetInt("yxmodUseCustomSteamReceive",originalMode?0:1);
                 Game.multiplayerLobbyLevel = Options.multiplayerLobbyLevelStore;
                 WorkshopRepository.instance.SetLobbyTitle(Game.multiplayerLobbyLevel);
                 NetGame.instance.transport.SetLobbyStatus(false);
@@ -115,20 +138,30 @@ public sealed class HostNetworkGameProbe : MonoBehaviour
                 SteamMatchmaking.SetLobbyType(steam.lobbyID, ELobbyType.k_ELobbyTypePrivate);
                 SteamMatchmaking.SetLobbyJoinable(steam.lobbyID, false);
                 var active = (IDictionary)Field(Receiver, "Active").GetValue(null);
-                Check(NetGame.instance.multithreading && active.Contains(steam), "host receive worker starts cycle=" + cycle);
-                object receive = active[steam];
+                Check(NetGame.instance.multithreading && (originalMode ? (bool)Call(OriginalReceiver,"IsActive",steam) && !active.Contains(steam) : active.Contains(steam)), "host receive worker starts cycle=" + cycle);
+                object receive = originalMode ? typeof(NetTransportSteam).GetField("thread",Flags).GetValue(steam) : active[steam];
                 yield return new WaitForSecondsRealtime(.5f);
-                Check((bool)receive.GetType().GetProperty("IsAlive", Flags).GetValue(receive, null), "host receive worker remains alive");
+                Check(originalMode ? ((Thread)receive).IsAlive : (bool)receive.GetType().GetProperty("IsAlive", Flags).GetValue(receive, null), "host receive worker remains alive");
+                if(testSwitch)
+                {
+                    PlayerPrefs.SetInt("yxmodUseCustomSteamReceive",originalMode?1:0);
+                    steam.OnUpdate();
+                    Check((bool)Call(OriginalReceiver,"IsActive",steam)==originalMode,"changing preference does not switch active host cycle="+cycle);
+                }
                 var queues = (IDictionary)Field(Scheduling, "queues").GetValue(null);
                 Check(queues.Count == 2, "host uses the original two delta worker assignments");
                 var held = new List<object>(); foreach (DictionaryEntry entry in queues) held.Add(entry.Value);
                 foreach (var state in held) Check((bool)state.GetType().GetProperty("IsAlive", Flags).GetValue(state, null), "host delta worker alive");
-                if(cycle==0)
+                if(cycle==0 || testSwitch)
                 {
                     App.instance.StartGameServer(1880991247,WorkshopItemSource.Subscription);
                     deadline=Time.realtimeSinceStartup+120;
                     while(App.state!=AppSate.ServerPlayLevel){if(Time.realtimeSinceStartup>deadline)throw new TimeoutException("Host map loading; state="+App.state);yield return null;}
-                    var exercise=ExerciseHostMap();while(exercise.MoveNext())yield return exercise.Current;
+                    foreach (int count in testSwitch ? new int[0] : measureLoad ? new[] { 8, 16, 20, 24 } : new[] { 0 })
+                    {
+                        var exercise=ExerciseHostMap(count, measureLoad);while(exercise.MoveNext())yield return exercise.Current;
+                        yield return null; yield return null;
+                    }
                     App.instance.PauseLeave(true);
                 }
                 else App.instance.StopServer();
@@ -137,8 +170,8 @@ public sealed class HostNetworkGameProbe : MonoBehaviour
                 // EnterMenu changes state before its asynchronous Empty scene load.
                 while(SceneManager.GetActiveScene().name!="Empty"){if(Time.realtimeSinceStartup>deadline)throw new TimeoutException("Menu scene unload");yield return null;}
                 yield return null;yield return null;
-                Check(active.Count == 0 && queues.Count == 0, "host shutdown removes all receive and delta queues");
-                Check(!(bool)receive.GetType().GetProperty("IsAlive", Flags).GetValue(receive, null), "receive worker joined without abort");
+                Check(active.Count == 0 && queues.Count == 0 && (!testSwitch || !(bool)Call(OriginalReceiver,"IsActive",steam)), "host shutdown removes all receive and delta queues");
+                Check(originalMode ? !((Thread)receive).IsAlive : !(bool)receive.GetType().GetProperty("IsAlive", Flags).GetValue(receive, null), "receive worker stopped cycle="+cycle);
                 foreach (var state in held) Check(!(bool)state.GetType().GetProperty("IsAlive", Flags).GetValue(state, null), "delta worker joined without abort");
             }
         }
@@ -147,6 +180,84 @@ public sealed class HostNetworkGameProbe : MonoBehaviour
             friendly.SetValue(null, oldFriendly); Options.lobbyMaxPlayers = max;
             if (hadServerThreads) NetGame.instance.serverThreads = threads; else PlayerPrefs.DeleteKey("serverThreads");
             if(hadLastLobby)PlayerPrefs.SetString("LastLobby",lastLobby);else PlayerPrefs.DeleteKey("LastLobby");
+            if(hadReceiveMode)PlayerPrefs.SetInt("yxmodUseCustomSteamReceive",priorReceiveMode);else PlayerPrefs.DeleteKey("yxmodUseCustomSteamReceive");
+        }
+    }
+
+    [ThreadStatic] private static bool injectedRead, packetPending;
+    [ThreadStatic] private static int injectedChannel;
+    private static bool routeTesting;
+    private static int dataThread, flushThread, routeMainThread;
+    public static bool FakeAvailable(ref uint __0, int __1, ref bool __result)
+    {
+        if(!injectedRead)return true;
+        __0=1;__result=packetPending && __1==injectedChannel;return false;
+    }
+    public static bool FakeRead(byte[] __0,uint __1,ref uint __2,ref CSteamID __3,int __4,ref bool __result)
+    {
+        if(!injectedRead)return true;
+        __0[0]=0x10;__2=1;__3=new CSteamID(123456);packetPending=false;__result=true;return false;
+    }
+    public static bool RecordRoutingData()
+    {
+        if(!routeTesting)return true;
+        dataThread=Thread.CurrentThread.ManagedThreadId;return false;
+    }
+    public static void RecordRoutingFlush()
+    {
+        if(routeTesting && (injectedRead || Thread.CurrentThread.ManagedThreadId==routeMainThread))flushThread=Thread.CurrentThread.ManagedThreadId;
+    }
+    private static void InjectOne(NetTransportSteam steam,int channel,bool threaded)
+    {
+        injectedRead=packetPending=true;injectedChannel=channel;
+        if(threaded)Field(Receiver,"Current").SetValue(null,((IDictionary)Field(Receiver,"Active").GetValue(null))[steam]);
+        try{typeof(NetTransportSteam).GetMethod("ReadPackets",Flags).Invoke(steam,new object[]{threaded});}
+        finally{injectedRead=false;if(threaded)Field(Receiver,"Current").SetValue(null,null);}
+    }
+    private static void TestReceiveModeRouting()
+    {
+        const string key="yxmodUseCustomSteamReceive";
+        bool had=PlayerPrefs.HasKey(key),oldStarting=NetGame.isNetStarting,oldThreaded=NetGame.instance.multithreading;
+        int old=PlayerPrefs.GetInt(key,0);var steam=(NetTransportSteam)NetGame.instance.transport;
+        var active=(IDictionary)Field(Receiver,"Active").GetValue(null);
+        var hooks=new Harmony("yxmod.receive-switch-routing-test");
+        hooks.Patch(AccessTools.Method(typeof(SteamNetworking),"IsP2PPacketAvailable"),prefix:new HarmonyMethod(typeof(HostNetworkGameProbe).GetMethod("FakeAvailable")));
+        hooks.Patch(AccessTools.Method(typeof(SteamNetworking),"ReadP2PPacket"),prefix:new HarmonyMethod(typeof(HostNetworkGameProbe).GetMethod("FakeRead")));
+        hooks.Patch(AccessTools.Method(typeof(NetGame),"OnData"),prefix:new HarmonyMethod(typeof(HostNetworkGameProbe).GetMethod("RecordRoutingData")));
+        hooks.Patch(AccessTools.Method(typeof(NetGame),"Flush"),prefix:new HarmonyMethod(typeof(HostNetworkGameProbe).GetMethod("RecordRoutingFlush")));
+        routeMainThread=Thread.CurrentThread.ManagedThreadId;routeTesting=true;
+        try
+        {
+            PlayerPrefs.DeleteKey(key);NetGame.isNetStarting=true;NetGame.instance.multithreading=true;steam.StartThread();
+            Check(!active.Contains(steam) && (bool)Call(OriginalReceiver,"IsActive",steam),"missing preference defaults to original receive");
+            steam.StopThread();
+            foreach(bool original in new[]{false,true})foreach(bool threaded in new[]{true,false})foreach(int channel in new[]{0,1})
+            {
+                PlayerPrefs.SetInt(key,original?0:1);NetGame.instance.multithreading=threaded;steam.StartThread();
+                Check((bool)Call(OriginalReceiver,"IsActive",steam)==original,"selected receive mode original="+original+" threaded="+threaded+" channel="+channel);
+                var nativeThread=typeof(NetTransportSteam).GetField("thread",Flags).GetValue(steam) as Thread;
+                object custom=active.Contains(steam)?active[steam]:null;
+                Check(original ? custom==null && (!threaded || nativeThread!=null && nativeThread.IsAlive) : (custom!=null)==threaded,"exactly the selected receive worker starts");
+                dataThread=flushThread=0;int producerId=routeMainThread;
+                if(threaded)
+                {
+                    Exception failure=null;var producer=new Thread(()=>{producerId=Thread.CurrentThread.ManagedThreadId;try{InjectOne(steam,channel,true);}catch(Exception error){failure=error;}});
+                    producer.Start();Check(producer.Join(5000),"injected packet read completes");if(failure!=null)throw failure;
+                }
+                else InjectOne(steam,channel,false);
+                steam.OnUpdate();
+                Check(dataThread==(original && threaded && channel==1?producerId:routeMainThread),"message dispatched on expected thread original="+original+" threaded="+threaded+" channel="+channel);
+                Check(flushThread==(original && threaded?producerId:routeMainThread),"Flush dispatched on expected thread original="+original+" threaded="+threaded);
+                PlayerPrefs.SetInt(key,original?1:0);
+                Check((bool)Call(OriginalReceiver,"IsActive",steam)==original,"preference change is deferred until next session");
+                steam.StopThread();
+                Check(!active.Contains(steam) && !(bool)Call(OriginalReceiver,"IsActive",steam) && (nativeThread==null || !nativeThread.IsAlive),"both receive modes clean up on stop");
+            }
+        }
+        finally
+        {
+            steam.StopThread();routeTesting=false;hooks.UnpatchSelf();NetGame.isNetStarting=oldStarting;NetGame.instance.multithreading=oldThreaded;
+            if(had)PlayerPrefs.SetInt(key,old);else PlayerPrefs.DeleteKey(key);
         }
     }
     public static bool PrivateLobby(ref ELobbyType __result) { __result=ELobbyType.k_ELobbyTypePrivate;return false; }
@@ -173,9 +284,9 @@ public sealed class HostNetworkGameProbe : MonoBehaviour
             Field(typeof(NetPlayer),"rightExtend").SetValue(player,(phase%8<4)?1f:0f);
         }
     }
-    private static IEnumerator ExerciseHostMap()
+    private static IEnumerator ExerciseHostMap(int peerCount = 0, bool measureLoad = false)
     {
-        int peerCount=int.Parse(File.ReadAllText(Path.Combine(Doorstop.Entrypoint.Output,"host-network-peer-count.txt")));
+        if (peerCount == 0) peerCount=int.Parse(File.ReadAllText(Path.Combine(Doorstop.Entrypoint.Output,"host-network-peer-count.txt")));
         Field(Scheduling,"DiagnosticsEnabled").SetValue(null,true);
         var game=NetGame.instance;var original=game.transport;
         var holder=new GameObject("HostMapCapture");var capture=holder.AddComponent<WireCaptureTransport>();capture.CountOnly=true;
@@ -195,6 +306,7 @@ public sealed class HostNetworkGameProbe : MonoBehaviour
         var sendReliable=AccessTools.DeclaredMethod(typeof(NetTransportSteam),"SendReliable");
         var sendUnreliable=AccessTools.DeclaredMethod(typeof(NetTransportSteam),"SendUnreliable");
         captureHook.Patch(sendReliable,prefix:prefix);captureHook.Patch(sendUnreliable,prefix:prefix);
+        HostNetworkLoadMeasure load = measureLoad ? new HostNetworkLoadMeasure(Receiver, Doorstop.Entrypoint.Output) : null;
         foreach(DictionaryEntry item in states)owners.Add((NetNotificationQueue)item.Key);
         long before=0;foreach(DictionaryEntry item in states)before+=(long)Field(item.Value.GetType(),"Completed").GetValue(item.Value);
         try
@@ -212,7 +324,7 @@ public sealed class HostNetworkGameProbe : MonoBehaviour
             }
             Log("HOST_WARMUP players="+spawned.Count);
             float warmUntil=Time.realtimeSinceStartup+30;
-            while(Time.realtimeSinceStartup<warmUntil){DrivePeers(spawned);camera.Render();yield return null;}
+            while(Time.realtimeSinceStartup<warmUntil){if(load!=null)load.Feed(peers,spawned);else DrivePeers(spawned);camera.Render();yield return null;}
             Call(Scheduling,"WaitIdle");
             foreach(var peer in peers)peer.FlushBuffer(capture);
             Interlocked.Exchange(ref capture.PacketCount,0);Interlocked.Exchange(ref capture.ByteCount,0);
@@ -225,15 +337,22 @@ public sealed class HostNetworkGameProbe : MonoBehaviour
                 Field(item.Value.GetType(),"PeakPending").SetValue(item.Value,0);
             }
             Log("HOST_ENTITIES players="+spawned.Count+"; rigidbodies="+UnityEngine.Object.FindObjectsOfType<Rigidbody>().Length);
-            float until=Time.realtimeSinceStartup+8;
+            if(load!=null)load.Begin(peerCount);
+            float until=Time.realtimeSinceStartup+(measureLoad ? 12 : 8);
             while(Time.realtimeSinceStartup<until)
             {
+                if(load!=null) { load.EndFrame(); load.Feed(peers,spawned); }
+                else
+                {
                 DrivePeers(spawned);
                 int frame=Math.Max(1,NetGame.serverFrameId-2);
                 var ack=NetStream.AllocStream();ack.WriteFrameId(frame,frame);
                 foreach(var scope in NetScope.all)foreach(var peer in peers){ack.Seek(0);scope.OnReceiveAck(peer,ack,frame);}
-                ack.Release();var renderStart=Stopwatch.GetTimestamp();camera.Render();renderTicks+=Stopwatch.GetTimestamp()-renderStart;rendered++;yield return null;
+                ack.Release();
+                }
+                var renderStart=Stopwatch.GetTimestamp();camera.Render();renderTicks+=Stopwatch.GetTimestamp()-renderStart;rendered++;yield return null;
             }
+            if(load!=null)load.Finish();
             Log("HOST_TIMING rendered="+rendered+"; renderMs="+(renderTicks*1000.0/Stopwatch.Frequency)+"; collectMs="+(collectTicks*1000.0/Stopwatch.Frequency)+"; collectCalls="+collectCalls+"; humanFixedMs="+(humanTicks*1000.0/Stopwatch.Frequency)+"; humanCalls="+humanCalls);
             Call(Scheduling,"WaitIdle");foreach(var peer in peers)peer.FlushBuffer(capture);
             long after=0;foreach(DictionaryEntry item in states)
@@ -247,6 +366,7 @@ public sealed class HostNetworkGameProbe : MonoBehaviour
         }
         finally
         {
+            if(load!=null)load.Dispose();
             Call(Scheduling,"WaitIdle");
             foreach(var player in spawned){game.players.Remove(player);player.DespawnPlayer();}
             camera.targetTexture=priorTarget;target.Release();UnityEngine.Object.DestroyImmediate(target);

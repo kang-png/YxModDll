@@ -89,7 +89,10 @@ public sealed class PausePlayerListGameSmoke : MonoBehaviour
         {
             int visible = 0;
             for (int i = 0; i < nonFriendIds.Count; i++)
-                if (scroll.content.GetChild(i + 1).Find("Avatar/SteamAvatar").GetComponent<RawImage>().enabled) visible++;
+            {
+                RawImage photo = scroll.content.GetChild(i + 1).Find("Avatar/SteamAvatar").GetComponent<RawImage>();
+                if (photo.enabled && photo.texture != null && photo.texture.width > 64) visible++;
+            }
             if (visible == nonFriendIds.Count) break;
             yield return null;
         }
@@ -127,11 +130,10 @@ public sealed class PausePlayerListGameSmoke : MonoBehaviour
         probes.Patch(typeof(SteamUtils).GetMethod("IsOverlayEnabled", All),
             new HarmonyMethod(typeof(PausePlayerListGameSmoke), nameof(OverlayAvailable)));
         probes.Patch(typeof(NetGame).GetMethod("Kick", All), new HarmonyMethod(typeof(PausePlayerListGameSmoke), nameof(CaptureKick)));
-        var candidates = new List<ulong>();
+        // 2026-10-27 复现：这三个账号的中/小头像缓存是问号图，大头像能正常下载。
+        var candidates = new List<ulong> { 76561198806439658, 76561198377353243, 76561199494124315 };
         int recentCount = SteamFriends.GetCoplayFriendCount();
         for (int i = 0; i < recentCount; i++) candidates.Add(SteamFriends.GetCoplayFriend(i).m_SteamID);
-        // 固定样本仅用于近期玩家列表为空的测试机；不发送任何好友或聊天操作。
-        if (candidates.Count == 0) candidates.AddRange(new ulong[] { 76561198416472650, 76561198966195020, 76561198217183185 });
         foreach (ulong id in candidates)
         {
             CSteamID candidate = new CSteamID(id);
@@ -139,9 +141,9 @@ public sealed class PausePlayerListGameSmoke : MonoBehaviour
             { if (!nonFriendIds.Contains(id)) nonFriendIds.Add(id); if (nonFriendIds.Count == 3) break; }
         }
         nonFriendId = nonFriendIds.Count > 0 ? nonFriendIds[0] : 0;
-        Check(nonFriendIds.Count == 3, "select three distinct non-friends from recent multiplayer accounts");
+        Check(nonFriendIds.Count == 3, "select three distinct non-friends, preferring avatar regression accounts");
         Log("AVATAR SAMPLE recentPlayers=" + recentCount + "; testing=deployed protected DLL");
-        Check(nonFriendId != 0, "select a real non-friend account, preferring recent multiplayer room players");
+        Check(nonFriendId != 0, "select a real non-friend account for asynchronous avatar loading");
         oldHumans = Human.all;
         localHumanField = typeof(Human).GetField("localPlayer", All);
         oldLocalHuman = localHumanField.GetValue(null);
@@ -272,7 +274,8 @@ public sealed class PausePlayerListGameSmoke : MonoBehaviour
         for (int i = 0; i < nonFriendIds.Count; i++)
         {
             RawImage sample = scroll.content.GetChild(i + 1).Find("Avatar/SteamAvatar").GetComponent<RawImage>();
-            Check(sample.enabled && sample.texture != null, "protected delivery DLL displays recent non-friend avatar sample " + (i + 1));
+            Check(sample.enabled && sample.texture != null && sample.texture.width > 64,
+                "protected delivery DLL upgrades cached small/medium placeholder to large avatar sample " + (i + 1));
         }
         Check(Field(list, "personaChanged") != null && Field(list, "avatarLoaded") != null,
             "persona and avatar completion callbacks are registered");

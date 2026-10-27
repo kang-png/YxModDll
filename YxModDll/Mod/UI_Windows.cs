@@ -25,6 +25,7 @@ namespace YxModDll.Mod
 
         private Rect rect;
         private string biaoti;
+        private static GUIStyle titleStyle;
 
         // 带参数的构造函数
         public UI_Windows(string biaoti = "标题", Rect rect = new Rect())
@@ -137,9 +138,19 @@ namespace YxModDll.Mod
         }
         private void CreatBiaoTiUI()//创建界面标题
         {
+            if (titleStyle == null)
+            {
+                // 用同一套字体属性测量和绘制，避免富文本字号导致末字换行后被标题栏裁掉。
+                titleStyle = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 20,
+                    fontStyle = FontStyle.Bold,
+                    wordWrap = false
+                };
+            }
             GUILayout.BeginVertical();
             GUILayout.FlexibleSpace();
-            GUILayout.Label($"<b><size=20>{UI.TranslateButtonText(biaoti)}</size></b>");
+            GUILayout.Label(UI.TranslateButtonText(biaoti), titleStyle, GUILayout.ExpandWidth(false));
             GUILayout.FlexibleSpace();
             GUILayout.EndVertical();
         }

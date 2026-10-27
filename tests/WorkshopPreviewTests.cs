@@ -5,7 +5,8 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Collections.Generic;
 
-// Run against obj/Release (unprotected) without starting Steam or the game.
+// Default checks run against obj/Release without Steam or the game.
+// --lifecycle also checks native textures in Unity; use tools/x64/test-workshop-preview.ps1.
 public static class WorkshopPreviewTests
 {
     private const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
@@ -71,6 +72,9 @@ public static class WorkshopPreviewTests
         object lru = ui.GetField("previewLru", Static).GetValue(null);
         Check((int)lru.GetType().GetProperty("Count").GetValue(lru, null) == 128, "Repeated hits must not duplicate LRU nodes");
 
+        if (args.Length > 3 && args[2] == "--lifecycle")
+            CheckNativePreviewLifecycle(ui, cache, lru, id, touch, evict, args[3]);
+
         Type emoji = assembly.GetType("YxModDll.Mod.Emoji.EmojiManager", true);
         Type chat = assembly.GetType("YxModDll.Mod.Emoji.HookNetChat", true);
         Check((int)emoji.GetField("ThumbnailSize", Static).GetRawConstantValue() == 128, "Emoji picker quality");
@@ -112,6 +116,63 @@ public static class WorkshopPreviewTests
             "Replay file picker, search and panels reuse the existing UI");
         Console.WriteLine("PASS: object thumbnails, automatic generation and shared menu text/color integration");
         return 0;
+    }
+
+    private static void CheckNativePreviewLifecycle(Type ui, IDictionary cache, object lru,
+        Func<ulong, object> id, MethodInfo touch, MethodInfo evict, string fixtureDirectory)
+    {
+        IDictionary urls = (IDictionary)ui.GetField("previewUrlCache", Static).GetValue(null);
+        IDictionary retry = (IDictionary)ui.GetField("previewRetryAt", Static).GetValue(null);
+        object inFlight = ui.GetField("previewDownloadsInFlight", Static).GetValue(null);
+        object pending = ui.GetField("pendingPreviewIds", Static).GetValue(null);
+        object localChecks = ui.GetField("localPreviewsChecked", Static).GetValue(null);
+        MethodInfo visibility = ui.GetMethod("UpdateVisibility", Static);
+        MethodInfo loadLocal = ui.GetMethod("LoadLocalPreview", Static);
+        object texture = loadLocal.Invoke(null, new object[] { fixtureDirectory });
+        Check(texture != null, "Installed workshop thumbnail must decode from disk");
+        Type textureType = texture.GetType();
+        Check((int)textureType.GetProperty("width").GetValue(texture, null) <= 512
+            && (int)textureType.GetProperty("height").GetValue(texture, null) <= 512,
+            "Local thumbnails must be resized to bound cache memory");
+        Console.WriteLine("PASS: installed thumbnail decoded from disk and bounded to "
+            + textureType.GetProperty("width").GetValue(texture, null) + "x"
+            + textureType.GetProperty("height").GetValue(texture, null));
+        Check(loadLocal.Invoke(null, new object[] { null }) == null
+            && loadLocal.Invoke(null, new object[] { Path.Combine(fixtureDirectory, "missing") }) == null,
+            "Missing local thumbnails must allow network fallback");
+        ui.GetMethod("CachePreview", Static).Invoke(null, new object[] { id(3), texture });
+        MethodInfo getPreview = ui.GetMethod("GetOrRequestPreviewTexture", Static);
+        urls.Add(id(3), "https://example.invalid/preview.jpg");
+        for (int cycle = 0; cycle < 3; cycle++)
+        {
+            inFlight.GetType().GetMethod("Add").Invoke(inFlight, new[] { id(131) });
+            pending.GetType().GetMethod("Add").Invoke(pending, new[] { id(132) });
+            retry[id(132)] = 30f;
+            visibility.Invoke(null, new object[] { true });
+            visibility.Invoke(null, new object[] { false });
+            visibility.Invoke(null, new object[] { false });
+            Check(cache.Count == 128 && ReferenceEquals(cache[id(3)], texture), "Closing and reopening must retain the same native texture");
+            Check(ReferenceEquals(getPreview.Invoke(null, new[] { id(3) }), texture),
+                "Cached local preview must return immediately without a Steam query or download");
+            Check((string)urls[id(3)] == "https://example.invalid/preview.jpg", "Closing must retain known preview URLs");
+            Check((int)lru.GetType().GetProperty("Count").GetValue(lru, null) == 128, "Closing must retain LRU eviction order");
+            Check((int)inFlight.GetType().GetProperty("Count").GetValue(inFlight, null) == 0
+                && (int)pending.GetType().GetProperty("Count").GetValue(pending, null) == 0 && retry.Count == 0,
+                "Closing must clear canceled requests and cooldowns so missing previews can retry");
+        }
+        cache.Add(id(131), null);
+        touch.Invoke(null, new[] { id(131) });
+        localChecks.GetType().GetMethod("Add").Invoke(localChecks, new[] { id(1) });
+        while ((bool)evict.Invoke(null, new object[] { 131UL, null })) { }
+        Check(cache.Count == 128 && cache.Contains(id(3)) && cache.Contains(id(131)) && !cache.Contains(id(1)),
+            "Reopened cache must still evict the least recently used preview");
+        Check(!(bool)localChecks.GetType().GetMethod("Contains").Invoke(localChecks, new[] { id(1) }),
+            "Evicted previews must check disk again instead of downloading installed thumbnails");
+        ui.GetMethod("ReleaseRuntimeResources", Static).Invoke(null, new object[] { true });
+        Check(cache.Count == 0 && urls.Count == 0
+            && (int)lru.GetType().GetProperty("Count").GetValue(lru, null) == 0,
+            "Plugin shutdown must release all preview cache records");
+        Console.WriteLine("PASS: repeated menu close/reopen retains bounded preview cache; canceled requests reset; shutdown clears cache");
     }
 
     private static bool Calls(MethodInfo source, MethodInfo target)

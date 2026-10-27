@@ -53,7 +53,8 @@ namespace YxModDll.Mod
             {
                 CSteamID member = SteamMatchmaking.GetLobbyMemberByIndex(lobbyId, index);
                 ulong memberId = member.m_SteamID;
-                if (!member.IsValid() || memberId == localPlayer.m_SteamID || reportedPlayers.Contains(memberId))
+                if (!member.IsValid() || memberId == localPlayer.m_SteamID || reportedPlayers.Contains(memberId) ||
+                    SteamFriends.GetFriendRelationship(member) == EFriendRelationship.k_EFriendRelationshipFriend)
                 {
                     continue;
                 }

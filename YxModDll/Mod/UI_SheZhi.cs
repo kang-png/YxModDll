@@ -152,6 +152,7 @@ namespace YxModDll.Mod
         public static bool suodingguanqia;
         public static bool pingbizhafang;
         public static bool bigPacketGuardEnabled;
+        public static bool useCustomSteamReceive;
 
         public static string pingbici;
         public static int pingbizishu;
@@ -558,8 +559,6 @@ namespace YxModDll.Mod
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu_AnXia("游戏中禁止加入", ref jinzhijiaru, false, SetJinZhiJiaRu);
                     GUILayout.EndHorizontal();
-                    UI.CreatAnNiu_AnXia("超大包保护", ref bigPacketGuardEnabled, false, SetBigPacketGuardEnabled,
-                        "默认关闭，仅房主有效。检测玩家发来的超大不可靠包，提示玩家名；10秒内达到20次后强踢，但允许重新加入。不会修改或分片数据包。");
                     GUILayout.Space(5);
                     UI.CreatFenGeXian();
                     GUILayout.Space(5);
@@ -612,36 +611,30 @@ namespace YxModDll.Mod
                     HotKey.Draw();
                     break;
                 case "YxMod设置":
-                    if (Chat.IsLocalDeveloper())
-                    {
-                        UI.CreatAnNiu_AnXia("以普通玩家身份显示UI", ref developerNormalPlayerUi, false, SetDeveloperNormalPlayerUi,
-                            "仅开发者可见。开启后只关闭开发者额外的UI权限，客机权限仍按房主设置正常生效；不会改变主机端对开发者身份的验证。");
-                        DrawSettingsDivider();
-                    }
-                    UI.CreatAnNiu_AnXia("一直显示名字", ref xianshimingzi, false,XianShiMingZi);
-                    //UI.CreatAnNiu_AnXia("头显聊天内容", ref touxianliaotian, false);
-                    //if (touxianliaotian)
-                    //{
-                    //    UI.CreatShuZhi("显示时长(秒)", ref touxianliaotianshichang, 5, 100, 5);
-                    //}
-                    //UI.CreatAnNiu_AnXia("头显控制按钮", ref touxiankongzhianniu, false);
-                    UI.CreatAnNiu_AnXia("显示FPS", ref FPSCounter.showFPS , false,XianShiFPS);
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("信息显示")), UI.SetLabelStyle_JuZhong());
+                    UI.CreatAnNiu_AnXia("一直显示名字", ref xianshimingzi, false, XianShiMingZi);
+                    UI.CreatAnNiu_AnXia("显示FPS", ref FPSCounter.showFPS, false, XianShiFPS);
                     UI.CreatAnNiu_AnXia("显示速度计", ref SpeedometerUI.showSpeedometer, false, XianShiSuDuJi, UI.Tip.Speedometer);
 
-                    //UI.CreatAnNiu_AnXia("显示关卡进度", ref guanqiajindu, false);
-                    UI.CreatAnNiu_AnXia("显示小地图", ref MiniMap.SetMiniMap, false,XianShiXiaoDiTu);
+                    DrawSettingsDivider();
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("地图与区域显示")), UI.SetLabelStyle_JuZhong());
+                    UI.CreatAnNiu_AnXia("显示小地图", ref MiniMap.SetMiniMap, false, XianShiXiaoDiTu);
                     MiniMap.DrawSettingsUI();
-                    UI.CreatAnNiu_AnXia("渲染调度优化（重启生效）", ref EngineScheduling.Enabled, false, EngineScheduling.ApplySetting,
-                        "改善多核 CPU 上的渲染任务调度开销，适用于本64位版本。关闭并重启游戏可恢复原线程配置，不减少画面物体或物理计算。");
-                    UI.CreatAnNiu_AnXia("多线程渲染数据准备", ref ParallelRenderPreparation.Enabled, false, ParallelRenderPreparation.ApplySetting,
-                        "大型渲染数据由后台线程并行整理，按实际数据量自动启用。保留原画面、动态变化和物理行为，可随时关闭恢复。");
-                    UI.CreatAnNiu_AnXia("显示按键信息", ref KeyDisplayUI.showKeys, false,XianShiAnJian);
+                    GUILayout.Space(5);
+                    FeatureManager.DrawHitboxDisplaySettings();
+
+                    DrawSettingsDivider();
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("按键与鼠标")), UI.SetLabelStyle_JuZhong());
+                    UI.CreatAnNiu_AnXia("显示按键信息", ref KeyDisplayUI.showKeys, false, XianShiAnJian);
+                    GUILayout.Label("按键面板可在显示鼠标时拖动标题调整位置。", UI.SetLabelStyle_JuZhong());
                     UI.CreatAnNiu("键盘布局 / 游戏内改键", false, HotKeyEditor.Open);
                     UI.CreatAnNiu("动作管理 / 录制与数字绑定", false, YxModDll.Mod.Features.ReplayMenu.OpenEditor);
-                    GUILayout.Label("按键面板可在显示鼠标时拖动标题调整位置。", UI.SetLabelStyle_JuZhong());
+                    UI.CreatAnNiu_AnXia("按Shift键显示鼠标", ref shift_xianshishubiao, false, Shift_XianShiShuBiao);
+                    UI.CreatAnNiu_AnXia("显示鼠标时人物不可控", ref noKong_xianshishubiao, false, NoKong_XianShiShuBiao);
 
-                    //UI.CreatAnNiu_AnXia("显示玩家信息", ref wanjia, false);
-                    //UI.CreatAnNiu_AnXia("显示玩家速度", ref sudu, false);
+                    DrawSettingsDivider();
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("界面外观")), UI.SetLabelStyle_JuZhong());
+                    UI.CreatShuZhi("自定义UI缩放", ref UI.customGuiScale, 0.5f, 2.0f, 0.1f, SetCustomGuiScale, 1.0f, UI.Tip.CustomGuiScale);
                     UI.CreatAnNiu_AnXia("菜单颜色>>", ref ColorfulSpeek.Gradual_Change, false, SetCaiDanYanShe);
                     if (ColorfulSpeek.Gradual_Change)
                     {
@@ -649,13 +642,27 @@ namespace YxModDll.Mod
                     }
 
                     DrawSettingsDivider();
-                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("YxMod设置")), UI.SetLabelStyle_JuZhong());
-                    UI.CreatShuZhi("自定义UI缩放", ref UI.customGuiScale, 0.5f, 2.0f, 0.1f, SetCustomGuiScale, 1.0f, UI.Tip.CustomGuiScale);
-                    UI.CreatAnNiu_AnXia("按Shift键显示鼠标", ref shift_xianshishubiao, false, Shift_XianShiShuBiao);
-                    UI.CreatAnNiu_AnXia("显示鼠标时人物不可控", ref noKong_xianshishubiao, false, NoKong_XianShiShuBiao);
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("权限与控制")), UI.SetLabelStyle_JuZhong());
                     UI.CreatAnNiu_AnXia("房主时默认打开客机权限", ref morenkejiquanxian, false, MoRenKeJiQuanXian, UI.Tip.HostDefaultGuestPermission);
                     UI.CreatAnNiu_AnXia("房主时不受客机玩家控制", ref fangzhububeikong, false, FangZhuBuBeiKong);
                     UI.CreatAnNiu_AnXia("客机时禁止其他客机控制我", ref jinzhibeikong, false, JinZhiBeiKong, UI.Tip.BlockGuestControl);
+
+                    DrawSettingsDivider();
+                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("性能与网络")), UI.SetLabelStyle_JuZhong());
+                    UI.CreatAnNiu_AnXia("渲染调度优化（重启生效）", ref EngineScheduling.Enabled, false, EngineScheduling.ApplySetting,
+                        "改善多核 CPU 上的渲染任务调度开销，适用于本64位版本。关闭并重启游戏可恢复原线程配置，不减少画面物体或物理计算。");
+                    UI.CreatAnNiu_AnXia("使用自定义收包", ref useCustomSteamReceive, false, SetUseCustomSteamReceive,
+                        "默认关闭，使用游戏原版收包。开启后使用自定义收包和接收队列，超大包保护仅在自定义模式下有效。切换后重新建房或进房生效。");
+                    UI.CreatAnNiu_AnXia("超大包保护", ref bigPacketGuardEnabled, false, SetBigPacketGuardEnabled,
+                        "默认关闭，仅房主使用自定义收包时有效。检测玩家发来的超大不可靠包，提示玩家名；10秒内达到20次后强踢，但允许重新加入。不会修改或分片数据包。");
+
+                    if (Chat.IsLocalDeveloper())
+                    {
+                        DrawSettingsDivider();
+                        GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("开发者选项")), UI.SetLabelStyle_JuZhong());
+                        UI.CreatAnNiu_AnXia("以普通玩家身份显示UI", ref developerNormalPlayerUi, false, SetDeveloperNormalPlayerUi,
+                            "仅开发者可见。开启后只关闭开发者额外的UI权限，客机权限仍按房主设置正常生效；不会改变主机端对开发者身份的验证。");
+                    }
                     break;
                 case "游戏设置":
                     //去除启动画面
@@ -1594,6 +1601,7 @@ namespace YxModDll.Mod
             jinzhijiaru = PlayerPrefs.GetInt("jinzhijiaru", 0) > 0;
             pingbizhafang = PlayerPrefs.GetInt("pingbizhafang", 0) > 0;
             bigPacketGuardEnabled = PlayerPrefs.GetInt("bigPacketGuardEnabled", 0) > 0;
+            useCustomSteamReceive = PlayerPrefs.GetInt("yxmodUseCustomSteamReceive", 0) > 0;
             pingbici = PlayerPrefs.GetString("pingbici", "大佬炸房|闲人速退|■");
             pingbizishu = PlayerPrefs.GetInt("pingbizishu", 150);
             pingbicishu = PlayerPrefs.GetInt("pingbicishu", 5);
@@ -1880,6 +1888,14 @@ namespace YxModDll.Mod
             {
                 Chat.TiShi(NetGame.instance.local, $"超大包保护已 {(bigPacketGuardEnabled ? "打开" : "关闭")}，仅房主有效");
             }
+        }
+
+        private static void SetUseCustomSteamReceive()
+        {
+            PlayerPrefs.SetInt("yxmodUseCustomSteamReceive", useCustomSteamReceive ? 1 : 0);
+            PlayerPrefs.Save();
+            if (NetGame.instance != null && NetGame.instance.local != null)
+                Chat.TiShi(NetGame.instance.local, "收包方式已保存，重新建房或进房后生效");
         }
 
         private static void SetSafeForceGuardEnabled()

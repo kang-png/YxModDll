@@ -241,7 +241,6 @@ namespace YxModDll.Mod
             HeiMingDan.Initialize();
             KeJiQuanXianJiYi.Initialize();
             gameObject.AddComponent<FPSCounter>();//FPS
-            gameObject.AddComponent<ParallelRenderPreparation>();
             gameObject.AddComponent<CollisionRecovery>();
             gameObject.AddComponent<YxModDll.Mod.Features.FeatureManager>();
             gameObject.AddComponent<PanoramaScreenshot>();

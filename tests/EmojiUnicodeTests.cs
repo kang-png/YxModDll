@@ -152,6 +152,27 @@ internal static class EmojiUnicodeTests
         Check(layout.Units.Count == 3 && layout.Units[0].Style.Bold && layout.Units[0].Style.Color == 0xFF0000FF, "Rich styles");
         Check(layout.Units[1].Image != null && layout.Units[1].Style.Size == 32 && !layout.Units[1].Style.Bold, "Sized emoji");
         Check(layout.Units[2].Style.Size == 16 && layout.Units[2].Style.Color == 0xFFFFFFFF, "Style restoration");
+        string reportedName = "<size=20><color=#5BC0EB>✿</color></size><size=18><b><color=#5BC0E>海</color></b></size><size=22><i><color=#FF1493>带</color></i></size><size=20><color=#FFD700>๑</color></size>";
+        layout = EmojiLayout.Build("<color=#FFA500>" + reportedName + "</color>末", style, 2000, false, true, measure);
+        Check(string.Concat(layout.Units.Select(u => u.Text)) == "✿海带๑末", "Reported five-digit player color never exposes tags");
+        Check(layout.Units[0].Style.Color == 0x5BC0EBFF && layout.Units[1].Style.Color == 0xFFFFFFFF &&
+            layout.Units[2].Style.Color == 0xFF1493FF && layout.Units[3].Style.Color == 0xFFD700FF &&
+            layout.Units[4].Style.Color == style.Color, "Invalid nickname color is native white without changing valid sibling colors");
+        Check(layout.Units[1].Style.Bold && layout.Units[1].Style.Size == 18 && layout.Units[2].Style.Italic &&
+            layout.Units[2].Style.Size == 22 && !layout.Units[4].Style.Bold && !layout.Units[4].Style.Italic,
+            "Invalid color preserves nested bold, italic, size and scope restoration");
+        foreach (string invalidColor in new[] { "#5BC0E", "#GG0000", "#1234567", "unknown", "" })
+        {
+            string markup = "<color=#FFA500><color=" + invalidColor + ">海</color>带</color>";
+            layout = EmojiLayout.Build(markup, style, 1000, false, true, measure);
+            Check(string.Concat(layout.Units.Select(u => u.Text)) == "海带" && layout.Units[0].Style.Color == 0xFFFFFFFF && layout.Units[1].Style.Color == 0xFFA500FF,
+                "Invalid color is white and restores the surrounding color on close: " + invalidColor);
+            layout = EmojiLayout.Build(markup, style, 1000, false, false, measure);
+            Check(string.Concat(layout.Units.Select(u => u.Text)) == markup, "Plain input retains raw invalid color markup: " + invalidColor);
+        }
+        layout = EmojiLayout.Build("<color=#F0A>甲</color><color=#F0A8>乙</color>", style, 1000, false, true, measure);
+        Check(layout.Units.Count == 2 && layout.Units[0].Style.Color == 0xFF00AAFF && layout.Units[1].Style.Color == 0xFF00AA88,
+            "Native three- and four-digit hex color shorthand");
         string reportedChat = "<size=25.22059><color=#00FF0C>·</color><color=#FF004E>✯</color><color=#94CBFF>熊</color><color=#F0935B>喵</color><color=#03FFFF>♪</color></size>  <color=#FFFFFF><size=25><color=#67909B>飞</color><color=#6E8D99>鱼</color><color=#748997>昨</color><color=#7A8595>天</color><color=#818193>你</color><color=#877D91>又</color><color=#8D798F>搞</color><color=#94758D>框</color><color=#9A718B>架</color><color=#A16E89>了</color><color=#A76A87>？</color><color=#AD6685>字</color><color=#B46283>体</color><color=#BA5E81>代</color><color=#C05A7F>码</color><color=#C7567D>都</color><color=#CD527A>显</color><color=#D44F78>示</color><color=#DA4B76>出</color><color=#E04774>来</color><color=#E74372>了</color></size></color>";
         CultureInfo previousCulture = CultureInfo.CurrentCulture;
         try
@@ -218,6 +239,16 @@ internal static class EmojiUnicodeTests
                 Check((bool)runtimeUnicode.GetMethod("TryImage", Static).Invoke(null, parameters), "Product image lookup: " + sample);
             }
             Type runtimeLayout = assembly.GetType("YxModDll.Mod.Emoji.EmojiLayout", true);
+            Type runtimeStyle = assembly.GetType("YxModDll.Mod.Emoji.EmojiStyle", true);
+            object colorStyle = Activator.CreateInstance(runtimeStyle, true);
+            runtimeStyle.GetField("Color", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(colorStyle, 0xFFA500FFu);
+            Type colorStack = typeof(Stack<>).MakeGenericType(typeof(KeyValuePair<,>).MakeGenericType(typeof(string), runtimeStyle));
+            object[] colorArgs = { "color=#5BC0E", colorStyle, Activator.CreateInstance(colorStack) };
+            var applyTag = runtimeLayout.GetMethod("ApplyTag", Static);
+            Check((bool)applyTag.Invoke(null, colorArgs) && (uint)runtimeStyle.GetField("Color", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(colorArgs[1]) == 0xFFFFFFFFu,
+                "Product invalid player color is consumed and becomes native white");
+            colorArgs[0] = "/color";
+            Check((bool)applyTag.Invoke(null, colorArgs) && object.ReferenceEquals(colorArgs[1], colorStyle), "Product invalid color scope restores original style");
             object viewport = Activator.CreateInstance(runtimeLayout, true);
             runtimeLayout.GetField("Width", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(viewport, 48f);
             var scrollMethod = runtimeLayout.GetMethod("ScrollToCaret", BindingFlags.Instance | BindingFlags.NonPublic);

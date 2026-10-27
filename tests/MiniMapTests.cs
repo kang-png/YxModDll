@@ -122,6 +122,52 @@ public static class MiniMapTests
         object carry = Enum.Parse(actionType, "Carry");
         Check((string)payload.Invoke(null, new object[] { carry, "other", "me" }) == "other|me", "I carry them means they are the passenger");
         Check((string)payload.Invoke(null, new object[] { carry, "me", "other" }) == "me|other", "I ride them means I am the passenger");
+        MethodInfo chatCommand = actions.GetMethod("BuildChatCommand", All);
+        foreach (string name in new[] { "Teleport", "Head" })
+        {
+            object action = Enum.Parse(actionType, name);
+            string command = name == "Teleport" ? "tp" : "ntp";
+            Check((string)chatCommand.Invoke(null, new object[] { action, 3, 7 }) == command + " 3 7", "Chat command must preserve source/target order: " + name);
+            Check((string)chatCommand.Invoke(null, new object[] { action, 7, 3 }) == command + " 7 3", "Reverse action must swap chat player numbers: " + name);
+            foreach (int[] pair in new[] { new[] { 0, 7 }, new[] { 3, -1 }, new[] { 3, 3 } })
+            {
+                bool rejected = false;
+                try { chatCommand.Invoke(null, new object[] { action, pair[0], pair[1] }); }
+                catch (TargetInvocationException error) { rejected = error.InnerException is ArgumentException; }
+                Check(rejected, "Invalid chat player numbers must not be sent: " + name);
+            }
+        }
+        foreach (string name in new[] { "Carry", "Follow", "StopFollow", "StopHead", "StopCarry" })
+        {
+            bool rejected = false;
+            try { chatCommand.Invoke(null, new object[] { Enum.Parse(actionType, name), 3, 7 }); }
+            catch (TargetInvocationException error) { rejected = error.InnerException is ArgumentException; }
+            Check(rejected, "Do not invent unsupported chat commands: " + name);
+        }
+        Type netGame = Assembly.Load("Assembly-CSharp").GetType("Multiplayer.NetGame", true);
+        Type mod = assembly.GetType("YxModDll.Mod.YxMod", true);
+        FieldInfo serverFlag = netGame.GetField("isServer", All);
+        FieldInfo localFlag = netGame.GetField("isLocal", All);
+        FieldInfo clientFlag = netGame.GetField("isClient", All);
+        FieldInfo modFlag = mod.GetField("YxModServer", All);
+        for (int flags = 0; flags < 16; flags++)
+        {
+            bool server = (flags & 1) != 0, local = (flags & 2) != 0;
+            bool client = (flags & 4) != 0, modHost = (flags & 8) != 0;
+            serverFlag.SetValue(null, server);
+            localFlag.SetValue(null, local);
+            clientFlag.SetValue(null, client);
+            modFlag.SetValue(null, modHost);
+            bool expected = client && !server && !local && !modHost;
+            Check((bool)actions.GetProperty("UseChatCommands", All).GetValue(null, null) == expected,
+                "Only guests of non-YxMod hosts should use chat commands: " + flags);
+            if (expected || server || local)
+                Check((bool)actions.GetMethod("CanRequest", All).Invoke(null, new object[] { null }), "Host/local/chat actions must remain available");
+        }
+        serverFlag.SetValue(null, false);
+        localFlag.SetValue(null, false);
+        clientFlag.SetValue(null, false);
+        modFlag.SetValue(null, false);
         Type features = assembly.GetType("YxModDll.Mod.Features.FeatureManager", true);
         MethodInfo inputPatch = features.GetMethod("ReadWorldMapInput", All);
         Type controls = inputPatch.GetParameters()[0].ParameterType;

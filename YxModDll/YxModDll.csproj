@@ -230,6 +230,7 @@
     <Compile Include="Mod\Features\HumanAttribute.cs" />
     <Compile Include="Mod\Features\INodeDisplay.cs" />
     <Compile Include="Mod\Features\FeatureManager.cs" />
+    <Compile Include="Mod\Features\HitboxDisplay.cs" />
     <Compile Include="Mod\Features\FolderReplay.cs" />
     <Compile Include="Mod\Features\ReplayLibrary.cs" />
     <Compile Include="Mod\Features\ReplayMenu.cs" />
@@ -280,8 +281,6 @@
     <Compile Include="Mod\DingDian.cs" />
     <Compile Include="Mod\FPSCounter.cs" />
     <Compile Include="Mod\EngineScheduling.cs" />
-    <Compile Include="Mod\NativeEngineCopies.cs" />
-    <Compile Include="Mod\ParallelRenderPreparation.cs" />
     <Compile Include="Mod\CollisionRecovery.cs" />
     <Compile Include="Mod\PlayerBodyRebuilder.cs" />
     <Compile Include="Mod\HostNetworkScheduling.cs" />
@@ -294,6 +293,7 @@
     <Compile Include="Mod\KeJiQuanXianJiYi.cs" />
     <Compile Include="Mod\MiniMap.cs" />
     <Compile Include="Mod\WorldMapInteractions.cs" />
+    <Compile Include="Mod\ChatPlayerInteractions.cs" />
     <Compile Include="Mod\PausePlayerList.cs" />
     <Compile Include="Mod\state.cs" />
     <Compile Include="Mod\UI.cs" />

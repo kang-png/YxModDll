@@ -5,11 +5,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Reflection;
+using System.Security.Cryptography;
 using Multiplayer;
 using Steamworks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using YxModDll.Mod;
 
 namespace Doorstop
 {
@@ -19,13 +19,8 @@ namespace Doorstop
         internal static string Mode;
         internal static bool WithMod;
         internal static bool EngineDiagnosis;
-        internal static bool NativeCopies;
-        internal static bool NativeJobs;
-        internal static bool NativeWake;
         internal static int ExpectedWorkers;
-        internal static bool NativeProduct;
         internal static bool AutoCamera;
-        internal static bool NativeDefaults;
         internal static ulong MapId = 3575850864;
         internal static Assembly Product;
         private static bool started;
@@ -35,21 +30,16 @@ namespace Doorstop
             string[] settings = File.ReadAllLines(Path.Combine(game, "YxModDenseMapProbePath.txt"));
             Output = settings[0].Trim();
             Mode = settings[1].Trim();
-            WithMod = settings[3].Trim() == "mod";
-            EngineDiagnosis = settings.Length > 7 && settings[7].Trim() == "engine-diagnosis";
-            NativeCopies = settings.Length > 8 && settings[8].Trim() == "native-copies";
-            if (settings.Length > 9) MapId = ulong.Parse(settings[9].Trim());
-            NativeJobs = settings.Length > 10 && settings[10].Trim() == "native-jobs";
-            NativeWake = settings.Length > 11 && settings[11].Trim() == "native-wake";
-            if (settings.Length > 12) ExpectedWorkers = int.Parse(settings[12].Trim());
-            NativeProduct = Mode.Contains("-native-product");
+            WithMod = settings[2].Trim() == "mod";
+            EngineDiagnosis = settings[4].Trim() == "engine-diagnosis";
+            MapId = ulong.Parse(settings[5].Trim());
+            ExpectedWorkers = int.Parse(settings[6].Trim());
             AutoCamera = Mode.Contains("-auto-camera");
-            NativeDefaults = Mode.Contains("-native-defaults");
             Directory.CreateDirectory(Output);
             File.WriteAllText(LogPath, "ENTRY\n");
             if (WithMod)
             {
-                Product = Assembly.LoadFrom(Path.Combine(Output, settings[5].Trim()));
+                Product = Assembly.LoadFrom(Path.Combine(Output, settings[3].Trim()));
                 Product.GetType("Doorstop.Entrypoint", true).GetMethod("Start").Invoke(null, null);
                 File.AppendAllText(LogPath, "PRODUCT " + Product.FullName + "\n");
             }
@@ -85,6 +75,26 @@ public sealed class DenseMapRenderProbe : MonoBehaviour
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern uint GetPrivateProfileInt(string section, string key, int fallback, string path);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern bool WritePrivateProfileString(string section, string key, string value, string path);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GetThreadTimes(IntPtr thread, out long created, out long exited, out long kernel, out long user);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int EngineWorkerCount();
+    private static int ReadEngineWorkerCount()
+    {
+        using (var process = System.Diagnostics.Process.GetCurrentProcess())
+        foreach (System.Diagnostics.ProcessModule module in process.Modules)
+        {
+            if (!module.ModuleName.Equals("UnityPlayer.dll", StringComparison.OrdinalIgnoreCase)) continue;
+            using (var hash = SHA256.Create())
+            using (var file = File.OpenRead(module.FileName))
+                if (BitConverter.ToString(hash.ComputeHash(file)).Replace("-", "").ToLowerInvariant() !=
+                    "149e42435f9ee37d8bdc0e40a12a8d30c6818468e2d6925c736ed87ebeda6a97")
+                    throw new NotSupportedException("The engine differs from the validated worker-count probe.");
+            var read = (EngineWorkerCount)Marshal.GetDelegateForFunctionPointer(
+                new IntPtr(module.BaseAddress.ToInt64() + 0x4a4030), typeof(EngineWorkerCount));
+            return read();
+        }
+        throw new InvalidOperationException("UnityPlayer.dll is not loaded.");
+    }
+
     private static double MainCpuSeconds()
     {
         long created, exited, kernel, user;
@@ -100,7 +110,7 @@ public sealed class DenseMapRenderProbe : MonoBehaviour
         Log("START");
         Application.runInBackground = true;
         ReleaseDiagnosticCursor();
-        var work = Run();
+        var work = RunAndReturnToMenu();
         while (true)
         {
             bool more;
@@ -113,6 +123,20 @@ public sealed class DenseMapRenderProbe : MonoBehaviour
         RestoreVideo();
         yield return null;
         Application.Quit();
+    }
+
+    private IEnumerator RunAndReturnToMenu()
+    {
+        var work = Run();
+        while (work.MoveNext()) yield return work.Current;
+        headlessRendering = false;
+        Camera.onPreCull -= PinCamera;
+        if (fixedCamera != null) fixedCamera.targetTexture = previousCameraTarget;
+        typeof(App).GetMethod("EnterMenu", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Invoke(App.instance, null);
+        float until = Time.realtimeSinceStartup + 30;
+        while (App.state != AppSate.Menu && Time.realtimeSinceStartup < until) yield return null;
+        Check(App.state == AppSate.Menu, "diagnostic unloads the map before quitting");
+        yield return new WaitForSecondsRealtime(2);
     }
 
     private IEnumerator Run()
@@ -143,8 +167,8 @@ public sealed class DenseMapRenderProbe : MonoBehaviour
             "; args=" + string.Join(" ", Environment.GetCommandLineArgs()));
         Log("MAIN_THREAD id=" + GetCurrentThreadId());
         {
-            int workers = NativeJobGranularityExperiment.ReadWorkerCount();
-            if (Doorstop.Entrypoint.Mode.Contains("-tuned") || Doorstop.Entrypoint.NativeDefaults)
+            int workers = ReadEngineWorkerCount();
+            if (Doorstop.Entrypoint.Mode.Contains("-tuned"))
             {
                 string config = Path.Combine(Path.GetDirectoryName(System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName), "YxModEngine.ini");
                 bool optimize = GetPrivateProfileInt("Performance", "OptimizeJobQueue", 1, config) != 0;
@@ -153,19 +177,8 @@ public sealed class DenseMapRenderProbe : MonoBehaviour
             Log("ENGINE_WORKERS actual=" + workers + "; expected=" + Doorstop.Entrypoint.ExpectedWorkers);
             if (Doorstop.Entrypoint.ExpectedWorkers > 0 && workers != Doorstop.Entrypoint.ExpectedWorkers) throw new InvalidOperationException("The engine worker pool differs from the requested startup configuration.");
         }
-        // Isolate each experiment from the production copy controller. Direct
-        // field changes affect only this test process, not saved preferences.
-        if (Doorstop.Entrypoint.WithMod && !Doorstop.Entrypoint.NativeDefaults)
-        {
-            Type preparation = Doorstop.Entrypoint.Product.GetType("YxModDll.Mod.ParallelRenderPreparation", false);
-            if (preparation != null)
-            {
-                const BindingFlags flags = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-                preparation.GetField("Enabled", flags).SetValue(null, false);
-                object host = preparation.GetField("instance", flags).GetValue(null);
-                if (host != null) preparation.GetMethod("ResetLevel", flags).Invoke(host, null);
-            }
-        }
+        if (Doorstop.Entrypoint.WithMod && Doorstop.Entrypoint.EngineDiagnosis)
+            CheckEnginePreference();
         var id = new PublishedFileId_t(Doorstop.Entrypoint.MapId);
         ulong bytes;
         string folder;
@@ -306,36 +319,6 @@ public sealed class DenseMapRenderProbe : MonoBehaviour
         names.Sort(StringComparer.Ordinal);
         Log("SAMPLERS count=" + names.Count + "; names=" + string.Join("|", names.ToArray()));
         yield return new WaitForSecondsRealtime(30);
-        if (Doorstop.Entrypoint.NativeDefaults)
-        {
-            var defaults = CheckNativeDefaults();
-            while (defaults.MoveNext()) yield return defaults.Current;
-            yield break;
-        }
-        if (Doorstop.Entrypoint.NativeProduct)
-        {
-            var product = CheckNativeProduct();
-            while (product.MoveNext()) yield return product.Current;
-            yield break;
-        }
-        if (Doorstop.Entrypoint.NativeWake)
-        {
-            var wake = CompareNativeWake();
-            while (wake.MoveNext()) yield return wake.Current;
-            yield break;
-        }
-        if (Doorstop.Entrypoint.NativeJobs)
-        {
-            var jobs = CompareNativeJobs();
-            while (jobs.MoveNext()) yield return jobs.Current;
-            yield break;
-        }
-        if (Doorstop.Entrypoint.NativeCopies)
-        {
-            var native = CompareNativeCopies();
-            while (native.MoveNext()) yield return native.Current;
-            yield break;
-        }
         var sample = Sample("ENGINE_BASELINE", 8);
         while (sample.MoveNext()) yield return sample.Current;
         if (Doorstop.Entrypoint.ExpectedWorkers > 0)
@@ -376,162 +359,6 @@ public sealed class DenseMapRenderProbe : MonoBehaviour
         while (sample.MoveNext()) yield return sample.Current;
     }
 
-    private IEnumerator CompareNativeCopies()
-    {
-        var sample = Sample("NATIVE_COPY_ORIGINAL", 8);
-        while (sample.MoveNext()) yield return sample.Current;
-        using (var copy = new NativeTreeCopyExperiment(SystemInfo.processorCount))
-        {
-            copy.CheckCopyBoundaries();
-            Log("PASS native copy guard bytes, unaligned ranges, threshold boundaries, source immutability and return pointer; workers=" + copy.WorkerCount);
-            for (int pass = 0; pass < 4; pass++)
-            {
-                copy.ParallelEnabled = (pass % 2) != 0;
-                yield return new WaitForSecondsRealtime(2);
-                long calls = copy.Calls, bytes = copy.Bytes, parallel = copy.ParallelCalls;
-                sample = Sample("NATIVE_COPY_" + (copy.ParallelEnabled ? "PARALLEL_" : "SERIAL_") + pass, 8);
-                while (sample.MoveNext()) yield return sample.Current;
-                Log("COPY_COUNTS calls=" + (copy.Calls - calls) + "; bytes=" + (copy.Bytes - bytes) + "; parallel=" + (copy.ParallelCalls - parallel) + "; maxBytes=" + copy.MaximumBytes);
-                if (copy.Failure != null) throw copy.Failure;
-            }
-        }
-        Log("PASS native call sites restored and copy workers joined");
-        yield return new WaitForSecondsRealtime(2);
-        sample = Sample("NATIVE_COPY_RESTORED", 8);
-        while (sample.MoveNext()) yield return sample.Current;
-    }
-
-    private IEnumerator CompareNativeJobs()
-    {
-        var sample = Sample("NATIVE_JOBS_ORIGINAL", 8);
-        while (sample.MoveNext()) yield return sample.Current;
-        using (var jobs = new NativeJobGranularityExperiment())
-        {
-            Log("JOBS engineWorkers=" + jobs.EngineWorkers + "; originalPartitionLimit=16");
-            int[] limits = { 8, 4, 16, 8 };
-            for (int pass = 0; pass < limits.Length; pass++)
-            {
-                jobs.SetMaximumJobs(limits[pass]);
-                yield return new WaitForSecondsRealtime(2);
-                sample = Sample("NATIVE_JOBS_LIMIT_" + limits[pass] + "_PASS_" + pass, 8);
-                while (sample.MoveNext()) yield return sample.Current;
-            }
-        }
-        Log("PASS native partition instruction restored; actual worker count unchanged");
-        yield return new WaitForSecondsRealtime(2);
-        sample = Sample("NATIVE_JOBS_RESTORED", 8);
-        while (sample.MoveNext()) yield return sample.Current;
-    }
-
-    private IEnumerator CompareNativeWake()
-    {
-        var sample = Sample("NATIVE_WAKE_ORIGINAL", 8);
-        while (sample.MoveNext()) yield return sample.Current;
-        using (var wake = new NativeJobWakeExperiment())
-        {
-            int[] limits = { 8, 4, 32, 8 };
-            for (int pass = 0; pass < limits.Length; pass++)
-            {
-                wake.SetWakeLimit(limits[pass]);
-                yield return new WaitForSecondsRealtime(2);
-                sample = Sample("NATIVE_WAKE_LIMIT_" + limits[pass] + "_PASS_" + pass, 8);
-                while (sample.MoveNext()) yield return sample.Current;
-            }
-        }
-        Log("PASS normal job wake call sites restored; engine shutdown wake path untouched");
-        yield return new WaitForSecondsRealtime(2);
-        sample = Sample("NATIVE_WAKE_RESTORED", 8);
-        while (sample.MoveNext()) yield return sample.Current;
-    }
-
-    private IEnumerator CheckNativeProduct()
-    {
-        const BindingFlags flags = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-        Type type = Doorstop.Entrypoint.Product.GetType("YxModDll.Mod.ParallelRenderPreparation", true);
-        object controller = type.GetField("instance", flags).GetValue(null);
-        Check(controller != null, "protected Release attached the general render preparation controller");
-        CheckEnginePreference();
-        var enabled = type.GetField("Enabled", flags);
-        var field = type.GetField("copies", flags);
-        bool previous = (bool)enabled.GetValue(null);
-        Action<bool> toggle = value => { enabled.SetValue(null, value); type.GetMethod("ResetLevel", flags).Invoke(controller, null); };
-        try
-        {
-            toggle(false);
-            yield return new WaitForSecondsRealtime(2);
-            var sample = Sample("NATIVE_PRODUCT_BASELINE", 8);
-            while (sample.MoveNext()) yield return sample.Current;
-            toggle(true);
-            float until = Time.realtimeSinceStartup + 10;
-            while (field.GetValue(controller) == null && Time.realtimeSinceStartup < until) yield return null;
-            yield return new WaitForSecondsRealtime(2);
-            object owner = field.GetValue(controller);
-            Check(owner != null, "the protected native rendering observer is installed");
-            Type copyType = owner.GetType();
-            Check((int)copyType.GetField("ValidationThreadId", flags).GetValue(null) != System.Threading.Thread.CurrentThread.ManagedThreadId,
-                "native module hashing ran off the main thread");
-            Check((int)copyType.GetField("ValidationPasses", flags).GetValue(null) == 1, "native module verification runs once per process");
-            bool eligible = (bool)copyType.GetProperty("HasLargeCopies", flags).GetValue(owner, null);
-            Log("NATIVE_BUFFER maxBytes=" + copyType.GetField("MaximumBytes", flags).GetValue(owner));
-            if (Doorstop.Entrypoint.MapId == 3575850864)
-                Check(eligible, "the known large-buffer regression map exercises real native data");
-            if (!eligible)
-            {
-                Check((int)copyType.GetProperty("ActiveWorkerCount", flags).GetValue(owner, null) == 0, "a map without large buffers keeps the original path without copy workers");
-                sample = Sample("NATIVE_PRODUCT_NOT_NEEDED", 8);
-                while (sample.MoveNext()) yield return sample.Current;
-                toggle(false);
-                Check((bool)copyType.GetProperty("CodeRestored", flags).GetValue(owner, null), "disabling the idle observer restores native code");
-                yield break;
-            }
-            Check((int)copyType.GetProperty("ActiveWorkerCount", flags).GetValue(owner, null) > 0, "large native render data activates without a workshop ID allowlist");
-            NativeTreeCopyExperiment.CheckProtectedInstance(owner);
-            Check((int)copyType.GetProperty("ActiveWorkerCount", flags).GetValue(owner, null) == Math.Min(3, Math.Max(0, SystemInfo.processorCount - 2)), "protected copy boundary checks pass with the expected workers");
-            yield return new WaitForSecondsRealtime(2);
-            sample = Sample("NATIVE_PRODUCT_PARALLEL", 8);
-            while (sample.MoveNext()) yield return sample.Current;
-            Check((long)copyType.GetField("ParallelCalls", flags).GetValue(owner) > 0, "actual engine copies pass through the protected native callback");
-            Check(copyType.GetField("Failure", flags).GetValue(owner) == null, "no protected copy worker failure");
-            toggle(false);
-            Check((bool)copyType.GetProperty("CodeRestored", flags).GetValue(owner, null), "disabling restores both original engine call sites");
-            Check((int)copyType.GetProperty("ActiveWorkerCount", flags).GetValue(owner, null) == 0, "disabling joins every copy worker");
-            yield return new WaitForSecondsRealtime(2);
-            sample = Sample("NATIVE_PRODUCT_RESTORED", 8);
-            while (sample.MoveNext()) yield return sample.Current;
-            toggle(true);
-            until = Time.realtimeSinceStartup + 10;
-            while (field.GetValue(controller) == null && Time.realtimeSinceStartup < until) yield return null;
-            object second = field.GetValue(controller);
-            Check(second != null && !ReferenceEquals(second, owner), "protected native preparation can be enabled again");
-            typeof(App).GetMethod("EnterMenu", flags).Invoke(App.instance, null);
-            until = Time.realtimeSinceStartup + 15;
-            while (field.GetValue(controller) != null && Time.realtimeSinceStartup < until) yield return null;
-            Check(field.GetValue(controller) == null, "leaving the map releases native preparation");
-            Check((int)copyType.GetProperty("ActiveWorkerCount", flags).GetValue(second, null) == 0, "leaving the map joins every copy worker");
-            Check((bool)copyType.GetProperty("CodeRestored", flags).GetValue(second, null), "leaving the map restores native code");
-            while (App.state != AppSate.Menu && Time.realtimeSinceStartup < until) yield return null;
-            Check(App.state == AppSate.Menu, "the game returns to its menu after native cleanup");
-            App.instance.LaunchSinglePlayer(1880991247UL, WorkshopItemSource.Subscription, 0, 0);
-            until = Time.realtimeSinceStartup + 150;
-            float nextLoadLog = 0;
-            while (App.state != AppSate.PlayLevel && Time.realtimeSinceStartup < until)
-            {
-                if (Time.realtimeSinceStartup >= nextLoadLog) { Log("MAP_CYCLE state=" + App.state); nextLoadLog = Time.realtimeSinceStartup + 10; }
-                yield return null;
-            }
-            Check(App.state == AppSate.PlayLevel, "a different workshop map loads in the same process");
-            controller = type.GetField("instance", flags).GetValue(null);
-            until = Time.realtimeSinceStartup + 10;
-            while (field.GetValue(controller) == null && Time.realtimeSinceStartup < until) yield return null;
-            Check(field.GetValue(controller) != null, "native observation reinstalls after changing maps");
-            Check((int)copyType.GetField("ValidationPasses", flags).GetValue(null) == 1, "changing maps reuses the completed background verification");
-            object third = field.GetValue(controller);
-            toggle(false);
-            Check((bool)copyType.GetProperty("CodeRestored", flags).GetValue(third, null), "the new map can restore its original native call sites");
-        }
-        finally { toggle(previous); }
-    }
-
     private static void CheckEnginePreference()
     {
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
@@ -554,22 +381,6 @@ public sealed class DenseMapRenderProbe : MonoBehaviour
             WritePrivateProfileString(null, null, null, path);
             if (original == null) File.Delete(path); else File.WriteAllBytes(path, original);
         }
-    }
-
-    private IEnumerator CheckNativeDefaults()
-    {
-        const BindingFlags flags = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-        Type type = Doorstop.Entrypoint.Product.GetType("YxModDll.Mod.ParallelRenderPreparation", true);
-        Check((bool)type.GetField("Enabled", flags).GetValue(null), "deployed render preparation is enabled without a test override");
-        object host = type.GetField("instance", flags).GetValue(null);
-        object owner = type.GetField("copies", flags).GetValue(host);
-        Check(owner != null, "deployed native observation starts automatically");
-        Type copy = owner.GetType();
-        Check((int)copy.GetProperty("ActiveWorkerCount", flags).GetValue(owner, null) > 0, "deployed copy workers start automatically on the large-buffer map");
-        Check((long)copy.GetField("ParallelCalls", flags).GetValue(owner) > 0, "deployed engine rendering uses parallel copies without toggling settings");
-        Check(NativeJobGranularityExperiment.ReadWorkerCount() == 8, "deployed bootstrap selects the optimized queue without a probe INI");
-        var sample = Sample("DEPLOYED_DEFAULTS", 8);
-        while (sample.MoveNext()) yield return sample.Current;
     }
 
     private static void Check(bool condition, string message)

@@ -23,7 +23,7 @@ using YxModDll.Patches;
 
 namespace YxModDll.Mod.Features
 {
-    public class FeatureManager : MonoBehaviour
+    public partial class FeatureManager : MonoBehaviour
     {
         public static bool flyCheat;
 
@@ -497,6 +497,7 @@ namespace YxModDll.Mod.Features
         public void Start()
         {
             instance = this;
+            InitializeHitboxDisplay();
             xrayPlayers = false;
             removeBugHuman = PlayerPrefs.GetInt("removeBugHuman", 0) > 0;
             safeForceGuardEnabled = PlayerPrefs.GetInt("safeForceGuardEnabled", 0) > 0;
@@ -788,6 +789,7 @@ namespace YxModDll.Mod.Features
 
         public void Update()
         {
+            UpdateHitboxVisibility();
             if (Game.instance == null)
             {
                 return;
@@ -1365,184 +1367,6 @@ namespace YxModDll.Mod.Features
             }
         }
 
-        //public void RenderAirWalls()
-        //{
-        //	CollectionExtensions.Do<GameObject>((IEnumerable<GameObject>)airWallVisuals, (Action<GameObject>)UnityEngine.Object.Destroy);
-        //	airWallVisuals.Clear();
-        //	if (showAirWall)
-        //	{
-        //		((MonoBehaviour)this).StartCoroutine(RenderAirWallsCoroutine());
-        //	}
-        //}
-        private Coroutine autoRefreshCoroutine;
-
-        public void RenderAirWalls()
-        {
-            // 清除旧的可视化物体
-            CollectionExtensions.Do<GameObject>((IEnumerable<GameObject>)airWallVisuals, (Action<GameObject>)UnityEngine.Object.Destroy);
-            airWallVisuals.Clear();
-
-            // 如果开启了空气墙显示
-            if (showAirWall)
-            {
-                // 防止重复开启协程
-                if (autoRefreshCoroutine != null)
-                {
-                    ((MonoBehaviour)this).StopCoroutine(autoRefreshCoroutine);
-                }
-
-                // 启动自动刷新
-                autoRefreshCoroutine = ((MonoBehaviour)this).StartCoroutine(AutoRefreshAirWalls());
-            }
-            else
-            {
-                // 如果关闭了空气墙显示，也关闭刷新协程
-                if (autoRefreshCoroutine != null)
-                {
-                    ((MonoBehaviour)this).StopCoroutine(autoRefreshCoroutine);
-                    autoRefreshCoroutine = null;
-                }
-            }
-        }
-        private IEnumerator AutoRefreshAirWalls()
-        {
-            while (true)
-            {
-                // 清除旧的可视化物体
-                CollectionExtensions.Do<GameObject>((IEnumerable<GameObject>)airWallVisuals, (Action<GameObject>)UnityEngine.Object.Destroy);
-                airWallVisuals.Clear();
-                yield return RenderAirWallsCoroutine();
-                if (airWallRefreshWait == null)
-                {
-                    airWallRefreshWait = new WaitForSeconds(AirWallRefreshInterval);
-                }
-                yield return airWallRefreshWait;
-            }
-        }
-
-
-        public void RenderZoneVisuals()
-        {
-            // Checkpoints
-            CollectionExtensions.Do<GameObject>(checkpointVisuals, UnityEngine.Object.Destroy);
-            checkpointVisuals.Clear();
-            if (showZoneVisuals)
-            {
-                foreach (Component item in ((IEnumerable<Component>)FindObjects<Checkpoint>()).Concat((IEnumerable<Component>)FindObjects<SignalTriggerCheckpoint>()))
-                {
-                    if (!(item is Checkpoint { number: 0 }))
-                    {
-                        checkpointVisuals.AddRange(from collider in item.GetComponents<Collider>()
-                                                   select GenerateHitboxVisual(collider, new Color(1f, 0.66f, 0f, 0.33f)));
-                    }
-                }
-            }
-
-            // LoadingZones
-            CollectionExtensions.Do<GameObject>(loadingZoneVisuals, UnityEngine.Object.Destroy);
-            loadingZoneVisuals.Clear();
-            if (showZoneVisuals)
-            {
-                foreach (LevelPassTrigger item in FindObjects<LevelPassTrigger>())
-                {
-                    loadingZoneVisuals.AddRange(from collider in item.GetComponents<Collider>()
-                                                select GenerateHitboxVisual(collider, new Color(0f, 1f, 0f, 0.33f)));
-                }
-            }
-
-            // DeathZones
-            CollectionExtensions.Do<GameObject>(deathZoneVisuals, UnityEngine.Object.Destroy);
-            deathZoneVisuals.Clear();
-            if (showZoneVisuals)
-            {
-                foreach (FallTrigger item in FindObjects<FallTrigger>())
-                {
-                    deathZoneVisuals.AddRange(from collider in item.GetComponents<Collider>()
-                                              select GenerateHitboxVisual(collider, new Color(1f, 0f, 0f, 0.33f)));
-                }
-            }
-        }
-
-        public IEnumerator RenderAirWallsCoroutine()
-        {
-            EnsureVisualResources();
-            int counter = 0;
-            Vector3 center = Human.all.Count > 0 ? Human.all[0].transform.position : Vector3.zero;
-            foreach (Collider collider in FindObjects<Collider>())
-            {
-                if ((collider.transform.position - center).sqrMagnitude > 100f * 100f)
-                    continue;
-                //MonoBehaviour.print(collider.name);
-                collider.GetComponent<Renderer>();
-                _ = collider.GetComponent<MeshCollider>()?.sharedMesh;
-                _ = collider.GetComponents<Collider>().Length;
-                if (IsInvisible(collider, advanced: false) && !exceptScenes.Contains(collider.gameObject.scene.name) && AirWallExcludedComponents.All((Type c) => collider.GetComponent(c) == null))
-                {
-                    GameObject obj = GenerateHitboxVisual(color: AirWallWindComponents.Any((Type x) => collider.GetComponent(x) != null) ? new Color(0f, 1f, 1f, 0.33f) : (collider.isTrigger ? new Color(1f, 0f, 1f, 0.33f) : ((collider.gameObject.activeInHierarchy && collider.enabled) ? new Color(0f, 0f, 1f, 0.33f) : new Color(1f, 1f, 1f, 0.33f))), collider: collider);
-                    if (obj != null)
-                    {
-                        airWallVisuals.Add(obj);
-                    }
-                }
-                counter++;
-                if (counter % 1000 == 0)
-                {
-                    yield return null;
-                }
-            }
-            foreach (EasterGrab easterGrab in FindObjects<EasterGrab>())
-            {
-                GameObject obj2 = UnityEngine.Object.Instantiate(spherePrimitive, easterGrab.transform);
-                obj2.transform.localScale = Vector3.one * easterGrab.dist * 2f;
-                DisableVisualColliders(obj2);
-                Material[] materials = obj2.GetComponent<Renderer>().materials;
-                foreach (Material material in materials)
-                {
-                    material.SetColor("_Color", new Color(0.5f, 0f, 1f, 0.33f));
-                }
-                obj2.name = "Visual";
-                obj2.SetActive(value: true);
-                airWallVisuals.Add(obj2);
-                counter++;
-                if (counter % 1000 == 0)
-                {
-                    yield return null;
-                }
-            }
-            List<Transform> waypoints = new List<Transform>();
-            foreach (FollowWaypoints followWaypoints in FindObjects<FollowWaypoints>())
-            {
-                Transform[] waypoints2 = followWaypoints.waypoints;
-                foreach (Transform waypoint in waypoints2)
-                {
-                    if (!waypoints.Contains(waypoint))
-                    {
-                        waypoints.Add(waypoint);
-                    }
-                }
-            }
-            using List<Transform>.Enumerator enumerator4 = waypoints.GetEnumerator();
-            while (enumerator4.MoveNext())
-            {
-                GameObject obj3 = UnityEngine.Object.Instantiate(parent: enumerator4.Current.transform, original: spherePrimitive);
-                obj3.transform.localScale = Vector3.one * 0.5f;
-                DisableVisualColliders(obj3);
-                Material[] materials2 = obj3.GetComponent<Renderer>().materials;
-                foreach (Material material2 in materials2)
-                {
-                    material2.SetColor("_Color", new Color(0.5f, 0f, 1f, 0.33f));
-                }
-                obj3.name = "Visual";
-                obj3.SetActive(value: true);
-                airWallVisuals.Add(obj3);
-                counter++;
-                if (counter % 1000 == 0)
-                {
-                    yield return null;
-                }
-            }
-        }
-
         public void RenderFakeObjects()
         {
             EnsureVisualResources();
@@ -1592,6 +1416,10 @@ namespace YxModDll.Mod.Features
 
         public GameObject GenerateHitboxVisual(Collider collider, Color color)
         {
+            if (collider == null || (collider is MeshCollider emptyMesh && emptyMesh.sharedMesh == null))
+            {
+                return null;
+            }
             EnsureVisualResources();
             GameObject gameObject = null;
             if ((bool)collider)
@@ -1600,17 +1428,24 @@ namespace YxModDll.Mod.Features
                 {
                     gameObject = UnityEngine.Object.Instantiate(cubePrimitive, collider.transform);
                     gameObject.transform.localScale = boxCollider.size;
-                    gameObject.transform.position = boxCollider.bounds.center;
+                    gameObject.transform.localPosition = boxCollider.center;
                 }
                 else if (collider is CapsuleCollider capsuleCollider)
                 {
-                    float num = capsuleCollider.height / 2f - capsuleCollider.radius;
+                    Vector3 scale = capsuleCollider.transform.lossyScale;
+                    scale = new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
+                    // 圆柱沿本地 Y 轴；先把实际碰撞体的轴向缩放换到 Y。
+                    if (capsuleCollider.direction == 0) scale = new Vector3(scale.y, scale.x, scale.z);
+                    else if (capsuleCollider.direction == 2) scale = new Vector3(scale.x, scale.z, scale.y);
+                    float radius = capsuleCollider.radius * Mathf.Max(scale.x, scale.z);
+                    float num = Mathf.Max(0.0001f, capsuleCollider.height * scale.y / 2f - radius);
                     gameObject = UnityEngine.Object.Instantiate(cylinderPrimitive, collider.transform);
-                    gameObject.transform.localScale = new Vector3(capsuleCollider.radius * 2f, num, capsuleCollider.radius * 2f);
-                    gameObject.transform.position = capsuleCollider.bounds.center;
+                    gameObject.transform.localScale = new Vector3(radius * 2f / Mathf.Max(scale.x, 0.0001f),
+                        num / Mathf.Max(scale.y, 0.0001f), radius * 2f / Mathf.Max(scale.z, 0.0001f));
+                    gameObject.transform.localPosition = capsuleCollider.center;
                     GameObject gameObject2 = UnityEngine.Object.Instantiate(spherePrimitive, gameObject.transform);
                     gameObject2.transform.localPosition = Vector3.up;
-                    gameObject2.transform.localScale = new Vector3(1f, capsuleCollider.radius * 2f / num, 1f);
+                    gameObject2.transform.localScale = new Vector3(1f, radius * 2f / num, 1f);
                     Material[] materials = gameObject2.GetComponent<Renderer>().materials;
                     foreach (Material material in materials)
                     {
@@ -1620,7 +1455,7 @@ namespace YxModDll.Mod.Features
                     gameObject2.SetActive(value: true);
                     GameObject gameObject3 = UnityEngine.Object.Instantiate(spherePrimitive, gameObject.transform);
                     gameObject3.transform.localPosition = Vector3.down;
-                    gameObject3.transform.localScale = new Vector3(1f, capsuleCollider.radius * 2f / num, 1f);
+                    gameObject3.transform.localScale = new Vector3(1f, radius * 2f / num, 1f);
                     Material[] materials2 = gameObject3.GetComponent<Renderer>().materials;
                     foreach (Material material2 in materials2)
                     {
@@ -1647,8 +1482,12 @@ namespace YxModDll.Mod.Features
                 else if (collider is SphereCollider sphereCollider)
                 {
                     gameObject = UnityEngine.Object.Instantiate(spherePrimitive, collider.transform);
-                    gameObject.transform.localScale = Vector3.one * sphereCollider.radius * 2f;
-                    gameObject.transform.position = sphereCollider.bounds.center;
+                    Vector3 scale = sphereCollider.transform.lossyScale;
+                    scale = new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
+                    float diameter = sphereCollider.radius * MaxHitboxScale(scale) * 2f;
+                    gameObject.transform.localScale = new Vector3(diameter / Mathf.Max(scale.x, 0.0001f),
+                        diameter / Mathf.Max(scale.y, 0.0001f), diameter / Mathf.Max(scale.z, 0.0001f));
+                    gameObject.transform.localPosition = sphereCollider.center;
                 }
                 else if (collider is MeshCollider meshCollider)
                 {
@@ -2225,6 +2064,7 @@ namespace YxModDll.Mod.Features
 
         public void OnDestroy()
         {
+            DisposeHitboxDisplay();
             Harmony.UnpatchID("com.plcc.hff.humanmod");
             ((MonoBehaviour)this).StopAllCoroutines();
             deleteFakeObjects = false;

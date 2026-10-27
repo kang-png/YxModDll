@@ -17,6 +17,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Preview and emoji regression checks failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Map test compilation failed' }
 & "$taskOut\MiniMapTests.exe" "$taskRoot\YxModDll\obj\Release\YxModDll-x64.dll" "$taskRoot\YxModDll\libs"
 if ($LASTEXITCODE -ne 0) { throw 'Map regression checks failed' }
+& "$PSScriptRoot/test-chat-player-interactions.ps1"
 & "$PSScriptRoot/test-fullscreen.ps1"
 & "$PSScriptRoot/test-folder-replay.ps1"
 & "$PSScriptRoot/test-object-control.ps1"

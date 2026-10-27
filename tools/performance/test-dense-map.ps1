@@ -5,15 +5,10 @@ param(
     [switch]$EngineDiagnosis,
     [switch]$CaptureCpuTrace,
     [switch]$Interactive,
-    [switch]$NativeCopies,
-    [switch]$NativeJobs,
-    [switch]$NativeWake,
     [ValidateRange(0,128)][int]$EngineWorkers = 0,
     [switch]$TunedBootstrap,
-    [switch]$NativeProduct,
     [switch]$AutoCamera,
     [switch]$OriginalScheduler,
-    [switch]$NativeDefaults,
     [UInt64]$MapId = 3575850864,
     [string]$ProductDll
 )
@@ -28,14 +23,9 @@ $taskTag = $RenderMode
 if ($WithMod) { $taskTag += '-mod' }
 if ($EngineDiagnosis) { $taskTag += '-engine-diagnosis' }
 if ($CaptureCpuTrace) { $taskTag += '-cpu'; if (-not $EngineDiagnosis) { throw 'CaptureCpuTrace requires EngineDiagnosis.' } }
-if ($NativeCopies) { $taskTag += '-native-copies'; if (-not $EngineDiagnosis) { throw 'NativeCopies requires EngineDiagnosis.' } }
-if ($NativeJobs) { $taskTag += '-native-jobs'; if (-not $EngineDiagnosis -or $NativeCopies) { throw 'NativeJobs requires EngineDiagnosis and cannot combine with NativeCopies.' } }
-if ($NativeWake) { $taskTag += '-native-wake'; if (-not $EngineDiagnosis -or $NativeCopies -or $NativeJobs) { throw 'NativeWake requires a separate EngineDiagnosis run.' } }
-if ($EngineWorkers) { $taskTag += "-workers$EngineWorkers"; if (-not $EngineDiagnosis -or $NativeJobs -or $NativeWake) { throw 'EngineWorkers requires EngineDiagnosis without other scheduler experiments.' } }
+if ($EngineWorkers) { $taskTag += "-workers$EngineWorkers"; if (-not $EngineDiagnosis) { throw 'EngineWorkers requires EngineDiagnosis.' } }
 if ($TunedBootstrap) { $taskTag += '-tuned'; if ($EngineWorkers -or -not $EngineDiagnosis) { throw 'TunedBootstrap requires EngineDiagnosis without a worker override.' } }
 if ($OriginalScheduler) { if (-not $TunedBootstrap) { throw 'OriginalScheduler requires TunedBootstrap.' }; $taskTag += '-original-scheduler' }
-if ($NativeProduct) { $taskTag += '-native-product'; if (-not $WithMod -or -not $EngineDiagnosis -or $NativeCopies -or $NativeJobs -or $NativeWake) { throw 'NativeProduct requires an independent WithMod EngineDiagnosis run.' } }
-if ($NativeDefaults) { $taskTag += '-native-defaults'; if (-not $WithMod -or -not $EngineDiagnosis -or $NativeProduct -or $NativeCopies -or $NativeJobs -or $NativeWake) { throw 'NativeDefaults requires an independent WithMod EngineDiagnosis run.' } }
 if ($AutoCamera) { if ($Interactive) { throw 'AutoCamera is a headless render-path diagnostic.' }; $taskTag += '-auto-camera' }
 if ($MapId -ne 3575850864) { if (-not $EngineDiagnosis) { throw 'Additional maps require EngineDiagnosis.' }; $taskTag += "-map$MapId" }
 if (-not $Interactive) { if (-not $AutoCamera) { $taskTag += '-camera-enabled' }; $taskTag += '-headless' }
@@ -45,7 +35,7 @@ $taskHadSkip = Test-Path -LiteralPath $taskSkip
 if (Get-Process Human -ErrorAction SilentlyContinue) { throw 'Exit the running game before this opt-in diagnostic.' }
 if ((Test-Path -LiteralPath $taskMarker) -or (Test-Path -LiteralPath $taskBackup)) { throw 'A previous diagnostic needs restoration.' }
 $taskNativeDll = Join-Path $GameDirectory 'YXWIN64.dll'
-$taskNativeBackup = Join-Path $taskOut 'DenseMapNativeProduct.dll'
+$taskNativeBackup = Join-Path $taskOut 'DenseMapBootstrapBackup.dll'
 $taskWorkerConfig = Join-Path $GameDirectory 'YxModEngineWorkerProbe.ini'
 $taskWorkerResult = Join-Path $GameDirectory 'YxModEngineWorkerProbeResult.txt'
 if ((Test-Path -LiteralPath $taskNativeBackup) -or (Test-Path -LiteralPath $taskWorkerConfig) -or (Test-Path -LiteralPath $taskWorkerResult)) { throw 'A previous native worker diagnostic needs restoration.' }
@@ -56,7 +46,7 @@ $taskCompiler = & $taskVsWhere -latest -products '*' -find 'MSBuild\**\Bin\Rosly
 $taskManaged = Join-Path $GameDirectory 'Human_Data/Managed'
 $taskRefs = Get-ChildItem -LiteralPath $taskManaged -Filter 'UnityEngine*.dll' | ForEach-Object { '/r:' + $_.FullName }
 foreach ($taskName in @('Assembly-CSharp.dll','Assembly-CSharp-firstpass.dll','HumanAPI.dll')) { $taskRefs += '/r:' + (Join-Path $taskManaged $taskName) }
-& $taskCompiler /nologo /target:library /optimize+ /codepage:65001 "/out:$taskProbe" @taskRefs "$taskRoot/tests/DenseMapRenderProbe.cs" "$taskRoot/tests/NativeTreeCopyExperiment.cs" "$taskRoot/tests/NativeJobGranularityExperiment.cs" "$taskRoot/tests/NativeJobWakeExperiment.cs" "$taskRoot/YxModDll/Mod/NativeEngineCopies.cs"
+& $taskCompiler /nologo /target:library /optimize+ /codepage:65001 "/out:$taskProbe" @taskRefs "$taskRoot/tests/DenseMapRenderProbe.cs"
 if ($LASTEXITCODE -ne 0) { throw 'Diagnostic compilation failed.' }
 $taskOriginalHash = (Get-FileHash -LiteralPath $taskDll).Hash
 Copy-Item -LiteralPath $taskDll -Destination $taskBackup
@@ -79,7 +69,7 @@ try {
     }
     if ($ProductDll) { Copy-Item -LiteralPath (Resolve-Path -LiteralPath $ProductDll).Path -Destination $taskCandidate }
     if (Test-Path -LiteralPath $taskLog) { Remove-Item -LiteralPath $taskLog }
-    Set-Content -LiteralPath $taskMarker -Value @($taskOut,$taskTag,'none',$(if ($WithMod) { 'mod' } else { 'vanilla' }),'normal',$(if ($ProductDll) { 'DenseMapCandidate.dll' } else { 'DenseMapProduct.dll' }),'normal',$(if ($EngineDiagnosis) { 'engine-diagnosis' } else { 'normal' }),$(if ($NativeCopies) { 'native-copies' } else { 'normal' }),$MapId.ToString(),$(if ($NativeJobs) { 'native-jobs' } else { 'normal' }),$(if ($NativeWake) { 'native-wake' } else { 'normal' }),$EngineWorkers.ToString()) -Encoding utf8NoBOM
+    Set-Content -LiteralPath $taskMarker -Value @($taskOut,$taskTag,$(if ($WithMod) { 'mod' } else { 'vanilla' }),$(if ($ProductDll) { 'DenseMapCandidate.dll' } else { 'DenseMapProduct.dll' }),$(if ($EngineDiagnosis) { 'engine-diagnosis' } else { 'normal' }),$MapId.ToString(),$EngineWorkers.ToString()) -Encoding utf8NoBOM
     if (-not $taskHadSkip) { Set-Content -LiteralPath $taskSkip -Value '' }
     Copy-Item -LiteralPath $taskProbe -Destination $taskDll
     if ($EngineWorkers -or $TunedBootstrap) {
@@ -137,13 +127,15 @@ try {
 } finally {
     if ($taskTracing) { & wpr -stop $taskTracePath }
     if ($taskOwnedProcess) { $taskProcess = $taskOwnedProcess }
-    if ($taskProcess -and -not $taskProcess.HasExited -and -not $taskProcess.WaitForExit(5000)) { $taskForcedExit = $true; $taskProcess.Kill(); $taskProcess.WaitForExit() }
+    if ($taskProcess -and -not $taskProcess.HasExited -and -not $taskProcess.WaitForExit(30000)) { $taskForcedExit = $true; $taskProcess.Kill(); $taskProcess.WaitForExit() }
     $taskExitCode = if ($taskProcess -and $taskProcess.HasExited) { $taskProcess.ExitCode } else { $null }
     Copy-Item -LiteralPath $taskBackup -Destination $taskDll
     if ((Get-FileHash -LiteralPath $taskDll).Hash -ne $taskOriginalHash) { throw 'Product DLL restoration hash differs. Preserve the backup.' }
     if ($taskNativeBackedUp) {
         if (Test-Path -LiteralPath $taskWorkerResult) { Copy-Item -LiteralPath $taskWorkerResult -Destination (Join-Path $taskOut "dense-map-$taskTag-worker-bootstrap.txt") }
-        Copy-Item -LiteralPath $taskNativeBackup -Destination $taskNativeDll
+        if ((Get-FileHash -LiteralPath $taskNativeDll).Hash -ne $taskNativeHash) {
+            Copy-Item -LiteralPath $taskNativeBackup -Destination $taskNativeDll
+        }
         if ((Get-FileHash -LiteralPath $taskNativeDll).Hash -ne $taskNativeHash) { throw 'Native bootstrap restoration hash differs. Preserve the backup.' }
         foreach ($taskFile in @($taskNativeBackup,$taskWorkerConfig,$taskWorkerResult)) { if (Test-Path -LiteralPath $taskFile) { Remove-Item -LiteralPath $taskFile } }
     }

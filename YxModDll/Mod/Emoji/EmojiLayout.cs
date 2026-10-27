@@ -140,11 +140,23 @@ namespace YxModDll.Mod.Emoji
             {
                 string color = key.Substring(6).Trim('"', '\'');
                 uint value;
+                // Unity's native rich-text parser consumes invalid color tags
+                // and renders their contents white, including five-digit hex.
+                next.Color = 0xFFFFFFFF;
                 if (color.StartsWith("#"))
                 {
                     color = color.Substring(1);
-                    if ((color.Length != 6 && color.Length != 8) || !uint.TryParse(color, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out value)) return false;
-                    next.Color = color.Length == 6 ? (value << 8) | 255u : value;
+                    if (uint.TryParse(color, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out value))
+                    {
+                        if (color.Length == 6) next.Color = (value << 8) | 255u;
+                        else if (color.Length == 8) next.Color = value;
+                        else if (color.Length == 3 || color.Length == 4)
+                        {
+                            if (color.Length == 3) value = (value << 4) | 15u;
+                            next.Color = ((value >> 12 & 15u) * 17u << 24) | ((value >> 8 & 15u) * 17u << 16) |
+                                ((value >> 4 & 15u) * 17u << 8) | ((value & 15u) * 17u);
+                        }
+                    }
                 }
                 else
                 {
@@ -158,7 +170,7 @@ namespace YxModDll.Mod.Emoji
                         case "grey": case "gray": value = 0x808080FF; break;
                         case "lime": value = 0x00FF00FF; break; case "orange": value = 0xFFA500FF; break;
                         case "purple": value = 0x800080FF; break; case "brown": value = 0xA52A2AFF; break;
-                        default: return false;
+                        default: value = 0xFFFFFFFF; break;
                     }
                     next.Color = value;
                 }

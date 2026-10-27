@@ -270,7 +270,7 @@ namespace YxModDll.Mod.Emoji
             }
         }
 
-        private static Texture2D ResizeToMaxSize(Texture2D source, int maxSize)
+        internal static Texture2D ResizeToMaxSize(Texture2D source, int maxSize)
         {
             if (source == null || (source.width <= maxSize && source.height <= maxSize))
             {
@@ -283,10 +283,14 @@ namespace YxModDll.Mod.Emoji
             RenderTexture renderTexture = null;
             Texture2D result = null;
             RenderTexture previousActive = RenderTexture.active;
+            bool previousSrgbWrite = GL.sRGBWrite;
 
             try
             {
-                renderTexture = RenderTexture.GetTemporary(targetWidth, targetHeight, 0, RenderTextureFormat.ARGB32);
+                renderTexture = RenderTexture.GetTemporary(targetWidth, targetHeight, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                // Keep encoded image colors when resizing in the game's Linear color space.
+                // IMGUI may enter this path with sRGB writes disabled.
+                GL.sRGBWrite = QualitySettings.activeColorSpace == ColorSpace.Linear;
                 Graphics.Blit(source, renderTexture);
                 RenderTexture.active = renderTexture;
                 result = new Texture2D(targetWidth, targetHeight, TextureFormat.RGBA32, false);
@@ -308,6 +312,7 @@ namespace YxModDll.Mod.Emoji
             finally
             {
                 RenderTexture.active = previousActive;
+                GL.sRGBWrite = previousSrgbWrite;
                 if (renderTexture != null)
                 {
                     RenderTexture.ReleaseTemporary(renderTexture);

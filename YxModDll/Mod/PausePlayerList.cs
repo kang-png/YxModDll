@@ -286,10 +286,11 @@ namespace YxModDll.Mod
             }
             if (Time.unscaledTime < entry.nextCheck) return entry.texture;
             entry.nextCheck = Time.unscaledTime + 1f;
-            // 同房间玩家的中/小头像可能已经缓存，大头像却尚未下载。
-            int handle = SteamFriends.GetMediumFriendAvatar(steamId);
+            // 中/小头像可能返回有效句柄的默认问号图；仍须请求大头像触发真实图片下载。
+            // 大头像就绪后优先使用，下载期间继续显示已有的中/小头像。
+            int handle = SteamFriends.GetLargeFriendAvatar(steamId);
+            if (handle <= 0) handle = SteamFriends.GetMediumFriendAvatar(steamId);
             if (handle <= 0) handle = SteamFriends.GetSmallFriendAvatar(steamId);
-            if (handle <= 0) handle = SteamFriends.GetLargeFriendAvatar(steamId);
             if (handle <= 0 || (handle == entry.handle && entry.texture != null)) return entry.texture;
             if (!SteamUtils.GetImageSize(handle, out uint width, out uint height) || width == 0 || height == 0 || width > 256 || height > 256) return entry.texture;
             byte[] rgba = new byte[width * height * 4];

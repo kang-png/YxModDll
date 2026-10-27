@@ -218,7 +218,7 @@ namespace YxModDll.Mod
                 return;
             }
             contextTarget = contextCandidates.Count == 1 ? contextCandidates[0] : null;
-            float height = Mathf.Min(580f, UI.GuiScreenHeight - 80f);
+            float height = Mathf.Min(WorldMapActions.UseChatCommands ? 400f : 580f, UI.GuiScreenHeight - 80f);
             contextRect = new Rect(Mathf.Clamp(Event.current.mousePosition.x, 8f, UI.GuiScreenWidth - 328f),
                 Mathf.Clamp(Event.current.mousePosition.y, 52f, UI.GuiScreenHeight - height - 16f), 320f, height);
             contextOpen = true;
@@ -275,31 +275,48 @@ namespace YxModDll.Mod
                 if (contextTarget == local)
                 {
                     ChoosePlayerButton("传送到玩家…", WorldMapAction.Teleport, false);
-                    ChoosePlayerButton("人物跟随玩家…", WorldMapAction.Follow, false);
+                    if (!WorldMapActions.UseChatCommands)
+                        ChoosePlayerButton("人物跟随玩家…", WorldMapAction.Follow, false);
                     ChoosePlayerButton("挂到玩家头上…", WorldMapAction.Head, false);
-                    ChoosePlayerButton("上玩家的背…", WorldMapAction.Carry, false);
-                    ChoosePlayerButton("我来背其他玩家…", WorldMapAction.Carry, true);
+                    if (!WorldMapActions.UseChatCommands)
+                    {
+                        ChoosePlayerButton("上玩家的背…", WorldMapAction.Carry, false);
+                        ChoosePlayerButton("我来背其他玩家…", WorldMapAction.Carry, true);
+                    }
                     ChoosePlayerButton("让玩家挂我头上…", WorldMapAction.Head, true);
-                    ChoosePlayerButton("让玩家跟随我…", WorldMapAction.Follow, true);
+                    if (!WorldMapActions.UseChatCommands)
+                        ChoosePlayerButton("让玩家跟随我…", WorldMapAction.Follow, true);
                     ChoosePlayerButton("把玩家传送过来…", WorldMapAction.Teleport, true);
                 }
                 else
                 {
                     MapActionButton("我传送到他身边", WorldMapAction.Teleport, local, contextTarget);
-                    MapActionButton("人物跟随他", WorldMapAction.Follow, local, contextTarget);
+                    if (!WorldMapActions.UseChatCommands)
+                        MapActionButton("人物跟随他", WorldMapAction.Follow, local, contextTarget);
                     MapActionButton("挂到他头上", WorldMapAction.Head, local, contextTarget);
-                    MapActionButton("上他的背", WorldMapAction.Carry, local, contextTarget);
-                    MapActionButton("我来背他", WorldMapAction.Carry, contextTarget, local);
+                    if (!WorldMapActions.UseChatCommands)
+                    {
+                        MapActionButton("上他的背", WorldMapAction.Carry, local, contextTarget);
+                        MapActionButton("我来背他", WorldMapAction.Carry, contextTarget, local);
+                    }
                     MapActionButton("让他挂我头上", WorldMapAction.Head, contextTarget, local);
-                    MapActionButton("让他跟随我", WorldMapAction.Follow, contextTarget, local);
+                    if (!WorldMapActions.UseChatCommands)
+                        MapActionButton("让他跟随我", WorldMapAction.Follow, contextTarget, local);
                     MapActionButton("把他传送过来", WorldMapAction.Teleport, contextTarget, local);
-                    MapActionButton("让他从背上下来", WorldMapAction.StopCarry, contextTarget, null);
-                    MapActionButton("取消他的挂头", WorldMapAction.StopHead, contextTarget, null);
-                    MapActionButton("取消他的人物跟随", WorldMapAction.StopFollow, contextTarget, null);
+                    if (!WorldMapActions.UseChatCommands)
+                    {
+                        MapActionButton("让他从背上下来", WorldMapAction.StopCarry, contextTarget, null);
+                        MapActionButton("取消他的挂头", WorldMapAction.StopHead, contextTarget, null);
+                        MapActionButton("取消他的人物跟随", WorldMapAction.StopFollow, contextTarget, null);
+                    }
                 }
-                MapActionButton("取消我的人物跟随", WorldMapAction.StopFollow, local, null);
-                MapActionButton("取消我的挂头", WorldMapAction.StopHead, local, null);
-                MapActionButton("从别人背上下来", WorldMapAction.StopCarry, local, null);
+                if (!WorldMapActions.UseChatCommands)
+                {
+                    MapActionButton("取消我的人物跟随", WorldMapAction.StopFollow, local, null);
+                    MapActionButton("取消我的挂头", WorldMapAction.StopHead, local, null);
+                    MapActionButton("从别人背上下来", WorldMapAction.StopCarry, local, null);
+                }
+                else GUILayout.Label("发送 ntp / tp 聊天命令，需房主支持。", labelStyle);
                 GUI.enabled = previousEnabled;
             }
             GUILayout.EndScrollView();
@@ -332,12 +349,15 @@ namespace YxModDll.Mod
 
     internal enum WorldMapAction { Teleport, Head, Carry, Follow, StopFollow, StopHead, StopCarry }
 
-    // 与原玩家菜单使用相同的服务器命令和目标 token；不调用会关闭菜单的 UI 包装函数。
+    // YxMod 房主沿用玩家菜单协议；其他房主通过普通聊天接收 ntp / tp 命令。
     internal static class WorldMapActions
     {
+        public static bool UseChatCommands => NetGame.isClient && !NetGame.isServer && !NetGame.isLocal && !YxMod.YxModServer;
+
         public static bool CanRequest(out string reason)
         {
             if (NetGame.isServer || NetGame.isLocal) { reason = ""; return true; }
+            if (UseChatCommands) { reason = ""; return true; }
             if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || (Chat.IsLocalDeveloper() && !UI_SheZhi.developerNormalPlayerUi)))
             {
                 reason = "";
@@ -375,6 +395,19 @@ namespace YxModDll.Mod
             return source + "|" + target + (action == WorldMapAction.Follow ? "|2" : "");
         }
 
+        public static string BuildChatCommand(WorldMapAction action, int source, int target)
+        {
+            string command;
+            switch (action)
+            {
+                case WorldMapAction.Teleport: command = "tp"; break;
+                case WorldMapAction.Head: command = "ntp"; break;
+                default: throw new ArgumentException("此互动没有兼容的聊天命令");
+            }
+            if (source <= 0 || target <= 0 || source == target) throw new ArgumentException("请选择有效的不同玩家");
+            return command + " " + source + " " + target;
+        }
+
         public static bool TryExecute(WorldMapAction action, Human source, Human target, out string result)
         {
             if (!CanRequest(out result)) return false;
@@ -382,6 +415,25 @@ namespace YxModDll.Mod
             {
                 result = "玩家已离开或目标无效，请重新选择。";
                 return false;
+            }
+            if (UseChatCommands)
+            {
+                if (action != WorldMapAction.Teleport && action != WorldMapAction.Head)
+                {
+                    result = "此互动没有兼容的聊天命令。";
+                    return false;
+                }
+                int sourceIndex = UI.GetHumanListIndex(source, true);
+                int targetIndex = UI.GetHumanListIndex(target, true);
+                if (sourceIndex <= 0 || targetIndex <= 0)
+                {
+                    result = "玩家序号无效，请重新选择。";
+                    return false;
+                }
+                string command = BuildChatCommand(action, sourceIndex, targetIndex);
+                Chat.SendPlainChatMessage(command);
+                result = "已发送聊天命令：" + command + "，由房主处理。";
+                return true;
             }
             if (NetGame.isClient)
             {

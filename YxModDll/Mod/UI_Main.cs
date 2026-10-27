@@ -789,7 +789,7 @@ namespace YxModDll.Mod
         // 在插件关闭时会调用OnDestroy()方法
         void OnDestroy()
         {
-            //Debug.Log("YxMod被卸载!");
+            UI_WorkShop.ReleaseRuntimeResources();
         }
 
         private void OnApplicationQuit() => RoundedUI.Release();
