@@ -207,6 +207,7 @@ namespace YxModDll.Mod
     public static class UI_GongNeng { public static bool cundangdian_KaiGuan,guoguantishi_KaiGuan; }
     public static class UI_Main { public static bool ShowShuBiao; }
     public static class MiniMap { public static bool IsWorldMapOpen; }
+    public static class SessionMapPoints { public static bool IsTeleporting(Human human) { return false; } }
     public static class Chat { public static void TiShi(params object[] values) {} }
     public static class UI_HuanTu { public static void OnCheckpointTriggeredForAutoMapChange(Checkpoint cp,Human human) {} }
     public static class UI { public enum Tip { ItemControl } public static void CreatAnNiu_AnXia(string text,ref bool value,bool center,Action callback,Tip tip) {} }

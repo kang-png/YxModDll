@@ -95,8 +95,10 @@ public static class WorkshopPreviewTests
             "Object thumbnails must use the same color-corrected image renderer as workshop previews");
         Check(Calls(objects.GetMethod("DisplayObjectsList", Static), imageUi.GetMethod("Label", Static)),
             "Object text must use the shared menu label system");
-        Check(Calls(objects.GetMethod("RefreshMovableObjects", Static), objects.GetMethod("GenerateAllThumbnails", Static)),
-            "Refreshing object rows must generate their thumbnails automatically");
+        MethodInfo generateThumbnail = objects.GetMethod("GenerateThumbnail", Static);
+        Check(!Calls(objects.GetMethod("RefreshMovableObjects", Static), generateThumbnail)
+            && Calls(objects.GetMethod("Update", Static), generateThumbnail),
+            "Object thumbnails must be generated lazily during updates, without rendering every row on refresh");
         Check(Calls(imageUi.GetMethod("Label", Static), assembly.GetType("YxModDll.Mod.ColorfulSpeek", true).GetMethod("colorshows", Static)),
             "Shared labels must follow the current menu color settings");
         Type replay = assembly.GetType("YxModDll.Mod.Features.ReplayMenu", true);
@@ -114,7 +116,7 @@ public static class WorkshopPreviewTests
             && Calls(replay.GetMethod("DrawEditorWindow", Static), imageUi.GetMethod("SetTxtStyle", Static))
             && Calls(replay.GetMethod("DrawEditorWindow", Static), imageUi.GetMethod("CreatUiBox", Static)),
             "Replay file picker, search and panels reuse the existing UI");
-        Console.WriteLine("PASS: object thumbnails, automatic generation and shared menu text/color integration");
+        Console.WriteLine("PASS: lazy object thumbnails and shared menu text/color integration");
         return 0;
     }
 
