@@ -63,8 +63,9 @@ internal static class UpdaterBridgeTests
         var runtime = Core.Runtime(out runtimeManifest);
         Directory.CreateDirectory(Path.Combine(root, "Human_Data", "Managed"));
         File.Copy(Path.Combine(repo, "artifacts", "x64", "BridgeHuman.exe"), Path.Combine(root, "Human.exe"));
-        File.WriteAllText(Path.Combine(root, "BuildVersion.txt"), runtimeManifest.baseline_build);
-        File.Copy(Path.Combine(repo, "distribution", "x64", "Assembly-CSharp-baseline.dll"), Path.Combine(root, "Human_Data", "Managed", "Assembly-CSharp.dll"));
+        File.WriteAllText(Path.Combine(root, "BuildVersion.txt"), "future-game-version");
+        string main = Path.Combine(root, "Human_Data", "Managed", "Assembly-CSharp.dll");
+        File.WriteAllText(main, "updated game assembly");
         string firstpass = Path.Combine(root, "Human_Data", "Managed", "Assembly-CSharp-firstpass.dll");
         File.WriteAllText(firstpass, "old loaded companion");
         File.WriteAllText(Path.Combine(root, Core.HelperName), "old updater");
@@ -99,6 +100,8 @@ internal static class UpdaterBridgeTests
                 Check(game.WaitForExit(5000) && installer.WaitForExit(30000) && installer.ExitCode == 0, "bridge completes component upgrade after the exact game process exits");
                 Check(Core.Hash(File.ReadAllBytes(firstpass)) == Core.Hash(runtime["Human_Data/Managed/Assembly-CSharp-firstpass.dll"]) && release.Matches(File.ReadAllBytes(Path.Combine(root, Core.ModName))), "post-exit upgrade installs matching runtime and bundled Mod");
                 Check(!UpdaterBridge.Needed(root, release) && File.ReadAllText(Path.Combine(root, "personal-config.ini")) == "preserve", "completed bridge has verifiable receipts and preserves personal files");
+                Check(File.ReadAllText(Path.Combine(root, "BuildVersion.txt")) == "future-game-version" && File.ReadAllText(main) == "updated game assembly",
+                    "bridge upgrade accepts an updated game and preserves its version file and main assembly");
             }
             finally
             {

@@ -120,20 +120,19 @@ internal static class X64BootstrapTests
             string target = Path.Combine(fixture, "中文 游戏目录");
             Directory.CreateDirectory(Path.Combine(target, @"Human_Data\Managed"));
             File.WriteAllText(Path.Combine(target, "Human.exe"), "original x86 player");
-            File.WriteAllText(Path.Combine(target, "BuildVersion.txt"), manifest.baseline_build);
-            File.Copy(Path.Combine(root, @"distribution\x64\Assembly-CSharp-baseline.dll"), Path.Combine(target, @"Human_Data\Managed\Assembly-CSharp.dll"));
+            File.WriteAllText(Path.Combine(target, "BuildVersion.txt"), "future-game-version");
+            string main = Path.Combine(target, @"Human_Data\Managed\Assembly-CSharp.dll");
+            File.WriteAllText(main, "updated game assembly");
             File.WriteAllText(Path.Combine(target, "personal-config.ini"), "preserve me");
             File.WriteAllText(Path.Combine(target, "YxModDll.dll"), "legacy x32 mod");
-            File.WriteAllText(Path.Combine(target, "BuildVersion.txt"), "future-game-version");
-            Check(Reject(() => Core.Repair(target, false)) && File.ReadAllText(Path.Combine(target, "Human.exe")) == "original x86 player", "unknown game version rejected before writes");
-            File.WriteAllText(Path.Combine(target, "BuildVersion.txt"), manifest.baseline_build);
-            string main = Path.Combine(target, @"Human_Data\Managed\Assembly-CSharp.dll");
-            byte[] original = File.ReadAllBytes(main);
-            File.WriteAllText(main, "other patch");
-            Check(Reject(() => Core.Repair(target, false)), "different base assembly rejected");
-            File.WriteAllBytes(main, original);
             int changed = Core.Repair(target, false);
             Check(changed > 0 && runtime.All(pair => Core.Hash(File.ReadAllBytes(Core.SafePath(target, pair.Key))) == Core.Hash(pair.Value)), "x86-restoration scenario installs every x64 runtime file");
+            Check(File.ReadAllText(Path.Combine(target, "BuildVersion.txt")) == "future-game-version" && File.ReadAllText(main) == "updated game assembly",
+                "repair accepts a different game version and preserves its version file and main assembly");
+            File.Delete(Path.Combine(target, "BuildVersion.txt"));
+            File.Delete(main);
+            Check(Core.Repair(target, false) == 0 && !File.Exists(Path.Combine(target, "BuildVersion.txt")) && !File.Exists(main),
+                "repair does not require or recreate game version and main assembly files");
             Check(File.ReadAllText(Path.Combine(target, "YxModDll.dll")) == "legacy x32 mod" && File.ReadAllText(Path.Combine(target, "personal-config.ini")) == "preserve me", "legacy x32 mod and personal configuration preserved");
             Check(File.Exists(Path.Combine(target, Core.ModName)), "missing x64 mod recovered from verified embedded resource");
             var packaged = ReleaseManifest.Parse(File.ReadAllText(Path.Combine(root, "artifacts/x64/YxModDll-x64.manifest")));
@@ -394,10 +393,11 @@ internal static class X64BootstrapTests
                 Check(server.Requests.Count == requests + 1,
                     "explicit reinstall checks online despite a fresh six-hour update cooldown");
                 File.WriteAllText(Path.Combine(target, "BuildVersion.txt"), "unknown game");
+                File.WriteAllText(main, "another game update");
                 requests = server.Requests.Count;
-                Check(Reject(() => Core.Install(target, new[] { server.Url }, installLog.Add)) && server.Requests.Count == requests,
-                    "install validates the original game before network requests or writes");
-                File.WriteAllText(Path.Combine(target, "BuildVersion.txt"), manifest.baseline_build);
+                Check(Core.Install(target, new[] { server.Url }, installLog.Add) == 0 && server.Requests.Count == requests + 1 &&
+                    File.ReadAllText(Path.Combine(target, "BuildVersion.txt")) == "unknown game" && File.ReadAllText(main) == "another game update",
+                    "explicit install accepts an updated game and leaves its version file and main assembly untouched");
             }
             File.WriteAllText(modPath, "old unverified Mod");
             Check(Core.Install(target, new[] { "http://127.0.0.1:1" }, installLog.Add) == Core.InstalledOffline &&

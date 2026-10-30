@@ -108,8 +108,6 @@ namespace YxMod64
     {
         public int format { get; set; }
         public string channel { get; set; }
-        public string baseline_build { get; set; }
-        public string baseline_assembly_csharp_sha256 { get; set; }
         public FileRecord[] files { get; set; }
     }
     public static class Core
@@ -182,15 +180,6 @@ namespace YxMod64
             files.Remove("runtime-manifest.json");
             return files;
         }
-        public static void ValidateTarget(string target, RuntimeManifest manifest)
-        {
-            string exe = Path.Combine(target, "Human.exe"), version = Path.Combine(target, "BuildVersion.txt");
-            if (!File.Exists(exe) || !File.Exists(version) || File.ReadAllText(version).Trim() != manifest.baseline_build)
-                throw new InvalidOperationException("游戏版本不匹配。当前64位环境仅支持 " + manifest.baseline_build + "，未替换文件。");
-            string main = Path.Combine(target, @"Human_Data\Managed\Assembly-CSharp.dll");
-            if (!File.Exists(main) || Hash(File.ReadAllBytes(main)) != manifest.baseline_assembly_csharp_sha256)
-                throw new InvalidOperationException("游戏主程序集与64位适配基线不同，未替换文件。");
-        }
         public static void CheckNoGame(string target)
         {
             string exe = Path.GetFullPath(Path.Combine(target, "Human.exe"));
@@ -241,7 +230,6 @@ namespace YxMod64
         {
             RuntimeManifest manifest;
             var files = Runtime(out manifest);
-            ValidateTarget(target, manifest);
             CheckNoGame(target);
             files.Add("winhttp.dll", Resource("Guard", BuildInfo.GuardHash));
             files.Add("YXWIN64.dll", Resource("Loader", BuildInfo.LoaderHash));
@@ -415,8 +403,6 @@ namespace YxMod64
             string receipt = Path.Combine(target, ".yxmod-x64", ManifestName);
             if (File.Exists(receipt) && ReleaseManifest.Parse(File.ReadAllText(receipt)).Published > manifest.Published)
             { Log(target, "Mod 桥接安装器已过期，保留较新安装。"); return false; }
-            RuntimeManifest runtime;
-            Runtime(out runtime); ValidateTarget(target, runtime);
             WriteAtomic(Path.Combine(target, HelperName), self);
             WriteHelperReceipt(target, self);
             Log(target, "Mod 已在游戏运行中更新更新器；运行组件等待游戏退出后更新。");
@@ -439,9 +425,6 @@ namespace YxMod64
         public static int Install(string target, string[] sources, Action<string> log,
             Action<UpdateProgress> progress = null, CancellationToken cancellation = default(CancellationToken))
         {
-            RuntimeManifest manifest;
-            Runtime(out manifest);
-            ValidateTarget(target, manifest);
             CheckNoGame(target);
             // Check online before applying embedded components: an old installer
             // must hand off to the new bundle rather than restore its old runtime.
