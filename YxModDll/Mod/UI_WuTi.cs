@@ -37,6 +37,13 @@ namespace YxModDll.Mod
 
         public static bool isInitialized = false;
         public static bool needsManualRefresh = true;
+        private const float ObjectListRange = 300f;
+        private const float RefreshInterval = 1f;
+        private const int ObjectsPerPage = 20;
+        private static float nextRefreshTime;
+        private static bool wasOpen;
+        private static int objectPage;
+        private static float listViewportHeight = 400f;
 
         private class MovableObjectInfo
         {
@@ -50,6 +57,7 @@ namespace YxModDll.Mod
             public bool isStatic;
             public bool showDetails; 
             public Texture2D thumbnail; 
+            public bool thumbnailAttempted;
             public float distanceToPlayer; 
             public int chainIndex = -1; 
             public bool isCopy; 
@@ -60,6 +68,9 @@ namespace YxModDll.Mod
 
         private static List<MovableObjectInfo> movableObjects = new List<MovableObjectInfo>();
         private static readonly List<MovableObjectInfo> staleObjects = new List<MovableObjectInfo>();
+        private static readonly Dictionary<Rigidbody, MovableObjectInfo> objectsByBody = new Dictionary<Rigidbody, MovableObjectInfo>();
+        private static readonly HashSet<Rigidbody> nearbyBodies = new HashSet<Rigidbody>();
+        private static readonly List<MovableObjectInfo> visibleThumbnails = new List<MovableObjectInfo>();
 
         private static Level currentLevel;
 
@@ -116,9 +127,7 @@ namespace YxModDll.Mod
 
             if (UI.Button("更新位置和排序", GUILayout.Height(30)))
             {
-                UpdateObjectsPositionAndDistance();
-                SortObjectsByDistance();
-                //Debug.Log("已更新物体位置和排序");
+                RefreshMovableObjects();
             }
             GUILayout.EndHorizontal();
 
@@ -138,9 +147,30 @@ namespace YxModDll.Mod
 
         public static void Update()
         {
-            if (UI_Main.ShowWuTiUI && needsManualRefresh && Game.currentLevel != null && Game.currentLevel.chains != null)
+            if (!UI_Main.ShowWuTiUI)
+            {
+                wasOpen = false;
+                visibleThumbnails.Clear();
+                return;
+            }
+
+            if (Game.currentLevel == null || Game.currentLevel.chains == null) return;
+
+            if (!wasOpen || needsManualRefresh || Time.unscaledTime >= nextRefreshTime)
             {
                 RefreshMovableObjects();
+            }
+            wasOpen = true;
+
+            // 只为滚动区域内的条目生成预览，每帧最多渲染一张。
+            for (int i = 0; i < visibleThumbnails.Count; i++)
+            {
+                var obj = visibleThumbnails[i];
+                if (obj.thumbnailAttempted || obj.rb == null) continue;
+                obj.thumbnailAttempted = true;
+                InitializeThumbnailCamera();
+                obj.thumbnail = GenerateThumbnail(obj.rb.gameObject);
+                break;
             }
         }
 
@@ -172,14 +202,17 @@ namespace YxModDll.Mod
         {
             if (destroyThumbnails)
             {
-                for (int i = 0; i < movableObjects.Count; i++)
+                foreach (var obj in objectsByBody.Values)
                 {
-                    DestroyThumbnail(movableObjects[i].thumbnail);
-                    movableObjects[i].thumbnail = null;
+                    DestroyThumbnail(obj.thumbnail);
+                    obj.thumbnail = null;
                 }
             }
 
             movableObjects.Clear();
+            objectsByBody.Clear();
+            nearbyBodies.Clear();
+            visibleThumbnails.Clear();
         }
 
         public static void OnLevelChanged()
@@ -189,19 +222,14 @@ namespace YxModDll.Mod
             isInitialized = false;
             needsManualRefresh = true;
             ClearMovableObjects(true);
-        }
-
-        private static MovableObjectInfo FindMovableObject(Rigidbody rb)
-        {
-            for (int i = 0; i < movableObjects.Count; i++)
+            objectPage = 0;
+            wuti_scrollPosition = Vector2.zero;
+            wasOpen = false;
+            if (thumbnailCamera != null)
             {
-                if (movableObjects[i].rb == rb)
-                {
-                    return movableObjects[i];
-                }
+                UnityEngine.Object.Destroy(thumbnailCamera.gameObject);
+                thumbnailCamera = null;
             }
-
-            return null;
         }
 
         public static void RefreshMovableObjects()
@@ -213,12 +241,20 @@ namespace YxModDll.Mod
                 return;
             }
 
-            if (!isInitialized)
+            Human player = Human.Localplayer;
+            if (player == null)
             {
-                ClearMovableObjects(true);
+                movableObjects.Clear();
+                visibleThumbnails.Clear();
+                isInitialized = false;
+                needsManualRefresh = true;
+                return;
             }
 
-            Vector3 playerPos = GetPlayerPosition();
+            Vector3 playerPos = player.transform.position;
+            movableObjects.Clear();
+            nearbyBodies.Clear();
+            visibleThumbnails.Clear();
             needsManualRefresh = false;
 
             for (int i = 0; i < level.chains.Count; i++)
@@ -229,25 +265,16 @@ namespace YxModDll.Mod
                 Rigidbody rb = chain[0]; 
                 if (rb == null || rb.gameObject == null) continue;
 
-                if (ShouldExcludeObject(rb.gameObject)) continue;
-
                 if (rb.isKinematic || rb.gameObject.isStatic) continue;
 
-                float distance = Vector3.Distance(playerPos, rb.transform.position);
+                Vector3 position = rb.transform.position;
+                float sqrDistance = (playerPos - position).sqrMagnitude;
+                if (sqrDistance > ObjectListRange * ObjectListRange) continue;
+                if (ShouldExcludeObject(rb.gameObject) || !nearbyBodies.Add(rb)) continue;
 
-                NetBody netBody = rb.gameObject.GetComponent<NetBody>();
-                NetIdentity netIdentity = rb.gameObject.GetComponent<NetIdentity>();
-
-                var existingObj = FindMovableObject(rb);
-
-                if (existingObj != null)
+                if (!objectsByBody.TryGetValue(rb, out var objInfo))
                 {
-                    existingObj.position = rb.transform.position;
-                    existingObj.distanceToPlayer = distance;
-                }
-                else
-                {
-                    var objInfo = new MovableObjectInfo
+                    objInfo = new MovableObjectInfo
                     {
                         rb = rb,
                         name = rb.gameObject.name,
@@ -259,44 +286,44 @@ namespace YxModDll.Mod
                         isStatic = rb.gameObject.isStatic,
                         showDetails = false,
                         thumbnail = null,
-                        distanceToPlayer = distance,
                         chainIndex = i,
                         isCopy = rb.gameObject.name.StartsWith(COPY_PREFIX),
                         originalSource = null,
-                        netBody = netBody,
-                        netIdentity = netIdentity
+                        netBody = rb.gameObject.GetComponent<NetBody>(),
+                        netIdentity = rb.gameObject.GetComponent<NetIdentity>()
                     };
 
-                    movableObjects.Add(objInfo);
-                    //Debug.Log($"新物体 {rb.gameObject.name} 已添加到列表，初始位置: {rb.transform.position}");
+                    objectsByBody.Add(rb, objInfo);
                 }
+                objInfo.position = position;
+                objInfo.distanceToPlayer = Mathf.Sqrt(sqrDistance);
+                objInfo.chainIndex = i;
+                movableObjects.Add(objInfo);
             }
 
             staleObjects.Clear();
-            for (int i = 0; i < movableObjects.Count; i++)
+            foreach (var obj in objectsByBody.Values)
             {
-                var obj = movableObjects[i];
-                if (obj.rb == null || obj.rb.gameObject == null)
+                if (!nearbyBodies.Contains(obj.rb))
                 {
                     DestroyThumbnail(obj.thumbnail);
                     obj.thumbnail = null;
-                    staleObjects.Add(obj);
+                    obj.thumbnailAttempted = false;
+                    // 保留离开范围物体的初始位置，重新靠近后“复原”仍可用。
+                    if (obj.rb == null) staleObjects.Add(obj);
                 }
             }
             for (int i = 0; i < staleObjects.Count; i++)
             {
-                movableObjects.Remove(staleObjects[i]);
+                objectsByBody.Remove(staleObjects[i].rb);
             }
             staleObjects.Clear();
 
             SortObjectsByDistance();
 
             isInitialized = true;
-
-            Debug.Log($"刷新完成，当前共有 {movableObjects.Count} 个可移动物体");
-
-            InitializeThumbnailCamera();
-            GenerateAllThumbnails();
+            nextRefreshTime = Time.unscaledTime + RefreshInterval;
+            objectPage = Math.Min(objectPage, Math.Max(0, (movableObjects.Count - 1) / ObjectsPerPage));
         }
 
         private static void SortObjectsByDistance()
@@ -319,28 +346,6 @@ namespace YxModDll.Mod
                 thumbnailCamera.nearClipPlane = 0.1f;
                 thumbnailCamera.farClipPlane = 10f;
             }
-        }
-
-        private static void GenerateAllThumbnails()
-        {
-            if (movableObjects.Count == 0)
-            {
-                //Debug.Log("没有物体可以生成缩略图");
-                return;
-            }
-
-            Debug.Log($"开始为 {movableObjects.Count} 个物体生成缩略图...");
-
-            foreach (var obj in movableObjects)
-            {
-                if (obj.rb != null && obj.rb.gameObject != null)
-                {
-                    DestroyThumbnail(obj.thumbnail);
-                    obj.thumbnail = GenerateThumbnail(obj.rb.gameObject);
-                }
-            }
-
-            Debug.Log("缩略图生成完成");
         }
 
         private static Texture2D GenerateThumbnail(GameObject obj)
@@ -393,27 +398,6 @@ namespace YxModDll.Mod
                 {
                     RenderTexture.ReleaseTemporary(rt);
                 }
-            }
-        }
-
-        private static void UpdateObjectsPositionAndDistance()
-        {
-            Vector3 playerPos = GetPlayerPosition();
-
-            for (int i = movableObjects.Count - 1; i >= 0; i--)
-            {
-                var obj = movableObjects[i];
-
-                if (obj.rb == null || obj.rb.gameObject == null)
-                {
-                    DestroyThumbnail(obj.thumbnail);
-                    obj.thumbnail = null;
-                    movableObjects.RemoveAt(i);
-                    continue;
-                }
-
-                obj.position = obj.rb.transform.position;
-                obj.distanceToPlayer = Vector3.Distance(playerPos, obj.position);
             }
         }
 
@@ -540,6 +524,7 @@ namespace YxModDll.Mod
             DestroyThumbnail(obj.thumbnail);
             obj.thumbnail = null;
             movableObjects.Remove(obj);
+            objectsByBody.Remove(obj.rb);
 
             UnityEngine.Object.Destroy(obj.rb.gameObject);
 
@@ -571,17 +556,36 @@ namespace YxModDll.Mod
 
         private static void DisplayObjectsList()
         {
+            if (Event.current.type == EventType.Repaint) visibleThumbnails.Clear();
             if (movableObjects.Count == 0)
             {
-                UI.Label("暂无可移动物体，请点击刷新按钮");
+                UI.Label($"附近 {ObjectListRange:F0} 米内暂无可移动物体");
                 return;
             }
 
-            UI.Label($"可移动物体数量: {movableObjects.Count}");
-            UI.Label($"当前玩家位置: {GetPlayerPosition()}");
+            UI.Label($"附近 {ObjectListRange:F0} 米内: {movableObjects.Count} 个物体（每秒更新）");
+            int pageCount = (movableObjects.Count + ObjectsPerPage - 1) / ObjectsPerPage;
+            objectPage = Math.Min(objectPage, pageCount - 1);
+            int displayedPage = objectPage;
+            GUILayout.BeginHorizontal();
+            if (UI.Button("上一页") && objectPage > 0)
+            {
+                objectPage--;
+                wuti_scrollPosition = Vector2.zero;
+                visibleThumbnails.Clear();
+            }
+            UI.Label($"{displayedPage + 1} / {pageCount}");
+            if (UI.Button("下一页") && objectPage + 1 < pageCount)
+            {
+                objectPage++;
+                wuti_scrollPosition = Vector2.zero;
+                visibleThumbnails.Clear();
+            }
+            GUILayout.EndHorizontal();
             wuti_scrollPosition = GUILayout.BeginScrollView(wuti_scrollPosition, GUILayout.ExpandHeight(true));
 
-            for (int i = 0; i < movableObjects.Count; i++)
+            int pageEnd = Math.Min(movableObjects.Count, (displayedPage + 1) * ObjectsPerPage);
+            for (int i = displayedPage * ObjectsPerPage; i < pageEnd && i < movableObjects.Count; i++)
             {
                 var obj = movableObjects[i];
                 if (obj.rb == null || obj.rb.gameObject == null) continue;
@@ -589,6 +593,11 @@ namespace YxModDll.Mod
                 GUILayout.BeginVertical(GUI.skin.box);
                 GUILayout.BeginHorizontal();
                 Rect imageRect = GUILayoutUtility.GetRect(64f, 64f, GUILayout.Width(64f), GUILayout.Height(64f));
+                if (Event.current.type == EventType.Repaint && imageRect.yMax >= wuti_scrollPosition.y
+                    && imageRect.yMin <= wuti_scrollPosition.y + listViewportHeight)
+                {
+                    visibleThumbnails.Add(obj);
+                }
                 if (obj.thumbnail != null)
                 {
                     UI.DrawImage(ref imageRect, obj.thumbnail, ScaleMode.ScaleToFit);
@@ -674,6 +683,8 @@ namespace YxModDll.Mod
                 GUILayout.Space(5);
             }
             GUILayout.EndScrollView();
+            if (Event.current.type == EventType.Repaint)
+                listViewportHeight = GUILayoutUtility.GetLastRect().height;
         }
 
         private static void MakeObjectFly(Rigidbody rb)
