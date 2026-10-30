@@ -185,6 +185,7 @@ namespace YxModDll.Mod
         ////////游戏设置
         public static bool quchuqidonghuamian;
         public static bool quchujiazaishibai;
+        public static bool allowWorkshopVersionMismatch;
         public static bool guanbidatingxiazai;
         public static bool simifangjian;
         public static bool danyexianshi;
@@ -674,6 +675,8 @@ namespace YxModDll.Mod
                     GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("游戏行为")), UI.SetLabelStyle_JuZhong());
                     UI.CreatAnNiu_AnXia("去除游戏启动画面", ref quchuqidonghuamian, false,QiDongHuaMian);
                     UI.CreatAnNiu_AnXia("去除没订阅地图文件加载失败", ref quchujiazaishibai, false,JiaZaiShiBai);
+                    UI.CreatAnNiu_AnXia("允许工坊地图版本不一致", ref allowWorkshopVersionMismatch, false, SetAllowWorkshopVersionMismatch,
+                        "默认关闭，仅客机进入工坊关卡时有效。开启后跳过地图版本不一致的拦截，需重新进房；地图仍使用本地版本，机关、物体或检查点可能不同步。");
                     UI.CreatAnNiu_AnXia("关闭大厅下载", ref guanbidatingxiazai, false,GuanBiDaTingXiaZai);
                     GUILayout.Space(5);
                     UI.CreatFenGeXian();
@@ -1625,6 +1628,7 @@ namespace YxModDll.Mod
             //游戏设置
             quchuqidonghuamian = PlayerPrefs.GetInt("quchuqidonghuamian", 1) > 0;
             quchujiazaishibai = PlayerPrefs.GetInt("quchujiazaishibai", 1) > 0;
+            allowWorkshopVersionMismatch = PlayerPrefs.GetInt("yxmodAllowWorkshopVersionMismatch", 0) > 0;
             guanbidatingxiazai = PlayerPrefs.GetInt("guanbidatingxiazai", 1) > 0;
             simifangjian = PlayerPrefs.GetInt("simifangjian", 1) > 0;
             dangqianrenshupaixu = PlayerPrefs.GetInt("dangqianrenshupaixu", 1) > 0;
@@ -1736,6 +1740,10 @@ namespace YxModDll.Mod
         public static void GuanBiDaTingXiaZai()
         {
             PlayerPrefs.SetInt("guanbidatingxiazai", guanbidatingxiazai ? 1 : 0);
+        }
+        public static void SetAllowWorkshopVersionMismatch()
+        {
+            PlayerPrefs.SetInt("yxmodAllowWorkshopVersionMismatch", allowWorkshopVersionMismatch ? 1 : 0);
         }
         public static void FangJianPaiXu()
         {

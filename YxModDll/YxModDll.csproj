@@ -267,6 +267,7 @@
     <Compile Include="Patches\NetPlayer\NetPlayerReflectionAccessor.cs" />
     <Compile Include="Patches\Patcher2.cs" />
     <Compile Include="Patches\Patcher_App.cs" />
+    <Compile Include="Patches\Patcher_WorkshopLevelVersion.cs" />
     <Compile Include="Patches\Patcher_LevelInformationBox.cs" />
     <Compile Include="Patches\Patcher_MenuSystem.cs" />
     <Compile Include="Patches\Patcher_NameTag.cs" />

@@ -1943,6 +1943,7 @@ namespace YxModDll.Mod
             ["保速"] = new() { ["English"] = "KeepSpeed", ["Korean"] = "속도유지" },
             ["关闭大厅下载"] = new() { ["English"] = "DisableLobbyDL", ["Korean"] = "로비다운로드끄기" },
             ["去除没订阅地图文件加载失败"] = new() { ["English"] = "SkipMissingMapError", ["Korean"] = "맵로드에러생략" },
+            ["允许工坊地图版本不一致"] = new() { ["English"] = "Allow Workshop Version Mismatch", ["Korean"] = "창작마당 맵 버전 불일치 허용" },
             ["去除游戏启动画面"] = new() { ["English"] = "SkipIntro", ["Korean"] = "인트로생략" },
             ["发Q定点"] = new() { ["English"] = "SendQpoint", ["Korean"] = "Q지점전송" },
             ["发言设置>>"] = new() { ["English"] = "SpeechSettings>>", ["Korean"] = "채팅설정>>" },

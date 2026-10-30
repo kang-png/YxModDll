@@ -1,5 +1,6 @@
 ﻿using HumanAPI;
 using Multiplayer;
+using HarmonyLib;
 using Steamworks;
 using System;
 using System.Collections;
@@ -29,6 +30,7 @@ namespace YxModDll.Patches
             _previousLobbyID = typeof(App).GetField("previousLobbyID", BindingFlags.NonPublic | BindingFlags.Instance);
             _queueAfterLevelLoad = typeof(App).GetField("queueAfterLevelLoad", BindingFlags.NonPublic | BindingFlags.Instance);
 
+            Harmony.CreateAndPatchAll(typeof(Patcher_WorkshopLevelVersion), "yxmod.workshop-level-version");
             Patcher2.MethodPatch(typeof(App), "ServerKicked", null, typeof(Patcher_App), "ServerKicked", new Type[] { typeof(App) });
 
             //Patcher2.MethodPatch(typeof(App), "ExitLobby", new[] { typeof(ulong) }, typeof(Patcher_App), "ExitLobby", new[] { typeof(ulong) });
