@@ -159,7 +159,7 @@ namespace YxModDll.Mod.Emoji
 
         private void ProcessKeys(BaseEventData data)
         {
-            if (!input.isFocused || EmojiHistoryView.HasFocus) return;
+            if (!input.isFocused || EmojiHistoryView.HasFocus || (!nativeEditor && EmojiManager.IsOpen)) return;
             while (Event.PopEvent(processing))
                 if (processing.rawType == EventType.KeyDown) ProcessKey(processing);
             data.Use();

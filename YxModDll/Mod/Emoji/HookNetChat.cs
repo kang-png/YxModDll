@@ -238,7 +238,7 @@ namespace YxModDll.Mod.Emoji
             }
 
             imageUrl = text.Substring(startTag.Length, text.Length - startTag.Length - endTag.Length).Trim();
-            return imageUrl.Length > 0;
+            return EmojiMediaProtocol.TryImageUrl(imageUrl, out imageUrl);
         }
 
         public static void Print(string str)

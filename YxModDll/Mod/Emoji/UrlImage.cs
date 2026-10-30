@@ -396,7 +396,7 @@ namespace YxModDll.Mod.Emoji
             previewFailureRetryAt[url] = Time.unscaledTime + PreviewFailureRetryDelay;
         }
 
-        private static bool TryReadImageDimensions(byte[] data, out int width, out int height)
+        internal static bool TryReadImageDimensions(byte[] data, out int width, out int height)
         {
             width = 0;
             height = 0;

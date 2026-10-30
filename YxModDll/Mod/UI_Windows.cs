@@ -14,7 +14,6 @@ namespace YxModDll.Mod
     public class UI_Windows
     {
         public static Texture2D WindowsTexture = RoundedUI.Texture(50, 50, 50, 250);//Box窗体 背景色
-        private Texture2D yincangTexture = RoundedUI.Texture(150, 150, 150);
         public static Texture2D gongnengquTexture = RoundedUI.Texture(90, 90, 90);
         public static Texture2D gongnengquTexture2 = RoundedUI.Texture(110, 110, 110);
         public static int biaotiUiheight = 35;
@@ -26,6 +25,36 @@ namespace YxModDll.Mod
         private Rect rect;
         private string biaoti;
         private static GUIStyle titleStyle;
+        private static GUIStyle hideButtonStyle;
+
+        internal static GUIStyle TitleStyle()
+        {
+            if (titleStyle == null)
+                titleStyle = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 20, fontStyle = FontStyle.Bold,
+                    alignment = TextAnchor.MiddleLeft, wordWrap = false,
+                    normal = { textColor = Color.white }
+                };
+            return titleStyle;
+        }
+
+        internal static GUIStyle HideButtonStyle()
+        {
+            if (hideButtonStyle == null)
+            {
+                hideButtonStyle = new GUIStyle(GUI.skin.button)
+                {
+                    alignment = TextAnchor.MiddleCenter, fontSize = 20,
+                    border = new RectOffset(RoundedUI.Radius, RoundedUI.Radius, RoundedUI.Radius, RoundedUI.Radius)
+                };
+                hideButtonStyle.normal.background = RoundedUI.Texture(150, 150, 150);
+                hideButtonStyle.hover.background = hideButtonStyle.normal.background;
+                hideButtonStyle.normal.textColor = new Color32(220, 220, 220, 255);
+                hideButtonStyle.hover.textColor = Color.white;
+            }
+            return hideButtonStyle;
+        }
 
         // 带参数的构造函数
         public UI_Windows(string biaoti = "标题", Rect rect = new Rect())
@@ -138,36 +167,17 @@ namespace YxModDll.Mod
         }
         private void CreatBiaoTiUI()//创建界面标题
         {
-            if (titleStyle == null)
-            {
-                // 用同一套字体属性测量和绘制，避免富文本字号导致末字换行后被标题栏裁掉。
-                titleStyle = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 20,
-                    fontStyle = FontStyle.Bold,
-                    wordWrap = false
-                };
-            }
             GUILayout.BeginVertical();
             GUILayout.FlexibleSpace();
-            GUILayout.Label(UI.TranslateButtonText(biaoti), titleStyle, GUILayout.ExpandWidth(false));
+            GUILayout.Label(UI.TranslateButtonText(biaoti), TitleStyle(), GUILayout.ExpandWidth(false));
             GUILayout.FlexibleSpace();
             GUILayout.EndVertical();
         }
         private void CreatGuanBiAnNiuUIs(UiState state)//隐藏按钮
         {
-            GUIStyle styleButton = new GUIStyle(GUI.skin.button);
-            styleButton.normal.background = yincangTexture; // 按钮的背景纹理
-            //styleButton.active.background = anniuTexture2; // 假设按下时的纹理
-            styleButton.hover.background = styleButton.normal.background;
-            styleButton.normal.textColor = new Color32(220, 220, 220, 255);// Color.white;
-            styleButton.hover.textColor = Color.white;
-            styleButton.alignment = TextAnchor.MiddleCenter;
-            styleButton.fontSize = 20;
-
             GUILayout.BeginVertical();
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("━", styleButton, GUILayout.Width(25)))//✖
+            if (GUILayout.Button("━", HideButtonStyle(), GUILayout.Width(25)))//✖
             {
                 CreatGuanBiAnNiuUI(state);
             }

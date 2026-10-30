@@ -9,7 +9,8 @@ using YxModDll.Mod.Features;
 
 namespace YxModDll.Mod
 {
-    internal class PanoramaScreenshot : MonoBehaviour
+    [System.Reflection.Obfuscation(Exclude = true, Feature = "renaming,hidemethods", ApplyToMembers = true)]
+    internal partial class PanoramaScreenshot : MonoBehaviour
     {
         private const int DefaultFaceSize = 1024;
         private const int MinFaceSize = 512;
@@ -134,7 +135,7 @@ namespace YxModDll.Mod
             GUILayout.EndHorizontal();
             faceSize = NormalizeFaceSize(faceSize);
             GUILayout.Label($"当前输出: {faceSize * 4}x{faceSize * 2}", UI.SetLabelStyle_JuZhong());
-            GUILayout.Label(UI.TranslateButtonText("全景图只保存到本地。需要分享时，请自行选择合适的网站或方式。"), UI.SetLabelStyle_JuZhong());
+            GUILayout.Label(UI.TranslateButtonText("截图先保存到本地，选中后可上传分享。"), UI.SetLabelStyle_JuZhong());
 
             GUILayout.Space(5);
             UI.CreatFenGeXian();
@@ -174,6 +175,7 @@ namespace YxModDll.Mod
             UI.CreatAnNiu("复制路径", false, () => CopySelectedFilePath(selectedFile), UI.Tip.PanoramaCopyPath);
             UI.CreatAnNiu("打开目录", false, OpenSaveFolder, UI.Tip.PanoramaOpenFolder);
             GUILayout.EndHorizontal();
+            DrawSharingUI(selectedFile);
         }
 
         private static int NormalizeFaceSize(int value)

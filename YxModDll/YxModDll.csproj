@@ -177,6 +177,9 @@
     <Compile Include="Mod\AiBot.cs" />
     <Compile Include="Mod\Emoji\EmojiConfig.cs" />
     <Compile Include="Mod\Emoji\EmojiManager.cs" />
+    <Compile Include="Mod\Emoji\EmojiMediaProtocol.cs" />
+    <Compile Include="Mod\Emoji\EmojiUpload.cs" />
+    <Compile Include="Mod\Emoji\EmojiMediaPanel.cs" />
     <Compile Include="Mod\Emoji\HookNetChat.cs" />
     <Compile Include="Mod\Emoji\EmojiUnicode.cs" />
     <Compile Include="Mod\Emoji\EmojiAssetBundle.cs" />
@@ -221,6 +224,7 @@
     <Compile Include="Mod\UI_WorkShop.cs" />
     <Compile Include="Mod\WutiChange.cs" />
     <Compile Include="Mod\PanoramaScreenshot.cs" />
+    <Compile Include="Mod\PanoramaSharing.cs" />
     <Compile Include="Mod\YxModEffectRegistry.cs" />
     <Compile Include="Mod\DiTuSuoLueTu.cs" />
     <Compile Include="Mod\Features\AutomaticHand.cs" />

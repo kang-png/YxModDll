@@ -1,4 +1,4 @@
-using Multiplayer;
+﻿using Multiplayer;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -6,32 +6,32 @@ using UnityEngine.UI;
 
 namespace YxModDll.Mod.Emoji
 {
-    public class EmojiManager : MonoBehaviour
+    [System.Reflection.Obfuscation(Exclude = true, Feature = "renaming,hidemethods", ApplyToMembers = true)]
+    public partial class EmojiManager : MonoBehaviour
     {
         private enum EmojiTab
         {
             History,
+            Favorites,
             All,
-            Guide
+            Upload
         }
 
         private const int ThumbnailSize = 128;
         private const int MaxCachedThumbnails = 128;
-        private const float CellSize = 50f;
-        private const float TileWidth = 56f;
-        private const float TileHeight = 78f;
+        private const float CellSize = 64f;
+        private const float TileWidth = 80f;
+        private const float TileHeight = 100f;
         private const float HistorySaveInterval = 1.5f;
         private const float ThumbnailRetryDelay = 10f;
-        private const string UploadExampleFormat = "[pic]https://example.com/image.png[/pic]";
 
         private Vector2 scrollPos;
         private string hoverTip = string.Empty;
-        private string guideCopyFeedback = string.Empty;
-        private Rect panelRect = new Rect(100, 100, 580, 500);
+        private Rect panelRect = new Rect(100, 100, 660, 560);
         private bool showPanel;
+        private bool placePanelNearInput;
         private bool guiActionTriggered;
         private float nextHistorySaveTime;
-        private float guideCopyFeedbackUntil;
         private EmojiTab selectedTab = EmojiTab.History;
 
         private readonly Dictionary<string, Texture2D> thumbnailCache = new Dictionary<string, Texture2D>();
@@ -41,20 +41,30 @@ namespace YxModDll.Mod.Emoji
 
         private GUIStyle emojiButtonStyle;
         private GUIStyle actionButtonStyle;
-        private GUIStyle windowStyle;
         private GUIStyle contentBoxStyle;
         private GUIStyle emptyStyle;
-        private GUIStyle guideTitleStyle;
         private GUIStyle guideBodyStyle;
+        private GUIStyle inputStyle;
+        private GUIStyle[] menuStyles;
         private bool stylesInitialized;
+        private string hoveredUrl, hoveredName, hoverTextureUrl, hoverLoadingUrl, hoverFailedUrl;
+        private Texture2D hoveredTexture, hoverTexture;
+        private float hoverRetryAt;
+        private bool gridHoverAllowed;
+        private Texture2D popupTexture;
+        private float popupSide;
+        private string popupName;
 
         public void TogglePanel()
         {
             showPanel = !showPanel;
+            placePanelNearInput = showPanel;
         }
 
         private void Start()
         {
+            activePanel = this;
+            LoadMedia();
             // 初始化历史文件；写盘失败时由 Update 定时重试。
             EmojiConfig.instance.SaveNow();
             nextHistorySaveTime = Time.unscaledTime + HistorySaveInterval;
@@ -72,6 +82,9 @@ namespace YxModDll.Mod.Emoji
 
         private void OnDestroy()
         {
+            if (activePanel == this) activePanel = null;
+            if (mediaPreview != null) Destroy(mediaPreview);
+            if (hoverTexture != null) Destroy(hoverTexture);
             foreach (Texture2D texture in thumbnailCache.Values)
             {
                 if (texture != null)
@@ -101,47 +114,55 @@ namespace YxModDll.Mod.Emoji
                 }
 
                 ClampPanelRect(ref panelRect);
-                panelRect = GUI.Window(9999, panelRect, DrawWindow, UI.TranslateColoredText("表情"), windowStyle);
+                panelRect = GUI.Window(9999, panelRect, DrawWindow, "", GUIStyle.none);
+                DrawLargeHoverPreview();
             }
         }
 
         private void DrawWindow(int id)
         {
             hoverTip = string.Empty;
+            hoveredUrl = null; hoveredTexture = null; hoveredName = null;
             guiActionTriggered = false;
 
             float windowWidth = panelRect.width;
-            DrawTabs(windowWidth);
+            float border = UI_Windows.biankuangsize;
+            float titleHeight = UI_Windows.biaotiUiheight;
+            Rect window = new Rect(0, 0, windowWidth, panelRect.height);
+            UI.CreatUiBox(window, UI_Windows.WindowsTexture);
+            GUI.Label(new Rect(10f, 0f, windowWidth - 50f, titleHeight), UI.TranslateButtonText("表情"), UI_Windows.TitleStyle());
+            if (GUI.Button(new Rect(windowWidth - 30f, (titleHeight - 28f) * 0.5f, 25f, 28f), "━", UI_Windows.HideButtonStyle()))
+            { ClosePanel(); return; }
 
-            if (selectedTab == EmojiTab.History
-                && GUI.Button(
-                    new Rect(windowWidth - 112f, 26f, 102f, 28f),
-                    UI.TranslateColoredText("清空历史"),
-                    actionButtonStyle))
+            Rect client = new Rect(border, titleHeight, windowWidth - border * 2f, panelRect.height - titleHeight - border);
+            UI.CreatUiBox(client, UI_Windows.gongnengquTexture);
+            Rect navigation = new Rect(client.x, client.y, client.width, 40f);
+            Rect pane = new Rect(client.x, navigation.yMax + border, client.width, client.height - navigation.height - border);
+            UI.CreatUiBox(navigation, UI_Windows.gongnengquTexture2);
+            UI.CreatUiBox(pane, UI_Windows.gongnengquTexture2);
+            DrawTabs(ref navigation);
+            Rect contentRect = new Rect(pane.x + 8f, pane.y + 10f, pane.width - 16f, pane.height - 80f);
+            if (selectedTab == EmojiTab.Upload)
             {
-                EmojiConfig.instance.ClearHistory();
-                guiActionTriggered = true;
-            }
-
-            Rect contentRect = new Rect(8f, 62f, windowWidth - 16f, panelRect.height - 70f);
-            if (selectedTab == EmojiTab.Guide)
-            {
-                DrawUploadGuide(ref contentRect);
+                DrawMedia(ref contentRect);
             }
             else
             {
+                float clearWidth = selectedTab == EmojiTab.History ? 116f : 0f;
+                GUI.Label(new Rect(contentRect.x, contentRect.y + 2f, 44f, 28f), UI.TranslateColoredText("搜索"), emptyStyle);
+                search = GUI.TextField(new Rect(contentRect.x + 48f, contentRect.y, contentRect.width - 48f - clearWidth, 30f), search, 80, inputStyle);
+                if (selectedTab == EmojiTab.History && GUI.Button(new Rect(contentRect.xMax - 108f, contentRect.y, 108f, 30f), UI.TranslateColoredText("清空历史"), actionButtonStyle))
+                { EmojiConfig.instance.ClearHistory(); guiActionTriggered = true; }
+                contentRect.y += 40f; contentRect.height -= 40f;
                 DrawEmojiGrid(
                     ref contentRect,
-                    selectedTab == EmojiTab.History ? EmojiConfig.instance.historyEmojis : EmojiConfig.instance.allEmojis,
-                    selectedTab == EmojiTab.History);
+                    FilterEmojis(selectedTab == EmojiTab.History ? EmojiConfig.instance.historyEmojis
+                        : selectedTab == EmojiTab.Favorites ? favorites.items : EmojiConfig.instance.allEmojis),
+                    selectedTab == EmojiTab.History || selectedTab == EmojiTab.Favorites);
             }
+            GUI.Label(new Rect(pane.x + 10f, pane.yMax - 60f, pane.width - 20f, 52f), ColorfulSpeek.colorshows(mediaStatus), guideBodyStyle);
 
-            if (Time.unscaledTime < guideCopyFeedbackUntil)
-            {
-                hoverTip = guideCopyFeedback;
-            }
-
-            if (!string.IsNullOrEmpty(hoverTip))
+            if (!string.IsNullOrEmpty(hoverTip) && hoveredTexture == null && hoveredUrl == null)
             {
                 Vector2 mousePosition = Event.current.mousePosition;
                 Rect tipRect = new Rect(
@@ -149,76 +170,32 @@ namespace YxModDll.Mod.Emoji
                     Mathf.Clamp(mousePosition.y + 12f, 4f, panelRect.height - 30f),
                     160f,
                     24f);
-                GUI.Box(tipRect, hoverTip, contentBoxStyle);
+                GUI.Box(tipRect, ColorfulSpeek.colorshows(hoverTip), contentBoxStyle);
             }
 
-            GUI.DragWindow(new Rect(0f, 0f, windowWidth, 22f));
+            GUI.DragWindow(new Rect(0f, 0f, windowWidth - 36f, titleHeight));
         }
 
-        private void DrawTabs(float windowWidth)
+        private void DrawTabs(ref Rect navigation)
         {
-            const float left = 10f;
-            const float gap = 4f;
-            const float reservedActionWidth = 106f;
-            float tabWidth = (windowWidth - left * 2f - reservedActionWidth - gap * 3f) / 3f;
-
-            Rect historyRect = new Rect(left, 26f, tabWidth, 28f);
-            Rect allRect = new Rect(left + tabWidth + gap, 26f, tabWidth, 28f);
-            Rect guideRect = new Rect(left + (tabWidth + gap) * 2f, 26f, tabWidth, 28f);
-            DrawTabButton(ref historyRect, EmojiTab.History, "历史记录");
-            DrawTabButton(ref allRect, EmojiTab.All, "全部表情");
-            DrawTabButton(ref guideRect, EmojiTab.Guide, "传图教程");
+            string[] labels = { "历史记录", "我的收藏", "全部表情", "上传图片" };
+            float tabWidth = (navigation.width - 8f - 4f * (labels.Length - 1)) / labels.Length;
+            for (int i = 0; i < labels.Length; i++)
+            {
+                Rect tabRect = new Rect(navigation.x + 4f + i * (tabWidth + 4f), navigation.y + 4f, tabWidth, 30f);
+                DrawTabButton(ref tabRect, (EmojiTab)i, labels[i]);
+            }
         }
 
         // 旧版 Mono x64 下，Reactor 的动态尾调用会损坏按值传递的 Rect。
         private void DrawTabButton(ref Rect rect, EmojiTab tab, string label)
         {
             bool selected = selectedTab == tab;
-            bool nextSelected = GUI.Toggle(rect, selected, UI.TranslateColoredText(label), UI.styleChatNativeButton());
-            if (nextSelected && !selected)
+            if (GUI.Button(rect, UI.TranslateColoredText(label), UI.styleButton_Tab(selected)) && !selected)
             {
                 selectedTab = tab;
                 scrollPos = Vector2.zero;
             }
-        }
-
-        private void DrawUploadGuide(ref Rect contentRect)
-        {
-            float x = contentRect.x + 14f;
-            float width = contentRect.width - 28f;
-            float y = contentRect.y + 10f;
-
-            GUI.Label(new Rect(x, y, width, 30f), UI.TranslateButtonText("发送自己的图片"), guideTitleStyle);
-            y += 38f;
-            DrawGuideLine(ref y, x, width, "1. 先把图片上传到你信任的图床。", 40f);
-            DrawGuideLine(ref y, x, width, "2. 上传完成后复制图片直链，链接必须以 http:// 或 https:// 开头。", 54f);
-            DrawGuideLine(ref y, x, width, "3. 在聊天框发送下面的格式，把示例链接替换成你的图片直链。", 54f);
-
-            Rect exampleRect = new Rect(x + 12f, y, width - 24f, 42f);
-            if (GUI.Button(exampleRect, UploadExampleFormat, actionButtonStyle))
-            {
-                GUIUtility.systemCopyBuffer = UploadExampleFormat;
-                guideCopyFeedback = UI.TranslateButtonText("示例格式已复制");
-                guideCopyFeedbackUntil = Time.unscaledTime + 2f;
-            }
-
-            if (exampleRect.Contains(Event.current.mousePosition)
-                && Time.unscaledTime >= guideCopyFeedbackUntil)
-            {
-                hoverTip = UI.TranslateButtonText("点击示例格式复制");
-            }
-
-            y += 54f;
-
-            DrawGuideLine(ref y, x, width, "4. 图片发送成功后会自动进入历史记录，下次可以直接点击发送。", 54f);
-            DrawGuideLine(ref y, x, width, "提示：网页地址不等于图片直链。直链通常以 .png、.jpg 或 .jpeg 结尾，也可能带查询参数。", 72f);
-            DrawGuideLine(ref y, x, width, "请勿上传隐私图片，公开图床中的图片链接可能被其他人访问。", 48f);
-        }
-
-        private void DrawGuideLine(ref float y, float x, float width, string text, float height)
-        {
-            GUI.Label(new Rect(x, y, width, height), UI.TranslateButtonText(text), guideBodyStyle);
-            y += height;
         }
 
         private void DrawEmojiGrid(ref Rect scrollRect, List<EmojiData> items, bool showDelete)
@@ -226,7 +203,7 @@ namespace YxModDll.Mod.Emoji
             if (items == null || items.Count == 0)
             {
                 GUI.Label(new Rect(scrollRect.x + 10f, scrollRect.y + 12f, scrollRect.width - 20f, 28f),
-                    UI.TranslateButtonText(showDelete ? "还没有历史记录" : "没有可用表情"), emptyStyle);
+                    UI.TranslateColoredText(selectedTab == EmojiTab.Favorites ? "还没有收藏表情" : selectedTab == EmojiTab.History ? "还没有历史记录" : "没有可用表情"), emptyStyle);
                 return;
             }
 
@@ -236,6 +213,7 @@ namespace YxModDll.Mod.Emoji
             float contentHeight = Mathf.Max(scrollRect.height - 4f, rowCount * TileHeight + 4f);
             Rect contentRect = new Rect(0f, 0f, contentWidth, contentHeight);
 
+            gridHoverAllowed = scrollRect.Contains(Event.current.mousePosition);
             scrollPos = GUI.BeginScrollView(scrollRect, scrollPos, contentRect);
 
             int firstRow = Mathf.Max(0, Mathf.FloorToInt(scrollPos.y / TileHeight) - 1);
@@ -269,7 +247,7 @@ namespace YxModDll.Mod.Emoji
             string url = emoji.emojiUrl.Trim();
             EnsureThumbnail(url);
 
-            Rect imageRect = new Rect(tileRect.x + 2f, tileRect.y + 2f, CellSize, CellSize);
+            Rect imageRect = new Rect(tileRect.x + (TileWidth - CellSize) * 0.5f, tileRect.y + 4f, CellSize, CellSize);
             Texture2D texture;
             bool loaded = thumbnailCache.TryGetValue(url, out texture) && texture != null;
             // 点击区域保持不变，图片单独绘制，避免 GUI.Button 的贴图颜色转换和灰色染色。
@@ -280,11 +258,12 @@ namespace YxModDll.Mod.Emoji
                 UI.DrawImage(ref contentRect, texture, ScaleMode.ScaleToFit);
             }
 
-            if (imageRect.Contains(Event.current.mousePosition))
+            if (gridHoverAllowed && imageRect.Contains(Event.current.mousePosition))
             {
                 hoverTip = string.IsNullOrEmpty(emoji.emojiName) || emoji.emojiName == "收到的表情"
                     ? UI.TranslateButtonText("收到的表情")
                     : emoji.emojiName;
+                hoveredUrl = url; hoveredTexture = loaded ? texture : null; hoveredName = hoverTip;
             }
 
             if (clicked)
@@ -293,12 +272,16 @@ namespace YxModDll.Mod.Emoji
                 return;
             }
 
+            Rect starRect = new Rect(tileRect.x + 10f, tileRect.y + CellSize + 8f, 28f, 22f);
+            if (GUI.Button(starRect, IsFavorite(url) ? "★" : "☆", actionButtonStyle))
+            { ToggleFavorite(emoji); guiActionTriggered = true; }
             if (showDelete)
             {
-                Rect deleteRect = new Rect(tileRect.x + 15f, tileRect.y + CellSize + 5f, 24f, 20f);
+                Rect deleteRect = new Rect(tileRect.x + 42f, tileRect.y + CellSize + 8f, 28f, 22f);
                 if (GUI.Button(deleteRect, "×", actionButtonStyle))
                 {
-                    EmojiConfig.instance.RemoveFromHistory(emoji);
+                    if (selectedTab == EmojiTab.Favorites) ToggleFavorite(emoji);
+                    else EmojiConfig.instance.RemoveFromHistory(emoji);
                     guiActionTriggered = true;
                 }
             }
@@ -306,8 +289,10 @@ namespace YxModDll.Mod.Emoji
 
         private void SelectEmoji(EmojiData emoji)
         {
+            string url;
+            if (!EmojiMediaProtocol.TryImageUrl(emoji.emojiUrl, out url)) { mediaStatus = "图片直链无效"; return; }
             EmojiConfig.instance.RecordEmoji(emoji);
-            string tag = "[pic]" + emoji.emojiUrl + "[/pic]";
+            string tag = "[pic]" + url + "[/pic]";
             Chat.SendSingleLine(tag, false, ChatRecordEntryKind.PlayerChat, false);
 
             showPanel = false;
@@ -406,14 +391,15 @@ namespace YxModDll.Mod.Emoji
             Rect emojiButtonRect = new Rect(inputRect.xMin - inputRect.height * 2f - 6f, inputRect.y, inputRect.height * 2f, inputRect.height);
             if (GUI.Button(emojiButtonRect, UI.TranslateColoredText("表情"), actionButtonStyle))
             {
-                showPanel = !showPanel;
+                TogglePanel();
             }
 
-            if (showPanel)
+            if (showPanel && placePanelNearInput)
             {
                 panelRect.x = emojiButtonRect.x;
                 panelRect.y = emojiButtonRect.y - 10f - panelRect.height;
                 ClampPanelRect(ref panelRect);
+                placePanelNearInput = false;
             }
         }
 
@@ -427,39 +413,77 @@ namespace YxModDll.Mod.Emoji
 
         private void EnsureStyles()
         {
-            if (stylesInitialized || GUI.skin == null)
+            if (GUI.skin == null)
             {
                 return;
             }
 
             UI.EnsureStyles();
-            emojiButtonStyle = new GUIStyle(UI.styleChatNativeButton())
+            if (!stylesInitialized)
             {
-                padding = new RectOffset(1, 1, 1, 1),
-                alignment = TextAnchor.MiddleCenter
-            };
-            actionButtonStyle = new GUIStyle(UI.styleChatNativeButton())
+                emojiButtonStyle = new GUIStyle(UI.styleButton()) { padding = new RectOffset(1, 1, 1, 1) };
+                actionButtonStyle = new GUIStyle(UI.styleButton()) { padding = new RectOffset(2, 2, 1, 1) };
+                contentBoxStyle = new GUIStyle { border = new RectOffset(RoundedUI.Radius, RoundedUI.Radius, RoundedUI.Radius, RoundedUI.Radius), normal = { background = UI_Windows.gongnengquTexture, textColor = Color.white }, alignment = TextAnchor.MiddleCenter };
+                emptyStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperLeft, wordWrap = true };
+                guideBodyStyle = new GUIStyle(emptyStyle);
+                inputStyle = new GUIStyle(UI.SetTxtStyle());
+                menuStyles = new[] { emojiButtonStyle, actionButtonStyle, contentBoxStyle, emptyStyle, guideBodyStyle, inputStyle };
+                stylesInitialized = true;
+            }
+            GUIStyle menu = UI.styleButton();
+            foreach (GUIStyle style in menuStyles)
+            { style.font = menu.font; style.fontSize = menu.fontSize; style.richText = style != inputStyle; }
+            actionButtonStyle.normal = menu.normal; actionButtonStyle.hover = menu.hover; actionButtonStyle.active = menu.active;
+            emojiButtonStyle.normal = menu.normal; emojiButtonStyle.hover = menu.hover; emojiButtonStyle.active = menu.active;
+            GUIStyle input = UI.SetTxtStyle();
+            inputStyle.normal = input.normal; inputStyle.hover = input.hover; inputStyle.focused = input.focused;
+            contentBoxStyle.normal.background = UI_Windows.gongnengquTexture;
+        }
+
+        private void DrawLargeHoverPreview()
+        {
+            if (hoveredUrl == null && hoveredTexture == null) return;
+            Texture2D texture = hoveredTexture;
+            if (hoveredUrl != null)
             {
-                padding = new RectOffset(0, 0, 0, 0),
-                alignment = TextAnchor.MiddleCenter
-            };
-            windowStyle = new GUIStyle(UI.styleChatNativeWindow());
-            contentBoxStyle = new GUIStyle(UI.styleChatNativeBox());
-            emptyStyle = new GUIStyle(UI.styleChatNativeLabel())
-            {
-                alignment = TextAnchor.UpperLeft
-            };
-            guideTitleStyle = new GUIStyle(UI.styleChatNativeLabel())
-            {
-                alignment = TextAnchor.UpperLeft,
-                fontStyle = FontStyle.Bold
-            };
-            guideBodyStyle = new GUIStyle(UI.styleChatNativeLabel())
-            {
-                alignment = TextAnchor.UpperLeft,
-                wordWrap = true
-            };
-            stylesInitialized = true;
+                if (hoverTextureUrl == hoveredUrl && hoverTexture != null) texture = hoverTexture;
+                else if (hoverLoadingUrl == null && (hoverFailedUrl != hoveredUrl || Time.unscaledTime >= hoverRetryAt))
+                    StartCoroutine(LoadHoverImage(hoveredUrl));
+            }
+            float side = Mathf.Min(360f, UI.GuiScreenWidth - 24f, UI.GuiScreenHeight - 70f);
+            Vector2 mouse = Event.current.mousePosition;
+            float x = mouse.x + 24f;
+            if (x + side + 12f > UI.GuiScreenWidth) x = mouse.x - side - 24f;
+            Rect box = new Rect(Mathf.Clamp(x, 8f, Mathf.Max(8f, UI.GuiScreenWidth - side - 20f)),
+                Mathf.Clamp(mouse.y - 12f, 8f, Mathf.Max(8f, UI.GuiScreenHeight - side - 52f)), side + 12f, side + 44f);
+            popupTexture = texture; popupSide = side; popupName = hoveredName;
+            GUI.Window(10001, box, DrawHoverWindow, "", GUIStyle.none);
+            GUI.BringWindowToFront(10001);
+        }
+
+        private void DrawHoverWindow(int id)
+        {
+            Rect frame = new Rect(0f, 0f, popupSide + 12f, popupSide + 44f);
+            UI.CreatUiBox(frame, UI_Windows.WindowsTexture);
+            Rect imageBackground = new Rect(5f, 5f, popupSide + 2f, popupSide + 2f);
+            UI.CreatUiBox(imageBackground, UI_Windows.gongnengquTexture);
+            Rect image = new Rect(6f, 6f, popupSide, popupSide);
+            if (popupTexture != null) UI.DrawImage(ref image, popupTexture, ScaleMode.ScaleToFit);
+            Rect title = new Rect(8f, popupSide + 10f, popupSide - 4f, 28f);
+            UI.LabelAt(ref title, popupName ?? "图片预览", emptyStyle);
+        }
+
+        private IEnumerator LoadHoverImage(string url)
+        {
+            hoverLoadingUrl = url;
+            Texture2D source = null;
+            yield return UrlImage.LoadPic(url, value => source = value);
+            Texture2D resized = source != null ? UrlImage.ResizeToMaxSize(source, 512) : null;
+            if (source != null && source != resized) Destroy(source);
+            hoverLoadingUrl = null;
+            if (resized == null) { hoverFailedUrl = url; hoverRetryAt = Time.unscaledTime + ThumbnailRetryDelay; yield break; }
+            if (hoverTexture != null) Destroy(hoverTexture);
+            hoverTexture = resized; hoverTextureUrl = url; hoverFailedUrl = null;
         }
     }
 }

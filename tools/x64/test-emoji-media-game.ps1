@@ -1,0 +1,74 @@
+param([switch]$SkipUploads)
+$ErrorActionPreference = 'Stop'
+$taskRoot = (Resolve-Path "$PSScriptRoot/../..").Path
+$taskOut = Join-Path $taskRoot 'artifacts/emoji-media'
+$taskRuntime = Join-Path $taskOut 'runtime'
+$taskGame = 'E:\SteamLibrary\steamapps\common\Human Fall Flat'
+$taskVsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$taskCompiler = & $taskVsWhere -latest -products '*' -find 'MSBuild\**\Bin\Roslyn\csc.exe' | Select-Object -First 1
+if (Test-Path -LiteralPath $taskRuntime) { throw 'Test runtime already exists' }
+New-Item -ItemType Directory -Path "$taskRuntime/Human_Data/Managed" -Force | Out-Null
+try {
+    if ($SkipUploads) { New-Item -ItemType File -Path "$taskOut/skip-uploads.flag" -Force | Out-Null }
+    foreach ($taskName in @('Human.exe','UnityPlayer.dll','HumanMono.dll','YXWIN64.dll')) { Copy-Item -LiteralPath "$taskGame/$taskName" -Destination $taskRuntime }
+    foreach ($taskItem in Get-ChildItem -LiteralPath "$taskGame/Human_Data") {
+        if ($taskItem.Name -eq 'Managed') { continue }
+        $taskTarget = Join-Path "$taskRuntime/Human_Data" $taskItem.Name
+        if ($taskItem.PSIsContainer) { New-Item -ItemType Junction -Path $taskTarget -Target $taskItem.FullName | Out-Null }
+        else { New-Item -ItemType SymbolicLink -Path $taskTarget -Target $taskItem.FullName | Out-Null }
+    }
+    foreach ($taskItem in Get-ChildItem -LiteralPath "$taskGame/Human_Data/Managed") {
+        if ($taskItem.Name -eq 'Assembly-CSharp.dll') { continue }
+        $taskTarget = Join-Path "$taskRuntime/Human_Data/Managed" $taskItem.Name
+        if ($taskItem.PSIsContainer) { New-Item -ItemType Junction -Path $taskTarget -Target $taskItem.FullName | Out-Null }
+        else { New-Item -ItemType SymbolicLink -Path $taskTarget -Target $taskItem.FullName | Out-Null }
+    }
+    [void][Reflection.Assembly]::LoadFrom("$taskRoot/packages/Mono.Cecil.0.11.4/lib/net40/Mono.Cecil.dll")
+    $taskResolver = [Mono.Cecil.DefaultAssemblyResolver]::new()
+    $taskResolver.AddSearchDirectory("$taskGame/Human_Data/Managed")
+    $taskParameters = [Mono.Cecil.ReaderParameters]::new(); $taskParameters.AssemblyResolver = $taskResolver
+    $taskAssembly = [Mono.Cecil.AssemblyDefinition]::ReadAssembly("$taskGame/Human_Data/Managed/Assembly-CSharp.dll", $taskParameters)
+    $taskDisabled = @{ 'SteamManager'=@('Awake','OnEnable','Update','OnDestroy'); 'Multiplayer.App'=@('Initialize','BeginStartup'); 'Multiplayer.NetGame'=@('Awake'); 'Multiplayer.NetGamePre'=@('FixedUpdate','Update','LateUpdate'); 'Multiplayer.NetGamePost'=@('FixedUpdate','Update','LateUpdate'); 'StartupExperienceController'=@('Start') }
+    foreach ($taskType in $taskAssembly.MainModule.Types) {
+        if (-not $taskDisabled.ContainsKey($taskType.FullName)) { continue }
+        foreach ($taskMethod in $taskType.Methods) {
+            if ($taskMethod.Name -notin $taskDisabled[$taskType.FullName]) { continue }
+            $taskMethod.Body.Instructions.Clear(); $taskMethod.Body.ExceptionHandlers.Clear(); $taskMethod.Body.Variables.Clear()
+            $taskIL = $taskMethod.Body.GetILProcessor()
+            if ($taskMethod.ReturnType.FullName -ne 'System.Void') { $taskIL.Append($taskIL.Create([Mono.Cecil.Cil.OpCodes]::Ldnull)) }
+            $taskIL.Append($taskIL.Create([Mono.Cecil.Cil.OpCodes]::Ret))
+        }
+    }
+    $taskAssembly.Write("$taskRuntime/Human_Data/Managed/Assembly-CSharp.dll"); $taskAssembly.Dispose()
+    Copy-Item -LiteralPath "$taskRoot/YxModDll/bin/Release/YxModDll-x64.dll" -Destination "$taskRuntime/Product.dll"
+    foreach ($taskDependency in Get-ChildItem "$taskRoot/YxModDll/bin/Release" -Filter '*.dll') {
+        if ($taskDependency.Name -like 'YxMod*') { continue }
+        Copy-Item -LiteralPath $taskDependency.FullName -Destination $taskRuntime
+    }
+    Set-Content -LiteralPath "$taskOut/UpdaterStub.cs" -Value 'class UpdaterStub { static int Main() { return 0; } }' -Encoding ascii
+    & $taskCompiler /nologo /target:winexe "/out:$taskRuntime/YxMod-x64.exe" "$taskOut/UpdaterStub.cs"
+    if ($LASTEXITCODE -ne 0) { throw 'Updater stub compilation failed' }
+    $taskRefs = @('/r:' + (Join-Path $taskRoot 'packages/HarmonyX.2.9.0/lib/net45/0Harmony.dll'))
+    $taskRefs += Get-ChildItem "$taskRuntime/Human_Data/Managed/UnityEngine*.dll" | ForEach-Object { '/r:' + $_.FullName }
+    foreach ($taskName in @('Assembly-CSharp.dll','Assembly-CSharp-firstpass.dll','HumanAPI.dll')) { $taskRefs += '/r:' + (Join-Path "$taskRuntime/Human_Data/Managed" $taskName) }
+    & $taskCompiler /nologo /target:library /codepage:65001 "/out:$taskOut/EmojiMediaProbe.dll" @taskRefs "$taskRoot/tests/EmojiMediaProbe.cs"
+    if ($LASTEXITCODE -ne 0) { throw 'Media probe compilation failed' }
+    Copy-Item -LiteralPath "$taskOut/EmojiMediaProbe.dll" -Destination "$taskRuntime/YxModDll-x64.dll"
+    $taskProcess = Start-Process -FilePath "$taskRuntime/Human.exe" -ArgumentList @('-screen-width','800','-screen-height','640','-logFile',"$taskOut/engine.txt") -WorkingDirectory $taskRuntime -WindowStyle Hidden -PassThru
+    if (-not $taskProcess.WaitForExit(110000)) { Stop-Process -Id $taskProcess.Id; throw 'Media probe timed out' }
+    Get-Content -LiteralPath "$taskOut/results.txt"
+    if ((Get-Content -LiteralPath "$taskOut/results.txt" -Tail 1) -notmatch '^DONE ') { throw 'Media probe failed' }
+} finally {
+    $taskExpected = [IO.Path]::GetFullPath((Join-Path $taskRoot 'artifacts/emoji-media/runtime'))
+    if ([IO.Path]::GetFullPath($taskRuntime) -ne $taskExpected) { throw 'Unexpected runtime cleanup target' }
+    if (Test-Path -LiteralPath $taskRuntime) {
+        foreach ($taskLink in Get-ChildItem -LiteralPath $taskRuntime -Recurse -Force | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }) {
+            if ($taskLink.PSIsContainer) { [IO.Directory]::Delete($taskLink.FullName) }
+            else { [IO.File]::Delete($taskLink.FullName) }
+        }
+        Remove-Item -LiteralPath $taskRuntime -Recurse -Force
+    }
+    if (Test-Path -LiteralPath "$taskOut/UpdaterStub.cs") { Remove-Item -LiteralPath "$taskOut/UpdaterStub.cs" }
+    if (Test-Path -LiteralPath "$taskOut/EmojiMediaProbe.dll") { Remove-Item -LiteralPath "$taskOut/EmojiMediaProbe.dll" }
+    if (Test-Path -LiteralPath "$taskOut/skip-uploads.flag") { Remove-Item -LiteralPath "$taskOut/skip-uploads.flag" }
+}

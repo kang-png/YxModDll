@@ -85,6 +85,12 @@ namespace YxModDll.Patches
                 return;
             }
 
+            if (EmojiManager.IsOpen)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape)) EmojiManager.CloseActive();
+                return;
+            }
+
             if (MiniMap.IsPointTextEditing) return;
 
             if ((Input.GetKeyDown(KeyCode.T) || (Input.GetKeyDown(KeyCode.Return) && UI_SheZhi.huicheliaotian)) && !NetChat.typing)

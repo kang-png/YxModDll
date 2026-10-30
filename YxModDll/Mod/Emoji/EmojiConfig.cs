@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace YxModDll.Mod.Emoji
 {
-    [System.Serializable]
+    [System.Serializable, System.Reflection.Obfuscation(Exclude = true, ApplyToMembers = true)]
     public class EmojiData
     {
         public string emojiName;    //悬浮提示名称
@@ -555,7 +555,8 @@ namespace YxModDll.Mod.Emoji
 
         private static string NormalizeUrl(string value)
         {
-            return (value ?? string.Empty).Trim();
+            string url;
+            return EmojiMediaProtocol.TryImageUrl(value, out url) ? url : string.Empty;
         }
 
         private static string GetHistoryFilePath()
