@@ -1332,7 +1332,7 @@ namespace YxModDll.Mod.Features
                 if (!(item is Checkpoint { number: 0 }))
                 {
                     checkpointVisuals.AddRange(from collider in item.GetComponents<Collider>()
-                                               select GenerateHitboxVisual(collider, new Color(1f, 0.66f, 0f, 0.33f)));
+                                               select GenerateHitboxVisual(collider, GetHitboxColor(HitboxColorType.Checkpoint)));
                 }
             }
         }
@@ -1348,7 +1348,7 @@ namespace YxModDll.Mod.Features
             foreach (LevelPassTrigger item in FindObjects<LevelPassTrigger>())
             {
                 loadingZoneVisuals.AddRange(from collider in item.GetComponents<Collider>()
-                                            select GenerateHitboxVisual(collider, new Color(0f, 1f, 0f, 0.33f)));
+                                            select GenerateHitboxVisual(collider, GetHitboxColor(HitboxColorType.Exit)));
             }
         }
 
@@ -1363,7 +1363,7 @@ namespace YxModDll.Mod.Features
             foreach (FallTrigger item in FindObjects<FallTrigger>())
             {
                 deathZoneVisuals.AddRange(from collider in item.GetComponents<Collider>()
-                                          select GenerateHitboxVisual(collider, new Color(1f, 0f, 0f, 0.33f)));
+                                          select GenerateHitboxVisual(collider, GetHitboxColor(HitboxColorType.Death)));
             }
         }
 
@@ -1449,7 +1449,7 @@ namespace YxModDll.Mod.Features
                     Material[] materials = gameObject2.GetComponent<Renderer>().materials;
                     foreach (Material material in materials)
                     {
-                        material.SetColor("_Color", color);
+                        ConfigureHitboxMaterial(material, color);
                     }
                     gameObject2.name = "Visual";
                     gameObject2.SetActive(value: true);
@@ -1459,7 +1459,7 @@ namespace YxModDll.Mod.Features
                     Material[] materials2 = gameObject3.GetComponent<Renderer>().materials;
                     foreach (Material material2 in materials2)
                     {
-                        material2.SetColor("_Color", color);
+                        ConfigureHitboxMaterial(material2, color);
                     }
                     gameObject3.name = "Visual";
                     gameObject3.SetActive(value: true);
@@ -1505,7 +1505,7 @@ namespace YxModDll.Mod.Features
                         Material[] materials3 = gameObject4.GetComponent<Renderer>().materials;
                         foreach (Material material3 in materials3)
                         {
-                            material3.SetColor("_Color", color);
+                            ConfigureHitboxMaterial(material3, color);
                         }
                         gameObject4.name = "Visual";
                         gameObject4.SetActive(value: true);
@@ -1520,7 +1520,7 @@ namespace YxModDll.Mod.Features
             Material[] materials4 = gameObject.GetComponent<Renderer>().materials;
             foreach (Material material4 in materials4)
             {
-                material4.SetColor("_Color", color);
+                ConfigureHitboxMaterial(material4, color);
             }
             gameObject.name = "Visual";
             gameObject.SetActive(value: true);

@@ -10,9 +10,24 @@ namespace YxModDll.Mod.Features
     public partial class FeatureManager
     {
         public enum HitboxDisplayMode { Material, Outline, Both }
+        private enum HitboxColorType { AirWall, Trigger, Inactive, Wind, Special, Checkpoint, Exit, Death }
 
         public static HitboxDisplayMode hitboxDisplayMode;
         private const string HitboxDisplayPreference = "yxmodHitboxDisplayMode";
+        private const string HitboxColorPreference = "yxmodHitboxColor";
+        private const string HitboxOpacityPreference = "yxmodHitboxOpacity";
+        private const int DefaultHitboxOpacity = 40;
+        private static readonly string[] HitboxColorNames = { "空气墙", "触发器", "未启用区域", "风力区域", "交互 / 路径点", "存档点", "过关区域", "死亡区域" };
+        // 保留原版分类配色，填充改用不受光照、反射和雾影响的材质。
+        private static readonly Color[] DefaultHitboxColors = {
+            new Color(0f, 0f, 1f), new Color(1f, 0f, 1f), Color.white, Color.cyan,
+            new Color(0.5f, 0f, 1f), new Color(1f, 0.66f, 0f), Color.green, Color.red
+        };
+        private static readonly Color[] hitboxColors = (Color[])DefaultHitboxColors.Clone();
+        private static int hitboxOpacity = DefaultHitboxOpacity;
+        private static bool hitboxColorsExpanded;
+        private static int selectedHitboxColor;
+        private static string hitboxColorInput = "#0000FF";
         private const float HitboxDisplayRange = 100f;
         private static readonly string[] HitboxDisplayNames = { "材质", "GL描边", "Both" };
         private readonly List<HitboxDisplayEntry> airWallEntries = new List<HitboxDisplayEntry>();
@@ -34,7 +49,66 @@ namespace YxModDll.Mod.Features
         private void InitializeHitboxDisplay()
         {
             hitboxDisplayMode = (HitboxDisplayMode)Mathf.Clamp(PlayerPrefs.GetInt(HitboxDisplayPreference, 0), 0, 2);
+            LoadHitboxColors();
             Camera.onPostRender += DrawHitboxOutlines;
+        }
+
+        private static void LoadHitboxColors()
+        {
+            for (int i = 0; i < hitboxColors.Length; i++)
+            {
+                string saved = PlayerPrefs.GetString(HitboxColorPreference + (HitboxColorType)i, "");
+                hitboxColors[i] = TryParseHitboxColor(saved, out Color color) ? color : DefaultHitboxColors[i];
+            }
+            hitboxOpacity = Mathf.Clamp(PlayerPrefs.GetInt(HitboxOpacityPreference, DefaultHitboxOpacity), 0, 100);
+            hitboxColorInput = "#" + ColorUtility.ToHtmlStringRGB(hitboxColors[selectedHitboxColor]);
+        }
+
+        private static bool TryParseHitboxColor(string value, out Color color)
+        {
+            color = Color.white;
+            if (string.IsNullOrEmpty(value)) return false;
+            value = value.Trim();
+            if (!value.StartsWith("#")) value = "#" + value;
+            return value.Length == 7 && ColorUtility.TryParseHtmlString(value, out color);
+        }
+
+        private static Color GetHitboxColor(HitboxColorType type)
+        {
+            Color color = hitboxColors[(int)type];
+            color.a = hitboxOpacity / 100f;
+            return color;
+        }
+
+        private static void SaveHitboxColors()
+        {
+            for (int i = 0; i < hitboxColors.Length; i++)
+                PlayerPrefs.SetString(HitboxColorPreference + (HitboxColorType)i, "#" + ColorUtility.ToHtmlStringRGB(hitboxColors[i]));
+            PlayerPrefs.SetInt(HitboxOpacityPreference, hitboxOpacity);
+            PlayerPrefs.Save();
+            instance.RenderAirWalls();
+            instance.RenderZoneVisuals();
+        }
+
+        private static void ResetHitboxColors()
+        {
+            DefaultHitboxColors.CopyTo(hitboxColors, 0);
+            hitboxOpacity = DefaultHitboxOpacity;
+            hitboxColorInput = "#" + ColorUtility.ToHtmlStringRGB(hitboxColors[selectedHitboxColor]);
+            SaveHitboxColors();
+        }
+
+        private static void ConfigureHitboxMaterial(Material material, Color color)
+        {
+            material.shader = Shader.Find("Hidden/Internal-Colored");
+            material.color = color;
+            material.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            material.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+            // 沿用旧版背面剔除，人在大型死亡区域内部时不会被整屏染色。
+            material.SetInt("_Cull", (int)CullMode.Back);
+            material.SetInt("_ZWrite", 0);
+            material.SetInt("_ZTest", (int)CompareFunction.LessEqual);
+            material.renderQueue = 3000;
         }
 
         public static void DrawHitboxDisplaySettings()
@@ -50,6 +124,32 @@ namespace YxModDll.Mod.Features
                 instance.RenderZoneVisuals();
             }
             GUILayout.Label("Both：材质 + GL描边；仅显示自身100米范围内的区域。", UI.SetLabelStyle_JuZhong());
+            UI.CreatAnNiu_AnXia("区域颜色设置 >>", ref hitboxColorsExpanded, false);
+            if (!hitboxColorsExpanded) return;
+            int selected = GUILayout.SelectionGrid(selectedHitboxColor, HitboxColorNames, 4, UI.styleSelectionGrid());
+            if (selected != selectedHitboxColor)
+            {
+                selectedHitboxColor = selected;
+                hitboxColorInput = "#" + ColorUtility.ToHtmlStringRGB(hitboxColors[selected]);
+            }
+            string hex = ColorUtility.ToHtmlStringRGB(hitboxColors[selectedHitboxColor]);
+            GUILayout.Label(HitboxColorNames[selectedHitboxColor] + "：<color=#" + hex + ">████</color> #" + hex, UI.SetLabelStyle_JuZhong());
+            GUILayout.BeginHorizontal();
+            hitboxColorInput = GUILayout.TextField(hitboxColorInput, 7, UI.SetTxtStyle());
+            bool valid = TryParseHitboxColor(hitboxColorInput, out Color inputColor);
+            bool wasEnabled = GUI.enabled;
+            GUI.enabled = wasEnabled && valid;
+            if (GUILayout.Button("应用颜色", UI.styleButton()))
+            {
+                hitboxColors[selectedHitboxColor] = inputColor;
+                SaveHitboxColors();
+            }
+            GUI.enabled = wasEnabled;
+            GUILayout.EndHorizontal();
+            GUILayout.Label("输入6位颜色代码（如 #0000FF）；填充和描边共用颜色。", UI.SetLabelStyle_JuZhong());
+            UI.CreatShuZhi("填充不透明度 %", ref hitboxOpacity, 0, 100, 5, SaveHitboxColors, DefaultHitboxOpacity,
+                "数值越大颜色越明显；描边始终不透明。颜色不受地图光照和雾影响。修改后立即生效并保存。");
+            UI.CreatAnNiu("恢复默认区域颜色", false, ResetHitboxColors);
         }
 
         private static bool IsInHitboxRange(Transform target)
@@ -92,14 +192,14 @@ namespace YxModDll.Mod.Features
         private void AddHitboxSphere(Transform target, float radius)
         {
             if (!IsInHitboxRange(target)) return;
-            Color color = new Color(0.5f, 0f, 1f, 0.33f);
+            Color color = GetHitboxColor(HitboxColorType.Special);
             GameObject fill = null;
             if (hitboxDisplayMode != HitboxDisplayMode.Outline)
             {
                 fill = Object.Instantiate(spherePrimitive, target);
                 fill.transform.localPosition = Vector3.zero;
                 fill.transform.localScale = Vector3.one * radius * 2f;
-                fill.GetComponent<Renderer>().material.color = color;
+                ConfigureHitboxMaterial(fill.GetComponent<Renderer>().material, color);
                 fill.name = "Visual";
                 fill.SetActive(true);
                 airWallVisuals.Add(fill);
@@ -137,10 +237,10 @@ namespace YxModDll.Mod.Features
                     AirWallExcludedComponents.All(type => collider.GetComponent(type) == null))
                 {
                     Color color = AirWallWindComponents.Any(type => collider.GetComponent(type) != null)
-                        ? new Color(0f, 1f, 1f, 0.33f)
-                        : collider.isTrigger ? new Color(1f, 0f, 1f, 0.33f)
-                        : collider.gameObject.activeInHierarchy && collider.enabled ? new Color(0f, 0f, 1f, 0.33f)
-                        : new Color(1f, 1f, 1f, 0.33f);
+                        ? GetHitboxColor(HitboxColorType.Wind)
+                        : collider.isTrigger ? GetHitboxColor(HitboxColorType.Trigger)
+                        : collider.gameObject.activeInHierarchy && collider.enabled ? GetHitboxColor(HitboxColorType.AirWall)
+                        : GetHitboxColor(HitboxColorType.Inactive);
                     AddHitboxEntry(airWallEntries, airWallVisuals, collider, color);
                 }
                 if (++counter % 1000 == 0) yield return null;
@@ -174,14 +274,14 @@ namespace YxModDll.Mod.Features
                 {
                     if (checkpoint is Checkpoint { number: 0 }) continue;
                     foreach (Collider collider in checkpoint.GetComponents<Collider>())
-                        AddHitboxEntry(zoneEntries, checkpointVisuals, collider, new Color(1f, 0.66f, 0f, 0.33f));
+                        AddHitboxEntry(zoneEntries, checkpointVisuals, collider, GetHitboxColor(HitboxColorType.Checkpoint));
                 }
                 foreach (LevelPassTrigger zone in FindObjects<LevelPassTrigger>())
                     foreach (Collider collider in zone.GetComponents<Collider>())
-                        AddHitboxEntry(zoneEntries, loadingZoneVisuals, collider, new Color(0f, 1f, 0f, 0.33f));
+                        AddHitboxEntry(zoneEntries, loadingZoneVisuals, collider, GetHitboxColor(HitboxColorType.Exit));
                 foreach (FallTrigger zone in FindObjects<FallTrigger>())
                     foreach (Collider collider in zone.GetComponents<Collider>())
-                        AddHitboxEntry(zoneEntries, deathZoneVisuals, collider, new Color(1f, 0f, 0f, 0.33f));
+                        AddHitboxEntry(zoneEntries, deathZoneVisuals, collider, GetHitboxColor(HitboxColorType.Death));
                 if (airWallRefreshWait == null) airWallRefreshWait = new WaitForSeconds(AirWallRefreshInterval);
                 yield return airWallRefreshWait;
             }

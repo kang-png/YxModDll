@@ -1,3 +1,4 @@
+param([string]$WorkshopData = '')
 $ErrorActionPreference = 'Stop'
 $taskRoot = (Resolve-Path "$PSScriptRoot/../..").Path
 $taskOut = Join-Path $taskRoot 'artifacts/hitbox-display'
@@ -54,6 +55,7 @@ try {
     & $taskCompiler /nologo /target:library /codepage:65001 "/out:$taskOut/HitboxDisplayProbe.dll" @taskRefs "$taskRoot/tests/HitboxDisplayProbe.cs"
     if ($LASTEXITCODE -ne 0) { throw 'Hitbox probe compilation failed' }
     Copy-Item -LiteralPath "$taskOut/HitboxDisplayProbe.dll" -Destination "$taskRuntime/YxModDll-x64.dll"
+    if ($WorkshopData) { Set-Content -LiteralPath "$taskRuntime/WorkshopData.txt" -Value (Resolve-Path -LiteralPath $WorkshopData).Path -Encoding utf8NoBOM }
     $taskProcess = Start-Process -FilePath "$taskRuntime/Human.exe" -ArgumentList @('-batchmode','-force-d3d11','-logFile',"$taskOut/engine.txt") -WorkingDirectory $taskRuntime -WindowStyle Hidden -PassThru
     if (-not $taskProcess.WaitForExit(55000)) { Stop-Process -Id $taskProcess.Id; throw 'Hitbox probe timed out' }
     Get-Content -LiteralPath "$taskOut/results.txt"
