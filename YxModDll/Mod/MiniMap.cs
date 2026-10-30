@@ -155,6 +155,7 @@ namespace YxModDll.Mod
             map.fitPending = false;
             map.nextRender = 0f;
             map.ResetMapInteraction();
+            SessionMapPoints.RequestSnapshot();
             map.LocatePlayer();
         }
 
@@ -172,6 +173,7 @@ namespace YxModDll.Mod
 
         private void Update()
         {
+            SessionMapPoints.Tick();
             if (IsWorldMapOpen && (NetChat.typing || Shell.visible || (MenuSystem.instance != null && MenuSystem.instance.state == MenuSystemState.PauseMenu)))
                 CloseWorldMap();
             if (savePending && !Input.GetMouseButton(0))
@@ -358,7 +360,7 @@ namespace YxModDll.Mod
                 mapCamera.Render();
                 markerViewport = mapCamera.WorldToViewportPoint(human.transform.position);
                 hasMarker = true;
-                if (IsWorldMapOpen) CapturePlayerMarkers();
+                if (IsWorldMapOpen) { CapturePlayerMarkers(); CapturePointMarkers(); }
             }
             finally
             {
@@ -378,11 +380,12 @@ namespace YxModDll.Mod
                 try
                 {
                     GUI.color = Color.white;
+                    UI.EnsureStyles();
                     if (labelStyle == null)
                     {
-                        labelStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, alignment = TextAnchor.MiddleLeft, richText = false };
+                        labelStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, alignment = TextAnchor.MiddleLeft, richText = true };
                         labelStyle.normal.textColor = Color.white;
-                        buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = 20 };
+                        buttonStyle = new GUIStyle(UI.styleButton()) { richText = true };
                     }
                     if (IsWorldMapOpen) { GUI.depth = -100; DrawWorldMap(); }
                     else DrawMiniMap();
@@ -401,14 +404,18 @@ namespace YxModDll.Mod
             float x = corner % 2 == 0 ? 16f : UI.GuiScreenWidth - size - 16f;
             float y = corner < 2 ? 16f : UI.GuiScreenHeight - size - 84f;
             GUI.Box(new Rect(x, y, size, size + 68f), GUIContent.none);
-            GUI.Label(new Rect(x + 8f, y + 3f, size - 16f, 28f), caveMode ? "小地图 · 洞穴切片" : (rotateWithPlayer ? "小地图 · 跟随旋转" : "小地图 · 北向上"), labelStyle);
+            Rect title = new Rect(x + 8f, y + 3f, size - 16f, 28f);
+            UI.LabelAt(ref title, caveMode ? "小地图 · 洞穴切片" : (rotateWithPlayer ? "小地图 · 跟随旋转" : "小地图 · 北向上"), labelStyle);
             Rect image = new Rect(x + 4f, y + 32f, size - 8f, size - 8f);
             DrawMapImage(ref image);
             bool previousEnabled = GUI.enabled;
             GUI.enabled = previousEnabled && Cursor.visible && !NetChat.typing && !Shell.visible;
-            if (GUI.Button(new Rect(x + 4f, y + size + 28f, 36f, 32f), "+", buttonStyle)) ZoomMiniMap(-1f);
-            if (GUI.Button(new Rect(x + 44f, y + size + 28f, 36f, 32f), "−", buttonStyle)) ZoomMiniMap(1f);
-            if (GUI.Button(new Rect(x + 84f, y + size + 28f, size - 88f, 32f), "大地图", buttonStyle)) ToggleWorldMap();
+            Rect zoomIn = new Rect(x + 4f, y + size + 28f, 36f, 32f);
+            Rect zoomOut = new Rect(x + 44f, y + size + 28f, 36f, 32f);
+            Rect open = new Rect(x + 84f, y + size + 28f, size - 88f, 32f);
+            if (UI.ButtonAt(ref zoomIn, "+")) ZoomMiniMap(-1f);
+            if (UI.ButtonAt(ref zoomOut, "−")) ZoomMiniMap(1f);
+            if (UI.ButtonAt(ref open, "大地图")) ToggleWorldMap();
             GUI.enabled = previousEnabled;
             // 仅鼠标已显示且位于地图内时缩放，不截取游玩时的滚轮。
             Event current = Event.current;
@@ -436,58 +443,61 @@ namespace YxModDll.Mod
             GUI.color = previousColor;
             GUILayout.BeginArea(new Rect(12f, 8f, width - 24f, 42f));
             GUILayout.BeginHorizontal();
-            GUILayout.Label("大地图", labelStyle, GUILayout.Width(80f));
-            if (GUILayout.Button("+", buttonStyle, GUILayout.Width(40f))) ZoomWorldMap(-1f);
-            if (GUILayout.Button("−", buttonStyle, GUILayout.Width(40f))) ZoomWorldMap(1f);
-            if (GUILayout.Button("显示全图", buttonStyle)) { mapFollowTarget = null; playerViewPending = false; fitPending = true; }
-            if (GUILayout.Button("定位自己", buttonStyle)) LocatePlayer();
+            UI.Label("大地图", GUILayout.Width(80f));
+            if (UI.Button("+", buttonStyle, GUILayout.Width(40f))) ZoomWorldMap(-1f);
+            if (UI.Button("−", buttonStyle, GUILayout.Width(40f))) ZoomWorldMap(1f);
+            if (UI.Button("显示全图", buttonStyle)) { mapFollowTarget = null; playerViewPending = false; fitPending = true; }
+            if (UI.Button("定位自己", buttonStyle)) LocatePlayer();
             bool previousEnabled = GUI.enabled;
             GUI.enabled = !caveMode;
-            if (GUILayout.Button(isometric ? "视角：等距" : "视角：俯视", buttonStyle))
+            if (UI.Button(isometric ? "视角：等距" : "视角：俯视", buttonStyle))
             {
                 isometric = !isometric;
                 SaveSettings();
             }
             GUI.enabled = previousEnabled;
-            if (GUILayout.Button("左转 45°", buttonStyle)) RotateWorldMap(-45f);
-            if (GUILayout.Button("右转 45°", buttonStyle)) RotateWorldMap(45f);
-            if (GUILayout.Button(caveMode ? "洞穴模式" : "地表模式", buttonStyle))
+            if (UI.Button("左转 45°", buttonStyle)) RotateWorldMap(-45f);
+            if (UI.Button("右转 45°", buttonStyle)) RotateWorldMap(45f);
+            if (UI.Button(caveMode ? "洞穴模式" : "地表模式", buttonStyle))
             {
                 caveMode = !caveMode;
                 SaveSettings();
             }
-            if (GUILayout.Button("关闭", buttonStyle, GUILayout.Width(70f))) CloseWorldMap();
+            if (UI.Button("关闭", buttonStyle, GUILayout.Width(70f))) CloseWorldMap();
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
             if (!IsWorldMapOpen) return;
 
-            Rect image = new Rect(12f, 56f, width - 24f, Mathf.Max(32f, height - 152f));
+            Rect image = new Rect(12f, 56f, Mathf.Max(120f, width - 24f - (pointPanelOpen ? PointPanelWidth + 8f : 0f)), Mathf.Max(32f, height - 152f));
             float aspect = image.width / image.height;
             if (Mathf.Abs(worldAspect - aspect) > 0.001f) { worldAspect = aspect; nextRender = 0f; }
             DrawMapImage(ref image);
 
             GUILayout.BeginArea(new Rect(12f, height - 88f, width - 24f, 80f));
-            GUILayout.Label("WASD移动 · 空格跳 · Q/E抓取 · 滚轮缩放 · 左键拖图 · 右键玩家 · " + HotKey.GetKeyName(HotKey.DaDiTu) + " 开关", labelStyle, GUILayout.Height(28f));
+            UI.Label("WASD移动 · 空格跳 · Q/E抓取 · 滚轮缩放 · 左键拖图 · 右键玩家 / 路径点 / 地面 · " + HotKey.GetKeyName(HotKey.DaDiTu) + " 开关", GUILayout.Height(28f));
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(mapFollowTarget == null ? "软跟随：关闭" : "软跟随：" + MapPlayerName(mapFollowTarget), buttonStyle, GUILayout.Width(200f)))
+            if (UI.Button(pointPanelOpen ? "收起路径点" : "路径点", buttonStyle, GUILayout.Width(140f))) pointPanelOpen = !pointPanelOpen;
+            if (UI.Button(mapFollowTarget == null ? "软跟随：关闭" : "软跟随：" + MapPlayerName(mapFollowTarget), buttonStyle, GUILayout.Width(200f)))
             {
                 if (mapFollowTarget != null) mapFollowTarget = null;
                 else LocatePlayer();
             }
-            if (GUILayout.Button(worldBackgroundOpacity == 0f ? "背景：透明" : "背景：" + worldBackgroundOpacity.ToString("P0"), buttonStyle, GUILayout.Width(140f)))
+            if (UI.Button(worldBackgroundOpacity == 0f ? "背景：透明" : "背景：" + worldBackgroundOpacity.ToString("P0"), buttonStyle, GUILayout.Width(140f)))
             {
                 worldBackgroundOpacity = worldBackgroundOpacity < 0.01f ? 0.35f : (worldBackgroundOpacity < 0.99f ? 1f : 0f);
                 SaveSettings();
             }
             if (caveMode)
             {
-                GUILayout.Label("洞穴垂直切片 +" + caveHeight.ToString("0.0") + "m", labelStyle);
-                if (GUILayout.Button("降低切片", buttonStyle, GUILayout.Width(100f))) ChangeCaveHeight(-0.5f);
-                if (GUILayout.Button("升高切片", buttonStyle, GUILayout.Width(100f))) ChangeCaveHeight(0.5f);
+                UI.Label("洞穴垂直切片 +" + caveHeight.ToString("0.0") + "m");
+                if (UI.Button("降低切片", buttonStyle, GUILayout.Width(100f))) ChangeCaveHeight(-0.5f);
+                if (UI.Button("升高切片", buttonStyle, GUILayout.Width(100f))) ChangeCaveHeight(0.5f);
             }
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
+            DrawPointPanel();
             DrawMapContextMenu();
+            pointTextFocused = GUI.GetNameOfFocusedControl().StartsWith("MapPoint", StringComparison.Ordinal);
             HandleWorldMapInput(ref image);
             Event current = Event.current;
             if (current.isMouse || current.type == EventType.ScrollWheel) current.Use();
@@ -517,9 +527,14 @@ namespace YxModDll.Mod
             dragControl = GUIUtility.GetControlID(FocusType.Passive);
             if (NetChat.typing || Shell.visible) return;
             if (contextOpen && contextRect.Contains(current.mousePosition)) return;
+            if (pointPanelOpen && PointPanelRect().Contains(current.mousePosition)) return;
             if (current.type == EventType.MouseDown && current.button == 1 && image.Contains(current.mousePosition))
             {
-                OpenPlayerContext(ref image);
+                if (!OpenPointContextAt(ref image))
+                {
+                    OpenPlayerContext(ref image);
+                    if (!contextOpen) OpenGroundContext(ref image);
+                }
                 current.Use();
                 return;
             }
@@ -562,7 +577,7 @@ namespace YxModDll.Mod
         {
             if (mapTexture == null) return;
             UI.DrawImage(ref image, mapTexture, ScaleMode.StretchToFill);
-            if (IsWorldMapOpen) { DrawPlayerMarkers(ref image); return; }
+            if (IsWorldMapOpen) { DrawPointMarkers(ref image); DrawPlayerMarkers(ref image); return; }
             if (!showPosition || !hasMarker || markerViewport.z <= 0f || markerViewport.x < 0f || markerViewport.x > 1f || markerViewport.y < 0f || markerViewport.y > 1f) return;
             float x = image.x + markerViewport.x * image.width;
             float y = image.y + (1f - markerViewport.y) * image.height;

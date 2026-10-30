@@ -148,6 +148,17 @@ namespace YxModDll.Mod
             string nick = stream.ReadString();
             string msg = stream.ReadString();
 
+            if (nick == YxModMsgStr("mappointcaps"))
+            {
+                SessionMapPoints.SetServerCapability(msg == "1");
+                return;
+            }
+            if (nick == YxModMsgStr("mappointlist"))
+            {
+                SessionMapPoints.ReceiveSnapshot(msg);
+                return;
+            }
+
             if (!IsYxModProtocolNick(nick) && !(nick == "[EnHengMod]" || nick == "[YxMod]"))
             {
                 HandleNormalClientChat(clientId, nick, msg);
@@ -156,6 +167,7 @@ namespace YxModDll.Mod
 
             if (nick == "[YxMod]" && msg.Length == 0)//YxModHello
             {
+                SessionMapPoints.SetServerCapability(false);
                 YxMod.YxModServer = true;
                 YxMod.ClearHeatVisionVisualCache();
                 YxMod.ClearWebsVisualCache();
@@ -164,6 +176,7 @@ namespace YxModDll.Mod
             }
             if (nick == "[EnHengMod]" && msg.Length == 0)//YxModHello
             {
+                SessionMapPoints.SetServerCapability(false);
                 YxMod.YxModServer = true;
                 YxMod.ClearHeatVisionVisualCache();
                 YxMod.ClearWebsVisualCache();
@@ -684,12 +697,23 @@ namespace YxModDll.Mod
                 KeJiQuanXianJiYi.ApplyRememberedPermission(human);
                 string value = human.GetExt().kejiquanxian ? "1" : "0";
                 SendYxModMsgServer(client, YxModMsgStr("kejiquanxian"), value);
+                SessionMapPoints.SendSnapshot(client);
                 YxMod.SyncCurrentHeatVisionVisualStatesToClient(client);
                 YxMod.SyncCurrentWebsVisualStatesToClient(client);
                 if (HideAndSeek.hideAndSeekMod || HideAndSeekChange.hideAndSeekMod)
                 {
                     SendYxModMsgServer(client, YxModMsgStr("hideandseek"), "1");
                 }
+                return;
+            }
+            else if (nick == YxModMsgStr("mappointlist"))
+            {
+                SessionMapPoints.SendSnapshot(client);
+                return;
+            }
+            else if (nick == YxModMsgStr("mappointcmd"))
+            {
+                TryHandleMapPointCommand(msg, netHost, human);
                 return;
             }
             else if (nick == YxModMsgStr("glistlocrsp") && msg.Length != 0)
@@ -3078,6 +3102,8 @@ namespace YxModDll.Mod
             //if (!YxMod.YanZheng_OK)
             //{ return; }
 
+            if (TryHandleMapPointCommand(msg, netHost, human)) return;
+
             if (TryHandlePlayerInteractionCommand(msg, netHost, human))
             {
                 return;
@@ -4839,6 +4865,12 @@ namespace YxModDll.Mod
 
         public static void Send(string msg, bool formatMsg = true)
         {
+            if (IsMapPointCommand(msg))
+            {
+                RequestMapPointCommand(msg, out string notice);
+                if (NetGame.instance != null && NetGame.instance.local != null) TiShi(NetGame.instance.local, notice, TiShiMsgId.Null);
+                return;
+            }
             if (NetGame.isNetStarted)
             {
                 bool shouldAutoTranslate = UI_SheZhi.ChatAutoTranslateOutgoingEnabled && ChatTranslationService.ShouldTranslateText(msg);

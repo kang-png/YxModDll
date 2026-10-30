@@ -537,6 +537,7 @@ namespace YxModDll.Mod.Features
             //存档点开关注册
             Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_Checkpoint), "com.plcc.hff.humanmod");
             Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_CheckpointSave), "com.plcc.hff.humanmod");
+            Harmony.CreateAndPatchAll(typeof(SessionMapPointPatches), "com.plcc.hff.humanmod");
             //物体列表补丁注册
             Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_Level), "com.plcc.hff.humanmod");
             //躲猫猫补丁

@@ -31,6 +31,7 @@ namespace YxModDll.Patches
             }
 
             Human componentInParent = other.GetComponentInParent<Human>();
+            if (SessionMapPoints.IsTeleporting(componentInParent)) return false;
             if (UI_GongNeng.guoguantishi_KaiGuan && Game.instance.currentCheckpointNumber < __instance.number && componentInParent != null)
             {
                 string playerName = componentInParent.player?.host?.name ?? componentInParent.name ?? "玩家";

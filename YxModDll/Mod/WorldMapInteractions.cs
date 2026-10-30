@@ -30,11 +30,12 @@ namespace YxModDll.Mod
         private string mapNotice;
         private float noticeUntil;
 
-        public static bool MapInputActive => IsWorldMapOpen && instance != null && !NetChat.typing && !Shell.visible
+        public static bool MapInputActive => IsWorldMapOpen && instance != null && !pointTextFocused && !NetChat.typing && !Shell.visible
             && MenuSystem.instance != null && MenuSystem.instance.state == MenuSystemState.Inactive;
 
         private void ResetMapInteraction()
         {
+            ResetPointInteraction();
             contextOpen = false;
             contextTarget = null;
             pendingAction = null;
@@ -50,6 +51,18 @@ namespace YxModDll.Mod
             ref float cameraPitch, ref float cameraYaw, ref float leftExtend, ref float rightExtend,
             ref bool jump, ref bool playDead, ref bool shooting)
         {
+            if (IsWorldMapOpen && pointTextFocused)
+            {
+                Human editing = GetLocalHuman();
+                if (editing != null && editing.controls == controls)
+                {
+                    walkForward = walkRight = 0f;
+                    jump = playDead = shooting = false;
+                    cameraYaw = controls.cameraYawAngle; cameraPitch = controls.cameraPitchAngle;
+                    leftExtend = controls.leftExtend; rightExtend = controls.rightExtend;
+                }
+                return;
+            }
             if (!MapInputActive) return;
             Human local = GetLocalHuman();
             if (local == null || local.controls != controls) return;
@@ -144,7 +157,7 @@ namespace YxModDll.Mod
         {
             float x = image.x + Mathf.Clamp01(marker.viewport.x) * image.width;
             float y = image.y + (1f - Mathf.Clamp01(marker.viewport.y)) * image.height;
-            float nameWidth = Mathf.Min(260f, labelStyle.CalcSize(new GUIContent(MapPlayerName(marker.human))).x + 8f);
+            float nameWidth = Mathf.Min(260f, labelStyle.CalcSize(new GUIContent(ColorfulSpeek.colorshows(MapPlayerName(marker.human)))).x + 8f);
             nameRect = new Rect(Mathf.Clamp(x + 10f, image.x, image.xMax - nameWidth), Mathf.Clamp(y - 15f, image.y, image.yMax - 28f), nameWidth, 28f);
             if (!showPosition && marker.human == GetLocalHuman()) nameRect = new Rect();
             bodyRect = marker.hasBodyBounds ? new Rect(image.x + marker.bodyViewport.x * image.width,
@@ -190,15 +203,20 @@ namespace YxModDll.Mod
                 GUI.color = new Color(0f, 0f, 0f, hover ? 0.85f : 0.55f);
                 RoundedUI.Panel(ref nameRect);
                 GUI.color = previous;
-                GUI.Label(nameRect, name, labelStyle);
+                UI.LabelAt(ref nameRect, name, labelStyle);
             }
             GUI.color = previous;
             if (!string.IsNullOrEmpty(mapNotice) && Time.unscaledTime < noticeUntil)
-                GUI.Label(new Rect(image.x + 8f, image.y + 8f, image.width - 16f, 32f), mapNotice, labelStyle);
+            {
+                Rect notice = new Rect(image.x + 8f, image.y + 8f, image.width - 16f, 32f);
+                UI.LabelAt(ref notice, mapNotice, labelStyle);
+            }
         }
 
         private void OpenPlayerContext(ref Rect image)
         {
+            contextPoint = null;
+            groundContext = false;
             contextCandidates.Clear();
             pendingAction = null;
             contextScroll = Vector2.zero;
@@ -229,6 +247,7 @@ namespace YxModDll.Mod
         private void DrawMapContextMenu()
         {
             if (!contextOpen) return;
+            if (contextPoint != null || groundContext) { DrawPointContextMenu(); return; }
             Human local = GetLocalHuman();
             if (local == null) { contextOpen = false; return; }
             Color previous = GUI.color;
@@ -237,18 +256,18 @@ namespace YxModDll.Mod
             GUI.color = previous;
             GUILayout.BeginArea(contextRect);
             contextScroll = GUILayout.BeginScrollView(contextScroll);
-            GUILayout.Label(contextTarget != null ? MapPlayerName(contextTarget) : "重叠玩家：请选择", labelStyle);
-            if (GUILayout.Button("关闭菜单", buttonStyle)) contextOpen = false;
+            UI.Label(contextTarget != null ? MapPlayerName(contextTarget) : "重叠玩家：请选择");
+            if (UI.Button("关闭菜单", buttonStyle)) contextOpen = false;
             if (pendingAction.HasValue)
             {
-                GUILayout.Label("选择另一名玩家", labelStyle);
-                if (GUILayout.Button("返回", buttonStyle)) pendingAction = null;
+                UI.Label("选择另一名玩家");
+                if (UI.Button("返回", buttonStyle)) pendingAction = null;
                 else
                 {
                     foreach (Human other in Human.all)
                     {
                         if (other == null || other == local || other.player == null) continue;
-                        if (GUILayout.Button(MapPlayerName(other), buttonStyle))
+                        if (UI.Button(MapPlayerName(other), buttonStyle))
                         {
                             ExecuteMapAction(pendingAction.Value, pendingReverse ? other : local, pendingReverse ? local : other);
                             break;
@@ -260,16 +279,16 @@ namespace YxModDll.Mod
             {
                 foreach (Human candidate in contextCandidates)
                 {
-                    if (candidate != null && GUILayout.Button(MapPlayerName(candidate), buttonStyle)) contextTarget = candidate;
+                    if (candidate != null && UI.Button(MapPlayerName(candidate), buttonStyle)) contextTarget = candidate;
                 }
             }
             else
             {
-                if (GUILayout.Button("地图软跟随此人", buttonStyle)) { StartMapFollow(contextTarget); contextOpen = false; }
-                if (mapFollowTarget != null && GUILayout.Button("停止地图软跟随", buttonStyle)) { mapFollowTarget = null; contextOpen = false; }
+                if (UI.Button("地图软跟随此人", buttonStyle)) { StartMapFollow(contextTarget); contextOpen = false; }
+                if (mapFollowTarget != null && UI.Button("停止地图软跟随", buttonStyle)) { mapFollowTarget = null; contextOpen = false; }
                 string reason;
                 bool allowed = WorldMapActions.CanRequest(out reason);
-                if (!allowed) GUILayout.Label(reason, labelStyle);
+                if (!allowed) UI.Label(reason);
                 bool previousEnabled = GUI.enabled;
                 GUI.enabled = previousEnabled && allowed;
                 if (contextTarget == local)
@@ -316,7 +335,7 @@ namespace YxModDll.Mod
                     MapActionButton("取消我的挂头", WorldMapAction.StopHead, local, null);
                     MapActionButton("从别人背上下来", WorldMapAction.StopCarry, local, null);
                 }
-                else GUILayout.Label("发送 ntp / tp 聊天命令，需房主支持。", labelStyle);
+                else UI.Label("发送 ntp / tp 聊天命令，需房主支持。");
                 GUI.enabled = previousEnabled;
             }
             GUILayout.EndScrollView();
@@ -325,7 +344,7 @@ namespace YxModDll.Mod
 
         private void ChoosePlayerButton(string text, WorldMapAction action, bool reverse)
         {
-            if (!GUILayout.Button(text, buttonStyle)) return;
+            if (!UI.Button(text, buttonStyle)) return;
             pendingAction = action;
             pendingReverse = reverse;
             contextScroll = Vector2.zero;
@@ -333,7 +352,7 @@ namespace YxModDll.Mod
 
         private void MapActionButton(string text, WorldMapAction action, Human source, Human target)
         {
-            if (GUILayout.Button(text, buttonStyle)) ExecuteMapAction(action, source, target);
+            if (UI.Button(text, buttonStyle)) ExecuteMapAction(action, source, target);
         }
 
         private void ExecuteMapAction(WorldMapAction action, Human source, Human target)

@@ -294,6 +294,9 @@
     <Compile Include="Mod\KeJiQuanXianJiYi.cs" />
     <Compile Include="Mod\MiniMap.cs" />
     <Compile Include="Mod\WorldMapInteractions.cs" />
+    <Compile Include="Mod\SessionMapPoints.cs" />
+    <Compile Include="Mod\ChatMapPoints.cs" />
+    <Compile Include="Mod\WorldMapPoints.cs" />
     <Compile Include="Mod\ChatPlayerInteractions.cs" />
     <Compile Include="Mod\PausePlayerList.cs" />
     <Compile Include="Mod\state.cs" />

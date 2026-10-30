@@ -85,6 +85,8 @@ namespace YxModDll.Patches
                 return;
             }
 
+            if (MiniMap.IsPointTextEditing) return;
+
             if ((Input.GetKeyDown(KeyCode.T) || (Input.GetKeyDown(KeyCode.Return) && UI_SheZhi.huicheliaotian)) && !NetChat.typing)
             {
                 if (Options.parental == 0 && chat.input != null && chat.typeUI != null)
@@ -104,7 +106,11 @@ namespace YxModDll.Patches
                     return;
                 }
 
-                if (text.StartsWith("/"))
+                if (Chat.IsMapPointCommand(text))
+                {
+                    Chat.Send(text);
+                }
+                else if (text.StartsWith("/"))
                 {
                     object commands = (NetGame.isServer || NetGame.isLocal) ? _serverCommands.GetValue(null) : _clientCommands.GetValue(null);
                     if (_executeCommand != null && commands != null)
