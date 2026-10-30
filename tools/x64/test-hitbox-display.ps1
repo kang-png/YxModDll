@@ -1,7 +1,7 @@
-param([string]$WorkshopData = '')
+param([string]$WorkshopData = '', [switch]$Protected)
 $ErrorActionPreference = 'Stop'
 $taskRoot = (Resolve-Path "$PSScriptRoot/../..").Path
-$taskOut = Join-Path $taskRoot 'artifacts/hitbox-display'
+$taskOut = Join-Path $taskRoot $(if ($Protected) { 'artifacts/hitbox-display-protected' } else { 'artifacts/hitbox-display' })
 $taskRuntime = Join-Path $taskOut 'runtime'
 $taskGame = 'E:\SteamLibrary\steamapps\common\Human Fall Flat'
 $taskVsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -42,7 +42,8 @@ try {
         }
     }
     $taskAssembly.Write("$taskRuntime/Human_Data/Managed/Assembly-CSharp.dll"); $taskAssembly.Dispose()
-    Copy-Item -LiteralPath "$taskRoot/YxModDll/obj/Release/YxModDll-x64.dll" -Destination "$taskRuntime/Product.dll"
+    $taskProduct = if ($Protected) { "$taskRoot/YxModDll/bin/Release/YxModDll-x64.dll" } else { "$taskRoot/YxModDll/obj/Release/YxModDll-x64.dll" }
+    Copy-Item -LiteralPath $taskProduct -Destination "$taskRuntime/Product.dll"
     foreach ($taskDependency in Get-ChildItem "$taskRoot/YxModDll/bin/Release" -Filter '*.dll') {
         if ($taskDependency.Name -like 'YxMod*') { continue }
         Copy-Item -LiteralPath $taskDependency.FullName -Destination $taskRuntime
@@ -52,7 +53,15 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Updater stub compilation failed' }
     $taskRefs = Get-ChildItem "$taskRuntime/Human_Data/Managed/UnityEngine*.dll" | ForEach-Object { '/r:' + $_.FullName }
     foreach ($taskName in @('Assembly-CSharp.dll','Assembly-CSharp-firstpass.dll','HumanAPI.dll')) { $taskRefs += '/r:' + (Join-Path "$taskRuntime/Human_Data/Managed" $taskName) }
-    & $taskCompiler /nologo /target:library /codepage:65001 "/out:$taskOut/HitboxDisplayProbe.dll" @taskRefs "$taskRoot/tests/HitboxDisplayProbe.cs"
+    $taskProbeSource = "$taskRoot/tests/HitboxDisplayProbe.cs"
+    if ($Protected) {
+        & $taskCompiler /nologo "/r:$taskRoot/packages/Mono.Cecil.0.11.4/lib/net40/Mono.Cecil.dll" "/out:$taskOut/HitboxProbeNames.exe" "$taskRoot/tools/x64/HitboxProbeNames.cs"
+        if ($LASTEXITCODE -ne 0) { throw 'Probe reflection-name mapper compilation failed' }
+        $taskProbeSource = "$taskOut/HitboxDisplayProbe.protected.cs"
+        & "$taskOut/HitboxProbeNames.exe" "$taskRoot/YxModDll/obj/Release/YxModDll-x64.dll" $taskProduct "$taskRoot/tests/HitboxDisplayProbe.cs" $taskProbeSource "$taskRoot/packages/Mono.Cecil.0.11.4/lib/net40/Mono.Cecil.dll"
+        if ($LASTEXITCODE -ne 0) { throw 'Probe reflection-name mapping failed' }
+    }
+    & $taskCompiler /nologo /target:library /codepage:65001 "/out:$taskOut/HitboxDisplayProbe.dll" @taskRefs $taskProbeSource
     if ($LASTEXITCODE -ne 0) { throw 'Hitbox probe compilation failed' }
     Copy-Item -LiteralPath "$taskOut/HitboxDisplayProbe.dll" -Destination "$taskRuntime/YxModDll-x64.dll"
     if ($WorkshopData) { Set-Content -LiteralPath "$taskRuntime/WorkshopData.txt" -Value (Resolve-Path -LiteralPath $WorkshopData).Path -Encoding utf8NoBOM }
@@ -62,7 +71,7 @@ try {
     if ((Get-Content -LiteralPath "$taskOut/results.txt" -Tail 1) -notmatch '^DONE ') { throw 'Hitbox probe failed' }
 } finally {
     # 先移除链接本身，再清理已核对的独立目录；不递归进入游戏目录的链接。
-    $taskExpected = [IO.Path]::GetFullPath((Join-Path $taskRoot 'artifacts/hitbox-display/runtime'))
+    $taskExpected = [IO.Path]::GetFullPath((Join-Path $taskOut 'runtime'))
     if ([IO.Path]::GetFullPath($taskRuntime) -ne $taskExpected) { throw 'Unexpected runtime cleanup target' }
     if (Test-Path -LiteralPath $taskRuntime) {
         foreach ($taskLink in Get-ChildItem -LiteralPath $taskRuntime -Recurse -Force | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }) {
@@ -71,7 +80,7 @@ try {
         }
         Remove-Item -LiteralPath $taskRuntime -Recurse -Force
     }
-    foreach ($taskTemporary in @('UpdaterStub.cs','HitboxDisplayProbe.dll')) {
+    foreach ($taskTemporary in @('UpdaterStub.cs','HitboxDisplayProbe.dll','HitboxProbeNames.exe','HitboxDisplayProbe.protected.cs')) {
         $taskPath = Join-Path $taskOut $taskTemporary
         if (Test-Path -LiteralPath $taskPath) { Remove-Item -LiteralPath $taskPath }
     }

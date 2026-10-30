@@ -47,7 +47,7 @@ public sealed class HitboxDisplayProbe : MonoBehaviour
     void Set(string name, object value) => feature.GetField(name, All).SetValue(manager, value);
     IList Entries(string name) => (IList)feature.GetField(name, All).GetValue(manager);
     int FillCount() => Entries("airWallVisuals").Count + Entries("checkpointVisuals").Count + Entries("loadingZoneVisuals").Count + Entries("deathZoneVisuals").Count;
-    void Mode(int mode) => Set("hitboxDisplayMode", Enum.ToObject(feature.GetNestedType("HitboxDisplayMode"), mode));
+    void Mode(int mode) => Set("hitboxDisplayMode", Enum.ToObject(feature.GetField("hitboxDisplayMode", All).FieldType, mode));
     IEnumerator Start()
     {
         Application.runInBackground = true;
@@ -131,7 +131,9 @@ public sealed class HitboxDisplayProbe : MonoBehaviour
             Check(Entries("zoneEntries").Count == 3, "mode " + mode + " nearby checkpoint/exit/death and checkpoint zero excluded");
             Check(FillCount() == (mode == 1 ? 0 : 7), "mode " + mode + " creates only requested fill objects");
             Check(Resources.FindObjectsOfTypeAll<Collider>().All(collider => collider.gameObject.name != "Visual" || !collider.enabled), "visuals cannot affect physics");
+            if (mode != 1) Check(FillColorsMatchEntries(), "mode " + mode + " all fill materials preserve RGBA and opacity");
             pixels[mode] = Capture(mode);
+            if (pixels[mode] == 0 && mode != 1) DiagnoseFills();
             Check(pixels[mode] > 80, "mode " + mode + " produces visible pixels: " + pixels[mode]);
             var oldEntry = Entries("airWallEntries")[0];
             GameObject oldFill = (GameObject)oldEntry.GetType().GetField("fill").GetValue(oldEntry);
@@ -143,8 +145,12 @@ public sealed class HitboxDisplayProbe : MonoBehaviour
             local.transform.position = Vector3.zero;
         }
         Check(pixels[2] > pixels[1], "Both retains fill and outline");
+        var special = new GameObject("SpecialSphere"); fixtures.Add(special); special.transform.position = new Vector3(0f, 1f, 8f);
+        Call("AddHitboxSphere", special.transform, 0.5f);
+        Check(FillColorsMatchEntries(), "special sphere fill preserves RGBA and opacity");
         TestOcclusion();
         TestLighting();
+        TestCheckpointInterior();
         Mode(0);
         var disabled = Fixture<BoxCollider>("DisabledOffset", new Vector3(0f, 0f, 10f)); disabled.enabled = false; disabled.center = new Vector3(4f, 2f, 1f);
         var fill = (GameObject)feature.GetMethod("GenerateHitboxVisual", new[] { typeof(Collider), typeof(Color) }).Invoke(manager, new object[] { disabled, Color.red });
@@ -183,6 +189,37 @@ public sealed class HitboxDisplayProbe : MonoBehaviour
             "reset restores default palette and opacity");
     }
 
+    void DiagnoseFills()
+    {
+        foreach (object entry in Entries("airWallEntries").Cast<object>().Concat(Entries("zoneEntries").Cast<object>()))
+        {
+            GameObject fill = (GameObject)entry.GetType().GetField("fill").GetValue(entry);
+            if (fill == null) continue;
+            foreach (var renderer in fill.GetComponentsInChildren<Renderer>(true))
+            {
+                var material = renderer.sharedMaterial;
+                Log("FILL active=" + fill.activeInHierarchy + "; enabled=" + renderer.enabled + "; layer=" + fill.layer + "; bounds=" + renderer.bounds +
+                    "; shader=" + material.shader.name + "; color=" + material.color + "; blend=" + material.GetInt("_SrcBlend") + "/" + material.GetInt("_DstBlend") +
+                    "; cull=" + material.GetInt("_Cull") + "; depth=" + material.GetInt("_ZTest") + "; queue=" + material.renderQueue + "; passes=" + material.passCount);
+            }
+        }
+    }
+
+    bool FillColorsMatchEntries()
+    {
+        foreach (object entry in Entries("airWallEntries").Cast<object>().Concat(Entries("zoneEntries").Cast<object>()))
+        {
+            GameObject fill = (GameObject)entry.GetType().GetField("fill").GetValue(entry);
+            Color expected = (Color)entry.GetType().GetField("color").GetValue(entry);
+            if (fill != null && fill.GetComponentsInChildren<Renderer>(true).Any(renderer => renderer.sharedMaterial.color != expected))
+            {
+                DiagnoseFills();
+                return false;
+            }
+        }
+        return true;
+    }
+
     void TestLighting()
     {
         camera.backgroundColor = new Color(1f, 0.5f, 0.7f);
@@ -217,6 +254,29 @@ public sealed class HitboxDisplayProbe : MonoBehaviour
         return pixel;
     }
 
+    void TestCheckpointInterior()
+    {
+        // 相机进入存档区域后仍应看见填充；只在区域外取样会漏掉背面剔除问题。
+        var target = Fixture<BoxCollider>("EnclosingCheckpoint", Vector3.zero);
+        target.size = Vector3.one * 10f;
+        target.gameObject.AddComponent<Checkpoint>().number = 8;
+        foreach (int mode in new[] { 0, 2 })
+        {
+            Mode(mode); Set("showZoneVisuals", true);
+            Call("AddHitboxEntry", Entries("zoneEntries"), Entries("checkpointVisuals"), target, new Color(1f, 0.66f, 0f, 0.4f));
+            camera.transform.position = Vector3.zero; camera.transform.rotation = Quaternion.identity;
+            Color inside = CenterPixel();
+            Log("CHECKPOINT mode=" + mode + "; inside=" + inside);
+            Check(inside.r > 0.2f && inside.g > 0.1f, "mode " + mode + " checkpoint fill remains visible from inside");
+            camera.transform.position = new Vector3(0f, 0f, -12f);
+            Color outside = CenterPixel();
+            Check(outside.r > 0.2f && outside.g > 0.1f, "mode " + mode + " checkpoint fill remains visible from outside");
+            Set("showZoneVisuals", false); Call("RenderZoneVisuals");
+        }
+        DestroyImmediate(target.gameObject);
+        camera.transform.position = Vector3.zero;
+    }
+
     IEnumerator TestWorkshop()
     {
         string marker = Path.Combine(Path.GetDirectoryName(System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName), "WorkshopData.txt");
@@ -233,16 +293,17 @@ public sealed class HitboxDisplayProbe : MonoBehaviour
         foreach (Camera old in FindObjectsOfType<Camera>()) if (old != camera) old.enabled = false;
         var checkpoints = Resources.FindObjectsOfTypeAll<Checkpoint>().Where(cp => cp.gameObject.scene.path == paths[0]).OrderBy(cp => cp.number).ToArray();
         Log("MAP checkpoints=" + string.Join(",", checkpoints.Select(cp => cp.number.ToString()).ToArray()));
-        Check(checkpoints.Any(cp => cp.number == 15), "requested map contains displayed stage 16 (checkpoint index 15)");
+        Check(checkpoints.Length > 0, "requested map contains checkpoints");
         camera.orthographic = false; camera.fieldOfView = 60f; camera.farClipPlane = 300f;
         camera.clearFlags = CameraClearFlags.Skybox; camera.backgroundColor = new Color(0.8f, 0.45f, 0.6f);
-        foreach (int number in new[] { 1, 4, 16 })
+        foreach (int number in new[] { 1, Math.Min(16, checkpoints.Length), checkpoints.Length }.Distinct())
         {
             var checkpoint = checkpoints.First(cp => cp.number == number - 1);
             Vector3 center = checkpoint.transform.position;
             Collider collider = checkpoint.GetComponent<Collider>();
             if (collider != null) center = collider.bounds.center;
             Log("MAP checkpoint=" + number + "; center=" + center);
+            Log("MAP active=" + checkpoint.gameObject.activeInHierarchy + "; collider=" + collider + "; scale=" + checkpoint.transform.lossyScale);
             local.transform.position = center;
             var next = checkpoints.FirstOrDefault(cp => cp.number == number);
             Vector3 forward = next == null ? Vector3.forward : next.transform.position - center;

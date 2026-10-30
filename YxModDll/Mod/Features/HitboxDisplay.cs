@@ -98,14 +98,14 @@ namespace YxModDll.Mod.Features
             SaveHitboxColors();
         }
 
-        private static void ConfigureHitboxMaterial(Material material, Color color)
+        private static void ConfigureHitboxMaterial(Material material, Color color, bool doubleSided = false)
         {
             material.shader = Shader.Find("Hidden/Internal-Colored");
             material.color = color;
             material.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
             material.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-            // 沿用旧版背面剔除，人在大型死亡区域内部时不会被整屏染色。
-            material.SetInt("_Cull", (int)CullMode.Back);
+            // 存档/过关区域内外均可见；大型死亡区仍剔除背面，避免整屏染色。
+            material.SetInt("_Cull", (int)(doubleSided ? CullMode.Off : CullMode.Back));
             material.SetInt("_ZWrite", 0);
             material.SetInt("_ZTest", (int)CompareFunction.LessEqual);
             material.renderQueue = 3000;
@@ -184,7 +184,7 @@ namespace YxModDll.Mod.Features
             if (collider is MeshCollider mesh && mesh.sharedMesh == null) return;
             // 同一物体可能同时带有多种存档组件，只登记一次。
             if (entries == zoneEntries && entries.Any(entry => entry.collider == collider)) return;
-            GameObject fill = hitboxDisplayMode == HitboxDisplayMode.Outline ? null : GenerateHitboxVisual(collider, color);
+            GameObject fill = hitboxDisplayMode == HitboxDisplayMode.Outline ? null : GenerateHitboxVisual(collider, ref color);
             if (fill != null) visuals.Add(fill);
             entries.Add(new HitboxDisplayEntry { target = collider.transform, collider = collider, color = color, fill = fill });
         }

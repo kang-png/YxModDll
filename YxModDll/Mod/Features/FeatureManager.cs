@@ -1417,11 +1417,19 @@ namespace YxModDll.Mod.Features
 
         public GameObject GenerateHitboxVisual(Collider collider, Color color)
         {
+            return GenerateHitboxVisual(collider, ref color);
+        }
+
+        // Mono 下保护版的调用代理不能可靠地按值传递这个 Color，使用引用传递保持 RGBA。
+        private GameObject GenerateHitboxVisual(Collider collider, ref Color color)
+        {
             if (collider == null || (collider is MeshCollider emptyMesh && emptyMesh.sharedMesh == null))
             {
                 return null;
             }
             EnsureVisualResources();
+            bool doubleSided = collider.GetComponent<Checkpoint>() != null ||
+                collider.GetComponent<SignalTriggerCheckpoint>() != null || collider.GetComponent<LevelPassTrigger>() != null;
             GameObject gameObject = null;
             if ((bool)collider)
             {
@@ -1450,7 +1458,7 @@ namespace YxModDll.Mod.Features
                     Material[] materials = gameObject2.GetComponent<Renderer>().materials;
                     foreach (Material material in materials)
                     {
-                        ConfigureHitboxMaterial(material, color);
+                        ConfigureHitboxMaterial(material, color, doubleSided);
                     }
                     gameObject2.name = "Visual";
                     gameObject2.SetActive(value: true);
@@ -1460,7 +1468,7 @@ namespace YxModDll.Mod.Features
                     Material[] materials2 = gameObject3.GetComponent<Renderer>().materials;
                     foreach (Material material2 in materials2)
                     {
-                        ConfigureHitboxMaterial(material2, color);
+                        ConfigureHitboxMaterial(material2, color, doubleSided);
                     }
                     gameObject3.name = "Visual";
                     gameObject3.SetActive(value: true);
@@ -1499,7 +1507,7 @@ namespace YxModDll.Mod.Features
                         return null;
                     }
                     gameObject.GetComponent<MeshFilter>().mesh = sharedMesh;
-                    if (sharedMesh.name.Contains("Plane") || sharedMesh.name.Contains("Quad") || sharedMesh.name.Contains("LargeStoneFloorLargeTiled2"))
+                    if (!doubleSided && (sharedMesh.name.Contains("Plane") || sharedMesh.name.Contains("Quad") || sharedMesh.name.Contains("LargeStoneFloorLargeTiled2")))
                     {
                         GameObject gameObject4 = UnityEngine.Object.Instantiate(gameObject, gameObject.transform);
                         gameObject4.transform.localScale = -gameObject4.transform.localScale;
@@ -1521,7 +1529,7 @@ namespace YxModDll.Mod.Features
             Material[] materials4 = gameObject.GetComponent<Renderer>().materials;
             foreach (Material material4 in materials4)
             {
-                ConfigureHitboxMaterial(material4, color);
+                ConfigureHitboxMaterial(material4, color, doubleSided);
             }
             gameObject.name = "Visual";
             gameObject.SetActive(value: true);
