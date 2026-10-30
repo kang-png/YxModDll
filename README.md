@@ -3,18 +3,18 @@
 当前 `x64` 分支用于64位运行环境及独立发布。
 退出游戏后运行构建产物 `YxMod-x64-Setup.exe`，以后仍从 Steam 正常启动。
 启动时会检查并自动修复运行环境，完成后按提示重新启动。
-完整删除游戏目录后需要重新运行安装器。适配基线为 v109749307 / Unity 2017.4.13f1。
+完整删除游戏目录后需要重新运行安装器。运行时为 Unity 2017.4.13f1；安装和修复不绑定游戏版本号或 Assembly-CSharp.dll 哈希。
 
 下载与图文安装教程：[yxmod.cc](https://yxmod.cc/#downloads)。EXE 安装器与 ZIP 解压包分别提供。
 网站以本分支 `docs/` 为维护入口，同步到 Static 仓库的 `docs/`（Pages 实际部署目录）及根目录；保留 Static 独立维护的全景页面。
 
 64位构建入口：`./tools/x64/build.ps1`（Release，包含 Reactor、两个原生加载入口及安装器）。
-验证入口：`./tools/x64/test.ps1`、`./tools/x64/test-native.ps1`、`python tools/x64/verify-release.py`。
+日常构建执行 `python tools/x64/verify-release.py` 校验产物。功能和原生回归脚本 `./tools/x64/test.ps1`、`./tools/x64/test-native.ps1` 按需手动运行。
 VS 中生成 Release 时，Reactor 保护完成后默认复制托管 DLL 到本机游戏目录，并在生成输出中提示。
 命令行构建默认不部署；显式传入 MSBuild 属性 `DeployToGame=true` 才复制。`DeployToGame=false` 可关闭自动复制，包含 VS 构建。
 
-`x64` 分支 push 只构建、测试并保存 Actions 产物，不更新线上下载、更新清单或 QQ 群文件。
-积累修改后，显式在 `x64` 分支手动运行 `dotnet.yml`（`workflow_dispatch`），才会在测试通过后统一发布：
+`x64` 分支 push 只构建、校验并保存 Actions 产物，不更新线上下载、更新清单或 QQ 群文件。
+积累修改后，显式在 `x64` 分支手动运行 `dotnet.yml`（`workflow_dispatch`），才会在构建和产物校验通过后统一发布：
 
 | 位置 | 64位独立路径 |
 | --- | --- |
