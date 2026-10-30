@@ -10,7 +10,7 @@ namespace YxModDll.Mod.Features
         private static readonly ReplayWheelGesture gesture = new ReplayWheelGesture();
         internal static bool EditorOpen { get; private set; }
         internal static bool IsOpen => EditorOpen || gesture.Visible;
-        internal static bool BlockGameplayInput => IsOpen || suppressInput;
+        internal static bool BlockGameplayInput => IsOpen || suppressInput || ItemPendantMenu.BlockGameplayInput;
         private static bool suppressInput;
         private static int closedFrame, selectedSlot = 1;
         private static Vector2 fileScroll;
@@ -37,7 +37,7 @@ namespace YxModDll.Mod.Features
             bool allowed = Application.isFocused && Game.instance != null && Human.Localplayer != null
                 && FeatureManager.enableHotkeys && !NetChat.typing && !Shell.visible
                 && MenuSystem.keyboardState == KeyboardState.None && MenuSystem.instance.state == MenuSystemState.Inactive
-                && !HotKeyEditor.BlockGameplayInput && !MiniMap.IsWorldMapOpen && !FreeRoamCam.allowFreeRoam;
+                && !HotKeyEditor.BlockGameplayInput && !ItemPendantMenu.BlockGameplayInput && !MiniMap.IsWorldMapOpen && !FreeRoamCam.allowFreeRoam;
             bool wasVisible = gesture.Visible;
             int shortcut = 0;
             if (allowed && Input.GetKey(KeyCode.U))
@@ -222,6 +222,29 @@ namespace YxModDll.Mod.Features
                 if (Button(-85, 307, 170, 38, "管理动作")) OpenEditor();
             }
             finally { GUI.matrix = previous; GUI.color = previousColor; }
+        }
+
+        // Shared chrome keeps the M selector visually identical to the U action wheel.
+        internal static void DrawWheelChrome(Vector2 pointer, float appear, float[] animation)
+        {
+            EnsureRing();
+            Color previous = GUI.color;
+            int selected = ReplayWheelGesture.SlotAt(pointer.x, pointer.y);
+            GUI.color = previous * new Color(1, 1, 1, appear);
+            GUI.DrawTexture(new Rect(-270, -270, 540, 540), shadow);
+            GUI.DrawTexture(new Rect(-250, -250, 500, 500), ring);
+            for (int i = 0; i < 9; i++)
+            {
+                if (Event.current.type == EventType.Repaint)
+                    animation[i] = Mathf.MoveTowards(animation[i], i + 1 == selected ? 1 : 0, Time.unscaledDeltaTime * 9);
+                if (animation[i] <= 0) continue;
+                float angle = i * 40 * Mathf.Deg2Rad;
+                GUI.color = previous * new Color(1, 1, 1, appear * animation[i]);
+                GUI.DrawTexture(new Rect(-250 + Mathf.Sin(angle) * 3 * animation[i], -250 - Mathf.Cos(angle) * 3 * animation[i], 500, 500), highlights[i]);
+            }
+            GUI.color = previous * new Color(1, 1, 1, appear);
+            GUI.DrawTexture(new Rect(-104, -104, 208, 208), centerPlate);
+            GUI.color = previous;
         }
 
         private static void DrawEditor()

@@ -600,7 +600,7 @@ namespace YxModDll.Mod
 
         void Update()
         {
-            if (HotKeyEditor.BlockGameplayInput || YxModDll.Mod.Features.ReplayMenu.IsOpen)
+            if (HotKeyEditor.BlockGameplayInput || YxModDll.Mod.Features.ReplayMenu.IsOpen || ItemPendantMenu.IsOpen)
             {
                 if (MenuSystem.instance != null) MenuSystem.instance.EnterMenuInputMode();
                 return;
@@ -797,7 +797,7 @@ namespace YxModDll.Mod
 
         void OnGUI()
         {
-            if (HotKeyEditor.IsOpen || YxModDll.Mod.Features.ReplayMenu.IsOpen) return;
+            if (HotKeyEditor.IsOpen || YxModDll.Mod.Features.ReplayMenu.IsOpen || ItemPendantMenu.IsOpen) return;
             if (MiniMap.IsWorldMapOpen) return;
             using (UI.BeginGuiScale())
             {

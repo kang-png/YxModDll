@@ -90,17 +90,19 @@ namespace YxModDll.Mod.Features
     internal sealed class ReplayWheelGesture
     {
         internal bool Visible { get; private set; }
+        internal bool Tapped { get; private set; }
         private bool held, consumed;
         private float pressedAt;
         internal void Update(bool down, bool up, bool isHeld, bool allowed, bool shortcut, float now)
         {
+            Tapped = false;
             if (!allowed) { Visible = false; held = false; consumed = true; return; }
             if (down) { held = true; consumed = false; pressedAt = now; }
             if (shortcut) { consumed = true; Visible = false; }
             if (held && isHeld && !consumed && now - pressedAt >= 0.3f) Visible = true;
-            if (up || !isHeld) { Visible = false; held = false; }
+            if (up || !isHeld) { Tapped = up && held && !consumed && !Visible && now - pressedAt < 0.3f; Visible = false; held = false; }
         }
-        internal void Cancel() { Visible = false; held = false; consumed = true; }
+        internal void Cancel() { Visible = false; Tapped = false; held = false; consumed = true; }
 
         // GUI coordinates, clockwise from twelve o'clock. Center and outside cancel.
         internal static int SlotAt(float x, float y, float innerRadius = 106f, float outerRadius = 244f)

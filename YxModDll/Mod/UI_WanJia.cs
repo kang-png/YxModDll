@@ -2009,7 +2009,7 @@ namespace YxModDll.Mod
         }
         private static void WuTiGuaJian2()//物体挂件
         {
-            if (NetGame.isServer)
+            if (NetGame.isServer || NetGame.isLocal)
             {
                 if (human.GetExt().ntp_wuti == null)
                 {

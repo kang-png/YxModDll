@@ -70,6 +70,22 @@ internal static class ReplayLibraryTests
             double angle = (slot - 1) * 40 * Math.PI / 180;
             Check(ReplayWheelGesture.SlotAt((float)Math.Sin(angle) * 170, -(float)Math.Cos(angle) * 170) == slot, "Wheel selects clockwise slot " + slot);
         }
+        gesture.Cancel();
+        gesture.Update(true, false, true, true, false, 10);
+        gesture.Update(false, true, false, true, false, 10.1f);
+        Check(gesture.Tapped && !gesture.Visible, "M short release emits exactly one tap");
+        gesture.Update(false, false, false, true, false, 10.2f);
+        Check(!gesture.Tapped, "tap does not repeat on following frame");
+        gesture.Update(true, false, true, true, false, 11);
+        gesture.Update(false, false, true, true, false, 11.31f);
+        gesture.Update(false, true, false, true, false, 11.4f);
+        Check(!gesture.Tapped, "wheel release never also removes the last attachment");
+        gesture.Update(true, false, true, true, false, 12);
+        gesture.Cancel(); gesture.Update(false, true, false, true, false, 12.1f);
+        Check(!gesture.Tapped && !gesture.Visible, "cancelled M press cannot drop anything on release");
+        gesture.Update(true, false, true, true, false, 13);
+        gesture.Update(false, true, false, true, false, 14);
+        Check(!gesture.Tapped, "long press across a missed update is never interpreted as a tap");
         Console.WriteLine("PASS: " + checks + " replay library / wheel gesture checks");
     }
 }

@@ -265,7 +265,7 @@ namespace YxModDll.Mod
             return shuZi_Type;
         }
 
-        private static bool IsHotKeyHeld(KuaiJieJian_Type kuaijiejian)
+        internal static bool IsHotKeyHeld(KuaiJieJian_Type kuaijiejian)
         {
             if (kuaijiejian.keyCode1 == KeyCode.None)
             {

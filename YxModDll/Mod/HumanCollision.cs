@@ -41,7 +41,7 @@ namespace YxModDll.Mod
             bool afk = UI_SheZhi.guajitixing && ext.YiGuaJi &&
                 (UI_SheZhi.guajidongzuoID == 0 || (UI_SheZhi.guajidongzuoID == 4 &&
                 ext.guajiNtpHuman != null && ext.bei_human == null && !ext.ntp));
-            return !ext.ntp && !afk && !ShadowFollowManager.IsFollowing(human) &&
+            return !ext.ntp && ext.wutiCarrier == null && !afk && !ShadowFollowManager.IsFollowing(human) &&
                 !(UI_GongNeng.feitianxitong_KaiGuan && ((ext.feitian && ext.rush) || (ext.chaoren && ext.enshan)));
         }
 
@@ -63,7 +63,7 @@ namespace YxModDll.Mod
             if (!CanEnableColliders(human)) YxMod.enThrowing(human, false);
             var ext = human.GetExt();
             if (ext.bei_human != null || ext.dishu) RestoreBodyDetection(human);
-            if (ext.ntp || ext.bei_human != null || ShadowFollowManager.IsFollowing(human))
+            if (ext.ntp || ext.wutiCarrier != null || ext.bei_human != null || ShadowFollowManager.IsFollowing(human))
                 foreach (var rb in human.rigidbodies) if (rb != null) rb.isKinematic = true;
         }
 
@@ -99,11 +99,14 @@ namespace YxModDll.Mod
                 ShouldIgnore(a.GetComponentInParent<Human>(), b.GetComponentInParent<Human>());
             foreach (var human in Human.all)
             {
-                var item = human.GetExt().ntp_wuti;
-                if (item == null) continue;
-                var ownerA = a.GetComponentInParent<Human>(); var ownerB = b.GetComponentInParent<Human>();
-                ignore |= (a.transform.IsChildOf(item.transform) && (ownerB == null || ownerB == human)) ||
-                    (b.transform.IsChildOf(item.transform) && (ownerA == null || ownerA == human));
+                foreach (var attachment in human.GetExt().wutiGuajian)
+                {
+                    var item = attachment.body;
+                    if (item == null) continue;
+                    var ownerA = a.GetComponentInParent<Human>(); var ownerB = b.GetComponentInParent<Human>();
+                    ignore |= (a.transform.IsChildOf(item.transform) && (ownerB == null || ownerB == human)) ||
+                        (b.transform.IsChildOf(item.transform) && (ownerA == null || ownerA == human));
+                }
             }
             Physics.IgnoreCollision(a, b, ignore);
         }

@@ -244,6 +244,8 @@
     <Compile Include="Mod\JieMiMoShi.cs" />
     <Compile Include="Mod\UI_HuanTu.cs" />
     <Compile Include="Mod\WuTiGuaJian.cs" />
+    <Compile Include="Mod\ItemPendantMenu.cs" />
+    <Compile Include="Mod\ItemPendantPreview.cs" />
     <Compile Include="Patches\Patcher_Checkpoint.cs" />
     <Compile Include="Patches\Patcher_CollisionSensor.cs" />
     <Compile Include="Patches\Patcher_CameraController3.cs" />

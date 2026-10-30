@@ -165,9 +165,20 @@ namespace YxModDll.Mod
                 return;
             }
 
+            if (nick == YxModMsgStr("itempendantcaps"))
+            {
+                ItemPendantMenu.SetServerCapability(msg == "1");
+                return;
+            }
+            if (nick == YxModMsgStr("itempendantlist"))
+            {
+                ItemPendantMenu.ReceiveSnapshot(msg);
+                return;
+            }
             if (nick == "[YxMod]" && msg.Length == 0)//YxModHello
             {
                 SessionMapPoints.SetServerCapability(false);
+                ItemPendantMenu.SetServerCapability(false);
                 YxMod.YxModServer = true;
                 YxMod.ClearHeatVisionVisualCache();
                 YxMod.ClearWebsVisualCache();
@@ -177,6 +188,7 @@ namespace YxModDll.Mod
             if (nick == "[EnHengMod]" && msg.Length == 0)//YxModHello
             {
                 SessionMapPoints.SetServerCapability(false);
+                ItemPendantMenu.SetServerCapability(false);
                 YxMod.YxModServer = true;
                 YxMod.ClearHeatVisionVisualCache();
                 YxMod.ClearWebsVisualCache();
@@ -697,6 +709,7 @@ namespace YxModDll.Mod
                 KeJiQuanXianJiYi.ApplyRememberedPermission(human);
                 string value = human.GetExt().kejiquanxian ? "1" : "0";
                 SendYxModMsgServer(client, YxModMsgStr("kejiquanxian"), value);
+                SendYxModMsgServer(client, YxModMsgStr("itempendantcaps"), "1");
                 SessionMapPoints.SendSnapshot(client);
                 YxMod.SyncCurrentHeatVisionVisualStatesToClient(client);
                 YxMod.SyncCurrentWebsVisualStatesToClient(client);
@@ -2491,6 +2504,24 @@ namespace YxModDll.Mod
                 return;
             }
 
+            else if (nick == YxModMsgStr("itempendant"))
+            {
+                if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan) { TiShi(netHost, "客机权限系统已关闭"); return; }
+                string[] parts = msg.Split('|');
+                if (parts.Length < 2 || parts.Length > 3 || !uint.TryParse(parts[0], out uint pendantOwnerId)) return;
+                NetPlayer pendantPlayer = NetGame.instance.players.Find(p => p.netId == pendantOwnerId && p.host == client);
+                if (pendantPlayer == null || pendantPlayer.human == null) return;
+                Human pendantOwner = pendantPlayer.human;
+                if (parts[1] == "list" && parts.Length == 2) WuTiGuaJian.NotifyChanged(pendantOwner);
+                else if (parts[1] == "tap" && parts.Length == 2)
+                {
+                    if (!isDev && !UI_GongNeng.wutiguajian_KaiGuan) { TiShi(netHost, "物体挂件系统已关闭"); return; }
+                    WuTiGuaJian.SetWuTiGuaJian(pendantOwner);
+                }
+                else if (parts[1] == "drop" && parts.Length == 3 && int.TryParse(parts[2], out int pendantId)) WuTiGuaJian.Drop(pendantOwner, pendantId);
+                else if (parts[1] == "all" && parts.Length == 2) WuTiGuaJian.QuXiaoWuTiGuaJian(pendantOwner);
+                return;
+            }
             else if (nick == YxModMsgStr("wutiguajian") && msg.Length == 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)

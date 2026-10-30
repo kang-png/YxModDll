@@ -263,6 +263,7 @@ namespace YxModDll.Mod
             {
                 return;
             }
+            WuTiGuaJian.DetachHuman(human);
             if (add == -1)
             {
                 qudianId -= 1;
@@ -297,6 +298,7 @@ namespace YxModDll.Mod
                         human.rigidbodies[j].velocity = guanxing ? (now_rigi_speeds[qudianId][j]) : Vector3.zero;
                     }
                 }
+                WuTiGuaJian.SyncAttachments(human);
                 return;
             }
 
@@ -311,6 +313,7 @@ namespace YxModDll.Mod
                     human.rigidbodies[j].velocity = guanxing ? (now_rigi_speeds[qudianId][j]) : Vector3.zero;
                 }
             }
+            WuTiGuaJian.SyncAttachments(human);
         }
     }
 }

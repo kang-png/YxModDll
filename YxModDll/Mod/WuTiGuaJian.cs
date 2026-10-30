@@ -1,211 +1,309 @@
-﻿using Multiplayer;
+using HarmonyLib;
+using Multiplayer;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Net.NetworkInformation;
-using System.Text;
-using System.Threading.Tasks;
+using System.Reflection;
 using UnityEngine;
 using YxModDll.Mod.Features;
 using YxModDll.Patches;
+
 namespace YxModDll.Mod
 {
+    // Run after Human actions so they cannot unpin one limb before the physics step.
+    [DefaultExecutionOrder(1000)]
     public class WuTiGuaJian : MonoBehaviour
     {
+        internal sealed class Attachment
+        {
+            internal int id;
+            internal Rigidbody body;
+            internal Human human;
+            internal Rigidbody[] bodies;
+            internal Vector3[] positions;
+            internal Quaternion[] rotations;
+            internal bool[] kinematic;
+            internal Collider[] colliders;
+            internal Quaternion rotation;
+        }
+        private static int nextId;
+
+        private void Awake()
+        {
+            Harmony.CreateAndPatchAll(typeof(HumanLifecyclePatch), "com.yxmod.itempendant");
+        }
+
         private void Update()
         {
-            if (HotKey.Is(HotKey.WuPinGuaJian))
-            {
-                SetWuTiGuaJian(Human.Localplayer);
-            }
-            //if (Input.GetKeyDown(KeyCode.N))
-            //{
-            //    QuXiaoWuTiGuaJian(Human.Localplayer);
-            //}
-
+            ItemPendantMenu.Update();
         }
+
+        private void OnGUI() => ItemPendantMenu.Draw();
+
         public void FixedUpdate()
         {
-            if (NetGame.isServer || NetGame.isLocal)
-            {
-                foreach(Human human in Human.all)
-                {
-                    WuTiGuaJian_Fun(human);
-                }
-                
-            }
+            if (!(NetGame.isServer || NetGame.isLocal)) return;
+            foreach (Human human in Human.all)
+                // A nested group is updated recursively after its carrier has moved.
+                if (human.GetExt().wutiCarrier == null) UpdateAttachments(human, true);
         }
 
+        private void OnDestroy()
+        {
+            ItemPendantMenu.Release();
+            foreach (Human human in Human.all) QuXiaoWuTiGuaJian(human, false);
+        }
 
         public static void SetWuTiGuaJian(Human human)
         {
-            if (NetGame.isServer || NetGame.isLocal)
+            if (human == null) return;
+            if (NetGame.isClient)
             {
-                Rigidbody wuti;
-                GameObject grabObject = human.ragdoll.partLeftHand.sensor.grabObject;
-                if (grabObject != null)
+                if (YxMod.YxModServer && YxMod.KeJiQuanXian)
                 {
-                    //wuti = grabObject.GetComponent<Rigidbody>();
-                    wuti = grabObject.GetComponentInParent<Rigidbody>();
-
-                    // 检查抓取物体的父级是否有 Human 组件
-                    Human componentInParent = grabObject.GetComponentInParent<Human>();
-                    if (componentInParent != null)
-                    {
-                        //return;
-                        //是human
-                        wuti = componentInParent.GetComponent<Rigidbody>();
-                    }
-                    
-                    
-                    if (wuti == null)
-                    {
-                        Chat.TiShi(human.player.host, "物体无法设置为挂件，请更换物体");
-                        return ;
-                    }
-                    QuXiaoWuTiGuaJian(human);
-                    human.GetExt().ntp_wuti = wuti;
-
-                    human.GetExt().wutiguajian = true;
-
-                    wuti.isKinematic = true;
-
-                    foreach (Rigidbody rigidbody in UnityEngine.Object.FindObjectsOfType(Type.GetTypeFromHandle(typeof(Rigidbody).TypeHandle)))
-                    {
-                        HuLue(wuti, rigidbody);
-                    }
+                    if (ItemPendantMenu.ServerSupportsMenu) RequestAction(human, "tap");
+                    else Chat.SendYxModMsgClient(Chat.YxModMsgStr("wutiguajian"));
                 }
-                else
-                {
-                    if(human.GetExt().ntp_wuti != null)
+                return;
+            }
+            if (!(NetGame.isServer || NetGame.isLocal)) return;
+            GameObject grabbed = human.ragdoll.partLeftHand.sensor.grabObject;
+            if (grabbed == null)
+            {
+                if (human.GetExt().wutiGuajian.Count > 0) DropLast(human);
+                else Chat.TiShi(human.player.host, "左手没有抓住物体");
+                return;
+            }
+            Human target = grabbed.GetComponentInParent<Human>();
+            Rigidbody body = target != null ? target.GetComponent<Rigidbody>() : grabbed.GetComponentInParent<Rigidbody>();
+            if (body == null)
+            {
+                Chat.TiShi(human.player.host, "物体无法设置为挂件，请更换物体");
+                return;
+            }
+            if (target != null)
+            {
+                // A carrier may itself carry a group, but an attachment must never close a cycle.
+                for (Human parent = human; parent != null; parent = parent.GetExt().wutiCarrier)
+                    if (parent == target)
                     {
-                        QuXiaoWuTiGuaJian(human);
-                        return ;
+                        Chat.TiShi(human.player.host, "不能把自己或承载自己的玩家设为挂件");
+                        return;
                     }
-
-                    Chat.TiShi(human.player.host, "左手没有抓住物体");
-                }
             }
-            else if(NetGame.isClient && YxMod.YxModServer && YxMod.KeJiQuanXian)
+            var list = human.GetExt().wutiGuajian;
+            foreach (var item in list)
+                if (item.body == body) { human.ReleaseGrab(grabbed); return; }
+
+            // Transfer ownership before capturing the original physics state.
+            foreach (Human owner in Human.all)
             {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("wutiguajian"));
+                var previous = owner.GetExt().wutiGuajian;
+                bool changed = false;
+                for (int i = previous.Count - 1; i >= 0; i--)
+                    if (previous[i].body == body) { Remove(owner, i); changed = true; }
+                if (changed) { SyncAttachments(owner); NotifyChanged(owner); }
             }
-        }
-        private static void HuLue(Rigidbody wuti, Rigidbody targetRigidbody)
-        {
-
-            // Work on owned colliders rather than recursive Human transforms.
-            // Restoring a pair also preserves another active pendant's policy.
-            foreach (var target in targetRigidbody.GetComponents<Collider>())
+            if (target != null)
             {
-                if (target.transform.IsChildOf(wuti.transform)) continue;
-                foreach (var item in HumanCollision.ObjectColliders(wuti))
-                    HumanCollision.RestorePair(target, item);
+                YxMod.QuXiaoGuaJian(target);
+                if (target.GetExt().bei_human != null) c_BeiRen.QuXiaoBeiRen(target);
+                ShadowFollowManager.StopFollow(target);
+                target.ReleaseGrab(0.2f);
             }
-        }
-        public static void QuXiaoWuTiGuaJian(Human human)
-        {
-            human.GetExt().wutiguajian = false;
-            Rigidbody wuti = human.GetExt().ntp_wuti;
-
-            if (wuti != null)
+            var bodies = new List<Rigidbody> { body };
+            if (target != null)
+                foreach (var rb in target.rigidbodies)
+                    if (rb != null && rb != body && rb.GetComponentInParent<Human>() == target) bodies.Add(rb);
+            var entry = new Attachment {
+                id = ++nextId,
+                body = body, human = target, bodies = bodies.ToArray(), rotation = body.rotation,
+                positions = new Vector3[bodies.Count], rotations = new Quaternion[bodies.Count],
+                kinematic = new bool[bodies.Count], colliders = HumanCollision.ObjectColliders(body)
+            };
+            Quaternion inverse = Quaternion.Inverse(body.rotation);
+            for (int i = 0; i < bodies.Count; i++)
             {
-                human.GetExt().ntp_wuti = null;
-                QuXiaoXuanFu(wuti);
-                Chat.TiShi(human.player.host, "取消物体挂件");
+                var rb = bodies[i];
+                entry.positions[i] = inverse * (rb.position - body.position);
+                entry.rotations[i] = inverse * rb.rotation;
+                entry.kinematic[i] = rb.isKinematic;
             }
-        }
-        private static void QuXiaoXuanFu(Rigidbody wuti)
-        {
-            wuti.isKinematic = false;
-            foreach (Rigidbody rigidbody in UnityEngine.Object.FindObjectsOfType(typeof(Rigidbody)))
-                HuLue(wuti, rigidbody);
-
-            //wuti.gameObject.GetComponent<NetBody>().Respawn();
+            human.ReleaseGrab(grabbed, 0.2f);
+            list.Add(entry);
+            if (target != null) target.GetExt().wutiCarrier = human;
+            UpdateState(human);
+            SyncAttachments(human);
+            if (target != null) YxMod.enThrowing(target, false);
+            RestoreCollisions(entry);
+            NotifyChanged(human);
         }
 
-        private void WuTiGuaJian_Fun(Human human)
+        // Keep the old first-item field for existing player-menu integrations.
+        private static void UpdateState(Human human)
         {
-            if (human.GetExt().ntp_wuti != null)
+            var ext = human.GetExt();
+            ext.wutiguajian = ext.wutiGuajian.Count > 0;
+            ext.ntp_wuti = ext.wutiguajian ? ext.wutiGuajian[0].body : null;
+        }
+
+        internal static Vector3 FormationOffset(int index, int count)
+        {
+            if (index == 0) return Vector3.zero;
+            int outer = count - 1;
+            float radius = outer > 1 ? Mathf.Max(2f, 1.5f / (2f * Mathf.Sin(Mathf.PI / outer))) : 2f;
+            float angle = 2f * Mathf.PI * (index - 1) / outer;
+            return new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
+        }
+
+        internal static void SyncAttachments(Human human)
+        {
+            HumanStateExt ext;
+            if ((NetGame.isServer || NetGame.isLocal) && HumanStateExtHelper.TryGetExt(human, out ext) && ext.wutiGuajian.Count > 0)
+                UpdateAttachments(human, false);
+        }
+
+        private static void UpdateAttachments(Human human, bool spin)
+        {
+            var list = human.GetExt().wutiGuajian;
+            bool changed = false;
+            for (int i = list.Count - 1; i >= 0; i--)
+                if (list[i].body == null) { Remove(human, i); changed = true; }
+            if (changed) NotifyChanged(human);
+            if (list.Count == 0) return;
+            Vector3 anchor = human.transform.position + Vector3.up * 2f;
+            float speed = human.rigidbodies[0].velocity.magnitude;
+            Quaternion turn = Quaternion.Euler(0f, spin ? Mathf.Clamp(speed * 100f, 30f, 2000f) * Time.fixedDeltaTime : 0f, 0f);
+            for (int i = 0; i < list.Count; i++)
             {
-                try
+                Attachment item = list[i];
+                item.rotation = turn * item.rotation;
+                Vector3 position = anchor + FormationOffset(i, list.Count);
+                // Set every world pose explicitly. Moving only the root of a ragdoll stretches its joints.
+                for (int j = 0; j < item.bodies.Length; j++)
                 {
-                    //human.GetExt().ntp_wuti.isKinematic = true;
-                    human.ReleaseGrab(human.GetExt().ntp_wuti.gameObject);
-
-                    Vector3 position = human.transform.position;
-                    position.y += 2.0f;
-                    //human.ShuXing.ntp_wuti.MovePosition(position) ;
-                    human.GetExt().ntp_wuti.MovePosition(position);
-
-
-                    //// 定义旋转力矩（单位：牛顿·米）
-                    //Vector3 torque = new Vector3(0f, 5f, 0f); // 绕 Y 轴施加力矩
-                    //// 添加力矩
-                    //human.ShuXing.ntp_wuti.AddTorque(torque, ForceMode.Force);
-
-
-
-                    // 获取 human 的线速度
-                    Vector3 velocity = human.rigidbodies[0].velocity;
-
-                    // 计算速度的大小（标量）
-                    float speed = velocity.magnitude;
-
-                    // 将速度映射到旋转角度（例如：速度每增加 1，旋转角度增加 45 度）
-                    float rotationSpeedPerSecond = Mathf.Clamp(speed * 100f, 30f, 2000f); // 最大限制为 360 度/秒
-
-                    // 计算当前帧的旋转增量
-                    float rotationThisFrame = rotationSpeedPerSecond * Time.fixedDeltaTime;
-
-                    // 创建旋转增量（绕 Y 轴旋转）
-                    Quaternion deltaRotation = Quaternion.Euler(0, 0, rotationThisFrame);
-
-                    // 更新物体的旋转
-                    human.GetExt().ntp_wuti.MoveRotation(human.GetExt().ntp_wuti.rotation * deltaRotation);
-
-
-
-
-                    //if (human.controls.walkSpeed == 0f)
-                    //{
-                    //    // 每帧旋转一定角度
-                    //    float rotationSpeed = 45f; // 每秒旋转的角度
-                    //    Quaternion deltaRotation = Quaternion.Euler(0, 0, rotationSpeed * Time.fixedDeltaTime);
-
-                    //    // 使用 MoveRotation 更新旋转
-                    //    human.ShuXing.ntp_wuti.MoveRotation(human.ShuXing.ntp_wuti.rotation * deltaRotation);
-                    //}
-                    //else
-                    //{
-                    //    human.ShuXing.ntp_wuti.velocity = human.rigidbodies[0].velocity;
-                    //    human.ShuXing.ntp_wuti.rotation = human.rigidbodies[0].rotation;
-                    //}
-
-
-
-                    //// 每帧旋转一定角度
-                    //float rotationSpeed = 45f; // 每秒旋转的角度
-                    //                           // 计算目标旋转角度（绕局部 Y 轴旋转）
-                    //Quaternion deltaRotation = Quaternion.Euler( 0,  0,rotationSpeed * Time.fixedDeltaTime);
-
-                    //// 使用 MoveRotation 更新旋转
-                    //human.ShuXing.ntp_wuti.MoveRotation(human.ShuXing.ntp_wuti.rotation * deltaRotation);
-
-                    //// 计算目标旋转角度
-                    //Quaternion deltaRotation = Quaternion.Euler(Vector3.up * (rotationSpeed * Time.deltaTime));
-
-                    //// 使用 MoveRotation 更新旋转
-                    //human.ShuXing.ntp_wuti.MoveRotation(human.ShuXing.ntp_wuti.rotation * deltaRotation);
+                    Rigidbody rb = item.bodies[j];
+                    if (rb == null) continue;
+                    rb.isKinematic = true;
+                    rb.velocity = Vector3.zero;
+                    rb.angularVelocity = Vector3.zero;
+                    Quaternion rotation = item.rotation * item.rotations[j];
+                    Vector3 bodyPosition = position + item.rotation * item.positions[j];
+                    // Unity 2017 defers Rigidbody -> Transform updates until simulation.
+                    // Update both so a nested carrier and same-frame E recall see the new pose.
+                    rb.transform.SetPositionAndRotation(bodyPosition, rotation);
+                    rb.rotation = rotation;
+                    rb.position = bodyPosition;
                 }
-                catch
-                {
-                    QuXiaoWuTiGuaJian(human);
-                }
+                if (item.human != null) UpdateAttachments(item.human, spin);
             }
-            else
+        }
+
+        public static void QuXiaoWuTiGuaJian(Human human) => QuXiaoWuTiGuaJian(human, true);
+
+        private static void QuXiaoWuTiGuaJian(Human human, bool notify)
+        {
+            HumanStateExt ext;
+            if (!HumanStateExtHelper.TryGetExt(human, out ext)) return;
+            var list = ext.wutiGuajian;
+            bool hadItems = list.Count > 0;
+            while (list.Count > 0) Remove(human, list.Count - 1);
+            UpdateState(human);
+            if (notify && hadItems) Chat.TiShi(human.player.host, "已取消全部物体挂件");
+            if (notify && hadItems) NotifyChanged(human);
+        }
+
+        internal static void DropLast(Human human)
+        {
+            var list = human.GetExt().wutiGuajian;
+            if (list.Count > 0) Drop(human, list[list.Count - 1].id);
+        }
+
+        internal static bool Drop(Human human, int id)
+        {
+            if (!(NetGame.isServer || NetGame.isLocal) || human == null) return false;
+            var list = human.GetExt().wutiGuajian;
+            for (int i = 0; i < list.Count; i++)
             {
-                human.GetExt().wutiguajian = false;
+                if (list[i].id != id) continue;
+                Remove(human, i);
+                SyncAttachments(human);
+                NotifyChanged(human);
+                return true;
+            }
+            NotifyChanged(human);
+            return false;
+        }
+
+        internal static void RequestAction(Human human, string action)
+        {
+            if (human != null && human.player != null && NetGame.isClient)
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("itempendant"), human.player.netId + "|" + action);
+        }
+
+        internal static void NotifyChanged(Human human)
+        {
+            if (NetGame.isServer && NetGame.instance != null && human.player != null && human.player.host != null && !human.player.host.isLocal)
+                Chat.SendYxModMsgServer(human.player.host, Chat.YxModMsgStr("itempendantlist"), ItemPendantMenu.Encode(ItemPendantMenu.Snapshot(human)));
+        }
+
+        internal static void DetachHuman(Human human)
+        {
+            HumanStateExt ext;
+            if (!HumanStateExtHelper.TryGetExt(human, out ext)) return;
+            Human carrier = ext.wutiCarrier;
+            if (carrier == null) return;
+            var list = carrier.GetExt().wutiGuajian;
+            for (int i = list.Count - 1; i >= 0; i--)
+                if (list[i].human == human) Remove(carrier, i);
+            SyncAttachments(carrier);
+            NotifyChanged(carrier);
+        }
+
+        private static void Remove(Human carrier, int index)
+        {
+            var list = carrier.GetExt().wutiGuajian;
+            Attachment item = list[index];
+            list.RemoveAt(index);
+            UpdateState(carrier);
+            if (item.human != null) item.human.GetExt().wutiCarrier = null;
+            for (int i = 0; i < item.bodies.Length; i++)
+            {
+                Rigidbody rb = item.bodies[i];
+                if (rb == null) continue;
+                rb.isKinematic = item.kinematic[i];
+                rb.velocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
+                rb.WakeUp();
+            }
+            if (item.human != null) YxMod.enThrowing(item.human, true);
+            RestoreCollisions(item);
+        }
+
+        private static void RestoreCollisions(Attachment item)
+        {
+            var targets = UnityEngine.Object.FindObjectsOfType<Collider>();
+            foreach (var a in item.colliders)
+                foreach (var b in targets) HumanCollision.RestorePair(a, b);
+        }
+
+        [Obfuscation(Exclude = true, Feature = "renaming,hidemethods", ApplyToMembers = true)]
+        [HarmonyPatch(typeof(Human))]
+        internal static class HumanLifecyclePatch
+        {
+            [HarmonyPrefix, HarmonyPatch(nameof(Human.SetPosition))]
+            private static void BeforeTeleport(Human __instance)
+            {
+                if (NetGame.isServer || NetGame.isLocal) DetachHuman(__instance);
+            }
+
+            [HarmonyPostfix, HarmonyPatch(nameof(Human.SetPosition))]
+            private static void AfterTeleport(Human __instance) => SyncAttachments(__instance);
+
+            [HarmonyPrefix, HarmonyPatch("OnDisable")]
+            private static void BeforeLeave(Human __instance)
+            {
+                DetachHuman(__instance);
+                QuXiaoWuTiGuaJian(__instance, false);
             }
         }
     }

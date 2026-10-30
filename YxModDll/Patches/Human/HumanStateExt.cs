@@ -206,6 +206,8 @@ namespace YxModDll.Patches
 
         public bool wutiguajian;//物体挂件
         public Rigidbody ntp_wuti;
+        internal readonly List<WuTiGuaJian.Attachment> wutiGuajian = new List<WuTiGuaJian.Attachment>();
+        internal Human wutiCarrier;
 
         public bool bofangdonghua;
         public SmoothAnimator animator;
@@ -464,6 +466,12 @@ namespace YxModDll.Patches
     {
         // 通过 ConditionalWeakTable 把 Human 和扩展状态关联起来
         private static readonly ConditionalWeakTable<Human, HumanStateExt> table = new ConditionalWeakTable<Human, HumanStateExt>();
+
+        internal static bool TryGetExt(Human human, out HumanStateExt ext)
+        {
+            ext = null;
+            return human != null && table.TryGetValue(human, out ext);
+        }
 
         /// <summary>
         /// 获取指定 Human 实例对应的扩展状态对象，如果没有则自动创建

@@ -100,17 +100,32 @@ static class HumanCollisionTests
         Check(HumanCollision.BeginTemporaryIgnore(ca, a.colliders[1]) == null, "teleport cannot change ragdoll self pairs");
 
         var item = new Rigidbody(); var itemCollider = item.Collider(); var world = new Rigidbody().Collider();
-        a.ext.ntp_wuti = item; HumanCollision.RestorePair(itemCollider, world);
+        var pendant = new WuTiGuaJian.Attachment { body = item };
+        a.ext.wutiGuajian.Add(pendant); HumanCollision.RestorePair(itemCollider, world);
         Check(Physics.Ignored(itemCollider, world), "object pendant ignores world");
         HumanCollision.RestorePair(itemCollider, ca); Check(Physics.Ignored(itemCollider, ca), "object pendant ignores owner");
         HumanCollision.RestorePair(itemCollider, cb); Check(!Physics.Ignored(itemCollider, cb), "object pendant preserves other players' collision");
-        var worldLease = HumanCollision.BeginTemporaryIgnore(itemCollider, world); a.ext.ntp_wuti = null;
+        var worldLease = HumanCollision.BeginTemporaryIgnore(itemCollider, world); a.ext.wutiGuajian.Clear();
         HumanCollision.RestorePair(itemCollider, world); Check(Physics.Ignored(itemCollider, world), "pendant cleanup retains teleport lease");
         worldLease.Dispose(); Check(!Physics.Ignored(itemCollider, world), "object pair restored after final lease");
-        a.ext.ntp_wuti = item; worldLease = HumanCollision.BeginTemporaryIgnore(itemCollider, world);
+        a.ext.wutiGuajian.Add(pendant); worldLease = HumanCollision.BeginTemporaryIgnore(itemCollider, world);
         worldLease.Dispose(); Check(Physics.Ignored(itemCollider, world), "teleport cleanup retains object pendant");
-        a.ext.ntp_wuti = null; HumanCollision.RestorePair(itemCollider, world);
+        a.ext.wutiGuajian.Clear(); HumanCollision.RestorePair(itemCollider, world);
         Check(!Physics.Ignored(itemCollider, world), "object collision restored after pendant ends");
+        var second = new Rigidbody(); var secondCollider = second.Collider();
+        a.ext.wutiGuajian.Add(pendant);
+        a.ext.wutiGuajian.Add(new WuTiGuaJian.Attachment { body = second });
+        HumanCollision.RestorePair(secondCollider, world);
+        Check(Physics.Ignored(secondCollider, world), "outer-ring pendant also ignores world");
+        a.ext.wutiGuajian.Remove(pendant);
+        HumanCollision.RestorePair(itemCollider, world); HumanCollision.RestorePair(secondCollider, world);
+        Check(!Physics.Ignored(itemCollider, world) && Physics.Ignored(secondCollider, world), "removing center preserves remaining pendant policy");
+        a.ext.wutiGuajian.Clear();
+        b.ext.wutiCarrier = a;
+        HumanCollision.EnableCollider(b, cb); HumanCollision.EnforceModes(b);
+        Check(!cb.enabled && b.rigidbodies.All(rb => rb.isKinematic), "M player pendant freezes every body and cannot re-enable collider");
+        b.ext.wutiCarrier = null; HumanCollision.EnableCollider(b, cb);
+        Check(cb.enabled, "M player pendant restores collision when detached");
         Console.WriteLine("PASS: " + checks + " collision policy and transition checks");
     }
 }
@@ -168,11 +183,14 @@ namespace YxModDll.Patches
     {
         public bool wupengzhuang, YiGuaJi, ntp, feitian, rush, chaoren, enshan, dishu;
         public float gatherNoCollisionUntil; public Human guajiNtpHuman, bei_human; public Rigidbody ntp_wuti;
+        public Human wutiCarrier;
+        public readonly List<WuTiGuaJian.Attachment> wutiGuajian = new List<WuTiGuaJian.Attachment>();
     }
     public static class HumanStateExtHelper { public static HumanStateExt GetExt(this Human h) { return h.ext; } }
 }
 namespace YxModDll.Mod
 {
+    public static class WuTiGuaJian { public sealed class Attachment { public Rigidbody body; } }
     public static class UI_GongNeng { public static bool wupengzhuang_KaiGuan, feitianxitong_KaiGuan; }
     public static class UI_SheZhi { public static bool guajitixing; public static int guajidongzuoID; }
     public static class ShadowFollowManager { public static HashSet<Human> following = new HashSet<Human>(); public static bool IsFollowing(Human h) { return following.Contains(h); } }

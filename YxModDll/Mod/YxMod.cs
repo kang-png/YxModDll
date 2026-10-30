@@ -2100,6 +2100,7 @@ namespace YxModDll.Mod
 
         public static IEnumerator SmoothMove(Human human, Vector3 targetRoot, float duration, float checkRadius = 1f)
         {
+            WuTiGuaJian.DetachHuman(human);
             Vector3 rootStart = human.transform.position;
             var humanColliders = HumanCollision.OwnColliders(human);
             var ignoredPairs = new List<IDisposable>();
@@ -2126,12 +2127,14 @@ namespace YxModDll.Mod
                     elapsed += Time.deltaTime;
                     float t = elapsed / duration;
                     human.transform.position = Vector3.Lerp(rootStart, targetRoot, t);
+                    WuTiGuaJian.SyncAttachments(human);
                     if (t >= 0.8f) ClearTeleportVelocity(human);
                     yield return new WaitForFixedUpdate();
                 }
                 if (human != null)
                 {
                     human.transform.position = targetRoot;
+                    WuTiGuaJian.SyncAttachments(human);
                     ClearTeleportVelocity(human);
                 }
             }

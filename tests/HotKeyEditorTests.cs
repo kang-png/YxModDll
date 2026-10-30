@@ -152,6 +152,17 @@ public static class HotKeyEditorTests
             Check(replayMovement.Skip(7).All(v => !(bool)v), "replay menu blocks jump, Y and shooting while choosing");
             replayMenu.GetProperty("EditorOpen", All).SetValue(null, false, null);
             Check((bool)Call(pausePatch, null, "Prefix"), "replay menu input block releases");
+            Type pendantMenu = assembly.GetType("YxModDll.Mod.ItemPendantMenu", true);
+            object pendantGesture = pendantMenu.GetField("gesture", All).GetValue(null);
+            pendantGesture.GetType().GetProperty("Visible", All).SetValue(pendantGesture, true, null);
+            Check(!(bool)Call(hotkey, null, "Is", Field(menu, "Keys")), "attachment wheel blocks ordinary hotkeys");
+            Check(!(bool)Call(pausePatch, null, "Prefix"), "Escape cancels attachment wheel before pause menu");
+            object[] pendantMovement = { controls, 1f, 2f, 3f, 4f, 5f, 6f, true, true, true };
+            Call(assembly.GetType("YxModDll.Patches.ReplayMenuCharacterPatch", true), null, "Postfix", pendantMovement);
+            Check((float)pendantMovement[1] == 0 && (float)pendantMovement[2] == 0 && (float)pendantMovement[3] == -42f && (float)pendantMovement[4] == 135f, "attachment wheel freezes locomotion and camera while selecting");
+            Check((float)pendantMovement[5] == 1f && (float)pendantMovement[6] == 0f && pendantMovement.Skip(7).All(v => !(bool)v), "attachment wheel ignores mouse grab, jump, Y and shooting input");
+            pendantGesture.GetType().GetProperty("Visible", All).SetValue(pendantGesture, false, null);
+            Check((bool)Call(pausePatch, null, "Prefix"), "attachment wheel input block releases after closing");
             Capture("Q", null, "None", "Q", "None");
             Capture("LeftAlt", null, "None", "LeftAlt", "None");
             Capture("RightControl", "F", "RightControl", "RightControl", "F");
