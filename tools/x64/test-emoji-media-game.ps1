@@ -9,6 +9,8 @@ $taskCompiler = & $taskVsWhere -latest -products '*' -find 'MSBuild\**\Bin\Rosly
 if (Test-Path -LiteralPath $taskRuntime) { throw 'Test runtime already exists' }
 New-Item -ItemType Directory -Path "$taskRuntime/Human_Data/Managed" -Force | Out-Null
 try {
+    python -B "$taskRoot/tests/create_emoji_media_fixtures.py" "$taskRuntime/fixtures"
+    if ($LASTEXITCODE -ne 0) { throw 'Media fixture generation failed' }
     if ($SkipUploads) { New-Item -ItemType File -Path "$taskOut/skip-uploads.flag" -Force | Out-Null }
     foreach ($taskName in @('Human.exe','UnityPlayer.dll','HumanMono.dll','YXWIN64.dll')) { Copy-Item -LiteralPath "$taskGame/$taskName" -Destination $taskRuntime }
     foreach ($taskItem in Get-ChildItem -LiteralPath "$taskGame/Human_Data") {

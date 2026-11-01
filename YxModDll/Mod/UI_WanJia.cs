@@ -3458,14 +3458,19 @@ namespace YxModDll.Mod
             float? ball = null)
         {
             if (human == null) return;
+            var ext = human.GetExt();
 
             // 头
             if (head.HasValue)
+            {
+                ext.scaleHead = head.Value;
                 human.ragdoll.partHead.transform.localScale = Vector3.one * head.Value;
+            }
 
             // 躯干
             if (torso.HasValue)
             {
+                ext.scaleTorso = torso.Value;
                 human.ragdoll.partChest.transform.localScale = Vector3.one * torso.Value;
                 human.ragdoll.partWaist.transform.localScale = Vector3.one * torso.Value;
                 human.ragdoll.partHips.transform.localScale = Vector3.one * torso.Value;
@@ -3474,6 +3479,7 @@ namespace YxModDll.Mod
             // 左手
             if (leftArm.HasValue)
             {
+                ext.scaleLeftArm = leftArm.Value;
                 human.ragdoll.partLeftArm.transform.localScale = Vector3.one * leftArm.Value;
                 human.ragdoll.partLeftForearm.transform.localScale = Vector3.one * leftArm.Value;
                 human.ragdoll.partLeftHand.transform.localScale = Vector3.one * leftArm.Value;
@@ -3482,6 +3488,7 @@ namespace YxModDll.Mod
             // 右手
             if (rightArm.HasValue)
             {
+                ext.scaleRightArm = rightArm.Value;
                 human.ragdoll.partRightArm.transform.localScale = Vector3.one * rightArm.Value;
                 human.ragdoll.partRightForearm.transform.localScale = Vector3.one * rightArm.Value;
                 human.ragdoll.partRightHand.transform.localScale = Vector3.one * rightArm.Value;
@@ -3490,6 +3497,7 @@ namespace YxModDll.Mod
             // 左腿
             if (leftLeg.HasValue)
             {
+                ext.scaleLeftLeg = leftLeg.Value;
                 human.ragdoll.partLeftThigh.transform.localScale = Vector3.one * leftLeg.Value;
                 human.ragdoll.partLeftLeg.transform.localScale = Vector3.one * leftLeg.Value;
                 human.ragdoll.partLeftFoot.transform.localScale = Vector3.one * leftLeg.Value;
@@ -3498,6 +3506,7 @@ namespace YxModDll.Mod
             // 右腿
             if (rightLeg.HasValue)
             {
+                ext.scaleRightLeg = rightLeg.Value;
                 human.ragdoll.partRightThigh.transform.localScale = Vector3.one * rightLeg.Value;
                 human.ragdoll.partRightLeg.transform.localScale = Vector3.one * rightLeg.Value;
                 human.ragdoll.partRightFoot.transform.localScale = Vector3.one * rightLeg.Value;
@@ -3505,8 +3514,43 @@ namespace YxModDll.Mod
 
             // 球
             if (ball.HasValue)
+            {
+                ext.scaleBall = ball.Value;
                 human.ragdoll.partBall.transform.localScale = Vector3.one * ball.Value;
+            }
         }
+
+        private static string BuildHumanScaleMessage(Human human)
+        {
+            var ext = human.GetExt();
+            return $"{human.player.host.hostId};{ext.scaleHead}|{ext.scaleTorso}|{ext.scaleLeftArm}|{ext.scaleRightArm}|{ext.scaleLeftLeg}|{ext.scaleRightLeg}|{ext.scaleBall}";
+        }
+
+        public static void SyncCurrentScaleStatesToClient(NetHost client)
+        {
+            if (!NetGame.isServer || client == null ||
+                !client.players.Any(p => p.human != null && p.human.GetExt().isClient))
+            {
+                return;
+            }
+
+            // 握手确认装有 Mod 后，只向这个新客机补发当前仍生效的变形。
+            foreach (NetPlayer player in NetGame.instance.players)
+            {
+                Human human = player.human;
+                if (human == null) continue;
+                var ext = human.GetExt();
+                if (ext.scaleHead == 1f && ext.scaleTorso == 1f &&
+                    ext.scaleLeftArm == 1f && ext.scaleRightArm == 1f &&
+                    ext.scaleLeftLeg == 1f && ext.scaleRightLeg == 1f && ext.scaleBall == 1f)
+                {
+                    continue;
+                }
+
+                Chat.SendYxModMsgServer(client, Chat.YxModMsgStr("scale"), BuildHumanScaleMessage(human));
+            }
+        }
+
         private static void ScaleSync(Human human,
     float? head = null, float? torso = null, float? leftArm = null, float? rightArm = null,
     float? leftLeg = null, float? rightLeg = null, float? ball = null)
@@ -3524,7 +3568,7 @@ namespace YxModDll.Mod
             // 主机 → 广播
             if (NetGame.isServer)
             {
-                string msg = $"{human.GetExt().scaleHead}|{human.GetExt().scaleTorso}|{human.GetExt().scaleLeftArm}|{human.GetExt().scaleRightArm}|{human.GetExt().scaleLeftLeg}|{human.GetExt().scaleRightLeg}|{human.GetExt().scaleBall}";
+                string msg = BuildHumanScaleMessage(human);
                 foreach (var host in NetGame.instance.readyclients)
                 {
                     if (host.players.Count > 0)
@@ -3532,8 +3576,7 @@ namespace YxModDll.Mod
                         Human h = host.players[0].human;
                         if (h != null && h.GetExt().isClient) // 只发给装了 Mod 的
                         {
-                            Chat.SendYxModMsgServer(host, Chat.YxModMsgStr("scale"),
-                                $"{human.player.host.hostId};{msg}");
+                            Chat.SendYxModMsgServer(host, Chat.YxModMsgStr("scale"), msg);
                         }
                     }
                 }
@@ -3542,8 +3585,7 @@ namespace YxModDll.Mod
             else if (NetGame.isClient && YxMod.YxModServer &&
                 (YxMod.KeJiQuanXian || KeJiZiJi() || IsDeveloperClient()))
             {
-                string msg = $"{human.player.host.hostId};{human.GetExt().scaleHead}|{human.GetExt().scaleTorso}|{human.GetExt().scaleLeftArm}|{human.GetExt().scaleRightArm}|{human.GetExt().scaleLeftLeg}|{human.GetExt().scaleRightLeg}|{human.GetExt().scaleBall}";
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("scale"), msg);
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("scale"), BuildHumanScaleMessage(human));
             }
         }
 

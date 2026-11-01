@@ -19,7 +19,7 @@ namespace YxModDll.Mod.Emoji
 
         internal static IEnumerator SendShared(byte[] bytes, Action<string, string> complete)
         {
-            if (!EmojiMediaProtocol.ValidPng(bytes)) { complete(null, "上传图片无效"); yield break; }
+            if (!EmojiMediaProtocol.ValidPng(bytes) && !EmojiMediaProtocol.ValidGif(bytes)) { complete(null, "上传图片无效"); yield break; }
             yield return SendImage(bytes, false, complete);
         }
 
@@ -41,13 +41,14 @@ namespace YxModDll.Mod.Emoji
 
         private static IEnumerator SendImage(byte[] bytes, bool panorama, Action<string, string> complete)
         {
-            int maxBytes = panorama ? MaxPanoramaBytes : EmojiMediaProtocol.MaxBytes;
+            bool gif = !panorama && EmojiMediaProtocol.IsGif(bytes);
+            int maxBytes = panorama ? MaxPanoramaBytes : gif ? EmojiMediaProtocol.MaxGifBytes : EmojiMediaProtocol.MaxBytes;
             UploadReply result = null;
             using (var request = new UnityWebRequest(panorama ? PanoramaEndpoint : SharedEndpoint, "POST"))
             {
                 request.uploadHandler = new UploadHandlerRaw(bytes);
                 request.downloadHandler = new DownloadHandlerBuffer();
-                request.SetRequestHeader("Content-Type", "image/png");
+                request.SetRequestHeader("Content-Type", gif ? "image/gif" : "image/png");
                 request.timeout = panorama ? 180 : 60; request.redirectLimit = 0;
                 yield return request.SendWebRequest();
                 if (request.isNetworkError || request.isHttpError)

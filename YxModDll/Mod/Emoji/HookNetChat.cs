@@ -10,9 +10,11 @@ using static YxModDll.Mod.Emoji.UrlImage;
 
 namespace YxModDll.Mod.Emoji
 {
+    [Obfuscation(Exclude = true, Feature = "renaming,hidemethods", ApplyToMembers = true)]
     public class HookNetChat:MonoBehaviour
     {
         private const int ChatThumbnailSize = 256;
+        internal const float ChatImageHeight = 100f;
         private Transform oldParent;
         private GameObject chatRoot;
         private GameObject content;
@@ -322,7 +324,7 @@ namespace YxModDll.Mod.Emoji
             img.texture = placeholder;
 
             RectTransform rt = img.rectTransform;
-            float maxSize = 100f;//图片尺寸
+            float maxSize = ChatImageHeight;
             rt.sizeDelta = new Vector2(maxSize, maxSize);
 
             LayoutElement picLE = picObj.AddComponent<LayoutElement>();
@@ -345,6 +347,7 @@ namespace YxModDll.Mod.Emoji
             tipText.color = Color.black;
             tipText.alignment = TextAnchor.MiddleCenter;
             tipText.text = "加载中..";
+            tipText.raycastTarget = false;
 
 
             // 绑定标记：记录这条消息的URL和RawImage，用于后续替换
@@ -357,11 +360,12 @@ namespace YxModDll.Mod.Emoji
             ScrollToBottom();
 
             // 2. 异步后台下载缩略图，完成后替换贴图。发送端仍然使用原始 URL。
-            StartCoroutine(LoadThumbnail(picUrl, ChatThumbnailSize, (loadedTex) =>
+            StartCoroutine(LoadMedia(picUrl, ChatThumbnailSize, (loadedTex, animation) =>
             {
                 if (tag == null || tag.isDestroyed || tag.rawImage == null)
                 {
-                    if (loadedTex != null)
+                    if (animation != null) animation.Dispose();
+                    else if (loadedTex != null)
                     {
                         Destroy(loadedTex);
                     }
@@ -373,17 +377,19 @@ namespace YxModDll.Mod.Emoji
                     // 缩略图已经限制了最大尺寸，这里只负责适配聊天窗口。
                     int originW = loadedTex.width;
                     int originH = loadedTex.height;
-                    float scale = Mathf.Min(maxSize / Mathf.Max(1f, originW), maxSize / Mathf.Max(1f, originH));
-                    float finalW = originW * Mathf.Min(1f, scale);
-                    float finalH = originH * Mathf.Min(1f, scale);
+                    float finalH = ChatImageHeight;
+                    float finalW = ChatImageHeight * originW / Mathf.Max(1f, originH);
+                    tag.animation = animation;
                     tag.loadedTex = loadedTex;
                     tag.rawImage.texture = loadedTex;
                     tag.rawImage.rectTransform.sizeDelta = new Vector2(finalW, finalH);
                     LayoutElement le = tag.rawImage.GetComponent<LayoutElement>();
+                    le.minWidth = finalW;
                     le.preferredWidth = finalW;
                     le.preferredHeight = finalH;
                     LayoutRebuilder.ForceRebuildLayoutImmediate(tag.transform.parent.GetComponent<RectTransform>());
                     tipText.text = "";
+                    ScrollToBottom();
                 }
                 else
                 {
@@ -391,6 +397,22 @@ namespace YxModDll.Mod.Emoji
                     tipText.text = "加载失败";
                 }
             }));
+        }
+
+        internal ImageMsgTag HoveredImage()
+        {
+            if (content == null || viewport == null || !NetChat.visible) return null;
+            Canvas canvas = content.GetComponentInParent<Canvas>();
+            Camera camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            Vector2 pointer = Input.mousePosition;
+            if (!RectTransformUtility.RectangleContainsScreenPoint(viewport.GetComponent<RectTransform>(), pointer, camera)) return null;
+            foreach (Transform item in content.transform)
+            {
+                ImageMsgTag tag = item.GetComponent<ImageMsgTag>();
+                if (tag != null && tag.loadedTex != null && tag.rawImage != null && tag.rawImage.isActiveAndEnabled
+                    && RectTransformUtility.RectangleContainsScreenPoint(tag.rawImage.rectTransform, pointer, camera)) return tag;
+            }
+            return null;
         }
 
 

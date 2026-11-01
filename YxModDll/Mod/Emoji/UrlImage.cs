@@ -9,6 +9,7 @@ using UnityEngine.UI;
 
 namespace YxModDll.Mod.Emoji
 {
+    [System.Reflection.Obfuscation(Exclude = true, Feature = "renaming,hidemethods", ApplyToMembers = true)]
     public class UrlImage : MonoBehaviour
     {
         private const long MaxPreviewSourceBytes = 16L * 1024L * 1024L;
@@ -73,16 +74,53 @@ namespace YxModDll.Mod.Emoji
             public RawImage rawImage;
             public Texture2D loadedTex;
             public bool isDestroyed;
+            internal EmojiAnimation animation;
+
+            private void Update() { if (animation != null && rawImage != null && !rawImage.canvasRenderer.cull) animation.Update(); }
 
             private void OnDestroy()
             {
                 isDestroyed = true;
-                if (loadedTex != null)
+                if (animation != null) { animation.Dispose(); animation = null; loadedTex = null; }
+                else if (loadedTex != null)
                 {
                     Destroy(loadedTex);
                     loadedTex = null;
                 }
             }
+        }
+
+        internal static IEnumerator LoadMedia(string url, int maxSize, Action<Texture2D, EmojiAnimation> callback)
+        {
+            if (string.IsNullOrEmpty(url) || IsPreviewFailureCoolingDown(url)) { callback(null, null); yield break; }
+            string path = Path.Combine(picPath, GetSafePicFileName(url));
+            if (!File.Exists(path)) yield return DownloadFile(url, path);
+            EmojiAnimation animation = null;
+            bool failed = false;
+            try
+            {
+                if (File.Exists(path) && new FileInfo(path).Length <= MaxPreviewSourceBytes)
+                {
+                    byte[] data = File.ReadAllBytes(path);
+                    if (EmojiMediaProtocol.IsGif(data)) animation = new EmojiAnimation(data);
+                }
+            }
+            catch (Exception e) { failed = true; MarkPreviewFailure(url); Debug.LogWarning("[YxMod Emoji] " + e.Message); }
+            if (failed) { callback(null, null); yield break; }
+            if (animation != null) { previewFailureRetryAt.Remove(url); callback(animation.Texture, animation); yield break; }
+            Texture2D texture = null;
+            if (maxSize <= 256) yield return LoadThumbnail(url, maxSize, value => texture = value);
+            else
+            {
+                yield return LoadPic(url, value => texture = value);
+                if (texture != null)
+                {
+                    Texture2D resized = ResizeToMaxSize(texture, maxSize);
+                    if (resized != texture) Destroy(texture);
+                    texture = resized;
+                }
+            }
+            callback(texture, null);
         }
 
         public static IEnumerator LoadPic(string url, LoadPicCallback callback)
@@ -200,7 +238,13 @@ namespace YxModDll.Mod.Emoji
             using (UnityWebRequest webRequest = new UnityWebRequest(url, "GET"))
             {
                 webRequest.downloadHandler = new DownloadHandlerFile(savePath);
-                yield return webRequest.SendWebRequest();
+                webRequest.timeout = 30;
+                var download = webRequest.SendWebRequest();
+                while (!download.isDone)
+                {
+                    if (webRequest.downloadedBytes > (ulong)MaxPreviewSourceBytes) { webRequest.Abort(); break; }
+                    yield return null;
+                }
 
                 bool isError = webRequest.isNetworkError || webRequest.isHttpError;
                 if (isError)
@@ -241,7 +285,16 @@ namespace YxModDll.Mod.Emoji
                 }
 
                 loaded = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                if (!loaded.LoadImage(imageData))
+                if (EmojiMediaProtocol.IsGif(imageData))
+                {
+                    Destroy(loaded); loaded = null;
+                    using (var gif = new GifDecoder(imageData))
+                    {
+                        loaded = new Texture2D(gif.Width, gif.Height, TextureFormat.BGRA32, false);
+                        loaded.LoadRawTextureData(gif.Pixels); loaded.Apply();
+                    }
+                }
+                else if (!loaded.LoadImage(imageData))
                 {
                     Destroy(loaded);
                     return false;

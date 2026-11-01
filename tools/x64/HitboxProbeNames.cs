@@ -34,9 +34,13 @@ public static class HitboxProbeNames
         {
             string source = File.ReadAllText(args[2]);
             var replacements = new Dictionary<string, string>();
+            var decryptReplacements = new Dictionary<string, string>();
             var feature = raw.MainModule.Types.Single(type => type.Name == "FeatureManager");
-            foreach (var original in new[] { feature, feature.NestedTypes.Single(type => type.Name == "HitboxDisplayEntry") })
+            var decrypt = raw.MainModule.Types.Single(type => type.Name == "JieMi_ZhaoBuTong");
+            foreach (var original in new[] { feature, feature.NestedTypes.Single(type => type.Name == "HitboxDisplayEntry"),
+                decrypt, decrypt.NestedTypes.Single(type => type.Name == "DecryptTarget") })
             {
+                var names = original == decrypt || original.DeclaringType == decrypt ? decryptReplacements : replacements;
                 var fields = original.Fields.Where(field => !field.IsLiteral).ToArray();
                 var methods = original.Methods.ToArray();
                 var mapped = AllTypes(target.MainModule.Types).Single(type => type.IsEnum == original.IsEnum &&
@@ -44,18 +48,22 @@ public static class HitboxProbeNames
                     type.Methods.Count >= methods.Length && type.Methods.Count <= methods.Length + 3 &&
                     fields.Select(field => Shape(field.FieldType)).SequenceEqual(type.Fields.Take(fields.Length).Select(field => Shape(field.FieldType))) &&
                     methods.Select(Signature).SequenceEqual(type.Methods.Take(methods.Length).Select(Signature)));
-                replacements[original.FullName] = mapped.FullName;
-                for (int i = 0; i < fields.Length; i++) replacements[fields[i].Name] = mapped.Fields[i].Name;
+                names[original.FullName] = mapped.FullName;
+                for (int i = 0; i < fields.Length; i++) names[fields[i].Name] = mapped.Fields[i].Name;
                 for (int i = 0; i < methods.Length; i++)
                 {
                     if (methods[i].Name == "UpdateHitboxVisibility" && methods[i].Parameters.Count != 0) continue;
                     if (methods[i].Name == "GenerateHitboxVisual" && (methods[i].Parameters[0].ParameterType.FullName != "UnityEngine.Collider" || methods[i].Parameters[1].ParameterType.FullName != "UnityEngine.Color")) continue;
-                    replacements[methods[i].Name] = mapped.Methods[i].Name;
+                    names[methods[i].Name] = mapped.Methods[i].Name;
                 }
             }
+            int decryptStart = source.IndexOf("    void TestDecryptDisplay()", StringComparison.Ordinal);
+            int decryptEnd = source.IndexOf("    void TestColors()", decryptStart, StringComparison.Ordinal);
             source = Regex.Replace(source, "\"([^\"\\r\\n]*)\"", match => {
                 string replacement;
-                return replacements.TryGetValue(match.Groups[1].Value, out replacement) ? "\"" + replacement + "\"" : match.Value;
+                var names = match.Index >= decryptStart && match.Index < decryptEnd ? decryptReplacements : replacements;
+                return names.TryGetValue(match.Groups[1].Value, out replacement) || replacements.TryGetValue(match.Groups[1].Value, out replacement)
+                    ? "\"" + replacement + "\"" : match.Value;
             });
             File.WriteAllText(args[3], source, new System.Text.UTF8Encoding(false));
         }

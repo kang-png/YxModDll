@@ -179,6 +179,9 @@
     <Compile Include="Mod\Emoji\EmojiManager.cs" />
     <Compile Include="Mod\Emoji\EmojiMediaProtocol.cs" />
     <Compile Include="Mod\Emoji\EmojiUpload.cs" />
+    <Compile Include="Mod\Emoji\GifDecoder.cs" />
+    <Compile Include="Mod\Emoji\EmojiAnimation.cs" />
+    <Compile Include="Mod\Emoji\EmojiClipboard.cs" />
     <Compile Include="Mod\Emoji\EmojiMediaPanel.cs" />
     <Compile Include="Mod\Emoji\HookNetChat.cs" />
     <Compile Include="Mod\Emoji\EmojiUnicode.cs" />

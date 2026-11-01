@@ -28,6 +28,11 @@ internal static class EmojiMediaProtocolTests
             Check(!EmojiMediaProtocol.ValidPng(Png(EmojiMediaProtocol.MaxBytes + 1)), "拒绝超过 256 KiB 的图片");
             byte[] giant = Png(24); giant[16] = 127;
             Check(!EmojiMediaProtocol.ValidPng(giant), "解码前拒绝巨幅 PNG");
+            var gif = new byte[13]; Array.Copy(System.Text.Encoding.ASCII.GetBytes("GIF89a"), gif, 6); gif[6] = 64; gif[8] = 32;
+            Check(EmojiMediaProtocol.ValidGif(gif), "接受 GIF89a 图片头和尺寸");
+            gif[4] = (byte)'7'; Check(EmojiMediaProtocol.ValidGif(gif), "兼容 GIF87a");
+            gif[7] = 9; Check(!EmojiMediaProtocol.ValidGif(gif), "拒绝单边超过 2048 的 GIF");
+            Check(!EmojiMediaProtocol.IsGif(new byte[13]), "按内容识别 GIF，不依赖文件扩展名");
             Console.WriteLine("DONE " + checks + " checks"); return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }

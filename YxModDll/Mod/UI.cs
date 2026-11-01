@@ -1,4 +1,4 @@
-﻿using I2.Loc;
+using I2.Loc;
 using Multiplayer;
 using System;
 using System.Collections.Generic;
@@ -1663,7 +1663,7 @@ namespace YxModDll.Mod
             [Tip.FakeCullConflict] = "不要和触发器显示一起开",
             [Tip.Triggers] = "会显示检测区域、按钮、拉杆等交互物体。",
             [Tip.ZoneVisuals] = "包括检查点、过关点、死亡点",
-            [Tip.DecryptNearby] = "自动显示5米内的密码",
+            [Tip.DecryptNearby] = "显示30米内的物品机关提示和穿墙描边，以及150米内的对应物品；自动隐藏纯人物触发区域。长按Z两秒可记住视野内机关要求的物品，离开机关30米后仍可追踪；重新标记会替换目标，关闭模式清除标记。绿色表示已触发，红色表示未触发。",
             [Tip.FindDifferentNearby] = "自动显示8米内的不同处",
             [Tip.ItemControl] = "关闭菜单后，右键瞄准物品，按住右键+J控制；滚轮向下拉近、向上拉远，松开右键释放",
             [Tip.GuestPermission] = "建议开启，以便手动赋予个别玩家房主级权限。配合使用时，建议关闭 YxMod 设置中的“房主时默认打开客机权限”选项",
@@ -1719,7 +1719,7 @@ namespace YxModDll.Mod
             [Tip.FakeCullConflict] = new() { ["English"] = "Do not use together with Triggers.", ["Japanese"] = "トリガー表示と同時に使わないでください。", ["Korean"] = "트리거 표시와 함께 켜지 마세요.", ["Russian"] = "Не включайте вместе с показом триггеров.", ["Spanish"] = "No lo uses junto con Mostrar disparadores." },
             [Tip.Triggers] = new() { ["English"] = "Shows trigger zones, buttons, levers and other interactive objects.", ["Japanese"] = "判定範囲、ボタン、レバーなどの操作対象を表示します。", ["Korean"] = "감지 구역, 버튼, 레버 등 상호작용 물체를 표시합니다.", ["Russian"] = "Показывает зоны, кнопки, рычаги и другие интерактивные объекты.", ["Spanish"] = "Muestra zonas, botones, palancas y otros objetos interactivos." },
             [Tip.ZoneVisuals] = new() { ["English"] = "Includes checkpoints, finish zones, and death zones.", ["Japanese"] = "チェックポイント、ゴール、死亡エリアを含みます。", ["Korean"] = "체크포인트, 클리어 지점, 사망 구역을 포함합니다.", ["Russian"] = "Включает чекпоинты, финишные зоны и зоны смерти.", ["Spanish"] = "Incluye puntos de control, zonas de final y zonas de muerte." },
-            [Tip.DecryptNearby] = new() { ["English"] = "Shows passwords within 5 meters.", ["Japanese"] = "5m以内のパスワードを表示します。", ["Korean"] = "5m 안의 비밀번호를 표시합니다.", ["Russian"] = "Показывает пароли в радиусе 5 м.", ["Spanish"] = "Muestra contrasenas a menos de 5 m." },
+            [Tip.DecryptNearby] = new() { ["English"] = "Shows hints and through-wall outlines for triggers within 30m and their required items within 150m. Hold Z for 2 seconds to keep tracking required items after leaving a trigger. Marking again replaces the targets; disabling the mode clears them.", ["Japanese"] = "30m以内の仕掛けのヒントと透視輪郭、150m以内の必要アイテムを表示します。Zを2秒長押しすると、仕掛けから離れても必要アイテムを追跡できます。再登録で対象を置き換え、モードをオフにすると解除します。", ["Korean"] = "30m 이내 장치의 힌트와 투시 윤곽선, 150m 이내의 필요 물품을 표시합니다. Z를 2초간 누르면 장치에서 멀어져도 물품을 추적합니다. 다시 표시하면 대상이 교체되며 모드를 끄면 해제됩니다.", ["Russian"] = "Подсказки и контуры сквозь стены для механизмов в пределах 30 м и нужных предметов в пределах 150 м. Удерживайте Z 2 секунды для отслеживания предметов после ухода от механизма. Повторная отметка заменяет цели, отключение режима очищает их.", ["Spanish"] = "Muestra pistas y contornos a traves de paredes de mecanismos a menos de 30 m y objetos requeridos a menos de 150 m. Manten Z durante 2 segundos para seguir los objetos al alejarte. Otra marca reemplaza los objetivos; desactivar el modo los borra." },
             [Tip.FindDifferentNearby] = new() { ["English"] = "Shows differences within 8 meters.", ["Japanese"] = "8m以内の違いを表示します。", ["Korean"] = "8m 안의 다른 부분을 표시합니다.", ["Russian"] = "Показывает отличия в радиусе 8 м.", ["Spanish"] = "Muestra diferencias a menos de 8 m." },
             [Tip.ItemControl] = new() { ["English"] = "Aim at an item with RMB, hold RMB+J to control it, and use the wheel to adjust distance.", ["Japanese"] = "右クリックで物体を狙い、右クリック+J長押しで操作、ホイールで距離調整します。", ["Korean"] = "우클릭으로 물체를 조준하고 우클릭+J로 제어, 휠로 거리를 조정합니다.", ["Russian"] = "Наведитесь ПКМ, удерживайте ПКМ+J для управления, колесом меняйте дистанцию.", ["Spanish"] = "Apunta al objeto con clic derecho, manten clic derecho+J para controlarlo y usa la rueda para la distancia." },
             [Tip.GuestPermission] = new() { ["English"] = "Recommended when you want to grant host-level permissions to selected players. Turn off the default guest-permission option in YxMod settings.", ["Japanese"] = "個別プレイヤーにホスト級権限を付与する場合に推奨。YxMod設定の既定ゲスト権限はオフ推奨です。", ["Korean"] = "일부 플레이어에게 호스트급 권한을 줄 때 권장합니다. YxMod 설정의 기본 게스트 권한은 끄는 것이 좋습니다.", ["Russian"] = "Рекомендуется для ручной выдачи прав хоста отдельным игрокам. Отключите права гостей по умолчанию в настройках YxMod.", ["Spanish"] = "Recomendado para dar permisos de anfitrion a jugadores concretos. Desactiva los permisos de invitado por defecto en YxMod." },

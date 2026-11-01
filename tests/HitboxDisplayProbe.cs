@@ -41,6 +41,24 @@ public sealed class HitboxDisplayProbe : MonoBehaviour
     int checks;
     readonly List<GameObject> fixtures = new List<GameObject>();
     int leftPixels, rightPixels, diagonalPixels;
+    Action decryptGuiDraw;
+    bool decryptGuiRendered;
+    Exception decryptGuiError;
+    void OnGUI()
+    {
+        if (decryptGuiDraw == null) return;
+        Matrix4x4 saved = GUI.matrix;
+        Matrix4x4 smallMenu = Matrix4x4.Scale(new Vector3(0.2f, 0.2f, 1f));
+        GUI.matrix = smallMenu;
+        try
+        {
+            decryptGuiDraw();
+            if (GUI.matrix != smallMenu) throw new Exception("Decrypt labels did not restore the caller's GUI matrix");
+            if (Event.current.type == EventType.Repaint) decryptGuiRendered = true;
+        }
+        catch (Exception error) { decryptGuiError = error; }
+        finally { GUI.matrix = saved; }
+    }
     static void Log(string s) => File.AppendAllText(Path.Combine(Doorstop.Entrypoint.Output, "results.txt"), s + "\n");
     void Check(bool value, string message) { if (!value) throw new Exception(message); checks++; Log("PASS " + message); }
     object Call(string name, params object[] args) => feature.GetMethods(All).Single(method => method.Name == name && method.GetParameters().Length == args.Length).Invoke(manager, args);
@@ -62,14 +80,18 @@ public sealed class HitboxDisplayProbe : MonoBehaviour
         catch (Exception error) { Log("FAIL " + error); failed = true; }
         if (!failed)
         {
-            var work = TestWorkshop();
-            while (true)
+            var workItems = Environment.GetCommandLineArgs().Contains("-batchmode") ? new[] { TestWorkshop() } : new[] { TestDecryptLabels(), TestWorkshop() };
+            foreach (IEnumerator work in workItems)
             {
-                bool more;
-                try { more = work.MoveNext(); }
-                catch (Exception error) { Log("FAIL " + error); failed = true; break; }
-                if (!more) break;
-                yield return work.Current;
+                while (true)
+                {
+                    bool more;
+                    try { more = work.MoveNext(); }
+                    catch (Exception error) { Log("FAIL " + error); failed = true; break; }
+                    if (!more) break;
+                    yield return work.Current;
+                }
+                if (failed) break;
             }
         }
         foreach (string key in keys)
@@ -162,6 +184,209 @@ public sealed class HitboxDisplayProbe : MonoBehaviour
         Set("showAirWall", false); Set("showZoneVisuals", false); Call("RenderAirWalls"); Call("RenderZoneVisuals");
         Check(Entries("airWallEntries").Count == 0 && Entries("zoneEntries").Count == 0 && FillCount() == 0, "disable clears all visuals");
         Check(feature.GetField("autoRefreshCoroutine", All).GetValue(manager) == null && feature.GetField("zoneRefreshCoroutine", All).GetValue(manager) == null, "disable stops refresh routines");
+        TestDecryptDisplay();
+    }
+
+    void TestDecryptDisplay()
+    {
+        Type decrypt = Doorstop.Entrypoint.Product.GetType("YxModDll.Mod.JieMi_ZhaoBuTong", true);
+        var root = new GameObject("DecryptFixture"); root.SetActive(false);
+        var component = (MonoBehaviour)root.AddComponent(decrypt); component.enabled = false;
+        var level = new GameObject("DecryptLevelFixture");
+        var netObject = new GameObject("DecryptNetworkFixture"); netObject.SetActive(false);
+        var net = netObject.AddComponent<NetGame>(); NetGame.instance = net;
+        net.local = new NetHost(new Steamworks.CSteamID(0), "DecryptProbe");
+        local.player.human = local; net.local.players.Add(local.player);
+        Action<string, object> set = (name, value) => decrypt.GetField(name, All).SetValue(component, value);
+        Func<string, object[], object> call = (name, args) => decrypt.GetMethod(name, All).Invoke(component, args);
+        set("level", level); set("IsDecrypt", true); set("FindDifferent", false);
+        NetGame.isServer = true; NetGame.isClient = false;
+        camera.tag = "MainCamera"; camera.orthographic = true; camera.orthographicSize = 5f;
+        camera.transform.position = new Vector3(0f, 0f, -10f); camera.transform.rotation = Quaternion.identity;
+        local.transform.position = Vector3.zero;
+        var box = Fixture<BoxCollider>("DecryptBox", new Vector3(-2f, 0f, 3f)); box.size = Vector3.one * 1.5f;
+        box.transform.rotation = Quaternion.Euler(15f, 30f, 10f);
+        var sphere = Fixture<SphereCollider>("DecryptSphere", new Vector3(-0.7f, 0f, 3f)); sphere.radius = 0.6f;
+        var capsule = Fixture<CapsuleCollider>("DecryptCapsule", new Vector3(0.7f, 0f, 3f)); capsule.height = 2f; capsule.radius = 0.4f;
+        var mesh = Fixture<MeshCollider>("DecryptMesh", new Vector3(2f, 0f, 3f));
+        var template = GameObject.CreatePrimitive(PrimitiveType.Cube); mesh.sharedMesh = template.GetComponent<MeshFilter>().sharedMesh; DestroyImmediate(template);
+        Collider[] shapes = { box, sphere, capsule, mesh };
+        var triggers = new List<TriggerVolume>();
+        foreach (Collider shape in shapes)
+        {
+            shape.transform.SetParent(level.transform);
+            var trigger = shape.gameObject.AddComponent<TriggerVolume>(); trigger.enabled = false;
+            trigger.output.value = 0f; triggers.Add(trigger);
+        }
+        var distant = Fixture<BoxCollider>("Decrypt25m", new Vector3(0f, 0f, 25f)); distant.transform.SetParent(level.transform);
+        distant.gameObject.AddComponent<TriggerVolume>().enabled = false;
+        var outside = Fixture<BoxCollider>("Decrypt34m", new Vector3(0f, 0f, 34f)); outside.transform.SetParent(level.transform);
+        outside.gameObject.AddComponent<TriggerVolume>().enabled = false;
+        var item = Fixture<BoxCollider>("DecryptRequiredItem", new Vector3(0f, 0f, 8f));
+        foreach (TriggerVolume trigger in triggers) trigger.additionalColliders = new[] { item.gameObject };
+        distant.GetComponent<TriggerVolume>().additionalColliders = new[] { item.gameObject };
+        outside.GetComponent<TriggerVolume>().additionalColliders = new[] { item.gameObject };
+        var playerSphere = Fixture<SphereCollider>("Sphere", new Vector3(0f, 2f, 5f)); playerSphere.transform.SetParent(level.transform);
+        var playerTrigger = playerSphere.gameObject.AddComponent<TriggerVolume>(); playerTrigger.enabled = false;
+        playerTrigger.additionalColliders = new GameObject[0];
+        var playerArea = Fixture<BoxCollider>("PlayerArea", new Vector3(0f, -2f, 5f)); playerArea.transform.SetParent(level.transform);
+        playerArea.gameObject.AddComponent<TriggerVolume>().enabled = false;
+        triggers[0].colliderToCheckFor = item;
+        triggers[0].isPlayerCheckOnActivateAndDeactivate = true;
+        var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        wall.name = "DecryptOccludingWall"; wall.transform.position = new Vector3(0f, 0f, 1f); wall.transform.localScale = new Vector3(20f, 20f, 0.5f);
+        var wallMaterial = new Material(Shader.Find("Hidden/Internal-Colored")) { color = Color.black };
+        wallMaterial.SetInt("_SrcBlend", 1); wallMaterial.SetInt("_DstBlend", 0);
+        wallMaterial.SetInt("_ZWrite", 1); wallMaterial.SetInt("_ZTest", 4); wallMaterial.SetInt("_Cull", 0);
+        wall.GetComponent<Renderer>().sharedMaterial = wallMaterial;
+        try
+        {
+            call("OnEnable", new object[0]);
+            Check(Camera.onPostRender.GetInvocationList().Any(handler => handler.Method == decrypt.GetMethod("DrawDecryptOutlines", All)), "decrypt registers its camera render callback");
+            call("UpdateObj2", new object[0]);
+            var nearby = (IList)decrypt.GetField("nearbyTriggers", All).GetValue(component);
+            var captured = (IList)decrypt.GetField("capturedTriggers", All).GetValue(component);
+            var outlines = (IDictionary)decrypt.GetField("outlineColliders", All).GetValue(component);
+            object[] entries = nearby.Cast<object>().ToArray();
+            Check(entries.Length == 5, "decrypt scan includes a trigger at 25m and excludes one beyond the 30m range plus 3m scan margin");
+            Check(entries.All(entry => (TriggerVolume)entry.GetType().GetField("trigger").GetValue(entry) != playerTrigger &&
+                (TriggerVolume)entry.GetType().GetField("trigger").GetValue(entry) != playerArea.GetComponent<TriggerVolume>()),
+                "decrypt scan excludes player-only triggers with empty or absent additional target arrays");
+            Check(entries.Any(entry => (TriggerVolume)entry.GetType().GetField("trigger").GetValue(entry) == triggers[0]),
+                "configured item triggers are retained when only activation/deactivation actions have player checks");
+            call("CollectOutlines", new object[] { local });
+            Check(outlines.Count == 6 && outlines.Contains(item), "decrypt outlines both nearby triggers and their required item without capturing first");
+            Check(!outlines.Contains(playerSphere) && !outlines.Contains(playerArea), "decrypt does not outline player-only sphere and area detectors");
+            sphere.gameObject.name = "Sphere";
+            Check(outlines.Contains(sphere), "item-configured Sphere remains visible despite sharing the player detector's name");
+            Check(playerSphere.enabled && playerArea.enabled && playerTrigger.additionalColliders.Length == 0,
+                "decrypt filtering leaves the real trigger components and collider state unchanged");
+            Mode(1); Set("showAirWall", true);
+            Call("AddHitboxEntry", Entries("airWallEntries"), Entries("airWallVisuals"), playerSphere, Color.magenta);
+            Check(Entries("airWallEntries").Cast<object>().Any(entry => (Collider)entry.GetType().GetField("collider").GetValue(entry) == playerSphere),
+                "normal trigger display still retains player-only detectors");
+            Set("showAirWall", false); Call("RenderAirWalls");
+            triggers[1].additionalColliders = new GameObject[0];
+            call("CollectOutlines", new object[] { local });
+            Check(!outlines.Contains(sphere), "cached trigger changing to player-only hides before the next scan");
+            triggers[1].additionalColliders = new[] { item.gameObject };
+            triggers[1].colliderToCheckFor = item; triggers[1].output.value = 1f;
+            call("CollectOutlines", new object[] { local });
+            Check(outlines.Count == 6 && (bool)outlines[item], "shared required item is deduplicated and any active trigger makes it green");
+            triggers[1].colliderToCheckFor = null; triggers[1].output.value = 0f;
+            triggers[0].colliderToCheckFor = null;
+            foreach (object entry in entries)
+            {
+                nearby.Clear(); nearby.Add(entry);
+                call("CollectOutlines", new object[] { local });
+                Check(outlines.Count == 1, "isolated decrypt trigger has one collider before rendering");
+                int pixels = Capture(-1);
+                Check(pixels > 20, "decrypt collider shape remains visible through an opaque wall: " + entry.GetType().GetField("trigger").GetValue(entry));
+                Check(!GL.wireframe, "decrypt restores GL wireframe after each shape");
+            }
+            var material = (Material)decrypt.GetField("outlineMaterial", All).GetValue(component);
+            Check(material.GetInt("_ZTest") == 8 && material.GetInt("_ZWrite") == 0, "decrypt uses always-pass depth without changing existing hitbox materials");
+            nearby.Clear(); nearby.Add(entries[0]); triggers[0].colliderToCheckFor = item;
+            triggers[0].output.value = 1f;
+            GL.Color(Color.red);
+            Check(Capture(-1) > 20, "active green outlines remain visible after another GL renderer sets a red vertex color");
+            triggers[0].output.value = 0f;
+            item.transform.position = new Vector3(0f, 0f, 150f);
+            call("CollectOutlines", new object[] { local });
+            Check(outlines.Count == 1 && !outlines.Contains(item), "required item at 150m is excluded independently of the nearby trigger");
+            item.transform.position = new Vector3(0f, 0f, 149.9f);
+            call("CollectOutlines", new object[] { local });
+            Check(outlines.Contains(item), "required item just inside 150m is included");
+            box.transform.position = new Vector3(0f, 0f, 30f);
+            call("CollectOutlines", new object[] { local });
+            Check(outlines.Count == 0, "trigger and uncaptured required item hide immediately at the 30m boundary before rescanning");
+            box.transform.position = new Vector3(0f, 0f, 29.99f);
+            call("CollectOutlines", new object[] { local });
+            Check(outlines.Count == 2, "trigger just inside 30m remains visible");
+            captured.Add(entries[0]); box.transform.position = new Vector3(0f, 0f, 70f); item.transform.position = new Vector3(0f, 0f, 8f);
+            foreach (Collider shape in shapes.Skip(1)) shape.transform.position += Vector3.right * 1000f;
+            distant.transform.position += Vector3.right * 1000f;
+            set("nextScanTime", 0f); call("UpdateObj2", new object[0]);
+            call("CollectOutlines", new object[] { local });
+            Check(outlines.Count == 1 && outlines.Contains(item) && captured.Count == 1, "captured item persists after leaving the trigger and refreshing nearby objects");
+            local.transform.position = new Vector3(200f, 0f, 0f);
+            Check(Capture(-1) == 0, "captured item hides immediately when the player moves beyond 150m");
+            local.transform.position = Vector3.zero;
+            NetGame.isServer = false; NetGame.isClient = true;
+            Check(Capture(-1) > 20, "decrypt also renders for clients");
+            set("IsDecrypt", false);
+            Check(Capture(-1) == 0, "turning decrypt off immediately removes all outlines");
+            call("UpdateObj2", new object[0]);
+            Check(nearby.Count == 0 && captured.Count == 0, "turning decrypt off clears cached targets");
+            set("IsDecrypt", true); set("nextScanTime", 0f); call("UpdateObj2", new object[0]);
+            DestroyImmediate(item.gameObject);
+            call("CollectOutlines", new object[] { local });
+            Check(!outlines.Contains(item), "destroyed required items are ignored safely");
+            NetGame.isClient = false; call("FixedUpdate", new object[0]);
+            Check(!(bool)decrypt.GetField("IsDecrypt", All).GetValue(null) && nearby.Count == 0 && captured.Count == 0,
+                "leaving a session resets decrypt state and caches");
+            call("OnDisable", new object[0]);
+            Check(decrypt.GetField("outlineMaterial", All).GetValue(component) == null, "disabling the component releases its material");
+            Check(Capture(-1) == 0, "disabling the component unregisters its camera callback");
+        }
+        finally
+        {
+            call("OnDisable", new object[0]); set("IsDecrypt", false);
+            NetGame.isServer = NetGame.isClient = false; NetGame.instance = null;
+            DestroyImmediate(root); DestroyImmediate(level); DestroyImmediate(netObject); DestroyImmediate(wall); DestroyImmediate(wallMaterial);
+            if (item != null) DestroyImmediate(item.gameObject);
+        }
+    }
+    IEnumerator TestDecryptLabels()
+    {
+        Type decrypt = Doorstop.Entrypoint.Product.GetType("YxModDll.Mod.JieMi_ZhaoBuTong", true);
+        var root = new GameObject("DecryptLabelFixture"); root.SetActive(false);
+        var component = (MonoBehaviour)root.AddComponent(decrypt); component.enabled = false;
+        var level = new GameObject("DecryptLabelLevel");
+        var trigger = new GameObject("长物品名称提示 DecryptLabel").AddComponent<TriggerVolume>(); trigger.enabled = false;
+        trigger.transform.SetParent(level.transform); trigger.transform.position = new Vector3(0f, 0f, 3f);
+        trigger.additionalColliders = new[] { level };
+        var netObject = new GameObject("DecryptLabelNetwork"); netObject.SetActive(false);
+        var net = netObject.AddComponent<NetGame>(); NetGame.instance = net;
+        net.local = new NetHost(new Steamworks.CSteamID(0), "DecryptLabelProbe");
+        local.player.human = local; net.local.players.Add(local.player); local.transform.position = Vector3.zero;
+        Action<string, object> set = (name, value) => decrypt.GetField(name, All).SetValue(component, value);
+        set("level", level); set("IsDecrypt", true); set("FindDifferent", false);
+        NetGame.isServer = true; NetGame.isClient = false;
+        Type entryType = decrypt.GetNestedTypes(All).Single();
+        object entry = Activator.CreateInstance(entryType, true);
+        entryType.GetField("trigger", All).SetValue(entry, trigger);
+        entryType.GetField("colliders", All).SetValue(entry, new Collider[0]);
+        ((IList)decrypt.GetField("nearbyTriggers", All).GetValue(component)).Add(entry);
+        MethodInfo draw = decrypt.GetMethod("OnGUI", All);
+        decryptGuiDraw = () => draw.Invoke(component, null);
+        try
+        {
+            for (int frame = 0; frame < 8 && !decryptGuiRendered && decryptGuiError == null; frame++) yield return null;
+            if (decryptGuiError != null) throw decryptGuiError;
+            Check(decryptGuiRendered, "decrypt labels render during a real IMGUI repaint and restore a 0.2x caller matrix");
+            var style = (GUIStyle)decrypt.GetField("labelStyle", All).GetValue(component);
+            Check(style != null && style.fontSize == 20 && style.fontStyle == FontStyle.Bold,
+                "near decrypt label uses size 20 at " + Screen.width + "x" + Screen.height + " (font=" + (style == null ? 0 : style.fontSize) + ")");
+            Check(!style.wordWrap && style.fixedWidth == 0f, "long decrypt names size to content instead of clipping in a fixed-width label");
+            trigger.transform.position = new Vector3(0f, 0f, 29f);
+            decryptGuiRendered = false;
+            for (int frame = 0; frame < 8 && !decryptGuiRendered && decryptGuiError == null; frame++) yield return null;
+            if (decryptGuiError != null) throw decryptGuiError;
+            Check(decryptGuiRendered && style.fontSize >= 12 && style.fontSize < 20,
+                "distant decrypt label gradually shrinks while remaining readable (29m font=" + style.fontSize + ")");
+            trigger.additionalColliders = new GameObject[0]; style.fontSize = 37;
+            decryptGuiRendered = false;
+            for (int frame = 0; frame < 8 && !decryptGuiRendered && decryptGuiError == null; frame++) yield return null;
+            if (decryptGuiError != null) throw decryptGuiError;
+            Check(decryptGuiRendered && style.fontSize == 37, "cached player-only detector does not draw a decrypt label");
+        }
+        finally
+        {
+            decryptGuiDraw = null; set("IsDecrypt", false);
+            NetGame.isServer = NetGame.isClient = false; NetGame.instance = null;
+            DestroyImmediate(root); DestroyImmediate(level); DestroyImmediate(netObject);
+        }
     }
     void TestColors()
     {

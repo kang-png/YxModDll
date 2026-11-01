@@ -1,4 +1,4 @@
-param([string]$WorkshopData = '', [switch]$Protected)
+param([string]$WorkshopData = '', [switch]$Protected, [switch]$Gui)
 $ErrorActionPreference = 'Stop'
 $taskRoot = (Resolve-Path "$PSScriptRoot/../..").Path
 $taskOut = Join-Path $taskRoot $(if ($Protected) { 'artifacts/hitbox-display-protected' } else { 'artifacts/hitbox-display' })
@@ -65,7 +65,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Hitbox probe compilation failed' }
     Copy-Item -LiteralPath "$taskOut/HitboxDisplayProbe.dll" -Destination "$taskRuntime/YxModDll-x64.dll"
     if ($WorkshopData) { Set-Content -LiteralPath "$taskRuntime/WorkshopData.txt" -Value (Resolve-Path -LiteralPath $WorkshopData).Path -Encoding utf8NoBOM }
-    $taskProcess = Start-Process -FilePath "$taskRuntime/Human.exe" -ArgumentList @('-batchmode','-force-d3d11','-logFile',"$taskOut/engine.txt") -WorkingDirectory $taskRuntime -WindowStyle Hidden -PassThru
+    $taskArguments = @('-force-d3d11','-logFile',"$taskOut/engine.txt")
+    if ($Gui) { $taskArguments += @('-screen-fullscreen','0','-screen-width','820','-screen-height','660') }
+    else { $taskArguments += '-batchmode' }
+    $taskProcess = Start-Process -FilePath "$taskRuntime/Human.exe" -ArgumentList $taskArguments -WorkingDirectory $taskRuntime -WindowStyle Hidden -PassThru
     if (-not $taskProcess.WaitForExit(55000)) { Stop-Process -Id $taskProcess.Id; throw 'Hitbox probe timed out' }
     Get-Content -LiteralPath "$taskOut/results.txt"
     if ((Get-Content -LiteralPath "$taskOut/results.txt" -Tail 1) -notmatch '^DONE ') { throw 'Hitbox probe failed' }

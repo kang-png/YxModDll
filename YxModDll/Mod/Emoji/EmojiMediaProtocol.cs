@@ -7,6 +7,19 @@ namespace YxModDll.Mod.Emoji
     internal static class EmojiMediaProtocol
     {
         internal const int MaxBytes = 256 * 1024;
+        internal const int MaxGifBytes = 8 * 1024 * 1024;
+
+        internal static bool IsGif(byte[] bytes)
+        {
+            return bytes != null && bytes.Length >= 13 && bytes[0] == 'G' && bytes[1] == 'I' && bytes[2] == 'F'
+                && bytes[3] == '8' && (bytes[4] == '7' || bytes[4] == '9') && bytes[5] == 'a';
+        }
+        internal static bool ValidGif(byte[] bytes)
+        {
+            if (!IsGif(bytes) || bytes.Length > MaxGifBytes) return false;
+            int w = bytes[6] | bytes[7] << 8, h = bytes[8] | bytes[9] << 8;
+            return w > 0 && h > 0 && w <= 2048 && h <= 2048;
+        }
 
         internal static bool TryImageUrl(string value, out string url)
         {

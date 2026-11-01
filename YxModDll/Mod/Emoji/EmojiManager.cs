@@ -49,10 +49,12 @@ namespace YxModDll.Mod.Emoji
         private bool stylesInitialized;
         private string hoveredUrl, hoveredName, hoverTextureUrl, hoverLoadingUrl, hoverFailedUrl;
         private Texture2D hoveredTexture, hoverTexture;
+        private EmojiAnimation hoverAnimation;
         private float hoverRetryAt;
         private bool gridHoverAllowed;
         private Texture2D popupTexture;
         private float popupSide;
+        private float popupWidth;
         private string popupName;
 
         public void TogglePanel()
@@ -72,6 +74,8 @@ namespace YxModDll.Mod.Emoji
 
         private void Update()
         {
+            if (showPanel && mediaAnimation != null) mediaAnimation.Update();
+            if (hoverAnimation != null && hoverTextureUrl == hoveredUrl && (showPanel || NetChat.typing)) hoverAnimation.Update();
             EmojiConfig config = EmojiConfig.instance;
             if (config.HasPendingSave && Time.unscaledTime >= nextHistorySaveTime)
             {
@@ -83,8 +87,9 @@ namespace YxModDll.Mod.Emoji
         private void OnDestroy()
         {
             if (activePanel == this) activePanel = null;
-            if (mediaPreview != null) Destroy(mediaPreview);
-            if (hoverTexture != null) Destroy(hoverTexture);
+            ReleaseMediaPreview();
+            if (hoverAnimation != null) hoverAnimation.Dispose();
+            else if (hoverTexture != null) Destroy(hoverTexture);
             foreach (Texture2D texture in thumbnailCache.Values)
             {
                 if (texture != null)
@@ -110,8 +115,19 @@ namespace YxModDll.Mod.Emoji
                 if (!showPanel || !NetChat.typing)
                 {
                     showPanel = false;
+                    hoveredUrl = null; hoveredTexture = null; hoveredName = null;
+                    UrlImage.ImageMsgTag image = NetChat.typing && HookNetChat.instance != null ? HookNetChat.instance.HoveredImage() : null;
+                    if (image != null)
+                    {
+                        hoveredTexture = image.loadedTex; hoveredName = "图片预览";
+                        if (image.animation == null) hoveredUrl = image.picUrl;
+                        DrawLargeHoverPreview();
+                    }
                     return;
                 }
+
+                if (Event.current.type == EventType.KeyDown && (Event.current.control || Event.current.command)
+                    && Event.current.keyCode == KeyCode.V && PasteImage(false)) Event.current.Use();
 
                 ClampPanelRect(ref panelRect);
                 panelRect = GUI.Window(9999, panelRect, DrawWindow, "", GUIStyle.none);
@@ -451,38 +467,43 @@ namespace YxModDll.Mod.Emoji
                     StartCoroutine(LoadHoverImage(hoveredUrl));
             }
             float side = Mathf.Min(360f, UI.GuiScreenWidth - 24f, UI.GuiScreenHeight - 70f);
+            float width = side;
+            // Wide chat images can already be wider than a square popup. Expand
+            // the popup horizontally so hovering actually provides a larger view.
+            if (texture != null && texture.width > texture.height)
+                width = Mathf.Min(720f, UI.GuiScreenWidth - 24f, side * texture.width / texture.height);
             Vector2 mouse = Event.current.mousePosition;
             float x = mouse.x + 24f;
-            if (x + side + 12f > UI.GuiScreenWidth) x = mouse.x - side - 24f;
-            Rect box = new Rect(Mathf.Clamp(x, 8f, Mathf.Max(8f, UI.GuiScreenWidth - side - 20f)),
-                Mathf.Clamp(mouse.y - 12f, 8f, Mathf.Max(8f, UI.GuiScreenHeight - side - 52f)), side + 12f, side + 44f);
-            popupTexture = texture; popupSide = side; popupName = hoveredName;
+            if (x + width + 12f > UI.GuiScreenWidth) x = mouse.x - width - 24f;
+            Rect box = new Rect(Mathf.Clamp(x, 8f, Mathf.Max(8f, UI.GuiScreenWidth - width - 20f)),
+                Mathf.Clamp(mouse.y - 12f, 8f, Mathf.Max(8f, UI.GuiScreenHeight - side - 52f)), width + 12f, side + 44f);
+            popupTexture = texture; popupSide = side; popupWidth = width; popupName = hoveredName;
             GUI.Window(10001, box, DrawHoverWindow, "", GUIStyle.none);
             GUI.BringWindowToFront(10001);
         }
 
         private void DrawHoverWindow(int id)
         {
-            Rect frame = new Rect(0f, 0f, popupSide + 12f, popupSide + 44f);
+            Rect frame = new Rect(0f, 0f, popupWidth + 12f, popupSide + 44f);
             UI.CreatUiBox(frame, UI_Windows.WindowsTexture);
-            Rect imageBackground = new Rect(5f, 5f, popupSide + 2f, popupSide + 2f);
+            Rect imageBackground = new Rect(5f, 5f, popupWidth + 2f, popupSide + 2f);
             UI.CreatUiBox(imageBackground, UI_Windows.gongnengquTexture);
-            Rect image = new Rect(6f, 6f, popupSide, popupSide);
+            Rect image = new Rect(6f, 6f, popupWidth, popupSide);
             if (popupTexture != null) UI.DrawImage(ref image, popupTexture, ScaleMode.ScaleToFit);
-            Rect title = new Rect(8f, popupSide + 10f, popupSide - 4f, 28f);
+            Rect title = new Rect(8f, popupSide + 10f, popupWidth - 4f, 28f);
             UI.LabelAt(ref title, popupName ?? "图片预览", emptyStyle);
         }
 
         private IEnumerator LoadHoverImage(string url)
         {
             hoverLoadingUrl = url;
-            Texture2D source = null;
-            yield return UrlImage.LoadPic(url, value => source = value);
-            Texture2D resized = source != null ? UrlImage.ResizeToMaxSize(source, 512) : null;
-            if (source != null && source != resized) Destroy(source);
+            Texture2D resized = null; EmojiAnimation animation = null;
+            yield return UrlImage.LoadMedia(url, 512, (value, gif) => { resized = value; animation = gif; });
             hoverLoadingUrl = null;
             if (resized == null) { hoverFailedUrl = url; hoverRetryAt = Time.unscaledTime + ThumbnailRetryDelay; yield break; }
-            if (hoverTexture != null) Destroy(hoverTexture);
+            if (hoverAnimation != null) hoverAnimation.Dispose();
+            else if (hoverTexture != null) Destroy(hoverTexture);
+            hoverAnimation = animation;
             hoverTexture = resized; hoverTextureUrl = url; hoverFailedUrl = null;
         }
     }

@@ -1,0 +1,49 @@
+using System;
+using System.Reflection;
+using UnityEngine;
+
+namespace YxModDll.Mod.Emoji
+{
+    [Obfuscation(Exclude = true, Feature = "renaming,hidemethods", ApplyToMembers = true)]
+    internal sealed class EmojiAnimation : IDisposable
+    {
+        private readonly GifDecoder decoder;
+        internal readonly Texture2D Texture;
+        private int frame, loops;
+        private float nextFrame;
+        private bool stopped;
+        internal EmojiAnimation(byte[] data)
+        {
+            decoder = new GifDecoder(data);
+            try
+            {
+                Texture = new Texture2D(decoder.Width, decoder.Height, TextureFormat.BGRA32, false);
+                Texture.filterMode = FilterMode.Bilinear;
+                UploadFrame(); nextFrame = Time.unscaledTime + decoder.Delays[0];
+            }
+            catch { Dispose(); throw; }
+        }
+        internal void Update()
+        {
+            float now = Time.unscaledTime;
+            if (stopped || decoder.FrameCount < 2 || now < nextFrame) return;
+            // Decode sequentially: GDI+ composes transparency and disposal against previous frames.
+            // Limit catch-up work after a paused/hidden application.
+            int advanced = 0;
+            while (now >= nextFrame && advanced++ < 5)
+            {
+                if (frame + 1 == decoder.FrameCount)
+                {
+                    if (decoder.LoopCount != 0 && ++loops > decoder.LoopCount) { stopped = true; break; }
+                    frame = 0;
+                }
+                else frame++;
+                decoder.ReadFrame(frame); nextFrame += decoder.Delays[frame];
+            }
+            if (now >= nextFrame) nextFrame = now + decoder.Delays[frame];
+            UploadFrame();
+        }
+        private void UploadFrame() { Texture.LoadRawTextureData(decoder.Pixels); Texture.Apply(false, false); }
+        public void Dispose() { if (Texture != null) UnityEngine.Object.Destroy(Texture); if (decoder != null) decoder.Dispose(); }
+    }
+}

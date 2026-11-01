@@ -268,10 +268,13 @@ namespace YxModDll.Patches
             }
 
             App.instance.OnClientCountChanged();
+            if (client.name != "RequestAddPlayer")
+            {
+                Chat.YxModHelloServer(client);//Mod 握手不受进出提示开关影响
+            }
             if (Chat.JinRuLiKai_XiaoXi && client.name != "RequestAddPlayer")
             {
                 Chat.TiShi($"玩家 {client.name} 进来了", TiShiMsgId.Join);      //进场消息
-                Chat.YxModHelloServer(client);//服务器发送 [YxMod]  等待客户端响应
                 Chat.SendTiShiStr(client);//欢迎提示
             }
         }

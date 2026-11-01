@@ -711,6 +711,7 @@ namespace YxModDll.Mod
                 SendYxModMsgServer(client, YxModMsgStr("kejiquanxian"), value);
                 SendYxModMsgServer(client, YxModMsgStr("itempendantcaps"), "1");
                 SessionMapPoints.SendSnapshot(client);
+                UI_WanJia.SyncCurrentScaleStatesToClient(client);
                 YxMod.SyncCurrentHeatVisionVisualStatesToClient(client);
                 YxMod.SyncCurrentWebsVisualStatesToClient(client);
                 if (HideAndSeek.hideAndSeekMod || HideAndSeekChange.hideAndSeekMod)

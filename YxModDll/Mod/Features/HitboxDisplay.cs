@@ -340,16 +340,7 @@ namespace YxModDll.Mod.Features
                     Color color = entry.color;
                     color.a = 1f;
                     GL.Color(color);
-                    if (entry.collider is BoxCollider box)
-                        DrawHitboxBox(entry.target.localToWorldMatrix, box.center, box.size * 0.5f);
-                    else if (entry.collider is SphereCollider sphere)
-                    {
-                        float scale = MaxHitboxScale(entry.target.lossyScale);
-                        DrawHitboxSphere(Matrix4x4.TRS(entry.target.TransformPoint(sphere.center), Quaternion.identity, Vector3.one), sphere.radius * scale);
-                    }
-                    else if (entry.collider is CapsuleCollider capsule) DrawHitboxCapsule(capsule);
-                    else if (entry.collider != null)
-                        DrawHitboxBox(Matrix4x4.identity, entry.collider.bounds.center, entry.collider.bounds.extents);
+                    if (entry.collider != null) DrawColliderLines(entry.collider);
                     else DrawHitboxSphere(entry.target.localToWorldMatrix, entry.sphereRadius);
                 }
             }
@@ -372,6 +363,18 @@ namespace YxModDll.Mod.Features
                 }
             }
             finally { GL.wireframe = wireframe; }
+        }
+
+        // 调用方负责 GL.LINES、材质和深度测试；解密模式与区域显示共用碰撞体几何。
+        internal static void DrawColliderLines(Collider collider)
+        {
+            if (collider is BoxCollider box)
+                DrawHitboxBox(box.transform.localToWorldMatrix, box.center, box.size * 0.5f);
+            else if (collider is SphereCollider sphere)
+                DrawHitboxSphere(Matrix4x4.TRS(sphere.transform.TransformPoint(sphere.center), Quaternion.identity, Vector3.one),
+                    sphere.radius * MaxHitboxScale(sphere.transform.lossyScale));
+            else if (collider is CapsuleCollider capsule) DrawHitboxCapsule(capsule);
+            else DrawHitboxBox(Matrix4x4.identity, collider.bounds.center, collider.bounds.extents);
         }
 
         private static float MaxHitboxScale(Vector3 scale) => Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));

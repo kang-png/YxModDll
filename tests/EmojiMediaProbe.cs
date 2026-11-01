@@ -41,6 +41,9 @@ public sealed class EmojiMediaProbe : MonoBehaviour
     int tab = 3;
     Exception guiError;
     readonly bool[] painted = new bool[4];
+    static byte[] clipboardFixture;
+    static bool ClipboardFixture(ref byte[] bytes, ref string error, ref bool __result)
+    { bytes = clipboardFixture; error = null; __result = true; return false; }
     static Type T(string name) { return Doorstop.Entrypoint.Product.GetType("YxModDll.Mod.Emoji." + name, true); }
     static object Call(string type, string method, params object[] args) { return T(type).GetMethod(method, All).Invoke(null, args); }
     static void Log(string value) { File.AppendAllText(Path.Combine(Doorstop.Entrypoint.Output, "results.txt"), value + "\n"); }
@@ -127,6 +130,9 @@ public sealed class EmojiMediaProbe : MonoBehaviour
         panel = new GameObject("MediaPanel").AddComponent(T("EmojiManager")); ((Behaviour)panel).enabled = false;
         T("EmojiManager").GetMethod("LoadMedia", All).Invoke(panel, null);
         T("EmojiManager").GetMethod("SetPreview", All).Invoke(panel, new object[] { prepared, "本地图片预览" });
+        IEnumerator changes = RunMediaChanges(harmony);
+        while (changes.MoveNext()) yield return changes.Current;
+        T("EmojiManager").GetMethod("SetPreview", All).Invoke(panel, new object[] { prepared, "本地图片预览" });
         object emoji = Activator.CreateInstance(T("EmojiData"));
         T("EmojiData").GetField("emojiName").SetValue(emoji, "测试收藏");
         T("EmojiData").GetField("emojiUrl").SetValue(emoji, "https://fixture.example/smile.png");
@@ -204,6 +210,84 @@ public sealed class EmojiMediaProbe : MonoBehaviour
         Check(panoramaUrl.Contains("/panorama/") && GUIUtility.systemCopyBuffer.StartsWith("https://yxmod.cc/panorama.html?img="), "全景原图使用独立 Gitee 目录并生成360度分享页");
         Check(panoramaType.GetMethod("GetShareRecord", All).Invoke(null, new object[] { new FileInfo(panoramaPath) }) != null, "重读全景分享记录保留文件时间与长度");
         Destroy(prepared);
+    }
+
+    IEnumerator RunMediaChanges(Harmony harmony)
+    {
+        string fixtures = Path.Combine(Path.GetDirectoryName(Application.dataPath), "fixtures");
+        byte[] gif = File.ReadAllBytes(Path.Combine(fixtures, "wide.gif"));
+        object animation = Activator.CreateInstance(T("EmojiAnimation"), All, null, new object[] { gif }, null);
+        var texture = (Texture2D)T("EmojiAnimation").GetField("Texture", All).GetValue(animation);
+        Check(texture.width == 512 && texture.height == 128 && texture.GetPixel(100, 60).r > .9f, "受保护 GIF 首帧解码和原比例");
+        yield return new WaitForSecondsRealtime(.06f);
+        T("EmojiAnimation").GetMethod("Update", All).Invoke(animation, null);
+        Check(texture.GetPixel(100, 60).b > .9f, "Unity GIF 按帧延时播放，复用同一纹理");
+        ((IDisposable)animation).Dispose();
+        animation = Activator.CreateInstance(T("EmojiAnimation"), All, null,
+            new object[] { File.ReadAllBytes(Path.Combine(fixtures, "once.gif")) }, null);
+        yield return new WaitForSecondsRealtime(.12f);
+        T("EmojiAnimation").GetMethod("Update", All).Invoke(animation, null);
+        Check((bool)T("EmojiAnimation").GetField("stopped", All).GetValue(animation), "没有循环扩展的 GIF 播放一次后停止");
+        ((IDisposable)animation).Dispose();
+
+        byte[] bmp = File.ReadAllBytes(Path.Combine(fixtures, "clipboard.bmp")), dib = new byte[bmp.Length - 14];
+        Array.Copy(bmp, 14, dib, 0, dib.Length);
+        byte[] png = (byte[])Call("EmojiClipboard", "DecodeDib", dib);
+        var clipboardImage = (Texture2D)Call("EmojiUpload", "Prepare", png);
+        Color32 pixel = clipboardImage.GetPixel(12, 12);
+        Check(clipboardImage.width == 48 && clipboardImage.height == 32 && Math.Abs(pixel.r - 210) < 3
+            && Math.Abs(pixel.g - 95) < 3, "Windows 剪贴板 DIB 转 PNG 保留颜色和比例");
+        Destroy(clipboardImage);
+
+        var canvasObject = new GameObject("ChatMediaCanvas", typeof(RectTransform), typeof(Canvas));
+        canvasObject.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+        var holder = new GameObject("ChatHolder", typeof(RectTransform)); holder.transform.SetParent(canvasObject.transform, false);
+        var holderRect = (RectTransform)holder.transform; holderRect.sizeDelta = new Vector2(600, 500);
+        Component hook = holder.AddComponent(T("HookNetChat")); ((Behaviour)hook).enabled = false;
+        T("HookNetChat").GetField("oldParent", All).SetValue(hook, holder.transform);
+        T("HookNetChat").GetMethod("InitUI", All).Invoke(hook, null);
+        string url = "https://fixture.example/chat-wide.gif";
+        string cache = Path.Combine(Path.GetDirectoryName(Application.dataPath), "YxMod", "Pic"); Directory.CreateDirectory(cache);
+        File.WriteAllBytes(Path.Combine(cache, (string)Call("UrlImage", "GetSafePicFileName", url)), gif);
+        T("HookNetChat").GetMethod("AddImageMessage", All).Invoke(hook, new object[] { "测试玩家", url });
+        yield return null; yield return null;
+        var content = (GameObject)T("HookNetChat").GetField("content", All).GetValue(hook);
+        var raw = content.GetComponentInChildren<UnityEngine.UI.RawImage>();
+        Check(raw != null && Math.Abs(raw.rectTransform.rect.height - 100) < .1f && Math.Abs(raw.rectTransform.rect.width - 400) < .1f,
+            "聊天图片固定高度 100、宽度按 4:1 比例显示为 400");
+        Component tag = content.GetComponentInChildren(T("UrlImage").GetNestedType("ImageMsgTag", All));
+        Check(tag != null && tag.GetType().GetField("animation", All).GetValue(tag) != null, "聊天 GIF 保留动画播放对象");
+        Destroy(canvasObject);
+
+        // Inject clipboard data at its read boundary; never replace the user's actual clipboard.
+        harmony.Patch(T("EmojiClipboard").GetMethod("TryRead", All), new HarmonyMethod(typeof(EmojiMediaProbe).GetMethod("ClipboardFixture", All)));
+        T("EmojiManager").GetField("activePanel", All).SetValue(null, panel);
+        var inputObject = new GameObject("ChatPasteInput", typeof(RectTransform), typeof(UnityEngine.UI.InputField));
+        var input = inputObject.GetComponent<UnityEngine.UI.InputField>();
+        var textObject = new GameObject("Text", typeof(RectTransform), typeof(UnityEngine.UI.Text)); textObject.transform.SetParent(inputObject.transform, false);
+        input.textComponent = textObject.GetComponent<UnityEngine.UI.Text>(); input.textComponent.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        input.text = "未发送的草稿";
+        Call("EmojiChatInput", "Attach", input);
+        Component editor = inputObject.GetComponent(T("EmojiChatInput"));
+        // Use a fresh preview so replacing it cannot destroy the original UI fixture.
+        T("EmojiManager").GetField("mediaPreview", All).SetValue(panel, null);
+        clipboardFixture = png;
+        T("EmojiChatInput").GetMethod("ProcessKey", All).Invoke(editor,
+            new object[] { new Event { type = EventType.KeyDown, keyCode = KeyCode.V, modifiers = EventModifiers.Control } });
+        Check(input.text == "未发送的草稿" && (bool)T("EmojiManager").GetField("showPanel", All).GetValue(panel)
+            && T("EmojiManager").GetField("selectedTab", All).GetValue(panel).ToString() == "Upload"
+            && T("EmojiManager").GetField("mediaPreview", All).GetValue(panel) != null,
+            "聊天输入框 Ctrl+V 图片直接打开上传预览，保留未发送草稿");
+        clipboardFixture = gif;
+        T("EmojiChatInput").GetMethod("ProcessKey", All).Invoke(editor,
+            new object[] { new Event { type = EventType.KeyDown, keyCode = KeyCode.V, modifiers = EventModifiers.Control } });
+        Check(T("EmojiManager").GetField("mediaAnimation", All).GetValue(panel) != null
+            && ((byte[])T("EmojiManager").GetField("mediaGif", All).GetValue(panel)).Length == gif.Length,
+            "Ctrl+V GIF 预览保留完整动画上传数据");
+        T("EmojiManager").GetMethod("ReleaseMediaPreview", All).Invoke(panel, null);
+        T("EmojiManager").GetField("showPanel", All).SetValue(panel, false);
+        harmony.Unpatch(T("EmojiClipboard").GetMethod("TryRead", All), HarmonyPatchType.All, harmony.Id);
+        Destroy(inputObject);
     }
     static Texture2D Snapshot(string name)
     {

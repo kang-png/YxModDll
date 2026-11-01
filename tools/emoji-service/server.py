@@ -1,4 +1,4 @@
-"""Public PNG upload endpoint. Gitee credentials remain on this server."""
+"""Public PNG/GIF upload endpoint. Gitee credentials remain on this server."""
 from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
@@ -14,11 +14,14 @@ from urllib.request import Request, urlopen
 from PIL import Image
 
 MAX_BYTES = 256 * 1024
+MAX_GIF_BYTES = 8 * 1024 * 1024
 MAX_PANORAMA_BYTES = 32 * 1024 * 1024
 Image.MAX_IMAGE_PIXELS = 8192 * 4096
 
 
 def normalize(data, panorama=False):
+    if not panorama and data.startswith((b'GIF87a', b'GIF89a')):
+        return normalize_gif(data)
     limit = MAX_PANORAMA_BYTES if panorama else MAX_BYTES
     if not 24 <= len(data) <= limit or not data.startswith(b'\x89PNG\r\n\x1a\n'):
         raise ValueError('Invalid PNG size')
@@ -37,6 +40,33 @@ def normalize(data, panorama=False):
             clean.save(result, format='PNG')
         if result.tell() > limit:
             raise ValueError('Encoded image too large')
+        return result.getvalue()
+
+
+def normalize_gif(data):
+    if not 13 <= len(data) <= MAX_GIF_BYTES:
+        raise ValueError('Invalid GIF size')
+    with Image.open(BytesIO(data)) as image:
+        if image.format != 'GIF' or not (0 < image.width <= 2048 and 0 < image.height <= 2048):
+            raise ValueError('Invalid GIF dimensions')
+        if image.n_frames > 300 or image.width * image.height * image.n_frames > 64 * 1024 * 1024:
+            raise ValueError('GIF has too many frames or pixels')
+        loop = image.info.get('loop')
+        frames, durations = [], []
+        for index in range(image.n_frames):
+            image.seek(index)
+            durations.append(max(20, image.info.get('duration', 100)))
+            # Pillow composes source disposal modes before converting each frame.
+            frame = image.convert('RGBA')
+            frame.thumbnail((512, 512))
+            frame.info.clear()
+            frames.append(frame)
+        result = BytesIO()
+        options = {} if loop is None else {'loop': loop}
+        frames[0].save(result, format='GIF', save_all=True, append_images=frames[1:],
+                       duration=durations, disposal=2, optimize=False, **options)
+        if result.tell() > MAX_GIF_BYTES:
+            raise ValueError('Encoded GIF too large')
         return result.getvalue()
 
 
@@ -65,7 +95,8 @@ class Storage:
     def _upload(self, data, digest, panorama):
         import base64
         cfg = self.config
-        path = ('panorama/' if panorama else 'upload/') + digest + '.png'
+        gif = data.startswith((b'GIF87a', b'GIF89a'))
+        path = ('panorama/' if panorama else 'upload/') + digest + ('.gif' if gif else '.png')
         raw = f"https://gitee.com/{cfg['owner']}/{cfg['repo']}/raw/{cfg['branch']}/{path}"
         api = f"https://gitee.com/api/v5/repos/{cfg['owner']}/{cfg['repo']}/contents/{path}"
         body = urlencode({'access_token': cfg['token'], 'content': base64.b64encode(data).decode(),
@@ -79,7 +110,7 @@ class Storage:
             if error.code not in (400, 409):
                 raise RuntimeError('Gitee upload unavailable') from None
         with urlopen(raw, timeout=45 if panorama else 15) as response:
-            verified = response.read((MAX_PANORAMA_BYTES if panorama else MAX_BYTES) + 1)
+            verified = response.read((MAX_PANORAMA_BYTES if panorama else MAX_GIF_BYTES if gif else MAX_BYTES) + 1)
         if hashlib.sha256(verified).hexdigest() != digest:
             raise RuntimeError('Public image verification failed')
         result = {'url': raw, 'sha256': digest}
@@ -111,7 +142,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == '/api/emoji/health':
-            return self.reply(200, {'ok': True, 'provider': 'gitee', 'panorama': True})
+            return self.reply(200, {'ok': True, 'provider': 'gitee', 'panorama': True, 'gif': True})
         match = re.fullmatch(r'/api/panorama/image/([0-9a-f]{64})\.png', self.path)
         if not match:
             return self.reply(404, {'error': 'Not found'})
@@ -147,7 +178,7 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get('Content-Length', '0'))
         except ValueError:
             length = 0
-        if not 24 <= length <= (MAX_PANORAMA_BYTES if panorama else MAX_BYTES):
+        if not 13 <= length <= (MAX_PANORAMA_BYTES if panorama else MAX_GIF_BYTES):
             return self.reply(413, {'error': 'Image too large or empty'})
         ip = self.headers.get('X-Real-IP', self.client_address[0])
         now = time.monotonic()
@@ -170,8 +201,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(400, {'error': 'Incomplete upload'})
             result = self.storage.upload(data, panorama)
             self.reply(200, result)
-        except (ValueError, Image.DecompressionBombError):
-            self.reply(400, {'error': 'Invalid PNG image'})
+        except (ValueError, OSError, Image.DecompressionBombError):
+            self.reply(400, {'error': 'Invalid PNG/GIF image'})
         except Exception:
             self.reply(502, {'error': 'Image hosting temporarily unavailable'})
         finally:

@@ -5,7 +5,7 @@ import hashlib
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
-from PIL import Image, PngImagePlugin
+from PIL import Image, ImageDraw, PngImagePlugin
 
 spec = importlib.util.spec_from_file_location('emoji_service', Path(__file__).parents[1] / 'tools/emoji-service/server.py')
 server = importlib.util.module_from_spec(spec)
@@ -21,11 +21,78 @@ def png(size=(32, 32), metadata=False):
     return result.getvalue()
 
 
+def gif(size=(64, 32), loop=0, disposal=2):
+    frames = [Image.new('RGBA', size, color) for color in ('red', 'blue', 'green')]
+    result = BytesIO()
+    frames[0].save(result, format='GIF', save_all=True, append_images=frames[1:],
+                   duration=[40, 120, 80], loop=loop, disposal=disposal, comment=b'private metadata')
+    return result.getvalue()
+
+
 class Response(BytesIO):
     status = 201
 
 
 class UploadTests(unittest.TestCase):
+    def test_gif_keeps_animation_timing_loop_and_removes_metadata(self):
+        source = gif(loop=2) + b'private trailing payload'
+        result = server.normalize(source)
+        with Image.open(BytesIO(result)) as image:
+            self.assertEqual(image.n_frames, 3)
+            self.assertEqual(image.info['loop'], 2)
+            self.assertNotIn('comment', image.info)
+            for i, (color, duration) in enumerate(zip([(255, 0, 0), (0, 0, 255), (0, 128, 0)], [40, 120, 80])):
+                image.seek(i)
+                self.assertEqual(image.convert('RGB').getpixel((10, 10)), color)
+                self.assertEqual(image.info['duration'], duration)
+        self.assertNotIn(b'private', result)
+
+    def test_gif_scales_all_frames_and_rejects_invalid_limits(self):
+        with Image.open(BytesIO(server.normalize(gif((1024, 256))))) as image:
+            self.assertEqual(image.size, (512, 128))
+            self.assertEqual(image.n_frames, 3)
+        for source in (gif((2049, 1)), gif() + b'0' * server.MAX_GIF_BYTES, b'GIF89a' + b'0' * 50):
+            with self.assertRaises((ValueError, OSError)):
+                server.normalize(source)
+        with self.assertRaises(ValueError):
+            server.normalize(gif(), panorama=True)
+
+    def test_gif_storage_uses_gif_extension_and_verifies_full_animation(self):
+        source = gif()
+        normalized = server.normalize(source)
+        store = server.Storage({'owner': 'fixture', 'repo': 'images', 'branch': 'master', 'token': 'fixture-secret'})
+        with patch.object(server, 'urlopen', side_effect=[Response(b'{}'), Response(normalized)]):
+            result = store.upload(source)
+        self.assertTrue(result['url'].endswith('.gif'))
+        self.assertEqual(result['sha256'], hashlib.sha256(normalized).hexdigest())
+
+    def test_gif_normalization_preserves_transparent_disposal_compositing(self):
+        for disposal in (2, [1, 3, 1]):
+            frames = []
+            for index, color in enumerate(('red', 'blue', 'lime')):
+                frame = Image.new('RGBA', (48, 32))
+                ImageDraw.Draw(frame).rectangle((index * 12, index * 6, index * 12 + 11, index * 6 + 10), fill=color)
+                frames.append(frame)
+            source = BytesIO()
+            frames[0].save(source, format='GIF', save_all=True, append_images=frames[1:], disposal=disposal, duration=40)
+            with Image.open(BytesIO(source.getvalue())) as original, Image.open(BytesIO(server.normalize(source.getvalue()))) as clean:
+                self.assertNotIn('loop', clean.info)
+                for index in range(original.n_frames):
+                    original.seek(index)
+                    clean.seek(index)
+                    expected, actual = original.convert('RGBA'), clean.convert('RGBA')
+                    self.assertEqual(expected.getchannel('A').tobytes(), actual.getchannel('A').tobytes())
+                    for left, right in zip(expected.getdata(), actual.getdata()):
+                        if left[3]:
+                            self.assertEqual(left, right)
+
+    def test_gif_rejects_more_than_300_frames(self):
+        frames = [Image.new('RGB', (1, 1), (i % 256, i // 256, 0)) for i in range(301)]
+        source = BytesIO()
+        frames[0].save(source, format='GIF', save_all=True, append_images=frames[1:])
+        with self.assertRaises(ValueError):
+            server.normalize(source.getvalue())
+
     def test_normalize_preserves_pixels_and_removes_metadata(self):
         result = server.normalize(png(metadata=True) + b'non-image trailing payload')
         image = Image.open(BytesIO(result))

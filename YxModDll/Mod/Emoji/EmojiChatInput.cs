@@ -184,7 +184,12 @@ namespace YxModDll.Mod.Emoji
                 GUIUtility.systemCopyBuffer = input.text.Substring(first, last - first);
                 if (key == KeyCode.X) Insert(string.Empty);
             }
-            else if (ctrl && key == KeyCode.V) { pendingHigh = '\0'; Insert(EmojiUnicode.CleanInput(GUIUtility.systemCopyBuffer ?? "", nativeEditor && input.multiLine)); }
+            else if (ctrl && key == KeyCode.V)
+            {
+                pendingHigh = '\0';
+                if (!nativeEditor && EmojiManager.TryPasteFromChat()) { keyEvent.Use(); return; }
+                Insert(EmojiUnicode.CleanInput(GUIUtility.systemCopyBuffer ?? "", nativeEditor && input.multiLine));
+            }
             else if (key == KeyCode.Backspace || key == KeyCode.Delete)
             {
                 if (anchor == focus)
