@@ -142,7 +142,8 @@ namespace YxModDll.Mod.Emoji
         {
             var initial = Initial(style, rich, on, ref position);
             Font font = ResolveFont(style);
-            return EmojiLayout.Build(text, initial, Math.Max(1, width), wrap, rich, (value, s) => EmojiFont.Measure(font, value, s), units => EmojiFont.Prime(font, units));
+            float scale = EmojiFont.GuiRasterScale(font);
+            return EmojiLayout.Build(text, initial, Math.Max(1, width), wrap, rich, (value, s) => EmojiFont.Measure(font, value, s, scale), units => EmojiFont.Prime(font, units, scale));
         }
         private static Font ResolveFont(GUIStyle style)
         {

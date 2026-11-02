@@ -15,6 +15,7 @@ namespace YxModDll.Mod.Emoji
         private int size;
         private Font font;
         private int fontRevision;
+        private float rasterScale;
         private int anchor, focus;
         private static int focusedControl;
 
@@ -31,13 +32,15 @@ namespace YxModDll.Mod.Emoji
             if (currentFont == null) currentFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
             currentFont = EmojiFont.Rendering(currentFont);
             int currentSize = style.fontSize > 0 ? style.fontSize : 16;
-            if (layout == null || source != text || width != available || size != currentSize || font != currentFont || fontRevision != EmojiFont.Revision)
+            float scale = EmojiFont.GuiRasterScale(currentFont);
+            if (layout == null || source != text || width != available || size != currentSize || font != currentFont || rasterScale != scale || fontRevision != EmojiFont.Revision)
             {
                 source = text; width = available; size = currentSize; font = currentFont;
+                rasterScale = scale;
                 Color c = style.normal.textColor;
                 var initial = new EmojiStyle { Size = size, Color = EmojiFont.ColorValue(c.r, c.g, c.b, c.a) };
                 layout = EmojiLayout.Build(text, initial, available, true, false,
-                    (value, s) => EmojiFont.Measure(font, value, s), units => EmojiFont.Prime(font, units));
+                    (value, s) => EmojiFont.Measure(font, value, s, scale), units => EmojiFont.Prime(font, units, scale));
                 fontRevision = EmojiFont.Revision;
                 anchor = EmojiUnicode.Floor(text, anchor); focus = EmojiUnicode.Floor(text, focus);
             }

@@ -51,6 +51,7 @@ public sealed class EmojiMediaProbe : MonoBehaviour
     static bool Skip() { return false; }
     void OnGUI()
     {
+        if (EmojiGuiScaleChecks.Active) { EmojiGuiScaleChecks.OnGUI(); return; }
         if (!draw && !drawPanorama) return;
         try
         {
@@ -106,6 +107,20 @@ public sealed class EmojiMediaProbe : MonoBehaviour
         NetGame.isLocal = true; NetGame.isServer = NetGame.isClient = false;
         typeof(I2.Loc.LocalizationManager).GetField("_CurrentLanguage", All).SetValue(null, "Chinese Simplified");
         Check(IntPtr.Size == 8, "真实 Unity x64 运行受保护 DLL");
+        if (File.Exists(Path.Combine(Doorstop.Entrypoint.Output, "rebuild-only.flag")))
+        {
+            IEnumerator rebuild = EmojiRebuildChecks.Run(Doorstop.Entrypoint.Product, Check, Log);
+            while (rebuild.MoveNext()) yield return rebuild.Current;
+            EmojiTextScaleChecks.Run(Doorstop.Entrypoint.Product, Check, Log);
+            EmojiTextScaleChecks.RunAdapters(Doorstop.Entrypoint.Product, Check);
+            EmojiTextScaleChecks.RunNativeRenderers(Doorstop.Entrypoint.Product, Check);
+            yield break;
+        }
+        EmojiTextScaleChecks.Run(Doorstop.Entrypoint.Product, Check, Log);
+        EmojiTextScaleChecks.RunAdapters(Doorstop.Entrypoint.Product, Check);
+        IEnumerator guiScale = EmojiGuiScaleChecks.Run(Doorstop.Entrypoint.Product, Check, Log);
+        while (guiScale.MoveNext()) yield return guiScale.Current;
+        EmojiTextScaleChecks.RunNativeRenderers(Doorstop.Entrypoint.Product, Check);
         Check(Doorstop.Entrypoint.Product.GetType("YxModDll.Mod.Emoji.EmojiUploadSettings", false) == null, "客户端已移除自定义图床与令牌类型");
         Check(Enum.GetNames(T("EmojiManager").GetNestedType("EmojiTab", All)).Length == 4, "表情面板仅保留四个页签");
         var source = new Texture2D(1024, 512, TextureFormat.RGBA32, false);
@@ -136,6 +151,8 @@ public sealed class EmojiMediaProbe : MonoBehaviour
         object emoji = Activator.CreateInstance(T("EmojiData"));
         T("EmojiData").GetField("emojiName").SetValue(emoji, "测试收藏");
         T("EmojiData").GetField("emojiUrl").SetValue(emoji, "https://fixture.example/smile.png");
+        if ((bool)T("EmojiManager").GetMethod("IsFavorite", All).Invoke(panel, new object[] { "https://fixture.example/smile.png" }))
+            T("EmojiManager").GetMethod("ToggleFavorite", All).Invoke(panel, new[] { emoji });
         T("EmojiManager").GetMethod("ToggleFavorite", All).Invoke(panel, new[] { emoji });
         ((IDictionary)T("EmojiManager").GetField("thumbnailCache", All).GetValue(panel))["https://fixture.example/smile.png"] = prepared;
         string favoriteJson = File.ReadAllText(Path.Combine(Path.GetDirectoryName(Application.dataPath), "YxMod/emoji-favorites.json"));
@@ -219,7 +236,12 @@ public sealed class EmojiMediaProbe : MonoBehaviour
         object animation = Activator.CreateInstance(T("EmojiAnimation"), All, null, new object[] { gif }, null);
         var texture = (Texture2D)T("EmojiAnimation").GetField("Texture", All).GetValue(animation);
         Check(texture.width == 512 && texture.height == 128 && texture.GetPixel(100, 60).r > .9f, "受保护 GIF 首帧解码和原比例");
-        yield return new WaitForSecondsRealtime(.06f);
+        FieldInfo nextFrame = T("EmojiAnimation").GetField("nextFrame", All);
+        Check((float)nextFrame.GetValue(animation) > Time.unscaledTime, "GIF 首帧保持到指定的帧截止时间");
+        T("EmojiAnimation").GetMethod("Update", All).Invoke(animation, null);
+        Check(texture.GetPixel(100, 60).r > .9f, "未到帧截止时间时 GIF 不提前播放");
+        // Inject only the timer boundary so slow shader/font initialization cannot skip the expected frame.
+        nextFrame.SetValue(animation, Time.unscaledTime - .001f);
         T("EmojiAnimation").GetMethod("Update", All).Invoke(animation, null);
         Check(texture.GetPixel(100, 60).b > .9f, "Unity GIF 按帧延时播放，复用同一纹理");
         ((IDisposable)animation).Dispose();

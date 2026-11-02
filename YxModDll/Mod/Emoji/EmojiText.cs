@@ -68,6 +68,10 @@ namespace YxModDll.Mod.Emoji
     {
         private static readonly Dictionary<Font, Font> renderFonts = new Dictionary<Font, Font>();
         private static readonly HashSet<Font> ownedFonts = new HashSet<Font>();
+        private static readonly System.Reflection.PropertyInfo guiVisibleRect = typeof(GUI).Assembly.GetType("UnityEngine.GUIClip")
+            .GetProperty("visibleRect", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+        private static readonly Func<float> guiPixelsPerPoint = (Func<float>)Delegate.CreateDelegate(typeof(Func<float>),
+            typeof(GUIUtility).GetProperty("pixelsPerPoint", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetGetMethod(true));
         internal static Font Rendering(Font source)
         {
             if (source == null || !source.dynamic || ownedFonts.Contains(source)) return source;
@@ -84,7 +88,7 @@ namespace YxModDll.Mod.Emoji
         }
         internal static void Release()
         {
-            requests.Clear(); renderFonts.Clear();
+            requests.Clear(); renderFonts.Clear(); pendingRebuilds.Clear();
             foreach (var font in ownedFonts) UnityEngine.Object.Destroy(font);
             ownedFonts.Clear();
         }
@@ -100,10 +104,40 @@ namespace YxModDll.Mod.Emoji
             }
         }
         private static readonly Dictionary<Font, Dictionary<int, Request>> requests = new Dictionary<Font, Dictionary<int, Request>>();
+        private static readonly HashSet<Text> pendingRebuilds = new HashSet<Text>();
+        private static int primeDepth;
         internal static int Revision;
-        static EmojiFont() { Font.textureRebuilt += OnTextureRebuilt; }
+        static EmojiFont()
+        {
+            Font.textureRebuilt += OnTextureRebuilt;
+            // Text.FontTextureChanged synchronously calls UpdateGeometry during
+            // a Canvas rebuild. Other Texts share Graphic's VertexHelper/Mesh,
+            // so suppressing only the requesting Text's callback is insufficient.
+            new HarmonyLib.Harmony("YxMod.EmojiFont").Patch(
+                HarmonyLib.AccessTools.Method(typeof(Text), "FontTextureChanged"),
+                new HarmonyLib.HarmonyMethod(typeof(EmojiFont), nameof(FontTextureChanged)));
+        }
+        private static bool FontTextureChanged(Text __instance)
+        {
+            if (primeDepth == 0 && !CanvasUpdateRegistry.IsRebuildingLayout() && !CanvasUpdateRegistry.IsRebuildingGraphics()) return true;
+            if (__instance != null && __instance.isActiveAndEnabled) pendingRebuilds.Add(__instance);
+            return false;
+        }
+        internal static void FlushRebuilds()
+        {
+            if (pendingRebuilds.Count == 0) return;
+            var work = new Text[pendingRebuilds.Count]; pendingRebuilds.CopyTo(work); pendingRebuilds.Clear();
+            foreach (var text in work)
+                if (text != null && text.isActiveAndEnabled) text.FontTextureChanged();
+        }
         private static void OnTextureRebuilt(Font font) { Revision++; }
-        internal static void Prime(Font font, List<EmojiLayout.Unit> units)
+        internal static int RasterSize(EmojiStyle style, float scale)
+        { return Math.Max(1, Mathf.RoundToInt(style.Size * scale)); }
+        private static float GuiMatrixScale
+        { get { float value = GUI.matrix.MultiplyVector(Vector3.up).magnitude; return value > 0 ? value : 1; } }
+        internal static float GuiRasterScale(Font font)
+        { return font != null && font.dynamic ? GuiMatrixScale * guiPixelsPerPoint() : 1; }
+        internal static void Prime(Font font, List<EmojiLayout.Unit> units, float scale = 1)
         {
             if (font == null) return;
             Dictionary<int, Request> groups;
@@ -111,19 +145,24 @@ namespace YxModDll.Mod.Emoji
             foreach (var unit in units)
             {
                 if (unit.Newline || unit.Image != null) continue;
-                int key = unit.Style.Size * 4 + (int)Style(unit.Style);
+                int key = RasterSize(unit.Style, scale) * 4 + (int)Style(unit.Style);
                 Request request;
                 if (!groups.TryGetValue(key, out request)) { groups.Add(key, request = new Request()); request.Add("\u25a1?"); }
                 request.Add(unit.Text);
             }
             // Keep preceding controls' glyphs/styles alive when a late window
             // requests another font size, before reading metrics or UVs.
-            foreach (var group in groups)
+            primeDepth++;
+            try
             {
-                var request = group.Value;
-                if (request.Cached == null) request.Cached = request.Text.ToString();
-                font.RequestCharactersInTexture(request.Cached, group.Key / 4, (FontStyle)(group.Key % 4));
+                foreach (var group in groups)
+                {
+                    var request = group.Value;
+                    if (request.Cached == null) request.Cached = request.Text.ToString();
+                    font.RequestCharactersInTexture(request.Cached, group.Key / 4, (FontStyle)(group.Key % 4));
+                }
             }
+            finally { primeDepth--; }
         }
         internal static FontStyle Style(EmojiStyle style)
         { return style.Bold ? (style.Italic ? FontStyle.BoldAndItalic : FontStyle.Bold) : style.Italic ? FontStyle.Italic : FontStyle.Normal; }
@@ -132,10 +171,11 @@ namespace YxModDll.Mod.Emoji
         {
             Color32 c = new Color(r, g, b, a); return (uint)c.r << 24 | (uint)c.g << 16 | (uint)c.b << 8 | c.a;
         }
-        internal static float Measure(Font font, string text, EmojiStyle style)
+        internal static float Measure(Font font, string text, EmojiStyle style, float scale = 1)
         {
             if (font == null) return style.Size;
             float width = 0;
+            int size = RasterSize(style, scale);
             for (int i = 0; i < text.Length; i++)
             {
                 int cp = EmojiUnicode.Scalar(text, i);
@@ -143,29 +183,70 @@ namespace YxModDll.Mod.Emoji
                 if (cp == 0xFE0E || cp == 0xFE0F || cp == 0x200D || EmojiUnicode.Has("Extend", cp)) continue;
                 CharacterInfo glyph;
                 char ch = cp > 0xFFFF ? '\u25a1' : (char)cp;
-                if (!font.GetCharacterInfo(ch, out glyph, style.Size, Style(style))) font.GetCharacterInfo('?', out glyph, style.Size, Style(style));
+                if (!font.GetCharacterInfo(ch, out glyph, size, Style(style))) font.GetCharacterInfo('?', out glyph, size, Style(style));
                 width += glyph.advance;
             }
-            return width;
+            return width / scale;
         }
-        // Submit complete same-style text runs to native IMGUI. Submitting one
-        // character at a time makes the old font generator rebuild mid-run.
+        // All run glyphs are primed before drawing. Keep native GUI coordinates
+        // and clipping, but sample the dynamic font atlas at screen pixel density.
         internal static void DrawGui(Font font, List<EmojiLayout.Unit> units, ref int index, float left, float top)
         {
             var first = units[index];
             var text = new StringBuilder(first.Text);
-            float width = first.Width;
             while (index + 1 < units.Count)
             {
                 var next = units[index + 1];
                 if (next.Newline || next.Image != null || next.Line != first.Line || next.Style.Size != first.Style.Size ||
                     next.Style.Color != first.Style.Color || next.Style.Bold != first.Style.Bold || next.Style.Italic != first.Style.Italic) break;
-                index++; text.Append(next.Text); width += next.Width;
+                index++; text.Append(next.Text);
             }
-            var glyph = new GUIStyle(GUIStyle.none) { font = font, fontSize = first.Style.Size, fontStyle = Style(first.Style),
-                alignment = TextAnchor.UpperLeft, wordWrap = false, richText = false, clipping = TextClipping.Overflow };
-            glyph.normal.textColor = UnityEngine.Color.white;
-            GUI.Label(new Rect(left, top + first.Baseline - first.Style.Size, width + 4, first.Height), new GUIContent(text.ToString()), glyph);
+            float scale = GuiRasterScale(font);
+            int size = RasterSize(first.Style, scale);
+            float baseline = top + first.Baseline - first.Style.Size + font.ascent * (float)first.Style.Size / Math.Max(1, font.fontSize);
+            Rect clip = (Rect)guiVisibleRect.GetValue(null, null);
+            string value = text.ToString();
+            if (!font.material.SetPass(0)) throw new InvalidOperationException("Cannot draw GUI font");
+            GL.PushMatrix();
+            try
+            {
+                GL.LoadPixelMatrix(0, Screen.width, Screen.height, 0);
+                GL.Begin(GL.QUADS);
+                try
+                {
+                    Color tint = GUI.color * GUI.contentColor;
+                    if (!GUI.enabled) tint.a *= .5f;
+                    GL.Color(tint);
+                    for (int i = 0; i < value.Length; i++)
+                    {
+                        int cp = EmojiUnicode.Scalar(value, i); if (cp > 0xFFFF) i++;
+                        if (cp == 0xFE0E || cp == 0xFE0F || cp == 0x200D) continue;
+                        CharacterInfo glyph;
+                        char ch = cp > 0xFFFF ? '\u25a1' : (char)cp;
+                        if (!font.GetCharacterInfo(ch, out glyph, size, Style(first.Style))) font.GetCharacterInfo('?', out glyph, size, Style(first.Style));
+                        float x1 = left + glyph.minX / scale, x2 = left + glyph.maxX / scale;
+                        float y1 = baseline - glyph.maxY / scale, y2 = baseline - glyph.minY / scale;
+                        float l = Math.Max(x1, clip.xMin), r = Math.Min(x2, clip.xMax);
+                        float t = Math.Max(y1, clip.yMin), b = Math.Min(y2, clip.yMax);
+                        if (r > l && b > t)
+                        {
+                            GuiVertex(l, t, (l-x1)/(x2-x1), (t-y1)/(y2-y1), ref glyph);
+                            GuiVertex(r, t, (r-x1)/(x2-x1), (t-y1)/(y2-y1), ref glyph);
+                            GuiVertex(r, b, (r-x1)/(x2-x1), (b-y1)/(y2-y1), ref glyph);
+                            GuiVertex(l, b, (l-x1)/(x2-x1), (b-y1)/(y2-y1), ref glyph);
+                        }
+                        if (!EmojiUnicode.Has("Extend", cp)) left += glyph.advance / scale;
+                    }
+                }
+                finally { GL.End(); }
+            }
+            finally { GL.PopMatrix(); }
+        }
+        private static void GuiVertex(float x, float y, float tx, float ty, ref CharacterInfo glyph)
+        {
+            Vector2 uv = Vector2.Lerp(Vector2.Lerp(glyph.uvTopLeft, glyph.uvTopRight, tx), Vector2.Lerp(glyph.uvBottomLeft, glyph.uvBottomRight, tx), ty);
+            Vector2 point = GUIUtility.GUIToScreenPoint(new Vector2(x, y));
+            GL.TexCoord2(uv.x, uv.y); GL.Vertex3(Mathf.Round(point.x), Mathf.Round(point.y), 0);
         }
         internal static void Quad(VertexHelper vh, float left, float top, float right, float bottom, ref Vector2 uvBL, ref Vector2 uvTL, ref Vector2 uvTR, ref Vector2 uvBR, uint rgba)
         {
@@ -194,12 +275,18 @@ namespace YxModDll.Mod.Emoji
         private uint layoutColor;
         private int layoutRevision;
         private float layoutSpacing;
+        private float layoutScale;
         private readonly Dictionary<int, EmojiPageGraphic> graphics = new Dictionary<int, EmojiPageGraphic>();
         private Dictionary<int, List<EmojiLayout.Unit>> pendingBatches;
         internal float ScrollX;
         internal float ScrollY;
         internal bool GlyphsInOwner, ClipToRect;
         internal float SpriteAlpha = 1;
+        internal Vector2 PixelOffset;
+
+        // Match native Text: rasterize dynamic fonts at the Canvas pixel density,
+        // then convert glyph metrics back to UI units instead of stretching a small atlas.
+        private float RasterScale { get { return font != null && font.dynamic ? pixelsPerUnit : 1; } }
 
         internal EmojiLayout Layout
         {
@@ -208,19 +295,20 @@ namespace YxModDll.Mod.Emoji
                 float width = Mathf.Max(1, rectTransform.rect.width);
                 uint rgba = EmojiFont.ColorValue(color.r, color.g, color.b, color.a);
                 bool wrap = horizontalOverflow == HorizontalWrapMode.Wrap;
+                float scale = RasterScale;
                 if (layout == null || layoutText != text || layoutWidth != width || layoutSize != fontSize || layoutFont != font ||
-                    layoutStyle != fontStyle || layoutRich != supportRichText || layoutWrap != wrap || layoutColor != rgba || layoutSpacing != lineSpacing || layoutRevision != EmojiFont.Revision)
+                    layoutStyle != fontStyle || layoutRich != supportRichText || layoutWrap != wrap || layoutColor != rgba || layoutSpacing != lineSpacing || layoutScale != scale || layoutRevision != EmojiFont.Revision)
                 {
                     layoutText = text; layoutWidth = width; layoutSize = fontSize; layoutFont = font;
                     layoutStyle = fontStyle; layoutRich = supportRichText; layoutWrap = wrap; layoutColor = rgba;
-                    layoutSpacing = lineSpacing;
+                    layoutSpacing = lineSpacing; layoutScale = scale;
                     var initial = new EmojiStyle { Size = Math.Max(1, fontSize), Color = rgba,
                         Bold = fontStyle == FontStyle.Bold || fontStyle == FontStyle.BoldAndItalic,
                         Italic = fontStyle == FontStyle.Italic || fontStyle == FontStyle.BoldAndItalic };
                     m_DisableFontTextureRebuiltCallback = true;
                     try
                     {
-                        layout = EmojiLayout.Build(text, initial, width, wrap, supportRichText, (value, style) => EmojiFont.Measure(font, value, style), units => EmojiFont.Prime(font, units));
+                        layout = EmojiLayout.Build(text, initial, width, wrap, supportRichText, (value, style) => EmojiFont.Measure(font, value, style, scale), units => EmojiFont.Prime(font, units, scale));
                         if (lineSpacing != 1)
                         {
                             foreach (var row in layout.Lines) { row.Y *= lineSpacing; row.Height *= lineSpacing; }
@@ -249,14 +337,14 @@ namespace YxModDll.Mod.Emoji
             float x, y, height; Layout.Caret(index, out x, out y, out height);
             int line = 0;
             while (line + 1 < Layout.Lines.Count && y >= Layout.Lines[line + 1].Y) line++;
-            return new Vector2(rectTransform.rect.xMin + x + LineOffset(line) - ScrollX, rectTransform.rect.yMax - TopOffset - y + ScrollY);
+            return new Vector2(rectTransform.rect.xMin + x + LineOffset(line) - ScrollX, rectTransform.rect.yMax - TopOffset - y + ScrollY) + PixelOffset;
         }
         internal int Hit(ref Vector2 local)
         {
-            float y = rectTransform.rect.yMax - TopOffset - local.y + ScrollY;
+            float y = rectTransform.rect.yMax - TopOffset - local.y + ScrollY + PixelOffset.y;
             int line = 0;
             while (line + 1 < Layout.Lines.Count && y >= Layout.Lines[line + 1].Y) line++;
-            return Layout.Hit(local.x - rectTransform.rect.xMin - LineOffset(line) + ScrollX, y);
+            return Layout.Hit(local.x - rectTransform.rect.xMin - LineOffset(line) + ScrollX - PixelOffset.x, y);
         }
         public override float preferredHeight { get { return Layout.Height; } }
         public override float preferredWidth { get { return Layout.Width; } }
@@ -279,12 +367,13 @@ namespace YxModDll.Mod.Emoji
             vh.Clear();
             if (font == null) return;
             EmojiLayout current = Layout;
+            float scale = RasterScale;
             // Font atlases can be rebuilt by another Text. Request every style
             // before reading any UVs, and suppress recursive rebuild callbacks.
             m_DisableFontTextureRebuiltCallback = true;
             try
             {
-                EmojiFont.Prime(font, current.Units);
+                EmojiFont.Prime(font, current.Units, scale);
             }
             finally { m_DisableFontTextureRebuiltCallback = false; }
             var batches = new Dictionary<int, List<EmojiLayout.Unit>>();
@@ -308,11 +397,30 @@ namespace YxModDll.Mod.Emoji
                     if (cp == 0xFE0E || cp == 0xFE0F || cp == 0x200D) continue;
                     CharacterInfo info;
                     char ch = cp > 0xFFFF ? '\u25a1' : (char)cp;
-                    if (!font.GetCharacterInfo(ch, out info, unit.Style.Size, EmojiFont.Style(unit.Style))) font.GetCharacterInfo('?', out info, unit.Style.Size, EmojiFont.Style(unit.Style));
+                    int size = EmojiFont.RasterSize(unit.Style, scale);
+                    if (!font.GetCharacterInfo(ch, out info, size, EmojiFont.Style(unit.Style))) font.GetCharacterInfo('?', out info, size, EmojiFont.Style(unit.Style));
                     Vector2 uvBL = info.uvBottomLeft, uvTL = info.uvTopLeft, uvTR = info.uvTopRight, uvBR = info.uvBottomRight;
-                    EmojiFont.Quad(vh, x + info.minX, baseline + info.maxY, x + info.maxX, baseline + info.minY,
+                    EmojiFont.Quad(vh, x + info.minX / scale, baseline + info.maxY / scale, x + info.maxX / scale, baseline + info.minY / scale,
                         ref uvBL, ref uvTL, ref uvTR, ref uvBR, unit.Style.Color);
-                    if (!EmojiUnicode.Has("Extend", cp)) x += info.advance;
+                    if (!EmojiUnicode.Has("Extend", cp)) x += info.advance / scale;
+                }
+            }
+            if (glyphs)
+            {
+                PixelOffset = Vector2.zero;
+                if (vh.currentVertCount > 0)
+                {
+                    var vertex = UIVertex.simpleVert;
+                    vh.PopulateUIVertex(ref vertex, 0);
+                    Vector2 point = vertex.position;
+                    PixelOffset = PixelAdjustPoint(point) - point;
+                    if (PixelOffset != Vector2.zero)
+                        for (int i = 0; i < vh.currentVertCount; i++)
+                        {
+                            vh.PopulateUIVertex(ref vertex, i);
+                            vertex.position += (Vector3)PixelOffset;
+                            vh.SetUIVertex(vertex, i);
+                        }
                 }
             }
             pendingBatches = batches;
@@ -320,9 +428,10 @@ namespace YxModDll.Mod.Emoji
 
         private void LateUpdate()
         {
+            EmojiFont.FlushRebuilds();
             Font renderFont = EmojiFont.Rendering(font);
             if (renderFont != font) font = renderFont;
-            if (layout != null && layoutRevision != EmojiFont.Revision) SetAllDirty();
+            if (layout != null && (layoutRevision != EmojiFont.Revision || layoutScale != RasterScale)) SetAllDirty();
             if (pendingBatches == null) return;
             var batches = pendingBatches; pendingBatches = null;
             // Graphic objects must be created outside Canvas's mesh rebuild.
@@ -359,8 +468,8 @@ namespace YxModDll.Mod.Emoji
             if (units == null || Owner == null) return;
             foreach (var u in units)
             {
-                float left = rectTransform.rect.xMin + u.X + Owner.LineOffset(u.Line) - Owner.ScrollX;
-                float top = rectTransform.rect.yMax - Owner.TopOffset - u.Y - u.Baseline + u.Style.Size * .9f + Owner.ScrollY;
+                float left = rectTransform.rect.xMin + u.X + Owner.LineOffset(u.Line) - Owner.ScrollX + Owner.PixelOffset.x;
+                float top = rectTransform.rect.yMax - Owner.TopOffset - u.Y - u.Baseline + u.Style.Size * .9f + Owner.ScrollY + Owner.PixelOffset.y;
                 float x = u.Image.X / 2048f, y = 1 - (u.Image.Y + 72) / 2048f, size = 72 / 2048f;
                 Vector2 uvBL = new Vector2(x, y), uvTL = new Vector2(x, y + size), uvTR = new Vector2(x + size, y + size), uvBR = new Vector2(x + size, y);
                 EmojiFont.Quad(vh, left, top, left + u.Style.Size, top - u.Style.Size,

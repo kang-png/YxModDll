@@ -1,4 +1,5 @@
-param([switch]$SkipUploads)
+param([switch]$SkipUploads, [switch]$ReuseRuntime, [switch]$RebuildOnly, [string]$ProductDll,
+    [ValidateSet('default','mt','jobs')][string]$RenderMode = 'jobs')
 $ErrorActionPreference = 'Stop'
 $taskRoot = (Resolve-Path "$PSScriptRoot/../..").Path
 $taskOut = Join-Path $taskRoot 'artifacts/emoji-media'
@@ -6,22 +7,27 @@ $taskRuntime = Join-Path $taskOut 'runtime'
 $taskGame = 'E:\SteamLibrary\steamapps\common\Human Fall Flat'
 $taskVsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $taskCompiler = & $taskVsWhere -latest -products '*' -find 'MSBuild\**\Bin\Roslyn\csc.exe' | Select-Object -First 1
-if (Test-Path -LiteralPath $taskRuntime) { throw 'Test runtime already exists' }
+if ((Test-Path -LiteralPath $taskRuntime) -and -not $ReuseRuntime) { throw 'Test runtime already exists' }
 New-Item -ItemType Directory -Path "$taskRuntime/Human_Data/Managed" -Force | Out-Null
 try {
-    python -B "$taskRoot/tests/create_emoji_media_fixtures.py" "$taskRuntime/fixtures"
-    if ($LASTEXITCODE -ne 0) { throw 'Media fixture generation failed' }
+    if (-not $RebuildOnly) {
+        py -B "$taskRoot/tests/create_emoji_media_fixtures.py" "$taskRuntime/fixtures"
+        if ($LASTEXITCODE -ne 0) { throw 'Media fixture generation failed' }
+    }
+    if ($RebuildOnly) { New-Item -ItemType File -Path "$taskOut/rebuild-only.flag" -Force | Out-Null }
     if ($SkipUploads) { New-Item -ItemType File -Path "$taskOut/skip-uploads.flag" -Force | Out-Null }
     foreach ($taskName in @('Human.exe','UnityPlayer.dll','HumanMono.dll','YXWIN64.dll')) { Copy-Item -LiteralPath "$taskGame/$taskName" -Destination $taskRuntime }
     foreach ($taskItem in Get-ChildItem -LiteralPath "$taskGame/Human_Data") {
         if ($taskItem.Name -eq 'Managed') { continue }
         $taskTarget = Join-Path "$taskRuntime/Human_Data" $taskItem.Name
+        if ($ReuseRuntime -and (Test-Path -LiteralPath $taskTarget)) { continue }
         if ($taskItem.PSIsContainer) { New-Item -ItemType Junction -Path $taskTarget -Target $taskItem.FullName | Out-Null }
         else { New-Item -ItemType SymbolicLink -Path $taskTarget -Target $taskItem.FullName | Out-Null }
     }
     foreach ($taskItem in Get-ChildItem -LiteralPath "$taskGame/Human_Data/Managed") {
         if ($taskItem.Name -eq 'Assembly-CSharp.dll') { continue }
         $taskTarget = Join-Path "$taskRuntime/Human_Data/Managed" $taskItem.Name
+        if ($ReuseRuntime -and (Test-Path -LiteralPath $taskTarget)) { continue }
         if ($taskItem.PSIsContainer) { New-Item -ItemType Junction -Path $taskTarget -Target $taskItem.FullName | Out-Null }
         else { New-Item -ItemType SymbolicLink -Path $taskTarget -Target $taskItem.FullName | Out-Null }
     }
@@ -42,7 +48,13 @@ try {
         }
     }
     $taskAssembly.Write("$taskRuntime/Human_Data/Managed/Assembly-CSharp.dll"); $taskAssembly.Dispose()
-    Copy-Item -LiteralPath "$taskRoot/YxModDll/bin/Release/YxModDll-x64.dll" -Destination "$taskRuntime/Product.dll"
+    if (-not $ProductDll) { $ProductDll = "$taskRoot/YxModDll/bin/Release/YxModDll-x64.dll" }
+    Copy-Item -LiteralPath $ProductDll -Destination "$taskRuntime/Product.dll"
+    $taskAssetSource = Join-Path $taskRoot 'YxModAssets/bin/Release/YxModAssets-x64.dll'
+    $taskAssetHash = (Get-FileHash -LiteralPath $taskAssetSource -Algorithm SHA256).Hash.ToLowerInvariant()
+    $taskAssetFolder = Join-Path $taskRuntime ".yxmod-x64/assets/$taskAssetHash"
+    New-Item -ItemType Directory -Path $taskAssetFolder -Force | Out-Null
+    Copy-Item -LiteralPath $taskAssetSource -Destination "$taskAssetFolder/YxModAssets-x64.dll"
     foreach ($taskDependency in Get-ChildItem "$taskRoot/YxModDll/bin/Release" -Filter '*.dll') {
         if ($taskDependency.Name -like 'YxMod*') { continue }
         Copy-Item -LiteralPath $taskDependency.FullName -Destination $taskRuntime
@@ -53,24 +65,33 @@ try {
     $taskRefs = @('/r:' + (Join-Path $taskRoot 'packages/HarmonyX.2.9.0/lib/net45/0Harmony.dll'))
     $taskRefs += Get-ChildItem "$taskRuntime/Human_Data/Managed/UnityEngine*.dll" | ForEach-Object { '/r:' + $_.FullName }
     foreach ($taskName in @('Assembly-CSharp.dll','Assembly-CSharp-firstpass.dll','HumanAPI.dll')) { $taskRefs += '/r:' + (Join-Path "$taskRuntime/Human_Data/Managed" $taskName) }
-    & $taskCompiler /nologo /target:library /codepage:65001 "/out:$taskOut/EmojiMediaProbe.dll" @taskRefs "$taskRoot/tests/EmojiMediaProbe.cs"
+    & $taskCompiler /nologo /target:library /codepage:65001 "/out:$taskOut/EmojiMediaProbe.dll" @taskRefs "$taskRoot/tests/EmojiMediaProbe.cs" "$taskRoot/tests/EmojiTextScaleChecks.cs" "$taskRoot/tests/EmojiGuiScaleChecks.cs" "$taskRoot/tests/EmojiRebuildChecks.cs"
     if ($LASTEXITCODE -ne 0) { throw 'Media probe compilation failed' }
     Copy-Item -LiteralPath "$taskOut/EmojiMediaProbe.dll" -Destination "$taskRuntime/YxModDll-x64.dll"
-    $taskProcess = Start-Process -FilePath "$taskRuntime/Human.exe" -ArgumentList @('-screen-width','800','-screen-height','640','-logFile',"$taskOut/engine.txt") -WorkingDirectory $taskRuntime -WindowStyle Hidden -PassThru
-    if (-not $taskProcess.WaitForExit(110000)) { Stop-Process -Id $taskProcess.Id; throw 'Media probe timed out' }
+    $taskArguments = @('-screen-width','800','-screen-height','640','-logFile',"$taskOut/engine.txt")
+    if ($RebuildOnly) {
+        $taskArguments += '-batchmode'
+        if ($RenderMode -ne 'default') { $taskArguments += "-force-gfx-$RenderMode" }
+    }
+    $taskProcess = Start-Process -FilePath "$taskRuntime/Human.exe" -ArgumentList $taskArguments -WorkingDirectory $taskRuntime -WindowStyle Hidden -PassThru
+    if (-not $taskProcess.WaitForExit(240000)) { Stop-Process -Id $taskProcess.Id; $taskProcess.WaitForExit(); throw 'Media probe timed out' }
     Get-Content -LiteralPath "$taskOut/results.txt"
     if ((Get-Content -LiteralPath "$taskOut/results.txt" -Tail 1) -notmatch '^DONE ') { throw 'Media probe failed' }
+    if ($taskProcess.ExitCode -ne 0) { throw "Media probe exited abnormally: $($taskProcess.ExitCode)" }
 } finally {
     $taskExpected = [IO.Path]::GetFullPath((Join-Path $taskRoot 'artifacts/emoji-media/runtime'))
     if ([IO.Path]::GetFullPath($taskRuntime) -ne $taskExpected) { throw 'Unexpected runtime cleanup target' }
-    if (Test-Path -LiteralPath $taskRuntime) {
+    if (-not $ReuseRuntime -and (Test-Path -LiteralPath $taskRuntime)) {
         foreach ($taskLink in Get-ChildItem -LiteralPath $taskRuntime -Recurse -Force | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }) {
             if ($taskLink.PSIsContainer) { [IO.Directory]::Delete($taskLink.FullName) }
             else { [IO.File]::Delete($taskLink.FullName) }
         }
         Remove-Item -LiteralPath $taskRuntime -Recurse -Force
     }
-    if (Test-Path -LiteralPath "$taskOut/UpdaterStub.cs") { Remove-Item -LiteralPath "$taskOut/UpdaterStub.cs" }
-    if (Test-Path -LiteralPath "$taskOut/EmojiMediaProbe.dll") { Remove-Item -LiteralPath "$taskOut/EmojiMediaProbe.dll" }
-    if (Test-Path -LiteralPath "$taskOut/skip-uploads.flag") { Remove-Item -LiteralPath "$taskOut/skip-uploads.flag" }
+    if (-not $ReuseRuntime) {
+        if (Test-Path -LiteralPath "$taskOut/UpdaterStub.cs") { Remove-Item -LiteralPath "$taskOut/UpdaterStub.cs" }
+        if (Test-Path -LiteralPath "$taskOut/EmojiMediaProbe.dll") { Remove-Item -LiteralPath "$taskOut/EmojiMediaProbe.dll" }
+        if (Test-Path -LiteralPath "$taskOut/skip-uploads.flag") { Remove-Item -LiteralPath "$taskOut/skip-uploads.flag" }
+    }
+    if (Test-Path -LiteralPath "$taskOut/rebuild-only.flag") { Remove-Item -LiteralPath "$taskOut/rebuild-only.flag" }
 }

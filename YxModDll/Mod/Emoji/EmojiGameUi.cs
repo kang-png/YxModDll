@@ -54,6 +54,7 @@ namespace YxModDll.Mod.Emoji
         internal static void Forget(Text source) { if (!ReferenceEquals(source, null)) labels.Remove(source); }
         private void LateUpdate()
         {
+            EmojiFont.FlushRebuilds();
             if (Time.unscaledTime >= nextScan)
             {
                 nextScan = Time.unscaledTime + 1;
