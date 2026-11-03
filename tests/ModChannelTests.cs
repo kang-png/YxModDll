@@ -39,7 +39,7 @@ static class ModChannelTests
             var a = Game(A); var b = Game(B);
             Y.ModChannel.Initialize("YxMod", "4.0+p2p1", Y.ModCaps.Controls | Y.ModCaps.Pets | Y.ModCaps.YxMessages | Y.ModCaps.Ping);
             Y.ModChannel.Message += (peer, command, args) => { received = args; if (command == Y.ModWire.Mount) yMounts++; if (command == Y.ModWire.PetState) yPets++; };
-            H.P2PChannel.RegisterHandler(0x12, (sender, owner, data, off) => { if (H.P2PChannel.FindHostBySteamId(sender) != null && off == data.Length) hMounts++; });
+            H.P2PChannel.RegisterHandler(0x20, (sender, owner, data, off) => { if (H.P2PChannel.FindHostBySteamId(sender) != null && off == data.Length) hMounts++; });
             H.P2PChannel.RegisterHandler(2, (sender, owner, data, off) => { string pet = H.P2PChannel.ReadStr(data, ref off, 32), action = H.P2PChannel.ReadStr(data, ref off, 32), name = H.P2PChannel.ReadStr(data, ref off, 64); Check(pet == "cat" && action == "mature" && name == "猫 猫" && off == data.Length, "existing HumanMod pet-state decoder accepts actual Yx payload"); });
             TickY(a, 0); TickH(b, .05f); TickY(a, .1f); TickH(b, .15f);
             var peer = Y.ModChannel.Get(B);
@@ -48,7 +48,7 @@ static class ModChannelTests
             Check(H.P2PChannel.HasYxControls && H.ModBridge.hostIsYx && H.UI.yxRoomMode, "new Yx host is recognized without a chat beacon");
             Check(H.RemotePetManager.Publications == 1, "first new Yx handshake republishes existing pet state exactly once");
             TestNetwork.Select(b); H.ModBridge.ToggleMount(); H.ModBridge.ToggleMount(); TickY(a, .2f);
-            Check(yMounts == 2 && received.Length == 0 && H.ModBridge.LegacySends == 0, "real M entry sends one binary 0x12 per press, without legacy chat or local toggle guessing");
+            Check(yMounts == 2 && received.Length == 0 && H.ModBridge.LegacySends == 0, "real M entry sends one binary 0x20 per press, without legacy chat or local toggle guessing");
             Check(TestNetwork.Sends.All(p => p.Channel == 2) && hr::NetChat.Printed == 0, "handshake and common M stay entirely off chat and game channels");
             byte[] state = State("cat", "mature", "猫 猫");
             TestNetwork.Select(a); Check(Y.ModChannel.Send(peer, Y.ModWire.PetState, state), "Yx sends existing 0x02 pet state after capability handshake"); TickH(b, .3f);
@@ -75,8 +75,8 @@ static class ModChannelTests
             Check(Y.ModChannel.Get(B).Supports(Y.ModCaps.Controls | Y.ModCaps.Pets), "Yx client also negotiates a minimal HumanMod host");
             TestNetwork.Select(a); Y.ModChannel.Send(Y.ModChannel.Get(B), Y.ModWire.Mount, new byte[0]); TickH(b, 34.2f);
             Check(hMounts == 1, "Yx M reaches the existing authenticated HumanMod mount handler");
-            TestNetwork.Inject(999, B, Y.ModWire.Pack("999", 0x12, new byte[0]));
-            TestNetwork.Inject(A, B, Y.ModWire.Pack(V.ToString(), 0x12, new byte[0])); TickH(b, 34.3f);
+            TestNetwork.Inject(999, B, Y.ModWire.Pack("999", 0x20, new byte[0]));
+            TestNetwork.Inject(A, B, Y.ModWire.Pack(V.ToString(), 0x20, new byte[0])); TickH(b, 34.3f);
             Check(hMounts == 1, "non-member and spoofed mount requests are rejected");
             TestNetwork.Select(a);
             Check(!Y.ModChannel.Send(Y.ModChannel.Get(V), 2, state), "pet states are not sent to an unknown player");

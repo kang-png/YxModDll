@@ -431,15 +431,15 @@ public sealed class ItemPendantProbe : MonoBehaviour
         {
             controlCount = 0;
             Call("SetWuTiGuaJian", carrier);
-            Check(controlCount == 1 && controlCommand == 0x12 && controlArgs.Length == 0, "M handler in negotiated HumanMod room sends exactly one common mount request without Yx host or permission flags");
+            Check(controlCount == 1 && controlCommand == 0x20 && controlArgs.Length == 0, "M handler in negotiated HumanMod room sends exactly one common mount request without Yx host or permission flags");
             Call("SetWuTiGuaJian", carrier);
-            Check(controlCount == 2 && controlCommand == 0x12, "second M press uses the same host-owned toggle without local mount state");
+            Check(controlCount == 2 && controlCommand == 0x20, "second M press uses the same host-owned toggle without local mount state");
             foreach (string name in new[] { "UI_ChuanSong", "UI_XuanFu" })
             {
                 Type ui = product.GetType("YxModDll.Mod." + name, true);
                 MethodInfo request = ui.GetMethods(All).Single(m => m.GetParameters().Length == 4);
                 request.Invoke(null, new object[] { "76561198000000001#0", hostId + "#0", 0, 0 });
-                Check(controlCount == (name == "UI_ChuanSong" ? 3 : 4) && controlCommand == (name == "UI_ChuanSong" ? 0x10 : 0x11), "existing " + name + " UI reaches the common HumanMod control without Yx host flag");
+                Check(controlCount == (name == "UI_ChuanSong" ? 3 : 4) && controlCommand == (name == "UI_ChuanSong" ? 0x11 : 0x12), "existing " + name + " UI reaches the common HumanMod control without Yx host flag");
             }
             Set(peer, "Caps", Enum.ToObject(peerType.GetField("Caps", All).FieldType, 0));
             Call("SetWuTiGuaJian", carrier);

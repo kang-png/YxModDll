@@ -18,7 +18,10 @@ namespace HffMod.Interop
     {
         public const int Channel = 2, MaxPacket = 65536;
         public const byte Version = 1, Hello = 0x80, HelloAck = 0x81, Ping = 0x82, Pong = 0x83, YxMessage = 0x90;
-        public const byte PetEmote = 1, PetState = 2, Teleport = 0x10, Levitate = 0x11, Mount = 0x12, Freeze = 0x13, Sprint = 0x14, HeadScale = 0x15;
+        // V8 分区（2026-11-03 HumanMod 定稿）：0x01~0x0F 共用=宠物族；0x11~0x1F 共用=TP/NTP；
+        // 0x20~0x2F HumanMod 独占（MOUNT/Y9/SHIFT/HS——按主人分区表取号）；0x80~0x83 共用握手；
+        // 0x90~0xEF YxMod 独占。旧号 0x10/0x12~0x15 空置不回收。
+        public const byte PetEmote = 1, PetState = 2, Teleport = 0x11, Levitate = 0x12, Mount = 0x20, Freeze = 0x21, Sprint = 0x22, HeadScale = 0x23;
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
         public static byte[] Pack(string owner, byte command, byte[] args)
         {
