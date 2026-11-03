@@ -39,6 +39,7 @@ namespace YxModDll.Mod
         public static List<KuaiJieJian_Type> QuanYuanShanXian;
         public static List<KuaiJieJian_Type> QuanJiZiShi;
         public static List<KuaiJieJian_Type> WuPinGuaJian;
+        public static List<KuaiJieJian_Type> WuTiJingTouGenSui;
         public static List<KuaiJieJian_Type> AutoReach;
         public static List<KuaiJieJian_Type> QieHuanShiJiao;
         public static List<KuaiJieJian_Type> GuanZhanShangYiWanJia;
@@ -148,6 +149,7 @@ namespace YxModDll.Mod
             QuanYuanShanXian = Bind("全员闪现", "全员闪现", 1, 0, new KuaiJieJian_Type(KeyCode.F6));
             QuanJiZiShi = Bind("拳击姿势", "拳击姿势", 1, 0, new KuaiJieJian_Type(KeyCode.R));
             WuPinGuaJian = Bind("物品挂件", "物品挂件", 1, 0, new KuaiJieJian_Type(KeyCode.M));
+            WuTiJingTouGenSui = Bind("物体镜头跟随", "物体镜头跟随", 1, 0, new KuaiJieJian_Type(KeyCode.None));
             AutoReach = Bind("自动伸手", "自动伸手", 1, 0, new KuaiJieJian_Type(KeyCode.L));
             QieHuanShiJiao = Bind("切换视角", "切换视角", 1, 0, new KuaiJieJian_Type(KeyCode.None));
             GuanZhanShangYiWanJia = Bind("观察上一玩家", "观察上一玩家", 1, 0, new KuaiJieJian_Type(KeyCode.LeftBracket));

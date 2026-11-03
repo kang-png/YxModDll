@@ -132,6 +132,15 @@ namespace YxModDll.Mod
             GUILayout.EndHorizontal();
 
             UI_CaiDan.DrawItemControlToggle();
+            if (NetGame.isServer || NetGame.isLocal)
+            {
+                if (ObjectCameraFollow.IsActive)
+                {
+                    UI.Label("镜头控制中：" + ObjectCameraFollow.TargetName);
+                    if (UI.Button("退出镜头控制")) ObjectCameraFollow.StopFollow();
+                }
+                UI.Label("点击物体下方“镜头控制”即可接管。" + ObjectCameraFollow.Usage);
+            }
             if (UI_CaiDan.WuPinKongZhi)
             {
                 UI.Label("关闭菜单后，右键瞄准并按住右键＋J；滚轮向下拉近、向上拉远，松开右键释放。");
@@ -217,6 +226,7 @@ namespace YxModDll.Mod
 
         public static void OnLevelChanged()
         {
+            ObjectCameraFollow.StopFollow();
             UI_CaiDan.ReleaseControlledItem();
             currentLevel = null;
             isInitialized = false;
@@ -639,6 +649,12 @@ namespace YxModDll.Mod
                     if (UI.Button("复原", GUILayout.Width(60), GUILayout.Height(30))) RestoreObjectToOriginal(obj);
                 }
                 GUILayout.EndHorizontal();
+
+                if ((NetGame.isServer || NetGame.isLocal)
+                    && UI.Button(ObjectCameraFollow.IsControlling(obj.rb) ? "退出镜头控制" : "镜头控制", GUILayout.Height(30)))
+                {
+                    ObjectCameraFollow.ToggleFromUI(obj.rb);
+                }
 
                 if (obj.showDetails)
                 {

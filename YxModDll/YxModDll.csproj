@@ -298,6 +298,7 @@
     <Compile Include="Mod\SkinModule.cs" />
     <Compile Include="Mod\SpeedometerUI.cs" />
     <Compile Include="Mod\FreeRoamSpectator.cs" />
+    <Compile Include="Mod\ObjectCameraFollow.cs" />
     <Compile Include="Mod\ViewModeController.cs" />
     <Compile Include="Mod\KeyDisplayUI.cs" />
     <Compile Include="Mod\KeJiQuanXianJiYi.cs" />

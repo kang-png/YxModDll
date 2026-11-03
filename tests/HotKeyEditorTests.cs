@@ -69,7 +69,12 @@ public static class HotKeyEditorTests
             keyType = Assembly.LoadFrom(Path.Combine(libs, "UnityEngine.CoreModule.dll")).GetType("UnityEngine.KeyCode", true);
             Call(hotkey, null, "EnsureLoaded");
             var bindings = (IList)hotkey.GetField("Bindings", All).GetValue(null);
-            Check(bindings.Count == 39, "all existing bindings registered");
+            Check(bindings.Count == 40, "all existing and object-camera bindings registered");
+            var cameraKeys = (IList)hotkey.GetField("WuTiJingTouGenSui", All).GetValue(null);
+            Check(cameraKeys.Count == 1 && Field(cameraKeys[0], "keyCode1").ToString() == "None",
+                "object-camera shortcut is unbound by default");
+            var reachKeys = (IList)hotkey.GetField("AutoReach", All).GetValue(null);
+            Check(Field(reachKeys[0], "keyCode1").ToString() == "L", "automatic reach retains its L shortcut");
             if (args.Length > 3 && !string.IsNullOrEmpty(args[3]))
             {
                 var export = new System.Collections.Generic.List<string>();

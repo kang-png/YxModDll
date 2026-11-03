@@ -245,6 +245,7 @@ namespace YxModDll.Mod
             gameObject.AddComponent<YxModDll.Mod.Features.FeatureManager>();
             gameObject.AddComponent<PanoramaScreenshot>();
             gameObject.AddComponent<FreeRoamSpectator>();
+            gameObject.AddComponent<ObjectCameraFollow>();
             gameObject.AddComponent<ViewModeController>();
 
             gameObject.AddComponent<Patcher_App>();
