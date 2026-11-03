@@ -23,16 +23,23 @@ internal static class EmojiGuiScaleChecks
     static Vector2 clipOrigin;
     static GUIStyle clippedStyle;
     static Vector2 nativeColorOrigin, customColorOrigin;
+    static bool scrollMode;
+    static float scrollScale, scrollOffset;
+    static object scrollHistory;
+    static Rect scrollSample;
 
     internal static IEnumerator Run(Assembly assembly, Action<bool, string> assertion, Action<string> logger)
     {
         product = assembly; check = assertion; log = logger;
+        var clearObject = new GameObject("GuiScaleTestClear", typeof(Camera));
+        var camera = clearObject.GetComponent<Camera>(); camera.cullingMask = 0;
+        camera.depth = 10000; camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = Color.black;
         source = Font.CreateDynamicFontFromOSFont(new[] { "Arial", "Microsoft YaHei" }, 16);
         rendering = (Font)T("EmojiFont").GetMethod("Rendering", All).Invoke(null, new object[] { source });
         var harmony = new Harmony("EmojiGuiScaleChecks.capture");
         MethodInfo label = T("EmojiFont").GetMethod("DrawGui", All);
         harmony.Patch(label, new HarmonyMethod(typeof(EmojiGuiScaleChecks).GetMethod("Capture", All)));
-        Active = true; done = false; error = null;
+        Active = true; done = false; error = null; scrollMode = false;
         try
         {
             while (!done) yield return null;
@@ -61,11 +68,43 @@ internal static class EmojiGuiScaleChecks
                     && Math.Abs(nativeColor.b-customColor.b) < .04f, "自定义字形颜色与原版 IMGUI 在线性色彩空间下保持一致");
             }
             finally { UnityEngine.Object.Destroy(sample); }
+            scrollHistory = Activator.CreateInstance(T("EmojiHistoryView"), true);
+            scrollMode = true;
+            foreach (float scale in new[] { 1f, .75f, 1.5f, 2f })
+            foreach (float offset in new[] { 0f, 300f, 100000f })
+            {
+                scrollScale = scale; scrollOffset = offset;
+                yield return null;
+                yield return new WaitForEndOfFrame();
+                if (error != null) throw error;
+                var pixels = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+                try
+                {
+                    pixels.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
+                    pixels.Apply();
+                    int ink = 0, nativeInk = 0, outside = 0, emojiInk = 0;
+                    Color[] colors = pixels.GetPixels();
+                    for (int i = 0; i < colors.Length; i++)
+                    {
+                        Color pixel = colors[i];
+                        bool inside = scrollSample.Contains(new Vector2(i % Screen.width + .5f, Screen.height - i / Screen.width - .5f));
+                        if (pixel.r > .6f && pixel.b > .6f && pixel.g < .3f) { if (inside) ink++; else outside++; }
+                        if (pixel.r < .3f && pixel.b > .6f && pixel.g > .6f) nativeInk++;
+                        if (inside && pixel.r > .65f && pixel.g > .5f && pixel.b < .3f) emojiInk++;
+                    }
+                    log("HISTORY_SCROLL scale=" + scale + ", offset=" + offset + ", ink=" + ink + ", outside=" + outside + ", emoji=" + emojiInk);
+                    check(nativeInk > 30, "原版滚动文字对照组可见");
+                    check(ink > 30, "聊天记录滚动视图可见文字：缩放=" + scale + "，位置=" + offset);
+                    check(outside == 0 && emojiInk > 5, "滚动后的文字和表情均在可视区域内");
+                }
+                finally { UnityEngine.Object.Destroy(pixels); }
+            }
         }
         finally
         {
-            Active = false; harmony.Unpatch(label, HarmonyPatchType.All, harmony.Id);
+            Active = false; scrollMode = false; harmony.Unpatch(label, HarmonyPatchType.All, harmony.Id);
             UnityEngine.Object.Destroy(source);
+            UnityEngine.Object.Destroy(clearObject);
         }
     }
     static Color SampleInk(Vector2 origin)
@@ -105,6 +144,13 @@ internal static class EmojiGuiScaleChecks
     }
     internal static void OnGUI()
     {
+        if (Active && scrollMode)
+        {
+            Matrix4x4 before = GUI.matrix;
+            try { DrawScrollSample(); } catch (Exception e) { error = e; }
+            finally { GUI.matrix = before; }
+            return;
+        }
         if (Active && Event.current.type == EventType.Layout && clippedStyle != null)
         {
             Matrix4x4 before = GUI.matrix;
@@ -148,7 +194,9 @@ internal static class EmojiGuiScaleChecks
                     "聊天记录切换缩放时同步更新字形宽度与选区布局");
                 draws = 0;
                 Rect visible = new Rect(0, 0, 200, 100);
-                expectedOrigin = GUIUtility.GUIToScreenPoint(new Vector2(rect.x, rect.y));
+                GUI.BeginGroup(rect);
+                try { expectedOrigin = GUIUtility.GUIToScreenPoint(Vector2.zero); }
+                finally { GUI.EndGroup(); }
                 T("EmojiHistoryView").GetMethod("Draw", All).Invoke(history, new object[] { rect, visible, GUIStyle.none });
                 check(draws == 1, "聊天记录使用相同的屏幕像素字形绘制");
                 verify = false;
@@ -158,6 +206,32 @@ internal static class EmojiGuiScaleChecks
         }
         catch (Exception e) { error = e; }
         finally { verify = false; GUI.matrix = saved; done = true; }
+    }
+    static void DrawScrollSample()
+    {
+        GUI.matrix = Matrix4x4.Scale(new Vector3(scrollScale, scrollScale, 1));
+        var historyStyle = new GUIStyle(GUI.skin.textArea) { font = source, fontSize = 16 };
+        historyStyle.normal.textColor = Color.magenta;
+        string text = string.Concat(System.Linq.Enumerable.Repeat("HISTORY 中文 😀 abcdefghijklmnopqrstuvwxyz\n", 80));
+        var view = new Rect(30, 30, 250, 120);
+        GUI.BeginGroup(view);
+        try
+        {
+            Vector2 origin = GUIUtility.GUIToScreenPoint(Vector2.zero);
+            scrollSample = new Rect(origin.x, origin.y, 230 * scrollScale, view.height * scrollScale);
+        }
+        finally { GUI.EndGroup(); }
+        float height = (float)T("EmojiHistoryView").GetMethod("Measure", All).Invoke(scrollHistory, new object[] { text, 230f, historyStyle });
+        var content = new Rect(0, 0, 230, height + 8);
+        Vector2 position = GUI.BeginScrollView(view, new Vector2(0, scrollOffset), content);
+        try
+        {
+            var visible = new Rect(0, position.y, 230, view.height);
+            T("EmojiHistoryView").GetMethod("Draw", All).Invoke(scrollHistory, new object[] { content, visible, historyStyle });
+            historyStyle.normal.textColor = Color.cyan;
+            GUI.Label(new Rect(0, position.y + 70, 230, 30), "NATIVE HISTORY", historyStyle);
+        }
+        finally { GUI.EndScrollView(); }
     }
     static void DrawClipSample(bool capture)
     {

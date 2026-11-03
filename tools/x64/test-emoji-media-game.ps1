@@ -1,4 +1,4 @@
-param([switch]$SkipUploads, [switch]$ReuseRuntime, [switch]$RebuildOnly, [string]$ProductDll,
+param([switch]$SkipUploads, [switch]$ReuseRuntime, [switch]$RebuildOnly, [switch]$GuiOnly, [string]$ProductDll,
     [ValidateSet('default','mt','jobs')][string]$RenderMode = 'jobs')
 $ErrorActionPreference = 'Stop'
 $taskRoot = (Resolve-Path "$PSScriptRoot/../..").Path
@@ -10,11 +10,12 @@ $taskCompiler = & $taskVsWhere -latest -products '*' -find 'MSBuild\**\Bin\Rosly
 if ((Test-Path -LiteralPath $taskRuntime) -and -not $ReuseRuntime) { throw 'Test runtime already exists' }
 New-Item -ItemType Directory -Path "$taskRuntime/Human_Data/Managed" -Force | Out-Null
 try {
-    if (-not $RebuildOnly) {
+    if (-not $RebuildOnly -and -not $GuiOnly) {
         py -B "$taskRoot/tests/create_emoji_media_fixtures.py" "$taskRuntime/fixtures"
         if ($LASTEXITCODE -ne 0) { throw 'Media fixture generation failed' }
     }
     if ($RebuildOnly) { New-Item -ItemType File -Path "$taskOut/rebuild-only.flag" -Force | Out-Null }
+    if ($GuiOnly) { New-Item -ItemType File -Path "$taskOut/gui-only.flag" -Force | Out-Null }
     if ($SkipUploads) { New-Item -ItemType File -Path "$taskOut/skip-uploads.flag" -Force | Out-Null }
     foreach ($taskName in @('Human.exe','UnityPlayer.dll','HumanMono.dll','YXWIN64.dll')) { Copy-Item -LiteralPath "$taskGame/$taskName" -Destination $taskRuntime }
     foreach ($taskItem in Get-ChildItem -LiteralPath "$taskGame/Human_Data") {
@@ -94,4 +95,5 @@ try {
         if (Test-Path -LiteralPath "$taskOut/skip-uploads.flag") { Remove-Item -LiteralPath "$taskOut/skip-uploads.flag" }
     }
     if (Test-Path -LiteralPath "$taskOut/rebuild-only.flag") { Remove-Item -LiteralPath "$taskOut/rebuild-only.flag" }
+    if (Test-Path -LiteralPath "$taskOut/gui-only.flag") { Remove-Item -LiteralPath "$taskOut/gui-only.flag" }
 }

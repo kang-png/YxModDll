@@ -88,36 +88,43 @@ namespace YxModDll.Mod.Emoji
             GUI.Box(rect, GUIContent.none, background);
             int first = Math.Min(anchor, focus), last = Math.Max(anchor, focus);
             Color original = GUI.color;
-            // Only visible rows are drawn, even when the history has 200 lines.
-            if (HasFocus) foreach (var u in layout.Units)
+            // Unity's GUIToScreenPoint scales the content position before the
+            // scroll offset. Rebase to the viewport so glyphs, emoji and selection
+            // share native GUI clipping at every UI scale and scroll position.
+            GUI.BeginGroup(new Rect(rect.x + visible.x, rect.y + visible.y, visible.width, visible.height));
+            try
             {
-                if (u.Newline || u.Y + u.Height < visible.y || u.Y > visible.yMax || u.Start >= last || u.Start + u.Length <= first) continue;
-                GUI.color = new Color(.2f, .45f, .8f, .55f);
-                GUI.DrawTexture(new Rect(rect.x + u.X, rect.y + u.Y, u.Width, u.Height), Texture2D.whiteTexture);
-            }
-            GUI.color = original;
-            for (int index = 0; index < layout.Units.Count; index++)
-            {
-                var u = layout.Units[index];
-                if (u.Newline || u.Y + u.Height < visible.y || u.Y > visible.yMax) continue;
-                Rect cell = new Rect(rect.x + u.X, rect.y + u.Y, u.Width, u.Height);
-                if (u.Image != null)
+                // Only visible rows are drawn, even when the history has 200 lines.
+                if (HasFocus) foreach (var u in layout.Units)
                 {
-                    var imageRect = new Rect(cell.x, cell.y + u.Baseline - u.Style.Size * .9f, u.Style.Size, u.Style.Size);
-                    var uv = new Rect(u.Image.X / 2048f, 1 - (u.Image.Y + 72) / 2048f, 72 / 2048f, 72 / 2048f);
-                    GUI.color = new Color(1, 1, 1, original.a * ((byte)u.Style.Color / 255f));
-                    GUI.DrawTextureWithTexCoords(imageRect, EmojiAtlas.Get(u.Image.Page), uv);
-                    GUI.color = original;
+                    if (u.Newline || u.Y + u.Height < visible.y || u.Y > visible.yMax || u.Start >= last || u.Start + u.Length <= first) continue;
+                    GUI.color = new Color(.2f, .45f, .8f, .55f);
+                    GUI.DrawTexture(new Rect(u.X - visible.x, u.Y - visible.y, u.Width, u.Height), Texture2D.whiteTexture);
                 }
-                else
+                GUI.color = original;
+                for (int index = 0; index < layout.Units.Count; index++)
                 {
-                    Color tint = EmojiFont.Color(u.Style.Color);
-                    GUI.color = new Color(original.r * tint.r, original.g * tint.g, original.b * tint.b, original.a * tint.a);
-                    EmojiFont.DrawGui(font, layout.Units, ref index, cell.x, cell.y);
-                    GUI.color = original;
+                    var u = layout.Units[index];
+                    if (u.Newline || u.Y + u.Height < visible.y || u.Y > visible.yMax) continue;
+                    Rect cell = new Rect(u.X - visible.x, u.Y - visible.y, u.Width, u.Height);
+                    if (u.Image != null)
+                    {
+                        var imageRect = new Rect(cell.x, cell.y + u.Baseline - u.Style.Size * .9f, u.Style.Size, u.Style.Size);
+                        var uv = new Rect(u.Image.X / 2048f, 1 - (u.Image.Y + 72) / 2048f, 72 / 2048f, 72 / 2048f);
+                        GUI.color = new Color(1, 1, 1, original.a * ((byte)u.Style.Color / 255f));
+                        GUI.DrawTextureWithTexCoords(imageRect, EmojiAtlas.Get(u.Image.Page), uv);
+                        GUI.color = original;
+                    }
+                    else
+                    {
+                        Color tint = EmojiFont.Color(u.Style.Color);
+                        GUI.color = new Color(original.r * tint.r, original.g * tint.g, original.b * tint.b, original.a * tint.a);
+                        EmojiFont.DrawGui(font, layout.Units, ref index, cell.x, cell.y);
+                        GUI.color = original;
+                    }
                 }
             }
-            GUI.color = original;
+            finally { GUI.color = original; GUI.EndGroup(); }
         }
     }
 }

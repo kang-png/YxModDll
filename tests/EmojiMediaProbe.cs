@@ -120,6 +120,7 @@ public sealed class EmojiMediaProbe : MonoBehaviour
         EmojiTextScaleChecks.RunAdapters(Doorstop.Entrypoint.Product, Check);
         IEnumerator guiScale = EmojiGuiScaleChecks.Run(Doorstop.Entrypoint.Product, Check, Log);
         while (guiScale.MoveNext()) yield return guiScale.Current;
+        if (File.Exists(Path.Combine(Doorstop.Entrypoint.Output, "gui-only.flag"))) yield break;
         EmojiTextScaleChecks.RunNativeRenderers(Doorstop.Entrypoint.Product, Check);
         Check(Doorstop.Entrypoint.Product.GetType("YxModDll.Mod.Emoji.EmojiUploadSettings", false) == null, "客户端已移除自定义图床与令牌类型");
         Check(Enum.GetNames(T("EmojiManager").GetNestedType("EmojiTab", All)).Length == 4, "表情面板仅保留四个页签");
