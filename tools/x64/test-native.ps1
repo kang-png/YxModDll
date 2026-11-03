@@ -49,6 +49,11 @@ foreach ($taskArch in @('x86','x64')) {
         }
         $taskReports += @{ architecture = $taskArch; exit_code = $taskProcess.ExitCode; helper = $taskResult.Trim(); passed = $true }
         if ($taskArch -eq 'x64') {
+            $taskOverride = Start-Process -FilePath "$taskFixture/Human.exe" -ArgumentList @('--doorstop-target-assembly', 'HumanModTest/BepInEx/core/BepInEx.Preloader.dll', '--doorstop-mono-debug-address', '127.0.0.1:12601') -WorkingDirectory $taskFixture -WindowStyle Hidden -PassThru
+            if (-not $taskOverride.WaitForExit(15000)) { $taskOverride.Kill(); throw 'Doorstop command-line override hung' }
+            if ($taskOverride.ExitCode -ne 37) { throw 'Doorstop string override corrupted the heap or failed to enter UnityMain' }
+            Wait-NativeFixtureHelper "$taskFixture/YxMod-x64.exe"
+            $taskReports += @{ architecture = 'x64-command-line-target'; exit_code = $taskOverride.ExitCode; passed = $true }
             Remove-Item -LiteralPath "$taskFixture/engine-entered.txt"
             Move-Item -LiteralPath "$taskFixture/YxMod-x64.exe" -Destination "$taskFixture/YxMod-helper-disabled.exe"
             try {

@@ -26,8 +26,11 @@ void init_config_defaults() {
     config.redirect_output_log = TRUE;
     config.mono_debug_enabled = FALSE;
     config.mono_debug_suspend = FALSE;
-    config.mono_debug_address = TEXT("127.0.0.1:12600");
-    config.target_assembly = TEXT("YxModDll-x64.dll");
+    // Command-line overrides and cleanup own these strings and free them.
+    config.mono_debug_address = malloc(sizeof(TEXT("127.0.0.1:12600")));
+    strcpy(config.mono_debug_address, TEXT("127.0.0.1:12600"));
+    config.target_assembly = malloc(sizeof(TEXT("YxModDll-x64.dll")));
+    strcpy(config.target_assembly, TEXT("YxModDll-x64.dll"));
     config.boot_config_override = NULL;
     config.mono_dll_search_path_override = NULL;
     config.clr_corlib_dir = NULL;
