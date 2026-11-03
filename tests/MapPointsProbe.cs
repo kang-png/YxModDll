@@ -48,6 +48,12 @@ public sealed class MapPointsProbe : MonoBehaviour
     static bool captureTheme;
     static readonly Dictionary<string, string> themeText = new Dictionary<string, string>();
     static readonly HashSet<string> plainStyles = new HashSet<string>();
+    static readonly List<KeyValuePair<NetHost, string>> personalTips = new List<KeyValuePair<NetHost, string>>();
+    static bool RecordPersonalTip(NetHost __0, string __1)
+    {
+        personalTips.Add(new KeyValuePair<NetHost, string>(__0, __1));
+        return false;
+    }
     static string Plain(string text) => System.Text.RegularExpressions.Regex.Replace(text ?? "", "<[^>]*>", "");
     static void RecordTheme(string category, GUIContent content, GUIStyle style)
     {
@@ -196,6 +202,38 @@ public sealed class MapPointsProbe : MonoBehaviour
         new Harmony("map-points-label-probe").Patch(typeof(GUI).GetMethod("Label", All, null,
             new[] { typeof(Rect), typeof(GUIContent), typeof(GUIStyle) }, null),
             prefix: new HarmonyMethod(typeof(MapPointsProbe).GetMethod("RecordLabel", All)));
+        new Harmony("map-points-tip-probe").Patch(chat.GetMethod("SendChatMessageToClient", All),
+            prefix: new HarmonyMethod(typeof(MapPointsProbe).GetMethod("RecordPersonalTip", All)));
+        chat.GetField("GeRenTiShi_XiaoXi", All).SetValue(null, true);
+        chat.GetField("GeRenTiShi_XiaoXi_YanSe", All).SetValue(null, "#FFFFFF");
+        chat.GetField("GeRenTiShi_XiaoXi_DaXiao", All).SetValue(null, "16");
+        Call(chat, "Send", "pos", true);
+        Check(personalTips.Count == 1 && personalTips[0].Key == net.local
+            && personalTips[0].Value.Contains("<color=#FFFFFF>") && personalTips[0].Value.Contains("坐标 X Y Z"),
+            "local point command follows white personal-tip category and targets only the operator");
+        personalTips.Clear();
+        Call(chat, "TryHandleMapPointCommand", "tppos 0 80 0", guest.player.host, guest);
+        Check(personalTips.Count == 1 && personalTips[0].Key == guest.player.host
+            && personalTips[0].Value.Contains("<color=#FFFFFF>") && personalTips[0].Value.Contains("聊天框权限"),
+            "guest point command errors follow personal-tip category and target only the requester");
+        personalTips.Clear();
+        chat.GetField("GeRenTiShi_XiaoXi_YanSe", All).SetValue(null, "#123456");
+        chat.GetField("GeRenTiShi_XiaoXi_DaXiao", All).SetValue(null, "22");
+        chat.GetField("GeRenTiShi_XiaoXi_CuTi", All).SetValue(null, true);
+        chat.GetField("GeRenTiShi_XiaoXi_XieTi", All).SetValue(null, true);
+        Call(chat, "TryHandleMapPointCommand", "warps", guest.player.host, guest);
+        Check(personalTips.Count == 1 && personalTips[0].Value.Contains("<color=#123456>")
+            && personalTips[0].Value.Contains("<size=22>") && personalTips[0].Value.Contains("<b>") && personalTips[0].Value.Contains("<i>"),
+            "point replies follow configured personal-tip color, size, bold and italic");
+        personalTips.Clear();
+        Call(chat, "Send", "pos", true);
+        Check(personalTips.Count == 1 && personalTips[0].Value.Contains("<color=#123456>") && personalTips[0].Value.Contains("<size=22>"),
+            "local point replies follow changed personal-tip settings");
+        personalTips.Clear();
+        chat.GetField("GeRenTiShi_XiaoXi", All).SetValue(null, false);
+        Call(chat, "Send", "pos", true);
+        Call(chat, "TryHandleMapPointCommand", "warps", guest.player.host, guest);
+        Check(personalTips.Count == 0, "disabling personal tips suppresses both local and guest point replies");
         foreach (string patch in new[] { "YxModDll.Mod.SessionMapPointPatches", "YxModDll.Patches.Patcher_CheckpointSave" })
             harmony.GetMethod("CreateAndPatchAll", All, null, new[] { typeof(Type), typeof(string) }, null).Invoke(null, new object[] { product.GetType(patch, true), "map-points-probe" });
         Check(level.GetCheckpointTransform(0) == level.checkpoints[0], "original respawn unchanged without a custom save");
@@ -233,7 +271,13 @@ public sealed class MapPointsProbe : MonoBehaviour
         foreach (string bad in new[] { "tppos", "tppos 1 2", "tppos NaN 0 0", "tppos Infinity 0 0", "tppos 1e999 0 0", "tppos ~NaN 0 0", "tppos 1e38 0 0" })
             Check(!Command(bad, net.local, player, out result), "reject malformed coordinate: " + bad);
         Check(!Command("tppos 1 0 80 0", guest.player.host, guest, out result), "guest cannot move another player's slot without permission");
-        Check(Command("warp 桥头 甲", net.local, player, out result), "host can use public warp");
+        chat.GetField("GeRenTiShi_XiaoXi", All).SetValue(null, true);
+        personalTips.Clear();
+        Call(chat, "Send", "warp 桥头 甲", true);
+        Check(personalTips.Count == 1 && personalTips[0].Key == net.local
+            && personalTips[0].Value.Contains("已传送到") && personalTips[0].Value.Contains("<color=#123456>"),
+            "successful warp uses personal-tip settings and targets only the operator");
+        chat.GetField("GeRenTiShi_XiaoXi", All).SetValue(null, false);
         yield return new WaitForSeconds(0.5f);
         Check(Vector3.Distance(player.transform.position, (Vector3)Get(warp, "position")) < 0.2f, "warp finishes at saved world coordinates");
         Check(Active == (int)Get(cp1, "id"), "warp preserves current checkpoint");

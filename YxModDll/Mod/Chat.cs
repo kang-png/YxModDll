@@ -4900,7 +4900,7 @@ namespace YxModDll.Mod
             if (IsMapPointCommand(msg))
             {
                 RequestMapPointCommand(msg, out string notice);
-                if (NetGame.instance != null && NetGame.instance.local != null) TiShi(NetGame.instance.local, notice, TiShiMsgId.Null);
+                if (NetGame.instance != null && NetGame.instance.local != null) TiShi(NetGame.instance.local, notice);
                 return;
             }
             if (NetGame.isNetStarted)

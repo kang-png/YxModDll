@@ -42,7 +42,7 @@ namespace YxModDll.Mod
         {
             if (!IsMapPointCommand(message)) return false;
             ExecuteMapPointCommand(message, requester, actor, out string result);
-            TiShi(requester, result, TiShiMsgId.Null);
+            TiShi(requester, result);
             return true;
         }
 
