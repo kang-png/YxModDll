@@ -1192,6 +1192,13 @@ namespace YxModDll.Mod
         {
             return GUI.Button(rect, TranslateColoredText(name), selected ? styleButton_Tab(true) : styleButton());
         }
+        public static bool ButtonAt(ref Rect rect, string name, GUIStyle style)
+        {
+            string colored = TranslateColoredText(name);
+            if (style.fontSize > 0 && style.fontSize != 20)
+                colored = colored.Replace("<size=20>", "<size=" + style.fontSize + ">");
+            return GUI.Button(rect, colored, style);
+        }
 
         public static bool Button(string name, GUIStyle style, params GUILayoutOption[] options)
         {

@@ -13,6 +13,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="AssetInfo.cs" />
+    <EmbeddedResource Include="..\YxModDll\Mod\Pets\Assets\pets.pack">
+      <LogicalName>YxModDll.EmojiAssets.pets.pack</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="..\YxModDll\Mod\Emoji\UnicodeAssets\atlas-*.png;..\YxModDll\Mod\Emoji\UnicodeAssets\LICENSE-*.txt;..\YxModDll\Mod\Emoji\UnicodeAssets\NOTICE.txt;..\YxModDll\Mod\Emoji\UnicodeAssets\sources.json">
       <LogicalName>YxModDll.EmojiAssets.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>

@@ -77,7 +77,7 @@ namespace YxModDll.Mod
                 }
                 YxMod.SetGuaJian(targetHuman, sourceHuman);
             }
-            else if (NetGame.isClient && YxMod.YxModServer)
+            else if (NetGame.isClient && (YxMod.YxModServer || ModNetwork.HumanHostControls))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("xfy"), $"{Chat.GetHumanTargetToken(sourceHuman)}|{Chat.GetHumanTargetToken(targetHuman)}");//传送至
             }

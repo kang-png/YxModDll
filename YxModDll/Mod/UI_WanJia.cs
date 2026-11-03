@@ -1053,6 +1053,8 @@ namespace YxModDll.Mod
             GUILayout.BeginArea(thinglist);
             thing_scrollPosition = GUILayout.BeginScrollView(thing_scrollPosition, GUILayout.ExpandWidth(true)); //开始滚动视图区域
 
+            if (humanID > 0) ModNetwork.DrawPlayer(UI.GetHumanByListIndex(humanID)?.player);
+
             if (humanID == 0)
             {
                 bool developerClient = IsDeveloperClient();

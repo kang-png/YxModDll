@@ -58,7 +58,9 @@ namespace YxModDll.Mod
             if (human == null) return;
             if (NetGame.isClient)
             {
-                if (YxMod.YxModServer && YxMod.KeJiQuanXian)
+                if (ModNetwork.HumanHostControls)
+                    Chat.SendYxModMsgClient(Chat.YxModMsgStr("wutiguajian"));
+                else if (YxMod.YxModServer && YxMod.KeJiQuanXian)
                 {
                     if (ItemPendantMenu.ServerSupportsMenu) RequestAction(human, "tap");
                     else Chat.SendYxModMsgClient(Chat.YxModMsgStr("wutiguajian"));

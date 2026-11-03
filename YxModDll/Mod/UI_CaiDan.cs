@@ -56,6 +56,8 @@ namespace YxModDll.Mod
             gaodu = 0;
             //scrollPosition = GUILayout.BeginScrollView(scrollPosition, GUILayout.ExpandWidth(true)); //开始滚动视图区域
             scrollPosition = GUILayout.BeginScrollView(scrollPosition); //开始滚动视图区域
+            UI.CreatAnNiu("宠物(" + HotKey.GetKeyName(HotKey.Pets) + ")", false, Pets.PetHostUI.Toggle);
+            gaodu += UI.buttonHeight;
             //UI.CreatAnNiu("继续", false, JiXu);
             //gaodu += UI.buttonHeight;
 
@@ -381,6 +383,7 @@ namespace YxModDll.Mod
         }
         public static void ZaiRuCunDangDian()
         {
+            if (NetGame.isServer || NetGame.isLocal || NetGame.isClient) Pets.PetEvents.Notify(Pets.PetEventKind.Respawn);
             if (NetGame.isServer || NetGame.isLocal)
             {
                 Game.instance.Respawn(NetGame.instance.local.players[0].human, Vector3.zero);

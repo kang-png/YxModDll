@@ -81,6 +81,7 @@ namespace YxModDll.Mod
                 return;
             }
 
+            if (ModNetwork.TrySendToServer(name, msg)) return;
 
             if (IsGListDebugNick(name))
             {
@@ -119,6 +120,7 @@ namespace YxModDll.Mod
                 return;
             }
 
+            if (ModNetwork.TrySendToClient(netHost, YxModMsg, msg)) return;
 
             if (IsGListDebugNick(YxModMsg))
             {
@@ -151,6 +153,7 @@ namespace YxModDll.Mod
             string msg = stream.ReadString();
 
             if (IsHumanModProtocolNick(nick)) return;
+            ModNetwork.ObserveLegacy(null, nick, msg);
             SkinSync.ObserveServerChat(clientId, nick, msg);
             if (nick == SkinSync.CapabilityNick) return;
 
@@ -684,6 +687,7 @@ namespace YxModDll.Mod
 
             // 已退役的好人聊天协议只丢弃：不识别、不应答，也不向其他玩家转发。
             if (IsHumanModProtocolNick(nick)) return;
+            ModNetwork.ObserveLegacy(client, nick, msg);
 
             // 服务端网络层发送者
             NetPlayer player = NetGame.instance.players

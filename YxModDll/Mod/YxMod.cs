@@ -235,6 +235,8 @@ namespace YxModDll.Mod
             gameObject.AddComponent<UI_Main>();
             gameObject.AddComponent<KeyDisplayUI>();//键盘UI
             gameObject.AddComponent<ChatRecordsUI>();//聊天记录与表情扩展
+            gameObject.AddComponent<ModNetwork>();
+            gameObject.AddComponent<Pets.PetSystem>();
             gameObject.AddComponent<ColorfulSpeek>();//颜色发言
             gameObject.AddComponent<SteamRecentlyPlayedWith>();//记录近期共同游戏玩家
             gameObject.AddComponent<SteamOverlayScreenshotBootstrap>();//Steam截图请求与无覆盖层F12共用相机截图

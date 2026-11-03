@@ -47,6 +47,13 @@ public sealed class ItemPendantProbe : MonoBehaviour
     Exception guiError;
     static string sentNick, sentPayload;
     static int sentCount;
+    static byte controlCommand;
+    static byte[] controlArgs;
+    static int controlCount;
+    static bool CommonHost(ref ulong __result) { __result = 76561198000000002UL; return false; }
+    static bool CaptureControl(byte __1, byte[] __2, ref bool __result)
+    { controlCommand = __1; controlArgs = __2; controlCount++; __result = true; return false; }
+    static bool SkipResume() => false;
     static bool CaptureSend(string __0, string __1)
     {
         sentNick = __0; sentPayload = __1; sentCount++; return false;
@@ -387,6 +394,8 @@ public sealed class ItemPendantProbe : MonoBehaviour
             capability.Invoke(null, new object[] { false });
             Call("SetWuTiGuaJian", carrier);
             Check(sentCount == 5 && sentNick == legacy, "new room hello resets negotiation to legacy until capability is received");
+            spy.Unpatch(send, HarmonyPatchType.All, spy.Id);
+            CommonHostChecks(spy, mod, game);
         }
         finally
         {
@@ -395,6 +404,55 @@ public sealed class ItemPendantProbe : MonoBehaviour
             spy.UnpatchSelf(); NetGame.instance = original;
             NetGame.isClient = NetGame.isServer = false; NetGame.isLocal = true;
             Destroy(root);
+        }
+    }
+
+    void CommonHostChecks(Harmony spy, Type mod, NetGame game)
+    {
+        Assembly product = Doorstop.Entrypoint.Product;
+        Type channel = product.GetType("HffMod.Interop.ModChannel", true), peerType = product.GetType("HffMod.Interop.ModPeer", true);
+        const ulong hostId = 76561198000000002UL;
+        var peer = Activator.CreateInstance(peerType, All, null, new object[] { hostId }, null);
+        Set(peer, "Mod", "HumanMod"); Set(peer, "Negotiated", true);
+        Set(peer, "Caps", Enum.ToObject(peerType.GetField("Caps", All).FieldType, 8));
+        var peers = (IDictionary)channel.GetField("peers", All).GetValue(null);
+        object previous = peers[hostId]; peers[hostId] = peer;
+        spy.Patch(channel.GetProperty("ServerId", All).GetGetMethod(), new HarmonyMethod(typeof(ItemPendantProbe), "CommonHost"));
+        spy.Patch(channel.GetMethod("Send", All), new HarmonyMethod(typeof(ItemPendantProbe), "CaptureControl"));
+        spy.Patch(product.GetType("YxModDll.Mod.UI_CaiDan", true).GetMethod("JiXu", All), new HarmonyMethod(typeof(ItemPendantProbe), "SkipResume"));
+        mod.GetField("YxModServer", All).SetValue(null, false); mod.GetField("keJiQuanXian", All).SetValue(null, false);
+        game.local = carrier.player.host;
+        string oldSource = carrier.player.skinUserId, oldTarget = passenger.player.skinUserId;
+        bool addSource = !Human.all.Contains(carrier), addTarget = !Human.all.Contains(passenger);
+        carrier.player.skinUserId = "76561198000000001"; passenger.player.skinUserId = hostId.ToString();
+        game.players.Add(carrier.player); game.players.Add(passenger.player);
+        if (addSource) Human.all.Add(carrier); if (addTarget) Human.all.Add(passenger);
+        try
+        {
+            controlCount = 0;
+            Call("SetWuTiGuaJian", carrier);
+            Check(controlCount == 1 && controlCommand == 0x12 && controlArgs.Length == 0, "M handler in negotiated HumanMod room sends exactly one common mount request without Yx host or permission flags");
+            Call("SetWuTiGuaJian", carrier);
+            Check(controlCount == 2 && controlCommand == 0x12, "second M press uses the same host-owned toggle without local mount state");
+            foreach (string name in new[] { "UI_ChuanSong", "UI_XuanFu" })
+            {
+                Type ui = product.GetType("YxModDll.Mod." + name, true);
+                MethodInfo request = ui.GetMethods(All).Single(m => m.GetParameters().Length == 4);
+                request.Invoke(null, new object[] { "76561198000000001#0", hostId + "#0", 0, 0 });
+                Check(controlCount == (name == "UI_ChuanSong" ? 3 : 4) && controlCommand == (name == "UI_ChuanSong" ? 0x10 : 0x11), "existing " + name + " UI reaches the common HumanMod control without Yx host flag");
+            }
+            Set(peer, "Caps", Enum.ToObject(peerType.GetField("Caps", All).FieldType, 0));
+            Call("SetWuTiGuaJian", carrier);
+            Check(controlCount == 4, "M requires the HumanMod host to advertise Controls");
+            Set(peer, "Caps", Enum.ToObject(peerType.GetField("Caps", All).FieldType, 8)); Set(peer, "Negotiated", false);
+            Call("SetWuTiGuaJian", carrier);
+            Check(controlCount == 4, "unnegotiated HumanMod cannot activate M control traffic");
+        }
+        finally
+        {
+            if (previous == null) peers.Remove(hostId); else peers[hostId] = previous;
+            carrier.player.skinUserId = oldSource; passenger.player.skinUserId = oldTarget;
+            if (addSource) Human.all.Remove(carrier); if (addTarget) Human.all.Remove(passenger);
         }
     }
 }

@@ -50,6 +50,16 @@ namespace YxModDll.Mod
             return Prefix + Separator + steamId + Separator + key;
         }
 
+        internal static string GetStringForAccount(string key, string steamId, string defaultValue = "")
+        {
+            return PlayerPrefs.GetString(BuildScopedKey(key, steamId), defaultValue);
+        }
+
+        internal static void SetStringForAccount(string key, string steamId, string value)
+        {
+            PlayerPrefs.SetString(BuildScopedKey(key, steamId), value);
+        }
+
         private static string GetScopedKeyOrNull(string key)
         {
             string steamId;

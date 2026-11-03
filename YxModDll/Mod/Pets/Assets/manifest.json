@@ -1,0 +1,205 @@
+{
+  "source": "hr-test/emojis/pets",
+  "files": [
+    {
+      "path": "_shared/bond_l_1.png",
+      "size": 68650,
+      "sha256": "aea613568af86ae5f54fc98f33dacc2f4cc839f4025fdeed509f5130f9f132cb"
+    },
+    {
+      "path": "_shared/crack_9.png",
+      "size": 662854,
+      "sha256": "bc9c373b383a2c1678b1561454a918aff1e5cf492d03720a7b107b60ec39e783"
+    },
+    {
+      "path": "_shared/incubator_1.png",
+      "size": 67336,
+      "sha256": "e71b514f10d9716ac9c83fa98b413f8d84180d125789720511699808d22bd6c4"
+    },
+    {
+      "path": "_shared/snack_1.png",
+      "size": 74146,
+      "sha256": "162486b0d779f1a88890055c121c4ee2258b26230c5cf7af338127d13d8f0b81"
+    },
+    {
+      "path": "_shared/stage1_8.png",
+      "size": 117138,
+      "sha256": "014ac4d6bc4fb26b920c7defd58e16d655659015d50d732860652d651a6c7bd1"
+    },
+    {
+      "path": "_shared/stage2_8.png",
+      "size": 119141,
+      "sha256": "c50bb73eaf605e265abb8081ab7d1bc0aeef1a871fd53f016c4d883be1c98e91"
+    },
+    {
+      "path": "_shared/stage3_8.png",
+      "size": 119052,
+      "sha256": "131cfc60fb5fe076554b54cb41bf641ff165e819206bb36f1fd04974cddf06a1"
+    },
+    {
+      "path": "bear/baby_8.png",
+      "size": 50144,
+      "sha256": "9233590e93c1779f4e403cc755135b82f38c68ff7469f5d470aafd9ecd1d7cae"
+    },
+    {
+      "path": "bear/mature_10.png",
+      "size": 231212,
+      "sha256": "ba71b3366d57b0eccd3899cc8341fc8f7399a89cec79e72f196f24a7e60a181c"
+    },
+    {
+      "path": "bear/mature_棕色_10.png",
+      "size": 210444,
+      "sha256": "a565e7728d09b74ba440603f9631d130db7519c178593afbd95d599ae267dd1f"
+    },
+    {
+      "path": "bear/mature_红色_10.png",
+      "size": 207891,
+      "sha256": "1b3c11dc195264fbbd9257d348742fc89d3b58084b022a05edeaeab6c926135d"
+    },
+    {
+      "path": "bear/mature_黄色_10.png",
+      "size": 206619,
+      "sha256": "e3857cc9d7802da4f7ca722bf4149c485678bc7af07ccbb3778bb9717ab7e1f4"
+    },
+    {
+      "path": "capybara/baby_8.png",
+      "size": 101436,
+      "sha256": "250a12c7f97238bc9a2cd67ef1a78ec5ff4dc10c41d1777512f6084224a2bdfc"
+    },
+    {
+      "path": "capybara/mature_8.png",
+      "size": 103611,
+      "sha256": "94e089561278469d6e3b50d05b460fb5b7675ca91531e8651a7702ed31687e5b"
+    },
+    {
+      "path": "capybara/mature_小骑士团_8.png",
+      "size": 142223,
+      "sha256": "49a80bd315104d2305c6a080aeb7d9ef17d2892fd7cb310efaf0696d6bfa2518"
+    },
+    {
+      "path": "capybara/mature_睡衣_8.png",
+      "size": 148547,
+      "sha256": "5c40bb3ef744082fe2bac435ff9d8bb379f05e9dbf9887d3fe07f1769681ae73"
+    },
+    {
+      "path": "capybara/mature_财神爷_8.png",
+      "size": 146586,
+      "sha256": "2634ea30bf66059acf512ca7f3fe1531ed35128498116ea9aacfc6a92960f8ae"
+    },
+    {
+      "path": "cat/baby_8.png",
+      "size": 482404,
+      "sha256": "b5bd129c85689cee3d1d34c669b843b49cdd6d4c9b54922f8bdbf2ac47bb7050"
+    },
+    {
+      "path": "cat/mature_8.png",
+      "size": 482404,
+      "sha256": "b5bd129c85689cee3d1d34c669b843b49cdd6d4c9b54922f8bdbf2ac47bb7050"
+    },
+    {
+      "path": "cupcake/baby_10.png",
+      "size": 107545,
+      "sha256": "8bb12c5dcea17e8f1c7c706f91e261a889b4243ccfc0c569a519f3be7f2c74e0"
+    },
+    {
+      "path": "cupcake/mature_12.png",
+      "size": 284647,
+      "sha256": "162d5d7a0ade5832b35547b9af947ad161d90beefacde7daa6056206e9e57fab"
+    },
+    {
+      "path": "cupcake/mature_茶杯_12.png",
+      "size": 364410,
+      "sha256": "e467c32bba3e48027ab8497f5d529788c1c92f27c92fe0daf8aedae110bae1bd"
+    },
+    {
+      "path": "cupcake/mature_草莓_12.png",
+      "size": 289218,
+      "sha256": "a7eb0a39cdb73cc75d88aabb42d9b77f9d9fe9efd444a810c073df2fb22cc5cd"
+    },
+    {
+      "path": "jellyfish/baby_11.png",
+      "size": 186465,
+      "sha256": "ee3437476774eb6431c8781b82f664ee92de4cda0e152b4bb89f4164fb0e252e"
+    },
+    {
+      "path": "jellyfish/mature_12.png",
+      "size": 167203,
+      "sha256": "2fd18d2526a62238c5d94130c3f01d281309412d96981ef5e0313a222b96fccf"
+    },
+    {
+      "path": "jellyfish/mature_万圣节_12.png",
+      "size": 198443,
+      "sha256": "a8f4cf6ffb1c14342f75beff5b1e4e0ec9166d7f7007dcba753a981d34f39182"
+    },
+    {
+      "path": "jellyfish/mature_海盗_12.png",
+      "size": 204937,
+      "sha256": "292cf9af32b295eacc932f2242e29669fd85c7340a3429e87ca322aea352d59c"
+    },
+    {
+      "path": "jellyfish/mature_阳光沙滩_12.png",
+      "size": 184864,
+      "sha256": "9605ad7ffd6001a953072555d3c24e94fe04d45beff45b06eaa4ef39611edc06"
+    },
+    {
+      "path": "kuromi/baby_8.png",
+      "size": 138305,
+      "sha256": "f0cf874ea5b7d61fefcf5dce477df053059b3afbef4f526686635797b55b9402"
+    },
+    {
+      "path": "kuromi/mature_8.png",
+      "size": 138305,
+      "sha256": "f0cf874ea5b7d61fefcf5dce477df053059b3afbef4f526686635797b55b9402"
+    },
+    {
+      "path": "kuromi/mature_冬日恋歌_8.png",
+      "size": 148787,
+      "sha256": "2d7a256b1a86fd2f5ee461243d797fb1b6d51bf322666c06b218ab9e7c50ebc1"
+    },
+    {
+      "path": "kuromi/mature_小香风_8.png",
+      "size": 143488,
+      "sha256": "7f5511c2805cbe24825ccfdf7853498f3c0e368c9d0010e5bebad29f596f50e3"
+    },
+    {
+      "path": "kuromi/mature_洛丽塔_8.png",
+      "size": 145630,
+      "sha256": "2684831f46f96e7bad3564882c35a753ecf32dc8c8e625b7849d62988848d93d"
+    },
+    {
+      "path": "kuromi/mature_甜酷哥特_8.png",
+      "size": 150783,
+      "sha256": "c3fbf0e787ed8466065e70a3fad32e1c7fa4685d4304f10097e74e0be431bed9"
+    },
+    {
+      "path": "kuromi/mature_节日庆典_8.png",
+      "size": 146937,
+      "sha256": "7e1f7a1b0e00628985461e31feff3b3dc1380e2738fcaeae523a613dd32c7b5c"
+    },
+    {
+      "path": "matcha/baby_9.png",
+      "size": 118383,
+      "sha256": "46730e4e846f5a203cd86897d743dc2adc4fffb202d46801e7036232afbecff2"
+    },
+    {
+      "path": "matcha/mature_9.png",
+      "size": 87858,
+      "sha256": "0f21a0994f47bc4cc282f80f0ad5d50361433051f18814b2ccd332ca9b1e981a"
+    },
+    {
+      "path": "matcha/mature_小红帽_9.png",
+      "size": 108890,
+      "sha256": "babb2e53a84df4cbd7e5a51470deb40663a3d2a61fff24b6702eee98c989065d"
+    },
+    {
+      "path": "matcha/mature_小蜜蜂_9.png",
+      "size": 111039,
+      "sha256": "cad2dc47e7314d1913f5491c0076b6aef418b521c246c1cca290f187bf582a56"
+    },
+    {
+      "path": "matcha/mature_魔法师_9.png",
+      "size": 110545,
+      "sha256": "d30004977f5ff3a4046582406e94bfad3be1b903fa1d9570fe787a95c7c73aa9"
+    }
+  ]
+}

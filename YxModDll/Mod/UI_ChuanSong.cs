@@ -69,7 +69,7 @@ namespace YxModDll.Mod
                 }
                 YxMod.ChuanSong(sourceHuman, targetHuman);
             }
-            else if (NetGame.isClient && YxMod.YxModServer)
+            else if (NetGame.isClient && (YxMod.YxModServer || ModNetwork.HumanHostControls))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("csz"), $"{Chat.GetHumanTargetToken(sourceHuman)}|{Chat.GetHumanTargetToken(targetHuman)}");//传送至
             }

@@ -20,6 +20,7 @@ namespace YxModDll.Mod
         public static List<KuaiJieJian_Type> WuTiKongZhi;
         public static List<KuaiJieJian_Type> HuanTu;
         public static List<KuaiJieJian_Type> SheZhi;
+        public static List<KuaiJieJian_Type> Pets;
         public static List<KuaiJieJian_Type> ChuanSongChuangKou;
         public static List<KuaiJieJian_Type> XuanFuChuangKou;
         public static List<KuaiJieJian_Type> QianShouChuangKou;
@@ -131,6 +132,7 @@ namespace YxModDll.Mod
             WuTiKongZhi = Bind("物体控制", "物体控制", 0, 0, new KuaiJieJian_Type(KeyCode.I));
             HuanTu = Bind("换图", "换图", 0, 0, new KuaiJieJian_Type(KeyCode.H));
             SheZhi = Bind("设置", "设置", 0, 0, new KuaiJieJian_Type(KeyCode.O));
+            Pets = Bind("宠物", "宠物", 0, 0, new KuaiJieJian_Type(KeyCode.LeftControl, KeyCode.P));
             ChuanSongChuangKou = Bind("传送界面", "传送界面", 0, 0, new KuaiJieJian_Type(KeyCode.C));
             XuanFuChuangKou = Bind("悬浮界面", "悬浮界面", 0, 0, new KuaiJieJian_Type(KeyCode.X));
             QianShouChuangKou = Bind("牵手界面", "牵手界面", 0, 0, new KuaiJieJian_Type(KeyCode.Z));
