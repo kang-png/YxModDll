@@ -56,7 +56,7 @@ namespace YxModDll.Mod
         private static readonly string[] chatTranslationLanguageNames = { "中文", "English", "日本語", "한국어", "Русский", "Español" };
         private static readonly string[] chatTranslationLanguageCodes = { "zh", "en", "jp", "kor", "ru", "spa" };
         private static readonly string[] chatTranslationSendModeNames = { "原文+译文", "仅译文", "仅原文" };
-        private static readonly string[] chatTranslationProviderNames = { "MyMemory", "Simply-Google", "Simply-Libre", "Simply-DeepL" };
+        private static readonly string[] chatTranslationProviderNames = { "MyMemory", "Simply-Google", "Simply-iCIBA", "自动（推荐）" };
 
         public static bool ChatBilingualDisplayEnabled;
         public static bool ChatAutoTranslateOutgoingEnabled;
@@ -1528,7 +1528,7 @@ namespace YxModDll.Mod
             ChatReceiveTranslationLanguageIndex = NormalizeChatTranslationLanguageIndex(PlayerPrefs.GetInt("chatReceiveTranslationLanguageIndex", 1));
             ChatOutgoingTranslationLanguageIndex = NormalizeChatTranslationLanguageIndex(PlayerPrefs.GetInt("chatOutgoingTranslationLanguageIndex", 0));
             ChatTranslateSendMode = NormalizeChatTranslateSendMode(PlayerPrefs.GetInt("chatTranslateSendMode", 0));
-            ChatTranslationProviderIndex = NormalizeChatTranslationProviderIndex(PlayerPrefs.GetInt("chatTranslationProviderIndex", 0));
+            ChatTranslationProviderIndex = NormalizeChatTranslationProviderIndex(PlayerPrefs.GetInt("chatTranslationProviderIndex", 3));
 
             MingZiSheZhi = SteamScopedPrefs.GetInt("MingZiSheZhi", 1) > 0;
             MingZiStr = SteamScopedPrefs.GetString("MingZiStr", SteamFriends.GetPersonaName());     /////读取  名字
