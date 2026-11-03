@@ -81,6 +81,7 @@ namespace YxModDll.Mod
                 return;
             }
 
+
             if (IsGListDebugNick(name))
             {
                 IPUtils.LogTrace($"客机发送协议消息: nick={name}, msg={PreviewForGListLog(msg)}, localHostId={(NetGame.instance != null && NetGame.instance.local != null ? NetGame.instance.local.hostId.ToString() : "<null>")}");
@@ -118,6 +119,7 @@ namespace YxModDll.Mod
                 return;
             }
 
+
             if (IsGListDebugNick(YxModMsg))
             {
                 IPUtils.LogTrace($"主机发送协议消息: nick={YxModMsg}, msg={PreviewForGListLog(msg)}, targetHostId={netHost.hostId}, targetName={PreviewForGListLog(netHost.name)}");
@@ -147,6 +149,10 @@ namespace YxModDll.Mod
             uint clientId = stream.ReadNetId();
             string nick = stream.ReadString();
             string msg = stream.ReadString();
+
+            if (IsHumanModProtocolNick(nick)) return;
+            SkinSync.ObserveServerChat(clientId, nick, msg);
+            if (nick == SkinSync.CapabilityNick) return;
 
             if (nick == YxModMsgStr("mappointcaps"))
             {
@@ -675,6 +681,9 @@ namespace YxModDll.Mod
             uint clientId = stream.ReadNetId();
             string nick = stream.ReadString();
             string msg = stream.ReadString();
+
+            // 已退役的好人聊天协议只丢弃：不识别、不应答，也不向其他玩家转发。
+            if (IsHumanModProtocolNick(nick)) return;
 
             // 服务端网络层发送者
             NetPlayer player = NetGame.instance.players
@@ -2764,6 +2773,11 @@ namespace YxModDll.Mod
             return !string.IsNullOrEmpty(nick) && (nick.StartsWith(YxModProtocolPrefix, StringComparison.Ordinal) || nick.StartsWith("[EnHengMod]", StringComparison.Ordinal));
         }
 
+        private static bool IsHumanModProtocolNick(string nick)
+        {
+            return nick != null && nick.StartsWith("<size=1>hm_", StringComparison.Ordinal);
+        }
+
         private static bool IsGListDebugNick(string nick)
         {
             return nick == YxModMsgStr("wjlb")
@@ -2893,6 +2907,7 @@ namespace YxModDll.Mod
         public static void YxModHelloServer(NetHost netHost)
         {
             SendYxModMsgServer(netHost, "[YxMod]");
+            SendYxModMsgServer(netHost, SkinSync.CapabilityNick, "1");
         }
         public static void YxModHelloClient() ///客户机向主机打招呼
         {

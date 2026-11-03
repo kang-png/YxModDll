@@ -1,14 +1,13 @@
 using HumanAPI;
 using Multiplayer;
 using System;
-using System.IO;
 using UnityEngine;
 using YxModDll.Mod.Features;
 
 namespace YxModDll.Mod
 {
     /// <summary>
-    /// 换肤模块：负责皮肤列表绘制、刷新，以及基于“唯一分身”原理的换肤逻辑。
+    /// 换肤列表与入口；联机同步和原版房间的角色重建由 SkinSync 处理。
     /// 不再使用独立 OnGUI 悬浮窗，而是嵌入到原玩家面板的“皮肤管理”位置。
     /// </summary>
     public class SkinModule : MonoBehaviour
@@ -26,6 +25,8 @@ namespace YxModDll.Mod
             _instance = this;
             _skinListScrollPos = Vector2.zero;
         }
+
+        private void Update() => SkinSync.Tick();
 
         private static void LocalTip(string message)
         {
@@ -46,7 +47,7 @@ namespace YxModDll.Mod
                 return true;
             }
 
-            return NetGame.isClient && YxMod.YxModServer && YxMod.KeJiQuanXian;
+            return NetGame.isClient;
         }
 
         public void RefreshSkins()
@@ -183,7 +184,8 @@ namespace YxModDll.Mod
 
             if (targetPlayer.isLocalPlayer)
             {
-                ChangeSkinByClone(preset);
+                try { SkinSync.ChangeLocal(targetPlayer, preset); }
+                catch (Exception ex) { LocalTip("换肤失败: " + ex.Message); }
                 return;
             }
 
@@ -197,66 +199,17 @@ namespace YxModDll.Mod
         }
 
         /// <summary>
-        /// 通过“唯一分身”流程换肤：清除当前本地玩家后，只保留一个指定皮肤的新本地玩家。
+        /// 保留旧入口，使用按房主能力自动选择的换肤流程。
         /// </summary>
         public void ChangeSkinByClone(RagdollPresetMetadata preset)
         {
-            if (!CanLocalChangeSkin())
-            {
-                LocalTip("你没有客机权限，不能换肤");
-                return;
-            }
-
-            if (preset == null)
-            {
-                LocalTip("皮肤数据无效");
-                return;
-            }
-
-            if (string.IsNullOrEmpty(preset.folder))
-            {
-                LocalTip("该皮肤没有可用路径，不能换肤");
-                return;
-            }
-
-            if (NetGame.instance == null || NetGame.instance.local == null)
-            {
-                LocalTip("游戏未正确初始化");
-                return;
-            }
-
-            try
-            {
-                string skinFolder = preset.folder;
-                string[] oldSkinPaths = SetTemporarySkinPaths(skinFolder);
-
-                int currentCount = NetGame.instance.local.players.Count;
-                try
-                {
-                    while (currentCount > 0)
-                    {
-                        NetGame.instance.RemoveLocalPlayer(NetGame.instance.local.players[currentCount - 1]);
-                        currentCount--;
-                    }
-
-                    NetGame.instance.AddLocalPlayer();
-                }
-                finally
-                {
-                    RestoreSkinPaths(oldSkinPaths);
-                }
-
-                LocalTip($"已换肤: {(string.IsNullOrEmpty(preset.title) ? preset.folder : preset.title)}");
-            }
-            catch (Exception ex)
-            {
-                LocalTip("换肤失败: " + ex.Message);
-            }
+            if (NetGame.instance?.local == null || NetGame.instance.local.players.Count == 0) return;
+            ChangeSkin(NetGame.instance.local.players[0].human, preset);
         }
 
         public void CreateCloneFromSkin(RagdollPresetMetadata preset)
         {
-            if (!CanLocalChangeSkin())
+            if (!(NetGame.isServer || NetGame.isLocal || (NetGame.isClient && YxMod.YxModServer && YxMod.KeJiQuanXian)))
             {
                 LocalTip("你没有客机权限，不能创建分身");
                 return;
@@ -282,35 +235,7 @@ namespace YxModDll.Mod
 
             try
             {
-                string skinFolder = preset.folder;
-                string[] oldSkinPaths = SetTemporarySkinPaths(skinFolder);
-                int beforeCount = NetGame.instance.local.players.Count;
-
-                try
-                {
-                    NetGame.instance.AddLocalPlayer();
-                }
-                finally
-                {
-                    RestoreSkinPaths(oldSkinPaths);
-                }
-
-                int afterCount = NetGame.instance.local.players.Count;
-                if (afterCount <= beforeCount)
-                {
-                    LocalTip("创建分身失败，可能已达到本地玩家上限");
-                    return;
-                }
-
-                NetPlayer newPlayer = NetGame.instance.local.players[afterCount - 1];
-                if (beforeCount == 0 && newPlayer != null && newPlayer.cameraController != null && newPlayer.cameraController.gameCam != null)
-                {
-                    newPlayer.cameraController.gameCam.gameObject.SetActive(true);
-                }
-
-                string skinName = string.IsNullOrEmpty(preset.title) ? preset.folder : preset.title;
-                string cloneIndex = newPlayer == null ? afterCount.ToString() : newPlayer.localCoopIndex.ToString();
-                LocalTip($"已用 {skinName} 创建分身 {cloneIndex}");
+                SkinSync.CreateClone(preset);
             }
             catch (Exception ex)
             {
@@ -348,48 +273,22 @@ namespace YxModDll.Mod
                 return;
             }
 
-            NetStream netStream = NetGame.BeginMessage(NetMsgId.SendSkin);
             try
             {
-                targetPlayer.skin = preset;
-                targetPlayer.ApplyPreset(preset, bake: false);
+                SkinSync.ApplyAndSend(targetPlayer, preset);
+                preset.SaveNetSkin(targetPlayer.localCoopIndex, targetPlayer.skinUserId);
                 FeatureManager.SaveNetSkinMultiCache(targetPlayer, skinBytes);
-
-                netStream.WriteNetId(targetPlayer.localCoopIndex);
-                netStream.Write(targetPlayer.skinUserId);
-                netStream.WriteArray(skinBytes, 32);
-
-                int sentCount = 0;
-                for (int i = 0; i < NetGame.instance.readyclients.Count; i++)
-                {
-                    NetHost netHost = NetGame.instance.readyclients[i];
-                    if (netHost == null || netHost == NetGame.instance.local || netHost.connection == null)
-                    {
-                        continue;
-                    }
-
-                    NetGame.instance.SendReliable(netHost, netStream);
-                    sentCount++;
-                }
 
                 string targetName = targetPlayer.host == null || string.IsNullOrEmpty(targetPlayer.host.name)
                     ? "目标玩家"
                     : targetPlayer.host.name;
                 string skinName = string.IsNullOrEmpty(preset.title) ? "所选皮肤" : preset.title;
                 LocalTip($"已给 {targetName} 换肤: {skinName}");
-                Debug.Log($"[YxMod SkinModule] 主机已给远端玩家换肤。target={targetName}, skinUserId={targetPlayer.skinUserId}, localCoopIndex={targetPlayer.localCoopIndex}, bytes={skinBytes.Length}, clients={sentCount}");
             }
             catch (Exception ex)
             {
                 Debug.LogError("[YxMod SkinModule] 主机给远端玩家换肤失败: " + ex);
                 LocalTip("皮肤改变失败");
-            }
-            finally
-            {
-                if (netStream != null)
-                {
-                    netStream = netStream.Release();
-                }
             }
         }
 
@@ -403,7 +302,7 @@ namespace YxModDll.Mod
 
             if (targetPlayer.isLocalPlayer)
             {
-                return CanLocalChangeSkin() && !string.IsNullOrEmpty(preset.folder);
+                return CanLocalChangeSkin() && !SkinSync.Busy;
             }
 
             return NetGame.isServer && !NetGame.isLocal;
@@ -411,7 +310,8 @@ namespace YxModDll.Mod
 
         private static bool CanCreateCloneFromSkin(RagdollPresetMetadata preset)
         {
-            return CanLocalChangeSkin() && preset != null && !string.IsNullOrEmpty(preset.folder);
+            return !SkinSync.Busy && preset != null && !string.IsNullOrEmpty(preset.folder)
+                && (NetGame.isServer || NetGame.isLocal || (NetGame.isClient && YxMod.YxModServer && YxMod.KeJiQuanXian));
         }
 
         private static string GetSkinButtonTip(Human human)
@@ -422,7 +322,7 @@ namespace YxModDll.Mod
                 return "房主给目标玩家换肤，会同步给房间内其他玩家";
             }
 
-            return UI.Tip.SkinByClone;
+            return "自动选择换肤方式，房主支持时直接同步，其他房间重建当前角色";
         }
 
         private static string GetDisabledSkinTip(Human human, RagdollPresetMetadata preset)
@@ -432,7 +332,8 @@ namespace YxModDll.Mod
             {
                 return "目标玩家未加载";
             }
-            if (targetPlayer.isLocalPlayer && (preset == null || string.IsNullOrEmpty(preset.folder)))
+            if (SkinSync.Busy) return "正在更换角色，请等待完成";
+            if (targetPlayer.isLocalPlayer && preset == null)
             {
                 return UI.Tip.SkinNoPath;
             }

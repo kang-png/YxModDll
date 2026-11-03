@@ -296,6 +296,7 @@
     <Compile Include="Mod\HostNetworkScheduling.cs" />
     <Compile Include="Mod\NetworkReceiveWorker.cs" />
     <Compile Include="Mod\SkinModule.cs" />
+    <Compile Include="Mod\SkinSync.cs" />
     <Compile Include="Mod\SpeedometerUI.cs" />
     <Compile Include="Mod\FreeRoamSpectator.cs" />
     <Compile Include="Mod\ObjectCameraFollow.cs" />

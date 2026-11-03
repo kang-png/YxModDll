@@ -18,9 +18,13 @@ if ($LASTEXITCODE -ne 0) { throw 'Map test compilation failed' }
 & "$taskOut\MiniMapTests.exe" "$taskRoot\YxModDll\obj\Release\YxModDll-x64.dll" "$taskRoot\YxModDll\libs"
 if ($LASTEXITCODE -ne 0) { throw 'Map regression checks failed' }
 & "$PSScriptRoot/test-chat-player-interactions.ps1"
+& "$PSScriptRoot/test-humanmod-chat.ps1"
+& "$PSScriptRoot/test-skin-sync.ps1"
+& "$PSScriptRoot/test-chat-translation.ps1"
 & "$PSScriptRoot/test-fullscreen.ps1"
 & "$PSScriptRoot/test-folder-replay.ps1"
 & "$PSScriptRoot/test-object-control.ps1"
+& "$PSScriptRoot/test-object-camera-follow.ps1"
 & "$PSScriptRoot/test-hotkeys.ps1"
 & "$PSScriptRoot/test-rounded-ui.ps1"
 & "$PSScriptRoot/test-emoji.ps1"
