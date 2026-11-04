@@ -18,7 +18,6 @@
     <NuGetPackageImportStamp>
     </NuGetPackageImportStamp>
     <TargetFrameworkProfile />
-    <DeployToGame Condition="'$(DeployToGame)' == '' AND '$(BuildingInsideVisualStudio)' == 'true' AND '$(Configuration)' == 'Release'">true</DeployToGame>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <DebugSymbols>true</DebugSymbols>
@@ -356,8 +355,8 @@
   <ItemGroup>
     <Folder Include="Mod\Features\Movement\" />
   </ItemGroup>
-  <!-- VS Release 默认部署；命令行构建需要显式指定 DeployToGame=true。必须在 Reactor 保护完成后复制。 -->
-  <Target Name="PostBuild" AfterTargets="RunDotNetReactor_Release" Condition="'$(DeployToGame)' == 'true' AND Exists('E:\SteamLibrary\steamapps\common\Human Fall Flat')">
+  <!-- Release 构建默认部署；必须在 Reactor 保护完成后复制。 -->
+  <Target Name="PostBuild" AfterTargets="RunDotNetReactor_Release" Condition="'$(Configuration)' == 'Release' AND Exists('E:\SteamLibrary\steamapps\common\Human Fall Flat')">
     <Copy SourceFiles="$(EmojiAssetsFile)" DestinationFiles="E:\SteamLibrary\steamapps\common\Human Fall Flat\$(EmojiAssetsDestination)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="E:\SteamLibrary\steamapps\common\Human Fall Flat" />
     <Message Text="已复制 $(TargetFileName) 到游戏目录：E:\SteamLibrary\steamapps\common\Human Fall Flat" Importance="High" />

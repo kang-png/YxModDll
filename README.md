@@ -10,8 +10,7 @@
 
 64位构建入口：`./tools/x64/build.ps1`（Release，包含 Reactor、两个原生加载入口及安装器）。
 日常构建执行 `python tools/x64/verify-release.py` 校验产物。功能和原生回归脚本 `./tools/x64/test.ps1`、`./tools/x64/test-native.ps1` 按需手动运行。
-VS 中生成 Release 时，Reactor 保护完成后默认复制托管 DLL 到本机游戏目录，并在生成输出中提示。
-命令行构建默认不部署；显式传入 MSBuild 属性 `DeployToGame=true` 才复制。`DeployToGame=false` 可关闭自动复制，包含 VS 构建。
+VS 和命令行构建 Release 时，Reactor 保护完成后默认复制托管 DLL 到本机游戏目录，并在生成输出中提示。游戏运行中也直接替换。
 
 `x64` 分支 push 只构建、校验并保存 Actions 产物，不更新线上下载、更新清单或 QQ 群文件。
 积累修改后，显式在 `x64` 分支手动运行 `dotnet.yml`（`workflow_dispatch`），才会在构建和产物校验通过后统一发布：

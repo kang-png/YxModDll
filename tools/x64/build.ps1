@@ -8,7 +8,7 @@ try {
         $taskVsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
         $taskMSBuild = & $taskVsWhere -latest -products '*' -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
         if (-not $taskMSBuild) { throw 'MSBuild is required.' }
-        & $taskMSBuild 'YxModDll/YxModDll.csproj' /t:Build /p:Configuration=Release /p:DeployToGame=false /verbosity:minimal
+        & $taskMSBuild 'YxModDll/YxModDll.csproj' /t:Build /p:Configuration=Release /verbosity:minimal
         if ($LASTEXITCODE -ne 0) { throw 'Protected Release build failed' }
     }
     & "$PSScriptRoot/build-native.ps1"
