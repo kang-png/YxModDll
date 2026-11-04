@@ -136,29 +136,15 @@ namespace YxModDll.Mod
                 coroutineRunner = go.AddComponent<CoroutineRunner>();
             }
 
-            labelSmallLeft = new GUIStyle(GUI.skin.label);
-            labelSmallLeft.fontSize = 15;
-            labelSmallLeft.alignment = TextAnchor.UpperLeft;
-            labelSmallLeft.normal.textColor = GUI.skin.label.normal.textColor;
+            labelSmallLeft = new GUIStyle(UI.SetLabelStyle_JuZhong()) { alignment = TextAnchor.UpperLeft };
 
             darkBoxStyle = new GUIStyle(GUI.skin.box);
             darkBoxBackgroundTexture = RoundedUI.Texture(31, 31, 31, 179);
             darkBoxStyle.normal.background = darkBoxBackgroundTexture;
 
-            labelNameStyle = new GUIStyle(UI.SetLabelStyle_JuZhong());
-            labelNameStyle.fontSize = 18;
-            labelNameStyle.fontStyle = FontStyle.Bold;
-
-            detailLabelStyle = new GUIStyle(GUI.skin.label);
-            detailLabelStyle.fontSize = 15;
-            detailLabelStyle.alignment = TextAnchor.UpperLeft;
-            detailLabelStyle.normal.textColor = GUI.skin.label.normal.textColor;
-
-            detailValueStyle = new GUIStyle(GUI.skin.label);
-            detailValueStyle.fontSize = 15;
-            detailValueStyle.wordWrap = true;
-            detailValueStyle.alignment = TextAnchor.UpperLeft;
-            detailValueStyle.padding = new RectOffset(5, 5, 2, 2);
+            labelNameStyle = new GUIStyle(UI.SetLabelStyle_JuZhong()) { fontStyle = FontStyle.Bold };
+            detailLabelStyle = labelSmallLeft;
+            detailValueStyle = new GUIStyle(labelSmallLeft) { padding = new RectOffset(5, 5, 2, 2) };
 
             previewPlaceholderStyle = new GUIStyle(GUI.skin.box);
             previewPlaceholderStyle.alignment = TextAnchor.MiddleCenter;
@@ -441,7 +427,7 @@ namespace YxModDll.Mod
         {
             if (!SteamAPI.IsSteamRunning())
             {
-                GUILayout.Label(UI.TranslateButtonText("Steam 未运行，创意工坊功能不可用"));
+                UI.Label("Steam 未运行，创意工坊功能不可用");
                 return;
             }
 
@@ -572,13 +558,13 @@ namespace YxModDll.Mod
         {
             if (isLoadingSubscribed || isRefreshingSubscribedPage)
             {
-                GUILayout.Label(UI.TranslateButtonText("加载中..."), UI.SetLabelStyle_JuZhong());
+                UI.Label("加载中...", UI.SetLabelStyle_JuZhong());
                 return;
             }
 
             if (subscribedIds.Count == 0)
             {
-                GUILayout.Label(UI.TranslateButtonText("你还没有订阅任何创意工坊物品"), UI.SetLabelStyle_JuZhong());
+                UI.Label("你还没有订阅任何创意工坊物品", UI.SetLabelStyle_JuZhong());
                 return;
             }
 
@@ -686,7 +672,7 @@ namespace YxModDll.Mod
                 PerformBrowseSearch();
             }
             GUILayout.Space(10);
-            GUILayout.Label(UI.TranslateButtonText("趋势天数") + ":", GUILayout.Width(80));
+            UI.Label(UI.TranslateButtonText("趋势天数") + ":", GUILayout.Width(80));
             string trendStr = GUILayout.TextField(trendDays.ToString(), GUILayout.Width(40));
             if (int.TryParse(trendStr, out int newDays))
             {
@@ -697,7 +683,7 @@ namespace YxModDll.Mod
                 }
             }
             GUILayout.Space(20);
-            int newSortIndex = GUILayout.SelectionGrid(selectedSortIndex, UI.TranslateButtonTexts(sortOptions, true), 4, UI.styleSelectionGrid(), GUILayout.Width(700));
+            int newSortIndex = UI.SelectionGrid(selectedSortIndex, sortOptions, 4, GUILayout.Width(700));
             if (newSortIndex != selectedSortIndex)
             {
                 selectedSortIndex = newSortIndex;
@@ -709,13 +695,13 @@ namespace YxModDll.Mod
 
             if (isLoadingBrowse || isSearching)
             {
-                GUILayout.Label(UI.TranslateButtonText("搜索中..."), UI.SetLabelStyle_JuZhong());
+                UI.Label("搜索中...", UI.SetLabelStyle_JuZhong());
                 return;
             }
 
             if (browseResults.Count == 0 && !isLoadingBrowse)
             {
-                GUILayout.Label(UI.TranslateButtonText("未找到符合条件的物品"), UI.SetLabelStyle_JuZhong());
+                UI.Label("未找到符合条件的物品", UI.SetLabelStyle_JuZhong());
                 return;
             }
 
@@ -760,7 +746,7 @@ namespace YxModDll.Mod
                 onPageChange?.Invoke();
             }
             GUI.enabled = true;
-            GUILayout.Label($"第 {currentPage} / {totalPages} 页，共 {totalCount} 条 {label}", UI.SetLabelStyle_JuZhong());
+            UI.Label($"第 {currentPage} / {totalPages} 页，共 {totalCount} 条 {label}", UI.SetLabelStyle_JuZhong());
             GUI.enabled = (currentPage < totalPages);
             if (UI.Button("下一页", GUILayout.Width(80)))
             {
@@ -780,16 +766,16 @@ namespace YxModDll.Mod
             DrawListPreview(item.m_nPublishedFileId.m_PublishedFileId, ItemPreviewWidth, ItemPreviewHeight, scrollY, viewportHeight);
             GUILayout.Space(8f);
             GUILayout.BeginVertical(GUILayout.ExpandWidth(true));
-            GUILayout.Label($"名称: {item.m_rgchTitle}", labelNameStyle);
-            GUILayout.Label($"点赞: {item.m_unVotesUp}    点踩: {item.m_unVotesDown}", labelSmallLeft);
+            UI.Label($"名称: {item.m_rgchTitle}", labelNameStyle);
+            UI.Label($"点赞: {item.m_unVotesUp}    点踩: {item.m_unVotesDown}", labelSmallLeft);
             float sizeMB = item.m_nFileSize / (1024f * 1024f);
-            GUILayout.Label($"文件大小: {sizeMB:F2} MB", labelSmallLeft);
+            UI.Label($"文件大小: {sizeMB:F2} MB", labelSmallLeft);
 
             bool isSubscribed = (SteamUGC.GetItemState(item.m_nPublishedFileId) & (uint)EItemState.k_EItemStateSubscribed) != 0;
             GUI.color = isSubscribed ? Color.green : Color.white;
-            GUILayout.Label($"状态: {(isSubscribed ? "已订阅" : "未订阅")}", labelSmallLeft);
+            UI.Label($"状态: {(isSubscribed ? "已订阅" : "未订阅")}", labelSmallLeft);
             GUI.color = Color.white;
-            GUILayout.Label(isSelected ? "当前右侧预览：此物品" : "当前右侧预览：未选中", labelSmallLeft);
+            UI.Label(isSelected ? "当前右侧预览：此物品" : "当前右侧预览：未选中", labelSmallLeft);
             GUILayout.Space(4f);
 
             GUILayout.BeginHorizontal();
@@ -833,7 +819,7 @@ namespace YxModDll.Mod
         private static void DisplayFocusedPreviewPanel(List<SteamUGCDetails_t> items)
         {
             GUILayout.BeginVertical(darkBoxStyle, GUILayout.Width(PreviewPanelWidth), GUILayout.ExpandHeight(true));
-            GUILayout.Label(UI.TranslateButtonText("右下角单图预览"), labelNameStyle);
+            UI.Label("右下角单图预览", labelNameStyle);
 
             if (!TryGetSelectedPreviewItem(items, out SteamUGCDetails_t selectedItem))
             {
@@ -846,11 +832,11 @@ namespace YxModDll.Mod
 
             bool isSubscribed = (SteamUGC.GetItemState(selectedItem.m_nPublishedFileId) & (uint)EItemState.k_EItemStateSubscribed) != 0;
             float sizeMB = selectedItem.m_nFileSize / (1024f * 1024f);
-            GUILayout.Label(selectedItem.m_rgchTitle, labelNameStyle);
-            GUILayout.Label($"文件大小: {sizeMB:F2} MB", labelSmallLeft);
-            GUILayout.Label($"点赞: {selectedItem.m_unVotesUp}    点踩: {selectedItem.m_unVotesDown}", labelSmallLeft);
+            UI.Label(selectedItem.m_rgchTitle, labelNameStyle);
+            UI.Label($"文件大小: {sizeMB:F2} MB", labelSmallLeft);
+            UI.Label($"点赞: {selectedItem.m_unVotesUp}    点踩: {selectedItem.m_unVotesDown}", labelSmallLeft);
             GUI.color = isSubscribed ? Color.green : Color.white;
-            GUILayout.Label($"状态: {(isSubscribed ? "已订阅" : "未订阅")}", labelSmallLeft);
+            UI.Label($"状态: {(isSubscribed ? "已订阅" : "未订阅")}", labelSmallLeft);
             GUI.color = Color.white;
 
             if (!string.IsNullOrEmpty(selectedItem.m_rgchDescription))
@@ -1222,9 +1208,9 @@ namespace YxModDll.Mod
         {
             GUILayout.BeginHorizontal();
             GUI.backgroundColor = new Color(0.8f, 0.8f, 0.8f);
-            GUILayout.Label(label, detailLabelStyle, GUILayout.Width(180), GUILayout.Height(28));
+            UI.Label(label, detailLabelStyle, GUILayout.Width(180), GUILayout.Height(28));
             GUI.backgroundColor = Color.white;
-            GUILayout.Label(value, detailValueStyle, GUILayout.ExpandHeight(true));
+            UI.Label(value, detailValueStyle, GUILayout.ExpandHeight(true));
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             GUILayout.Space(2);

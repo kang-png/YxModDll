@@ -121,8 +121,8 @@ namespace YxModDll.Mod
 
         public static void DrawManagementUI()
         {
-            GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("全景图管理")), UI.SetLabelStyle_JuZhong());
-            GUILayout.Label("本地目录: " + GetSaveFolder(), UI.SetLabelStyle_JuZhong());
+            UI.Label("全景图管理", UI.SetLabelStyle_JuZhong());
+            UI.Label("本地目录: " + GetSaveFolder(), UI.SetLabelStyle_JuZhong());
 
             GUILayout.BeginHorizontal();
             UI.CreatAnNiu("立即截全景图", false, RequestCapture, UI.Tip.PanoramaCapture);
@@ -134,19 +134,19 @@ namespace YxModDll.Mod
             UI.CreatShuZhi("全景清晰度", ref faceSize, MinFaceSize, MaxFaceSize, FaceSizeStep, SaveFaceSize, yuan: DefaultFaceSize, tooltip: UI.Tip.PanoramaQuality);
             GUILayout.EndHorizontal();
             faceSize = NormalizeFaceSize(faceSize);
-            GUILayout.Label($"当前输出: {faceSize * 4}x{faceSize * 2}", UI.SetLabelStyle_JuZhong());
-            GUILayout.Label(UI.TranslateButtonText("截图先保存到本地，选中后可上传分享。"), UI.SetLabelStyle_JuZhong());
+            UI.Label($"当前输出: {faceSize * 4}x{faceSize * 2}", UI.SetLabelStyle_JuZhong());
+            UI.Label("截图先保存到本地，选中后可上传分享。", UI.SetLabelStyle_JuZhong());
 
             GUILayout.Space(5);
             UI.CreatFenGeXian();
             GUILayout.Space(5);
 
             FileInfo[] files = GetCachedFiles();
-            GUILayout.Label($"已找到 {files.Length} 张全景图（最多显示最新 {MaxListedFiles} 张）", UI.SetLabelStyle_JuZhong());
+            UI.Label($"已找到 {files.Length} 张全景图（最多显示最新 {MaxListedFiles} 张）", UI.SetLabelStyle_JuZhong());
 
             if (files.Length == 0)
             {
-                GUILayout.Label("还没有全景图。先按F8摆自由视角，再点“立即截全景图”。", UI.SetLabelStyle_JuZhong());
+                UI.Label("还没有全景图。先按F8摆自由视角，再点“立即截全景图”。", UI.SetLabelStyle_JuZhong());
                 return;
             }
 
@@ -161,7 +161,7 @@ namespace YxModDll.Mod
                 {
                     selectedFileIndex = i;
                 });
-                GUILayout.Label($"{file.Name}  {FormatBytes(file.Length)}", UI.SetLabelStyle_JuZhong(), GUILayout.ExpandWidth(true));
+                UI.Label($"{file.Name}  {FormatBytes(file.Length)}", UI.SetLabelStyle_JuZhong(), GUILayout.ExpandWidth(true));
                 GUILayout.EndHorizontal();
             }
 
@@ -169,7 +169,7 @@ namespace YxModDll.Mod
             GUILayout.Space(5);
             UI.CreatFenGeXian();
             GUILayout.Space(5);
-            GUILayout.Label("当前选择: " + selectedFile.Name, UI.SetLabelStyle_JuZhong());
+            UI.Label("当前选择: " + selectedFile.Name, UI.SetLabelStyle_JuZhong());
 
             GUILayout.BeginHorizontal();
             UI.CreatAnNiu("复制路径", false, () => CopySelectedFilePath(selectedFile), UI.Tip.PanoramaCopyPath);

@@ -19,7 +19,6 @@ namespace YxModDll.Mod
         public static Texture2D mainUiBoxTexture = RoundedUI.Texture(100, 100, 100);
         public static Texture2D anniuTexture = new Texture2D(1, 1);
         public static Texture2D anniuTexture2 = new Texture2D(1, 1);
-        public static Texture2D closeTexture = RoundedUI.Texture(234, 132, 123);
 
     
         public static bool ShowUI = true;
@@ -183,27 +182,7 @@ namespace YxModDll.Mod
         private const int MainUiTitlePadding = 20;
         private const int MainUiButtonSpacing = 6;
         private const int MainUiSafetyPadding = 16;
-        private static GUIStyle mainUiTitleStyle;
         private static string MainUiTitleText => $"YxMod <i><color=grey>{YxMod.BanBenHao:0.0}</color></i>";
-
-        private static GUIStyle GetMainUiTitleStyle()
-        {
-            if (mainUiTitleStyle == null)
-            {
-                mainUiTitleStyle = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 20,
-                    fontStyle = FontStyle.Bold,
-                    richText = true,
-                    wordWrap = false,
-                    stretchWidth = false,
-                    fixedWidth = 0f,
-                    fixedHeight = 0f,
-                    alignment = TextAnchor.MiddleLeft
-                };
-            }
-            return mainUiTitleStyle;
-        }
 
         private static readonly string[] MainUiTabLabels =
         {
@@ -278,7 +257,7 @@ namespace YxModDll.Mod
             int minimumPanelWidth = caidanWidth + minimumWanjiaWidth + BaseGongNengWidth + chuangtiUI_juli * 2;
 
             GUIStyle tabStyle = UI.styleButton_Tab(false) ?? GUI.skin.button;
-            GUIStyle titleStyle = GetMainUiTitleStyle();
+            GUIStyle titleStyle = UI.styleTitle();
 
             float contentWidth = MainUiOuterPadding + MainUiHomeButtonWidth + MainUiSafetyPadding;
             contentWidth += GetControlWidth(titleStyle, MainUiTitleText) + MainUiTitlePadding;
@@ -585,7 +564,6 @@ namespace YxModDll.Mod
         {
 
             mainUiBoxTexture = RoundedUI.Texture(100, 100, 100);
-            closeTexture = RoundedUI.Texture(234, 132, 123);
             UI.UI_ChuShiHua();
             UI_SheZhi.ChuShiHua();
             UI_GongNeng.ChuShiHua();
@@ -947,13 +925,13 @@ namespace YxModDll.Mod
         //}
         private void mainUiBox_BiaoTi()//创建主界面标题
         {
-            GUIStyle titleStyle = GetMainUiTitleStyle();
+            GUIStyle titleStyle = UI.styleTitle();
             string title = MainUiTitleText;
             // 与主栏宽度计算使用同一内容和样式，避免缩放后版本号换行并被裁掉。
             Vector2 titleSize = titleStyle.CalcSize(new GUIContent(title));
             GUILayout.BeginVertical(GUILayout.Width(Mathf.Ceil(titleSize.x) + titleStyle.margin.horizontal));
             GUILayout.FlexibleSpace();
-            GUILayout.Label(title, titleStyle, GUILayout.Width(Mathf.Ceil(titleSize.x)), GUILayout.Height(Mathf.Ceil(titleSize.y)));
+            UI.Label(title, titleStyle, GUILayout.Width(Mathf.Ceil(titleSize.x)), GUILayout.Height(Mathf.Ceil(titleSize.y)));
             GUILayout.FlexibleSpace();
             GUILayout.EndVertical();
             GUILayout.FlexibleSpace();
@@ -985,19 +963,10 @@ namespace YxModDll.Mod
 
         private void mainUiBox_Close()//关闭按钮
         {
-            GUIStyle styleButton = new GUIStyle(GUI.skin.button);
-            styleButton.normal.background = closeTexture; // 按钮的背景纹理
-            //styleButton.active.background = anniuTexture2; // 假设按下时的纹理
-            styleButton.hover.background = styleButton.normal.background;
-            styleButton.normal.textColor = new Color32(220, 220, 220, 255);// Color.white;
-            styleButton.hover.textColor = Color.white;
-            styleButton.alignment = TextAnchor.MiddleCenter;
-            styleButton.fontSize = 20;
-
             GUILayout.FlexibleSpace();
             GUILayout.BeginVertical();
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Home", styleButton, GUILayout.Width(64)))
+            if (UI.HomeButton(GUILayout.Width(64)))
             {
                 ShowCaiDanUI2 = ShowCaiDanUI; ShowCaiDanUI = false;
                 ShowGongNengUI2 = ShowGongNengUI; ShowGongNengUI = false;

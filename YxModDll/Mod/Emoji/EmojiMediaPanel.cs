@@ -118,12 +118,12 @@ namespace YxModDll.Mod.Emoji
             float leftWidth = area.width * 0.56f;
             bool previousEnabled = GUI.enabled;
             GUI.enabled = !uploading;
-            GUI.Label(new Rect(area.x + 6, area.y, leftWidth - 12, 52), UI.TranslateColoredText("支持 PNG/JPG/GIF，最长边缩至 512 像素。"), guideBodyStyle);
-            if (GUI.Button(new Rect(area.x + 6, area.y + 58, leftWidth - 12, 32), UI.TranslateColoredText("选择本地图片"), actionButtonStyle)) PickImage();
-            if (GUI.Button(new Rect(area.x + 6, area.y + 100, leftWidth - 12, 32), UI.TranslateColoredText("粘贴剪贴板图片（Ctrl+V）"), actionButtonStyle)) PasteImage(true);
-            GUI.Label(new Rect(area.x + 6, area.y + 145, leftWidth - 12, 26), UI.TranslateColoredText("或粘贴图片直链 / [pic] 格式"), emptyStyle);
+            UI.LabelAt(area.x + 6, area.y, leftWidth - 12, 52, "支持 PNG/JPG/GIF，最长边缩至 512 像素。", guideBodyStyle);
+            if (UI.ButtonAt(area.x + 6, area.y + 58, leftWidth - 12, 32, "选择本地图片", actionButtonStyle)) PickImage();
+            if (UI.ButtonAt(area.x + 6, area.y + 100, leftWidth - 12, 32, "粘贴剪贴板图片（Ctrl+V）", actionButtonStyle)) PasteImage(true);
+            UI.LabelAt(area.x + 6, area.y + 145, leftWidth - 12, 26, "或粘贴图片直链 / [pic] 格式", emptyStyle);
             imageLink = GUI.TextField(new Rect(area.x + 6, area.y + 177, leftWidth - 12, 30), imageLink, 2100, inputStyle);
-            if (GUI.Button(new Rect(area.x + 6, area.y + 218, leftWidth - 12, 30), UI.TranslateColoredText("添加直链到收藏"), actionButtonStyle))
+            if (UI.ButtonAt(area.x + 6, area.y + 218, leftWidth - 12, 30, "添加直链到收藏", actionButtonStyle))
             {
                 string url;
                 if (EmojiMediaProtocol.TryImageUrl(imageLink, out url))
@@ -134,7 +134,7 @@ namespace YxModDll.Mod.Emoji
                 }
                 else mediaStatus = "请输入有效的 http/https 图片直链";
             }
-            GUI.Label(new Rect(area.x + 6, area.y + 264, leftWidth - 12, 76), UI.TranslateColoredText("聊天输入框也可 Ctrl+V 粘贴图片。预览后上传并发送，自动加入收藏。"), guideBodyStyle);
+            UI.LabelAt(area.x + 6, area.y + 264, leftWidth - 12, 76, "聊天输入框也可 Ctrl+V 粘贴图片。预览后上传并发送，自动加入收藏。", guideBodyStyle);
             Rect previewRect = new Rect(area.x + leftWidth + 12, area.y, area.width - leftWidth - 24, 220);
             GUI.Box(previewRect, mediaPreview == null ? UI.TranslateColoredText("图片预览") : "", contentBoxStyle);
             if (mediaPreview != null)
@@ -145,8 +145,8 @@ namespace YxModDll.Mod.Emoji
             float x = previewRect.x, width = previewRect.width;
             mediaName = GUI.TextField(new Rect(x, area.y + 230, width, 28), mediaName, 60, inputStyle);
             GUI.enabled = !uploading && mediaPreview != null;
-            if (GUI.Button(new Rect(x, area.y + 268, width, 32), UI.TranslateColoredText(uploading ? "正在上传…" : "上传并发送"), actionButtonStyle)) StartCoroutine(UploadPreview());
-            if (GUI.Button(new Rect(x, area.y + 310, width, 30), UI.TranslateColoredText("保存图片到本地"), actionButtonStyle))
+            if (UI.ButtonAt(x, area.y + 268, width, 32, uploading ? "正在上传…" : "上传并发送", actionButtonStyle)) StartCoroutine(UploadPreview());
+            if (UI.ButtonAt(x, area.y + 310, width, 30, "保存图片到本地", actionButtonStyle))
             {
                 try
                 {

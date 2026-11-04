@@ -85,20 +85,21 @@ namespace YxModDll.Mod
         internal static void EnsureStyles()
         {
             if (rounded != null) return;
+            UI.EnsureStyles();
             rounded = RoundedUI.Texture(255, 255, 255);
             face = new GUIStyle { border = new RectOffset(8, 8, 8, 8), normal = { background = rounded } };
             title = TextStyle(26, TextAnchor.MiddleLeft, true);
             Note = TextStyle(20, TextAnchor.MiddleLeft, false); Note.wordWrap = true;
             keyName = TextStyle(18, TextAnchor.UpperLeft, true);
             keyHint = TextStyle(13, TextAnchor.MiddleLeft, false);
-            SmallButton = new GUIStyle(GUI.skin.button) { fontSize = 19, fixedHeight = 40, richText = false, wordWrap = true };
+            SmallButton = new GUIStyle(UI.styleButton()) { fixedHeight = 40, wordWrap = true };
             ActionButton = new GUIStyle(SmallButton) { fixedHeight = 0, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(14, 10, 8, 8) };
         }
 
         private static GUIStyle TextStyle(int size, TextAnchor anchor, bool bold)
         {
-            return new GUIStyle(GUI.skin.label) { fontSize = size, alignment = anchor, fontStyle = bold ? FontStyle.Bold : FontStyle.Normal,
-                richText = false, clipping = TextClipping.Clip, normal = { textColor = new Color(0.91f, 0.95f, 1) } };
+            return new GUIStyle(UI.styleLabel()) { fontSize = size, alignment = anchor, fontStyle = bold ? FontStyle.Bold : FontStyle.Normal,
+                richText = true, clipping = TextClipping.Clip };
         }
 
         internal static void Release()
@@ -128,10 +129,10 @@ namespace YxModDll.Mod
         }
 
         internal static void Label(float x, float y, float width, float height, string text, int style)
-            => GUI.Label(new Rect(x, y, width, height), text, style == 0 ? title : Note);
+            => UI.LabelAt(x, y, width, height, text, style == 0 ? title : Note);
 
         internal static bool Button(float x, float y, float width, float height, string text)
-            => GUI.Button(new Rect(x, y, width, height), text, SmallButton);
+            => UI.ButtonAt(x, y, width, height, text, SmallButton);
 
         private static string KeyLabel(KeyCode key) => key switch
         {
@@ -170,15 +171,15 @@ namespace YxModDll.Mod
             Box(ref inner, color);
             Color saved = GUI.contentColor;
             if (pressed) GUI.contentColor = new Color(0.06f, 0.15f, 0.20f);
-            GUI.Label(new Rect(inner.x + 6, inner.y + 3, inner.width - 10, mouse ? 29 : 28), KeyLabel(code), keyName);
+            UI.LabelAt(inner.x + 6, inner.y + 3, inner.width - 10, mouse ? 29 : 28, KeyLabel(code), keyName);
             if (items != null)
             {
                 string label = mouse ? items[0].Name : items[0].Name.Length > 2 ? items[0].Name.Substring(0, 2) + "…" : items[0].Name;
                 if (items.Count > 1 && !mouse)
-                    GUI.Label(new Rect(inner.xMax - 18, inner.y + 3, 16, 22), "+", keyHint);
+                    UI.LabelAt(inner.xMax - 18, inner.y + 3, 16, 22, "+", keyHint);
                 var labelRect = mouse ? new Rect(inner.x + 68, inner.y, inner.width - 74, inner.height)
                     : new Rect(inner.x + 6, inner.y + 31, inner.width - 10, inner.height - 34);
-                GUI.Label(labelRect, label, keyHint);
+                UI.LabelAt(ref labelRect, label, keyHint);
             }
             GUI.contentColor = saved;
             if (GUI.Button(rect, GUIContent.none, GUIStyle.none)) selected = code;
@@ -190,7 +191,7 @@ namespace YxModDll.Mod
             Box(ref rect, 0);
             var inner = new Rect(rect.x + 2, rect.y + (pressed ? 4 : 1), rect.width - 4, rect.height - (pressed ? 5 : 7));
             Box(ref inner, pressed ? 8 : 3);
-            GUI.Label(new Rect(inner.x + 8, inner.y + 8, inner.width - 12, inner.height - 10), label, Note);
+            UI.LabelAt(inner.x + 8, inner.y + 8, inner.width - 12, inner.height - 10, label, Note);
         }
     }
 }

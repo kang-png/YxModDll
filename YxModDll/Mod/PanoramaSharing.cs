@@ -57,7 +57,7 @@ namespace YxModDll.Mod
             UI.CreatAnNiu("打开预览", false, () => Application.OpenURL(EmojiUpload.PanoramaViewerUrl(record.imageUrl)));
             GUILayout.EndHorizontal();
             GUI.enabled = previous;
-            if (!string.IsNullOrEmpty(shareStatus)) GUILayout.Label(shareStatus, UI.SetLabelStyle_JuZhong());
+            if (!string.IsNullOrEmpty(shareStatus)) UI.Label(shareStatus, UI.SetLabelStyle_JuZhong());
         }
 
         private static void RequestShare(FileInfo file)

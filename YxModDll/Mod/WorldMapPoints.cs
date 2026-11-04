@@ -20,8 +20,6 @@ namespace YxModDll.Mod
         private string pointName = "";
         private string renamePointName = "";
         private string coordinateX = "", coordinateY = "", coordinateZ = "";
-        private GUIStyle pointTextStyle;
-        private GUIStyle pointNoticeStyle;
 
         private void ResetPointInteraction()
         {
@@ -129,9 +127,8 @@ namespace YxModDll.Mod
 
         private string PointText(string control, string value)
         {
-            if (pointTextStyle == null) pointTextStyle = new GUIStyle(UI.SetTxtStyle());
             GUI.SetNextControlName("MapPoint" + control);
-            return GUILayout.TextField(value, pointTextStyle, GUILayout.MinWidth(0f));
+            return GUILayout.TextField(value, UI.SetTxtStyle(), GUILayout.MinWidth(0f));
         }
 
         private void PointNotice(string notice)
@@ -147,9 +144,7 @@ namespace YxModDll.Mod
 
         private void DrawPointNotice(float width)
         {
-            if (pointNoticeStyle == null) pointNoticeStyle = new GUIStyle(labelStyle) { wordWrap = true };
-            GUILayout.Label(ColorfulSpeek.colorshows(Time.unscaledTime < noticeUntil ? mapNotice ?? "" : ""), pointNoticeStyle,
-                GUILayout.Height(48f), GUILayout.MaxWidth(width));
+            UI.Label(Time.unscaledTime < noticeUntil ? mapNotice ?? "" : "", GUILayout.Height(48f), GUILayout.MaxWidth(width));
         }
 
         // 与 Rect 一样，Vector3 也不能按值跨越 Reactor / Unity Mono 的隐藏实例调用。

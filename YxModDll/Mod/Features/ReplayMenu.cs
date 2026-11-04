@@ -129,7 +129,7 @@ namespace YxModDll.Mod.Features
         {
             UI.EnsureStyles();
             if (label != null) return;
-            label = new GUIStyle(UI.styleChatNativeLabel()) { alignment = TextAnchor.MiddleCenter, fontSize = 15, richText = true, wordWrap = false, clipping = TextClipping.Clip };
+            label = new GUIStyle(UI.styleLabel()) { alignment = TextAnchor.MiddleCenter, fontSize = 15, richText = true, wordWrap = false, clipping = TextClipping.Clip };
             number = new GUIStyle(label) { fontSize = 23, fontStyle = FontStyle.Bold };
             note = new GUIStyle(label) { fontSize = 14, wordWrap = true };
             wheelNumber = new GUIStyle(label) { fontSize = 13, fontStyle = FontStyle.Bold };

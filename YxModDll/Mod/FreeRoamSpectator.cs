@@ -204,7 +204,7 @@ namespace YxModDll.Mod
             followTarget = null;
         }
 
-        private void ResetSpectatorState()
+        internal void ResetSpectatorState()
         {
             wasFreeRoamActive = false;
             focusedPlayer = null;

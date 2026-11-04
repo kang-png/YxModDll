@@ -96,7 +96,7 @@ namespace YxModDll.Mod
             {
                 if (mapRowLabelStyle == null)
                 {
-                    mapRowLabelStyle = new GUIStyle(GUI.skin.label)
+                    mapRowLabelStyle = new GUIStyle(UI.styleLabel())
                     {
                         richText = true,
                         wordWrap = true,
@@ -616,7 +616,7 @@ namespace YxModDll.Mod
 
             GUILayout.BeginHorizontal(GUI.skin.box);
             GUILayout.BeginVertical();
-            GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("换图设置")), UI.SetLabelStyle_JuZhong());
+            UI.Label("换图设置", UI.SetLabelStyle_JuZhong());
             GUILayout.BeginHorizontal();
             bool canEditHostOptions = !NetGame.isClient || NetGame.isLocal || NetGame.isServer;
             GUI.enabled = canEditHostOptions;
@@ -630,7 +630,7 @@ namespace YxModDll.Mod
             GUILayout.EndHorizontal();
             if (NetGame.isClient && !NetGame.isLocal && !NetGame.isServer)
             {
-                GUILayout.Label("换图权限和地图结束操作以房主设置为准，客机本地切换不会生效。", UI.SetLabelStyle_JuZhong());
+                UI.Label("换图权限和地图结束操作以房主设置为准，客机本地切换不会生效。", UI.SetLabelStyle_JuZhong());
             }
             GUILayout.Space(6f);
 
@@ -654,7 +654,7 @@ namespace YxModDll.Mod
         {
             float columnWidth = (UI_Main.huantuUI_kuan - 18f) * 0.5f;
             GUILayout.BeginVertical(GUILayout.Width(columnWidth));
-            GUILayout.Label(ColorfulSpeek.colorshows($"{UI.TranslateButtonText("订阅地图")}：{subscribedLevels.Count}{UI.TranslateButtonText("个")}"), UI.SetLabelStyle_JuZhong());
+            UI.Label($"{UI.TranslateButtonText("订阅地图")}：{subscribedLevels.Count}{UI.TranslateButtonText("个")}", UI.SetLabelStyle_JuZhong());
 
             GUILayout.BeginHorizontal();
             UI.CreatAnNiu("刷新订阅", false, () =>
@@ -667,7 +667,7 @@ namespace YxModDll.Mod
             subscribedScrollPosition = GUILayout.BeginScrollView(subscribedScrollPosition, GUILayout.Height(UI_Main.huantuUI_gao - 240));
             if (subscribedLevels.Count == 0)
             {
-                GUILayout.Label(UI.TranslateButtonText("当前没有读到订阅地图，点上面的刷新试试。"), UI.SetLabelStyle_JuZhong());
+                UI.Label("当前没有读到订阅地图，点上面的刷新试试。", UI.SetLabelStyle_JuZhong());
             }
             else
             {
@@ -684,7 +684,7 @@ namespace YxModDll.Mod
         {
             float columnWidth = (UI_Main.huantuUI_kuan - 18f) * 0.5f;
             GUILayout.BeginVertical(GUILayout.Width(columnWidth));
-            GUILayout.Label(ColorfulSpeek.colorshows($"{UI.TranslateButtonText("换图列表")}：{selectedLevelIds.Count}{UI.TranslateButtonText("个")}"), UI.SetLabelStyle_JuZhong());
+            UI.Label($"{UI.TranslateButtonText("换图列表")}：{selectedLevelIds.Count}{UI.TranslateButtonText("个")}", UI.SetLabelStyle_JuZhong());
 
             GUILayout.BeginHorizontal();
             string sequentialText = NetGame.isClient ? "顺序请求" : "顺序换图";
@@ -701,21 +701,21 @@ namespace YxModDll.Mod
             GUI.enabled = true;
             GUILayout.EndHorizontal();
 
-            GUILayout.Label(UI.TranslateButtonText("普通地图 · 随机订阅10张"), UI.SetLabelStyle_JuZhong());
+            UI.Label("普通地图 · 随机订阅10张", UI.SetLabelStyle_JuZhong());
             int presetRows = DrawPresetButtons(columnWidth, sizePresets);
-            GUILayout.Label(UI.TranslateButtonText("玩法分类 · 不限地图大小"), UI.SetLabelStyle_JuZhong());
+            UI.Label("玩法分类 · 不限地图大小", UI.SetLabelStyle_JuZhong());
             presetRows += DrawPresetButtons(columnWidth, categoryPresets);
 
             if (!string.IsNullOrEmpty(WorkshopAutoMap.StatusText))
             {
-                GUILayout.Label(WorkshopAutoMap.StatusText, UI.SetLabelStyle_JuZhong());
+                UI.Label(WorkshopAutoMap.StatusText, UI.SetLabelStyle_JuZhong());
             }
 
             selectedScrollPosition = GUILayout.BeginScrollView(selectedScrollPosition,
                 GUILayout.Height(Mathf.Max(80f, UI_Main.huantuUI_gao - 348f - (presetRows - 1) * 34f)));
             if (selectedLevelIds.Count == 0)
             {
-                GUILayout.Label(UI.TranslateButtonText("左边点“添加”后，这里会变成你的常用换图列表。"), UI.SetLabelStyle_JuZhong());
+                UI.Label("左边点“添加”后，这里会变成你的常用换图列表。", UI.SetLabelStyle_JuZhong());
             }
             else
             {
@@ -789,7 +789,7 @@ namespace YxModDll.Mod
                 subscribedScrollPosition.y, UI_Main.huantuUI_gao - 240f);
             GUILayout.Space(8f);
             GUILayout.BeginVertical(GUILayout.ExpandWidth(true));
-            GUILayout.Label(BuildLevelLabel(level, sizeBytes), MapRowLabelStyle, GUILayout.ExpandWidth(true));
+            UI.Label(BuildLevelLabel(level, sizeBytes), MapRowLabelStyle, GUILayout.ExpandWidth(true));
             GUILayout.Space(4f);
 
             GUILayout.BeginHorizontal();
@@ -843,7 +843,7 @@ namespace YxModDll.Mod
             {
                 label = $"<color={MissingMapColor}>#{index + 1} 未读到此地图\nID: {workshopId}</color>";
             }
-            GUILayout.Label(label, MapRowLabelStyle, GUILayout.ExpandWidth(true));
+            UI.Label(label, MapRowLabelStyle, GUILayout.ExpandWidth(true));
             GUILayout.Space(4f);
 
             GUILayout.BeginHorizontal();

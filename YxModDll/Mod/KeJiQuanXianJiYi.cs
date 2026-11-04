@@ -69,13 +69,13 @@ namespace YxModDll.Mod
 
         public static bool Contains(string steamId)
         {
-            steamId = NormalizeSteamId(steamId);
+            steamId = Chat.NormalizeSteamId(steamId);
             return !string.IsNullOrEmpty(steamId) && rememberedSteamIds.Contains(steamId);
         }
 
         public static bool AddPlayer(string steamId)
         {
-            steamId = NormalizeSteamId(steamId);
+            steamId = Chat.NormalizeSteamId(steamId);
             if (!IsValidSteamId(steamId)) return false;
             if (!rememberedSteamIds.Add(steamId)) return false;
 
@@ -86,7 +86,7 @@ namespace YxModDll.Mod
 
         public static bool RemovePlayer(string steamId)
         {
-            steamId = NormalizeSteamId(steamId);
+            steamId = Chat.NormalizeSteamId(steamId);
             if (string.IsNullOrEmpty(steamId)) return false;
             if (!rememberedSteamIds.Remove(steamId)) return false;
 
@@ -107,7 +107,7 @@ namespace YxModDll.Mod
 
         public static bool IsValidSteamId(string steamId)
         {
-            steamId = NormalizeSteamId(steamId);
+            steamId = Chat.NormalizeSteamId(steamId);
             return !string.IsNullOrEmpty(steamId) && ulong.TryParse(steamId, out _);
         }
 
@@ -118,7 +118,7 @@ namespace YxModDll.Mod
 
         public static void OpenSteamProfile(string steamId)
         {
-            steamId = NormalizeSteamId(steamId);
+            steamId = Chat.NormalizeSteamId(steamId);
             if (string.IsNullOrEmpty(steamId)) return;
 
             if (ulong.TryParse(steamId, out var sid))
@@ -129,7 +129,7 @@ namespace YxModDll.Mod
 
         public static bool SetOnlinePlayerPermission(string steamId, bool enabled)
         {
-            steamId = NormalizeSteamId(steamId);
+            steamId = Chat.NormalizeSteamId(steamId);
             if (!NetGame.isServer || string.IsNullOrEmpty(steamId)) return false;
 
             bool changed = false;
@@ -151,11 +151,6 @@ namespace YxModDll.Mod
             return changed;
         }
 
-        private static string NormalizeSteamId(string steamId)
-        {
-            return string.IsNullOrWhiteSpace(steamId) ? string.Empty : steamId.Trim();
-        }
-
         public static void SetPlayerEnabled(string steamId, bool enabled)
         {
             if (enabled)
@@ -172,7 +167,7 @@ namespace YxModDll.Mod
         {
             if (human == null || human.player == null) return false;
 
-            string steamId = NormalizeSteamId(human.player.skinUserId);
+            string steamId = Chat.NormalizeSteamId(human.player.skinUserId);
             if (!Contains(steamId)) return false;
 
             human.GetExt().kejiquanxian = true;

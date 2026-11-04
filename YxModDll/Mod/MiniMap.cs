@@ -383,9 +383,8 @@ namespace YxModDll.Mod
                     UI.EnsureStyles();
                     if (labelStyle == null)
                     {
-                        labelStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, alignment = TextAnchor.MiddleLeft, richText = true };
-                        labelStyle.normal.textColor = Color.white;
-                        buttonStyle = new GUIStyle(UI.styleButton()) { richText = true };
+                        labelStyle = UI.styleLabel();
+                        buttonStyle = UI.styleButton();
                     }
                     if (IsWorldMapOpen) { GUI.depth = -100; DrawWorldMap(); }
                     else DrawMiniMap();

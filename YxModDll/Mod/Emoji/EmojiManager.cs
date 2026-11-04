@@ -146,8 +146,8 @@ namespace YxModDll.Mod.Emoji
             float titleHeight = UI_Windows.biaotiUiheight;
             Rect window = new Rect(0, 0, windowWidth, panelRect.height);
             UI.CreatUiBox(window, UI_Windows.WindowsTexture);
-            GUI.Label(new Rect(10f, 0f, windowWidth - 50f, titleHeight), UI.TranslateButtonText("表情"), UI_Windows.TitleStyle());
-            if (GUI.Button(new Rect(windowWidth - 30f, (titleHeight - 28f) * 0.5f, 25f, 28f), "━", UI_Windows.HideButtonStyle()))
+            UI.LabelAt(10f, 0f, windowWidth - 50f, titleHeight, "表情", UI.styleTitle());
+            if (UI.ButtonAt(windowWidth - 30f, (titleHeight - 28f) * 0.5f, 25f, 28f, "━", UI.styleButton()))
             { ClosePanel(); return; }
 
             Rect client = new Rect(border, titleHeight, windowWidth - border * 2f, panelRect.height - titleHeight - border);
@@ -165,9 +165,9 @@ namespace YxModDll.Mod.Emoji
             else
             {
                 float clearWidth = selectedTab == EmojiTab.History ? 116f : 0f;
-                GUI.Label(new Rect(contentRect.x, contentRect.y + 2f, 44f, 28f), UI.TranslateColoredText("搜索"), emptyStyle);
+                UI.LabelAt(contentRect.x, contentRect.y + 2f, 44f, 28f, "搜索", emptyStyle);
                 search = GUI.TextField(new Rect(contentRect.x + 48f, contentRect.y, contentRect.width - 48f - clearWidth, 30f), search, 80, inputStyle);
-                if (selectedTab == EmojiTab.History && GUI.Button(new Rect(contentRect.xMax - 108f, contentRect.y, 108f, 30f), UI.TranslateColoredText("清空历史"), actionButtonStyle))
+                if (selectedTab == EmojiTab.History && UI.ButtonAt(contentRect.xMax - 108f, contentRect.y, 108f, 30f, "清空历史", actionButtonStyle))
                 { EmojiConfig.instance.ClearHistory(); guiActionTriggered = true; }
                 contentRect.y += 40f; contentRect.height -= 40f;
                 DrawEmojiGrid(
@@ -176,7 +176,7 @@ namespace YxModDll.Mod.Emoji
                         : selectedTab == EmojiTab.Favorites ? favorites.items : EmojiConfig.instance.allEmojis),
                     selectedTab == EmojiTab.History || selectedTab == EmojiTab.Favorites);
             }
-            GUI.Label(new Rect(pane.x + 10f, pane.yMax - 60f, pane.width - 20f, 52f), ColorfulSpeek.colorshows(mediaStatus), guideBodyStyle);
+            UI.LabelAt(pane.x + 10f, pane.yMax - 60f, pane.width - 20f, 52f, mediaStatus, guideBodyStyle);
 
             if (!string.IsNullOrEmpty(hoverTip) && hoveredTexture == null && hoveredUrl == null)
             {
@@ -207,7 +207,7 @@ namespace YxModDll.Mod.Emoji
         private void DrawTabButton(ref Rect rect, EmojiTab tab, string label)
         {
             bool selected = selectedTab == tab;
-            if (GUI.Button(rect, UI.TranslateColoredText(label), UI.styleButton_Tab(selected)) && !selected)
+            if (UI.ButtonAt(ref rect, label, UI.styleButton_Tab(selected)) && !selected)
             {
                 selectedTab = tab;
                 scrollPos = Vector2.zero;
@@ -218,8 +218,7 @@ namespace YxModDll.Mod.Emoji
         {
             if (items == null || items.Count == 0)
             {
-                GUI.Label(new Rect(scrollRect.x + 10f, scrollRect.y + 12f, scrollRect.width - 20f, 28f),
-                    UI.TranslateColoredText(selectedTab == EmojiTab.Favorites ? "还没有收藏表情" : selectedTab == EmojiTab.History ? "还没有历史记录" : "没有可用表情"), emptyStyle);
+                UI.LabelAt(scrollRect.x + 10f, scrollRect.y + 12f, scrollRect.width - 20f, 28f, selectedTab == EmojiTab.Favorites ? "还没有收藏表情" : selectedTab == EmojiTab.History ? "还没有历史记录" : "没有可用表情", emptyStyle);
                 return;
             }
 
@@ -267,7 +266,7 @@ namespace YxModDll.Mod.Emoji
             Texture2D texture;
             bool loaded = thumbnailCache.TryGetValue(url, out texture) && texture != null;
             // 点击区域保持不变，图片单独绘制，避免 GUI.Button 的贴图颜色转换和灰色染色。
-            bool clicked = GUI.Button(imageRect, loaded ? "" : "...", emojiButtonStyle);
+            bool clicked = UI.ButtonAt(ref imageRect, loaded ? "" : "...", emojiButtonStyle);
             if (loaded)
             {
                 Rect contentRect = new Rect(imageRect.x + 1f, imageRect.y + 1f, imageRect.width - 2f, imageRect.height - 2f);
@@ -289,12 +288,12 @@ namespace YxModDll.Mod.Emoji
             }
 
             Rect starRect = new Rect(tileRect.x + 10f, tileRect.y + CellSize + 8f, 28f, 22f);
-            if (GUI.Button(starRect, IsFavorite(url) ? "★" : "☆", actionButtonStyle))
+            if (UI.ButtonAt(ref starRect, IsFavorite(url) ? "★" : "☆", actionButtonStyle))
             { ToggleFavorite(emoji); guiActionTriggered = true; }
             if (showDelete)
             {
                 Rect deleteRect = new Rect(tileRect.x + 42f, tileRect.y + CellSize + 8f, 28f, 22f);
-                if (GUI.Button(deleteRect, "×", actionButtonStyle))
+                if (UI.ButtonAt(ref deleteRect, "×", actionButtonStyle))
                 {
                     if (selectedTab == EmojiTab.Favorites) ToggleFavorite(emoji);
                     else EmojiConfig.instance.RemoveFromHistory(emoji);
@@ -405,7 +404,7 @@ namespace YxModDll.Mod.Emoji
             }
 
             Rect emojiButtonRect = new Rect(inputRect.xMin - inputRect.height * 2f - 6f, inputRect.y, inputRect.height * 2f, inputRect.height);
-            if (GUI.Button(emojiButtonRect, UI.TranslateColoredText("表情"), actionButtonStyle))
+            if (UI.ButtonAt(ref emojiButtonRect, "表情", actionButtonStyle))
             {
                 TogglePanel();
             }
@@ -440,9 +439,9 @@ namespace YxModDll.Mod.Emoji
                 emojiButtonStyle = new GUIStyle(UI.styleButton()) { padding = new RectOffset(1, 1, 1, 1) };
                 actionButtonStyle = new GUIStyle(UI.styleButton()) { padding = new RectOffset(2, 2, 1, 1) };
                 contentBoxStyle = new GUIStyle { border = new RectOffset(RoundedUI.Radius, RoundedUI.Radius, RoundedUI.Radius, RoundedUI.Radius), normal = { background = UI_Windows.gongnengquTexture, textColor = Color.white }, alignment = TextAnchor.MiddleCenter };
-                emptyStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperLeft, wordWrap = true };
+                emptyStyle = new GUIStyle(UI.styleLabel()) { alignment = TextAnchor.UpperLeft, wordWrap = true };
                 guideBodyStyle = new GUIStyle(emptyStyle);
-                inputStyle = new GUIStyle(UI.SetTxtStyle());
+                inputStyle = UI.SetTxtStyle();
                 menuStyles = new[] { emojiButtonStyle, actionButtonStyle, contentBoxStyle, emptyStyle, guideBodyStyle, inputStyle };
                 stylesInitialized = true;
             }

@@ -1305,18 +1305,6 @@ namespace YxModDll.Mod
         private bool translatePanelDragging;
         private Vector2 translatePanelDragOffset;
 
-        private GUIStyle buttonStyle;
-        private GUIStyle textAreaStyle;
-        private GUIStyle pathStyle;
-        private GUIStyle statusStyle;
-        private GUIStyle translateWindowStyle;
-        private GUIStyle translateTitleBarStyle;
-        private GUIStyle translateContentStyle;
-        private GUIStyle translateTitleStyle;
-        private GUIStyle translateLabelStyle;
-        private GUIStyle translateTipStyle;
-        private GUIStyle translateSummaryStyle;
-
         private void Awake()
         {
             instance = this;
@@ -1352,7 +1340,7 @@ namespace YxModDll.Mod
                     return;
                 }
 
-                EnsureStyles();
+                UI.EnsureStyles();
                 if (Event.current.type == EventType.MouseDown && showHistoryPanel && !historyPanelRect.Contains(Event.current.mousePosition))
                     EmojiHistoryView.ClearFocus();
                 // Reactor 的隐藏调用使用动态尾调用；旧版 Mono x64 按值传 Rect 会损坏坐标。
@@ -1395,78 +1383,6 @@ namespace YxModDll.Mod
             ChatRecordManager.Shutdown();
         }
 
-        private void EnsureStyles()
-        {
-            if (buttonStyle != null)
-            {
-                return;
-            }
-
-            UI.EnsureStyles();
-
-            translateWindowStyle = new GUIStyle(UI.styleChatNativeBox())
-            {
-                padding = new RectOffset(6, 6, 6, 6)
-            };
-
-            translateTitleBarStyle = new GUIStyle(UI.styleChatNativeBox())
-            {
-                padding = new RectOffset(10, 10, 6, 6)
-            };
-
-            translateContentStyle = new GUIStyle(UI.styleChatNativeBox())
-            {
-                padding = new RectOffset(10, 10, 10, 10)
-            };
-
-            GUIStyle baseButtonStyle = UI.styleChatNativeButton() ?? GUI.skin.button;
-            buttonStyle = new GUIStyle(baseButtonStyle)
-            {
-                alignment = TextAnchor.MiddleCenter,
-                richText = true
-            };
-
-            pathStyle = new GUIStyle(UI.styleChatNativeLabel())
-            {
-                alignment = TextAnchor.MiddleLeft
-            };
-
-            textAreaStyle = new GUIStyle(UI.styleChatNativeTextArea())
-            {
-                wordWrap = true,
-                richText = false
-            };
-
-            statusStyle = new GUIStyle(UI.styleChatNativeLabel())
-            {
-                alignment = TextAnchor.MiddleRight
-            };
-
-            translateTitleStyle = new GUIStyle(UI.styleChatNativeLabel())
-            {
-                fontStyle = FontStyle.Bold,
-                alignment = TextAnchor.MiddleLeft,
-                wordWrap = false
-            };
-
-            translateLabelStyle = new GUIStyle(UI.styleChatNativeLabel())
-            {
-                alignment = TextAnchor.MiddleLeft
-            };
-
-            translateTipStyle = new GUIStyle(UI.styleChatNativeLabel())
-            {
-                alignment = TextAnchor.MiddleLeft,
-                wordWrap = true
-            };
-
-            translateSummaryStyle = new GUIStyle(UI.styleChatNativeLabel())
-            {
-                alignment = TextAnchor.MiddleLeft,
-                fontStyle = FontStyle.Bold
-            };
-        }
-
         private void DrawButtons(ref Rect inputRect)
         {
             float totalWidth = RecordButtonWidth + ButtonGap + TranslateButtonWidth;
@@ -1484,7 +1400,7 @@ namespace YxModDll.Mod
             Rect recordButtonRect = new Rect(startX, startY, RecordButtonWidth, ButtonHeight);
             Rect translateButtonRect = new Rect(startX + RecordButtonWidth + ButtonGap, startY, TranslateButtonWidth, ButtonHeight);
 
-            if (GUI.Button(recordButtonRect, TrColored("记录"), buttonStyle))
+            if (UI.ButtonAt(ref recordButtonRect, "记录"))
             {
                 showHistoryPanel = !showHistoryPanel;
                 if (showHistoryPanel)
@@ -1501,7 +1417,7 @@ namespace YxModDll.Mod
                 ReactivateInputField();
             }
 
-            if (GUI.Button(translateButtonRect, TrColored("翻译"), buttonStyle))
+            if (UI.ButtonAt(ref translateButtonRect, "翻译"))
             {
                 showTranslatePanel = !showTranslatePanel;
                 if (showTranslatePanel)
@@ -1518,6 +1434,7 @@ namespace YxModDll.Mod
             }
         }
 
+        [System.Reflection.Obfuscation(Exclude = true, Feature = "renaming")]
         private void DrawHistoryPanel(ref Rect inputRect)
         {
             if (!historyPanelRectInitialized)
@@ -1529,14 +1446,15 @@ namespace YxModDll.Mod
             HandleHistoryPanelDragging();
             historyPanelRect = ClampPanelRectToScreen(historyPanelRect);
 
-            GUI.Box(historyPanelRect, GUIContent.none, translateWindowStyle);
+            UI.CreatUiBox(historyPanelRect, UI_Windows.WindowsTexture);
 
             Rect titleRect = new Rect(historyPanelRect.x + 6f, historyPanelRect.y + 6f, historyPanelRect.width - 12f, HistoryPanelTitleHeight);
-            GUI.Box(titleRect, GUIContent.none, translateTitleBarStyle);
-            GUI.Label(new Rect(titleRect.x + 10f, titleRect.y + 4f, titleRect.width - 52f, titleRect.height - 8f), TrColored("当前会话聊天记录"), translateTitleStyle);
+            UI.CreatUiBox(titleRect, UI_Windows.WindowsTexture);
+            Rect titleLabelRect = new Rect(titleRect.x + 10f, titleRect.y + 4f, titleRect.width - 52f, titleRect.height - 8f);
+            UI.LabelAt(ref titleLabelRect, "当前会话聊天记录", UI.styleTitle());
 
             Rect closeRect = new Rect(titleRect.xMax - 30f, titleRect.y + 4f, 24f, titleRect.height - 8f);
-            if (GUI.Button(closeRect, TrColored("━"), buttonStyle))
+            if (UI.ButtonAt(ref closeRect, "━"))
             {
                 showHistoryPanel = false;
                 historyPanelDragging = false;
@@ -1545,24 +1463,33 @@ namespace YxModDll.Mod
             }
 
             Rect contentRect = new Rect(historyPanelRect.x + 6f, titleRect.yMax + 6f, historyPanelRect.width - 12f, historyPanelRect.height - HistoryPanelTitleHeight - 18f);
-            GUI.Box(contentRect, GUIContent.none, translateContentStyle);
+            UI.CreatUiBox(contentRect, UI_Windows.gongnengquTexture);
 
             float innerX = contentRect.x + 12f;
             float innerY = contentRect.y + 10f;
             float innerWidth = contentRect.width - 24f;
             float innerHeight = contentRect.height - 20f;
 
-            GUI.Label(new Rect(innerX, innerY, innerWidth, 46f), Tr("文件") + ": " + ChatRecordManager.GetCurrentFilePath(), pathStyle);
+            string pathText = UI.TranslateButtonText("文件") + ": " + ChatRecordManager.GetCurrentFilePath();
+            GUIStyle pathStyle = UI.styleLabel();
+            Rect pathRect = new Rect(innerX, innerY, innerWidth, 0f);
+            // Native CalcHeight uses different line metrics from our text renderer.
+            EmojiLayout pathLayout = EmojiModGui.Layout(ColorfulSpeek.colorshows(pathText), pathStyle,
+                innerWidth - pathStyle.padding.horizontal, pathStyle.wordWrap, pathStyle.richText, false, ref pathRect);
+            float pathHeight = Mathf.Ceil(pathLayout.Height + pathStyle.padding.vertical);
+            pathRect.height = pathHeight;
+            UI.LabelAt(ref pathRect, pathText, pathStyle);
 
             string historyText = ChatRecordManager.GetHistoryText();
             if (historyText == "当前会话还没有聊天记录。")
             {
-                historyText = Tr("当前会话还没有聊天记录。");
+                historyText = UI.TranslateButtonText("当前会话还没有聊天记录。");
             }
 
-            Rect viewRect = new Rect(innerX, innerY + 52f, innerWidth, innerHeight - 52f);
+            float historyOffset = pathHeight + 6f;
+            Rect viewRect = new Rect(innerX, innerY + historyOffset, innerWidth, innerHeight - historyOffset);
             float contentWidth = viewRect.width - 18f;
-            float contentHeight = Mathf.Max(viewRect.height - 4f, emojiHistory.Measure(historyText, contentWidth, textAreaStyle) + 8f);
+            float contentHeight = Mathf.Max(viewRect.height - 4f, emojiHistory.Measure(historyText, contentWidth, UI.SetTextAreaStyle()) + 8f);
             Rect scrollContentRect = new Rect(0f, 0f, contentWidth, contentHeight);
             if (historyScrollToBottomPending)
             {
@@ -1573,7 +1500,7 @@ namespace YxModDll.Mod
             historyScroll = GUI.BeginScrollView(viewRect, historyScroll, scrollContentRect);
             Rect historyTextRect = new Rect(0f, 0f, contentWidth, contentHeight);
             Rect historyVisibleRect = new Rect(0f, historyScroll.y, contentWidth, viewRect.height);
-            emojiHistory.Draw(ref historyTextRect, ref historyVisibleRect, textAreaStyle);
+            emojiHistory.Draw(ref historyTextRect, ref historyVisibleRect, UI.SetTextAreaStyle());
             GUI.EndScrollView();
         }
 
@@ -1588,14 +1515,15 @@ namespace YxModDll.Mod
             HandleTranslatePanelDragging();
             translatePanelRect = ClampPanelRectToScreen(translatePanelRect);
 
-            GUI.Box(translatePanelRect, GUIContent.none, translateWindowStyle);
+            UI.CreatUiBox(translatePanelRect, UI_Windows.WindowsTexture);
 
             Rect titleRect = new Rect(translatePanelRect.x + 6f, translatePanelRect.y + 6f, translatePanelRect.width - 12f, TranslatePanelTitleHeight);
-            GUI.Box(titleRect, GUIContent.none, translateTitleBarStyle);
-            GUI.Label(new Rect(titleRect.x + 10f, titleRect.y + 4f, titleRect.width - 52f, titleRect.height - 8f), TrColored("聊天翻译设置"), translateTitleStyle);
+            UI.CreatUiBox(titleRect, UI_Windows.WindowsTexture);
+            Rect titleLabelRect = new Rect(titleRect.x + 10f, titleRect.y + 4f, titleRect.width - 52f, titleRect.height - 8f);
+            UI.LabelAt(ref titleLabelRect, "聊天翻译设置", UI.styleTitle());
 
             Rect closeRect = new Rect(titleRect.xMax - 30f, titleRect.y + 4f, 24f, titleRect.height - 8f);
-            if (GUI.Button(closeRect, TrColored("━"), buttonStyle))
+            if (UI.ButtonAt(ref closeRect, "━"))
             {
                 showTranslatePanel = false;
                 translatePanelDragging = false;
@@ -1604,20 +1532,20 @@ namespace YxModDll.Mod
             }
 
             Rect contentRect = new Rect(translatePanelRect.x + 6f, titleRect.yMax + 6f, translatePanelRect.width - 12f, translatePanelRect.height - TranslatePanelTitleHeight - 18f);
-            GUI.Box(contentRect, GUIContent.none, translateContentStyle);
+            UI.CreatUiBox(contentRect, UI_Windows.gongnengquTexture);
 
             GUILayout.BeginArea(new Rect(contentRect.x + 12f, contentRect.y + 10f, contentRect.width - 24f, contentRect.height - 20f));
             translateScroll = GUILayout.BeginScrollView(translateScroll);
 
-            GUILayout.Label(TrColored("这里分别设置你收到消息时要翻译成什么语言，以及你发出去的消息要翻译成什么语言。"), translateTipStyle);
+            UI.Label("这里分别设置你收到消息时要翻译成什么语言，以及你发出去的消息要翻译成什么语言。");
             GUILayout.Space(8f);
 
-            DrawOverlayToggle("接收聊天自动翻译", ref UI_SheZhi.ChatBilingualDisplayEnabled, UI_SheZhi.SetChatBilingualDisplayEnabled, UI.Tip.ChatReceiveTranslate);
-            DrawOverlayToggle("发送消息自动翻译", ref UI_SheZhi.ChatAutoTranslateOutgoingEnabled, UI_SheZhi.SetChatAutoTranslateOutgoingEnabled, UI.Tip.ChatSendTranslate);
+            UI.CreatAnNiu_AnXia("接收聊天自动翻译", ref UI_SheZhi.ChatBilingualDisplayEnabled, false, UI_SheZhi.SetChatBilingualDisplayEnabled, UI.Tip.ChatReceiveTranslate);
+            UI.CreatAnNiu_AnXia("发送消息自动翻译", ref UI_SheZhi.ChatAutoTranslateOutgoingEnabled, false, UI_SheZhi.SetChatAutoTranslateOutgoingEnabled, UI.Tip.ChatSendTranslate);
 
             GUILayout.Space(10f);
-            GUILayout.Label(TrColored("翻译接口"), translateLabelStyle);
-            int providerIndex = GUILayout.SelectionGrid(UI_SheZhi.ChatTranslationProviderIndex, GetTranslatedProviderNames(), 2, UI.styleChatNativeButton());
+            UI.Label("翻译接口");
+            int providerIndex = UI.SelectionGrid(UI_SheZhi.ChatTranslationProviderIndex, UI_SheZhi.GetChatTranslationProviderNames(), 2);
             if (providerIndex != UI_SheZhi.ChatTranslationProviderIndex)
             {
                 UI_SheZhi.ChatTranslationProviderIndex = providerIndex;
@@ -1640,8 +1568,8 @@ namespace YxModDll.Mod
 
             GUILayout.Space(10f);
             GUILayout.BeginHorizontal();
-            GUILayout.Label(TrColored("翻译发送方式"), translateLabelStyle, GUILayout.Width(120f));
-            int translateSendMode = GUILayout.SelectionGrid(UI_SheZhi.ChatTranslateSendMode, GetTranslatedSendModeNames(), 3, UI.styleChatNativeButton());
+            UI.Label("翻译发送方式", GUILayout.Width(120f));
+            int translateSendMode = UI.SelectionGrid(UI_SheZhi.ChatTranslateSendMode, UI_SheZhi.GetChatTranslationSendModeNames(), 3);
             if (translateSendMode != UI_SheZhi.ChatTranslateSendMode)
             {
                 UI_SheZhi.ChatTranslateSendMode = translateSendMode;
@@ -1650,18 +1578,16 @@ namespace YxModDll.Mod
             GUILayout.EndHorizontal();
 
             GUILayout.Space(10f);
-            GUILayout.Label(
-                TrColored("当前") + "：" + TrColored("接收") + " → " + UI_SheZhi.GetChatReceiveTranslationTargetLabel() +
-                "    " + TrColored("发送") + " → " + UI_SheZhi.GetChatOutgoingTranslationTargetLabel() +
-                "    " + TrColored("方式") + " → " + TrColored(UI_SheZhi.GetChatTranslateSendModeLabel()) +
-                "    " + TrColored("接口") + " → " + UI_SheZhi.GetChatTranslationProviderLabel(),
-                translateSummaryStyle);
+            UI.Label(UI.TranslateButtonText("当前") + "：" + UI.TranslateButtonText("接收") + " → " + UI_SheZhi.GetChatReceiveTranslationTargetLabel() +
+                "    " + UI.TranslateButtonText("发送") + " → " + UI_SheZhi.GetChatOutgoingTranslationTargetLabel() +
+                "    " + UI.TranslateButtonText("方式") + " → " + UI.TranslateButtonText(UI_SheZhi.GetChatTranslateSendModeLabel()) +
+                "    " + UI.TranslateButtonText("接口") + " → " + UI_SheZhi.GetChatTranslationProviderLabel());
 
-            GUILayout.Label(ChatTranslationService.LastStatus, translateTipStyle);
+            UI.Label(ChatTranslationService.LastStatus);
 
             GUILayout.Space(8f);
-            GUILayout.Label(TrColored("例：你自己说 English，房间主要说中文，就把接收目标语言设为 English，发送目标语言设为 中文。"), translateTipStyle);
-            GUILayout.Label(TrColored("窗口可拖动：按住上方标题栏拖动。"), translateTipStyle);
+            UI.Label("例：你自己说 English，房间主要说中文，就把接收目标语言设为 English，发送目标语言设为 中文。");
+            UI.Label("窗口可拖动：按住上方标题栏拖动。");
 
             GUILayout.EndScrollView();
             GUILayout.EndArea();
@@ -1721,8 +1647,8 @@ namespace YxModDll.Mod
 
         private static void DrawLanguageGrid(string label, ref int value, Action onChanged, string tip)
         {
-            GUILayout.Label(TrColored(label), instance.translateLabelStyle);
-            int nextValue = GUILayout.SelectionGrid(value, UI_SheZhi.GetChatTranslationLanguageNames(), 3, UI.styleChatNativeButton());
+            UI.Label(label);
+            int nextValue = UI.SelectionGrid(value, UI_SheZhi.GetChatTranslationLanguageNames(), 3);
             if (nextValue != value)
             {
                 value = nextValue;
@@ -1731,58 +1657,8 @@ namespace YxModDll.Mod
 
             if (!string.IsNullOrEmpty(tip))
             {
-                GUILayout.Label(TrColored(tip), instance.translateTipStyle);
+                UI.Label(tip);
             }
-        }
-
-        private static void DrawOverlayToggle(string label, ref bool value, Action onChanged, string tooltip)
-        {
-            bool nextValue = GUILayout.Toggle(value, TrColored(label), UI.styleChatNativeButton());
-            if (nextValue != value)
-            {
-                value = nextValue;
-                onChanged?.Invoke();
-            }
-
-            Rect buttonRect = GUILayoutUtility.GetLastRect();
-            if (!string.IsNullOrEmpty(tooltip) && buttonRect.Contains(Event.current.mousePosition))
-            {
-                UI.currentTooltip = Tr(tooltip);
-            }
-        }
-
-        private static string Tr(string text)
-        {
-            return UI.TranslateButtonText(text);
-        }
-
-        private static string TrColored(string text)
-        {
-            return UI.TranslateColoredText(text);
-        }
-
-        private static string[] GetTranslatedSendModeNames()
-        {
-            string[] source = UI_SheZhi.GetChatTranslationSendModeNames();
-            string[] result = new string[source.Length];
-            for (int i = 0; i < source.Length; i++)
-            {
-                result[i] = Tr(source[i]);
-            }
-
-            return result;
-        }
-
-        private static string[] GetTranslatedProviderNames()
-        {
-            string[] source = UI_SheZhi.GetChatTranslationProviderNames();
-            string[] result = new string[source.Length];
-            for (int i = 0; i < source.Length; i++)
-            {
-                result[i] = Tr(source[i]);
-            }
-
-            return result;
         }
 
         private static Rect ClampPanelRectToScreen(Rect rect)
@@ -1800,10 +1676,11 @@ namespace YxModDll.Mod
             }
 
             float width = Mathf.Min(UI.GuiScreenWidth - PanelGap * 2f,
-                Mathf.Max(220f, statusStyle.CalcSize(new GUIContent(translationStatus)).x + 12f));
+                Mathf.Max(220f, UI.styleLabel().CalcSize(new GUIContent(translationStatus)).x + 12f));
             float x = UI.GuiScreenWidth - width - PanelGap;
             float y = Mathf.Max(PanelGap, inputRect.y - 26f);
-            GUI.Label(new Rect(x, y, width, 22f), translationStatus, statusStyle);
+            Rect statusRect = new Rect(x, y, width, 22f);
+            UI.LabelAt(ref statusRect, translationStatus);
         }
 
         private static Rect BuildHistoryPanelRect(Rect inputRect)

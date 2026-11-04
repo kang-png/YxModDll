@@ -204,14 +204,14 @@ namespace YxModDll.Mod
             // 延迟设置（加减按钮）
             float delayValue = float.TryParse(delayInput, out float dv) ? dv : 2f;
             GUILayout.BeginHorizontal();
-            GUILayout.Label("延迟:", GUILayout.Width(40));
-            if (GUILayout.Button(ColorfulSpeek.colorshows("-"), UI.styleButton(), GUILayout.Width(25)))
+            UI.Label("延迟:", GUILayout.Width(40));
+            if (UI.Button("-", GUILayout.Width(25)))
             {
                 delayValue = Mathf.Max(0.1f, delayValue - 0.1f);
                 delayInput = delayValue.ToString("F1");
             }
-            GUILayout.Label($"{delayValue:F1}秒", GUILayout.Width(50));
-            if (GUILayout.Button(ColorfulSpeek.colorshows("+"), UI.styleButton(), GUILayout.Width(25)))
+            UI.Label($"{delayValue:F1}秒", GUILayout.Width(50));
+            if (UI.Button("+", GUILayout.Width(25)))
             {
                 delayValue = Mathf.Min(10f, delayValue + 0.1f);
                 delayInput = delayValue.ToString("F1");
@@ -232,7 +232,7 @@ namespace YxModDll.Mod
             if (currentFollow != null && currentFollow.target != null)
             {
                 string targetName = currentFollow.target.player != null ? currentFollow.target.player.host.name : currentFollow.target.name;
-                GUILayout.Label($"跟随中: {targetName}", UI.SetTxtStyle());
+                UI.Label($"跟随中: {targetName}", UI.styleLabel());
                 // 实时更新延迟
                 if (float.TryParse(delayInput, out float d))
                 {
@@ -241,7 +241,7 @@ namespace YxModDll.Mod
             }
             else
             {
-                GUILayout.Label("选择目标开始跟随:", UI.SetTxtStyle());
+                UI.Label("选择目标开始跟随:", UI.styleLabel());
             }
 
             GUILayout.Space(5);

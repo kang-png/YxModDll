@@ -228,7 +228,7 @@ namespace YxModDll.Mod
             var area = new Rect(left, 148, 354, 474);
             GUILayout.BeginArea(area);
             group = GUILayout.Toolbar(group, Groups, KeyboardVisual.SmallButton);
-            if (selectedKey != KeyCode.None && GUILayout.Button("← 显示全部按键", KeyboardVisual.SmallButton)) selectedKey = KeyCode.None;
+            if (selectedKey != KeyCode.None && UI.Button("← 显示全部按键", KeyboardVisual.SmallButton)) selectedKey = KeyCode.None;
             listScroll = GUILayout.BeginScrollView(listScroll);
             int count = 0;
             foreach (var binding in HotKey.Bindings)
@@ -238,10 +238,10 @@ namespace YxModDll.Mod
                 string caption = binding.Name + "\n" + HotKey.GetKeyName(binding.Keys, binding.Numbers);
                 Color saved = GUI.backgroundColor;
                 if (binding == selected) GUI.backgroundColor = new Color(0.25f, 0.85f, 0.95f);
-                if (GUILayout.Button(caption, KeyboardVisual.ActionButton, GUILayout.MinHeight(62))) selected = binding;
+                if (UI.Button(caption, KeyboardVisual.ActionButton, GUILayout.MinHeight(62))) selected = binding;
                 GUI.backgroundColor = saved;
             }
-            if (count == 0) GUILayout.Label("这个按键还没有 YxMod 绑定。\n点“显示全部按键”选择功能后可改键。", KeyboardVisual.Note);
+            if (count == 0) UI.Label("这个按键还没有 YxMod 绑定。\n点“显示全部按键”选择功能后可改键。", KeyboardVisual.Note);
             GUILayout.EndScrollView();
             GUILayout.EndArea();
         }
@@ -269,13 +269,13 @@ namespace YxModDll.Mod
                 for (int i = 0; i < keys.Count; i++)
                 {
                     string text = HotKey.GetKeyName(new List<KuaiJieJian_Type> { keys[i] }, selected.Numbers);
-                    if (GUILayout.Button(text, KeyboardVisual.SmallButton, GUILayout.Width(252))) StartCapture(i);
-                    if (GUILayout.Button("×", KeyboardVisual.SmallButton, GUILayout.Width(40)))
+                    if (UI.Button(text, KeyboardVisual.SmallButton, GUILayout.Width(252))) StartCapture(i);
+                    if (UI.Button("×", KeyboardVisual.SmallButton, GUILayout.Width(40)))
                     {
                         var next = new List<KuaiJieJian_Type>(keys); next.RemoveAt(i); Save(next);
                     }
                 }
-                if (GUILayout.Button(keys.Count == 0 ? "设置按键" : "+ 备用键", KeyboardVisual.SmallButton, GUILayout.Width(200))) StartCapture(-1);
+                if (UI.Button(keys.Count == 0 ? "设置按键" : "+ 备用键", KeyboardVisual.SmallButton, GUILayout.Width(200))) StartCapture(-1);
                 GUILayout.EndHorizontal();
                 GUILayout.EndScrollView();
                 GUILayout.EndArea();

@@ -24,38 +24,6 @@ namespace YxModDll.Mod
 
         private Rect rect;
         private string biaoti;
-        private static GUIStyle titleStyle;
-        private static GUIStyle hideButtonStyle;
-
-        internal static GUIStyle TitleStyle()
-        {
-            if (titleStyle == null)
-                titleStyle = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 20, fontStyle = FontStyle.Bold,
-                    alignment = TextAnchor.MiddleLeft, wordWrap = false,
-                    normal = { textColor = Color.white }
-                };
-            return titleStyle;
-        }
-
-        internal static GUIStyle HideButtonStyle()
-        {
-            if (hideButtonStyle == null)
-            {
-                hideButtonStyle = new GUIStyle(GUI.skin.button)
-                {
-                    alignment = TextAnchor.MiddleCenter, fontSize = 20,
-                    border = new RectOffset(RoundedUI.Radius, RoundedUI.Radius, RoundedUI.Radius, RoundedUI.Radius)
-                };
-                hideButtonStyle.normal.background = RoundedUI.Texture(150, 150, 150);
-                hideButtonStyle.hover.background = hideButtonStyle.normal.background;
-                hideButtonStyle.normal.textColor = new Color32(220, 220, 220, 255);
-                hideButtonStyle.hover.textColor = Color.white;
-            }
-            return hideButtonStyle;
-        }
-
         // 带参数的构造函数
         public UI_Windows(string biaoti = "标题", Rect rect = new Rect())
         {
@@ -169,7 +137,7 @@ namespace YxModDll.Mod
         {
             GUILayout.BeginVertical();
             GUILayout.FlexibleSpace();
-            GUILayout.Label(UI.TranslateButtonText(biaoti), TitleStyle(), GUILayout.ExpandWidth(false));
+            UI.Label(biaoti, UI.styleTitle(), GUILayout.ExpandWidth(false));
             GUILayout.FlexibleSpace();
             GUILayout.EndVertical();
         }
@@ -177,7 +145,7 @@ namespace YxModDll.Mod
         {
             GUILayout.BeginVertical();
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("━", HideButtonStyle(), GUILayout.Width(25)))//✖
+            if (UI.Button("━", UI.styleButton(), GUILayout.Width(25)))//✖
             {
                 CreatGuanBiAnNiuUI(state);
             }

@@ -434,40 +434,7 @@ namespace YxModDll.Mod
 
         public static IEnumerator DownloadFile(string url, string savePath)
         {
-
-            using (UnityWebRequest webRequest = UnityWebRequest.Get(url))
-            {
-                yield return webRequest.SendWebRequest();
-
-                bool isError = false;
-#if UNITY_2020_1_OR_NEWER
-                isError = webRequest.result != UnityWebRequest.Result.Success;
-#else
-                isError = webRequest.isNetworkError || webRequest.isHttpError;
-#endif
-
-                if (isError)
-                {
-                    Debug.LogError($"❌ 下载失败：{webRequest.error}（URL：{url}）");
-                    yield break;
-                }
-
-                try
-                {
-                    string dir = Path.GetDirectoryName(savePath);
-                    if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-                    {
-                        Directory.CreateDirectory(dir);
-                    }
-
-                    File.WriteAllBytes(savePath, webRequest.downloadHandler.data);
-                    Debug.Log($"📥 文件下载成功（大小：{webRequest.downloadHandler.data.Length}字节）");
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogError($"❌ 保存文件失败：{ex.Message}（路径：{savePath}）");
-                }
-            }
+            return HumanAnimator.PlayAnimator.DownloadFile(url, savePath);
         }
         public static void Print(string str)
         {

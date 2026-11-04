@@ -3476,7 +3476,7 @@ namespace YxModDll.Mod
             return !string.IsNullOrEmpty(token) && heatVisionActiveVisualTokens.Contains(token);
         }
 
-        private static bool HasHeatVisionVisualReceivers()
+        private static bool HasModVisualReceivers()
         {
             if (!NetGame.isServer || NetGame.instance == null)
             {
@@ -3595,7 +3595,7 @@ namespace YxModDll.Mod
 
             heatVisionServerVisualStates[token] = active;
 
-            if (!HasHeatVisionVisualReceivers())
+            if (!HasModVisualReceivers())
             {
                 return;
             }
@@ -3685,30 +3685,6 @@ namespace YxModDll.Mod
             SetWebsVisualAnchor(token, leftHand, new Vector3(x, y, z));
         }
 
-        private static bool HasWebsVisualReceivers()
-        {
-            if (!NetGame.isServer || NetGame.instance == null)
-            {
-                return false;
-            }
-
-            foreach (NetHost host in NetGame.instance.readyclients)
-            {
-                if (host == null || host.players == null || host.players.Count == 0)
-                {
-                    continue;
-                }
-
-                Human remoteHuman = host.players[0].human;
-                if (remoteHuman != null && remoteHuman.GetExt().isClient)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
         private static string BuildWebsVisualPayload(string token, bool leftHand, bool active, Vector3 anchor)
         {
             string hand = GetWebsVisualHandToken(leftHand);
@@ -3774,7 +3750,7 @@ namespace YxModDll.Mod
                 ClearWebsVisualAnchor(token, leftHand);
             }
 
-            if (!HasWebsVisualReceivers())
+            if (!HasModVisualReceivers())
             {
                 return;
             }

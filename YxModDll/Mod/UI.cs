@@ -1,12 +1,8 @@
-using I2.Loc;
+﻿using I2.Loc;
 using Multiplayer;
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Runtime.Serialization.Formatters.Binary;
-using System.Threading.Tasks;
 using UnityEngine;
-using UnityEngine.Networking;
 
 
 
@@ -75,7 +71,8 @@ namespace YxModDll.Mod
             }
         }
 
-        // 在单个 OnGUI 调用内建立统一的逻辑坐标系，并在结束时恢复游戏原来的矩阵。
+        // 矩阵只调整布局坐标；EmojiModGui 按最终屏幕像素生成字形，避免拉伸字体位图。
+        // 单次 OnGUI 结束时恢复游戏原来的矩阵与皮肤。
         public static IDisposable BeginGuiScale()
         {
             Emoji.EmojiModGui.Enter();
@@ -246,6 +243,7 @@ namespace YxModDll.Mod
         private static GUIStyle _styleButtonTabTrue;
         private static GUIStyle _styleButtonTabFalse;
         private static GUIStyle _styleButton;
+        private static GUIStyle _styleHomeButton;
         private static GUIStyle _styleButtonLeft;
         private static GUIStyle _styleTxt;
         private static GUIStyle _styleLabelCenter;
@@ -253,11 +251,8 @@ namespace YxModDll.Mod
         private static GUIStyle _styleHotKeyLabel;
         private static GUIStyle _styleInputCompact;
         private static GUIStyle _styleButtonCompact;
-        private static GUIStyle _styleChatNativeButton;
-        private static GUIStyle _styleChatNativeWindow;
-        private static GUIStyle _styleChatNativeBox;
-        private static GUIStyle _styleChatNativeTextArea;
-        private static GUIStyle _styleChatNativeLabel;
+        private static GUIStyle _styleTitle;
+        private static GUIStyle _styleTextArea;
         private static bool _stylesInited = false;
         public static void EnsureStyles()
         {
@@ -267,6 +262,11 @@ namespace YxModDll.Mod
             _styleButtonTabTrue = CreateStyleButtonTab(true);
             _styleButtonTabFalse = CreateStyleButtonTab(false);
             _styleButton = CreateStyleButton();
+            _styleHomeButton = new GUIStyle(_styleButton);
+            _styleHomeButton.normal.background = RoundedUI.Texture(234, 132, 123);
+            _styleHomeButton.hover.background = _styleHomeButton.normal.background;
+            _styleHomeButton.normal.textColor = new Color32(220, 220, 220, 255);
+            _styleHomeButton.hover.textColor = Color.white;
             _styleButtonLeft = CreateStyleButtonLeft();
             _styleTxt = CreateTxtStyle();
             _styleLabelCenter = CreateLabelStyleCenter();
@@ -284,47 +284,22 @@ namespace YxModDll.Mod
                 wordWrap = true,
                 fixedHeight = 0f
             };
+            SetReadableTextColors(_styleHotKeyLabel);
+            SetReadableTextColors(_styleLabelCenter);
             _styleInputCompact = CreateInputCompactStyle();
             _styleButtonCompact = CreateButtonCompactStyle();
-            CreateChatNativeStyles();
+            _styleTitle = new GUIStyle(_styleHotKeyLabel)
+            {
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleLeft,
+                wordWrap = false,
+                stretchWidth = false,
+                fixedWidth = 0f,
+                fixedHeight = 0f
+            };
+            _styleTextArea = new GUIStyle(_styleTxt) { wordWrap = true, richText = false };
 
             _stylesInited = true;
-        }
-
-        private static void CreateChatNativeStyles()
-        {
-            _styleChatNativeButton = new GUIStyle(GUI.skin.button)
-            {
-                alignment = TextAnchor.MiddleCenter,
-                fontSize = 18,
-                richText = true
-            };
-            SetReadableTextColors(_styleChatNativeButton);
-            _styleChatNativeWindow = new GUIStyle(GUI.skin.window)
-            {
-                fontSize = 18,
-                richText = true
-            };
-            SetReadableTextColors(_styleChatNativeWindow);
-            _styleChatNativeBox = new GUIStyle(GUI.skin.box)
-            {
-                fontSize = 18,
-                richText = true
-            };
-            SetReadableTextColors(_styleChatNativeBox);
-            _styleChatNativeTextArea = new GUIStyle(GUI.skin.textArea)
-            {
-                fontSize = 18
-            };
-            SetReadableTextColors(_styleChatNativeTextArea);
-            _styleChatNativeLabel = new GUIStyle(GUI.skin.label)
-            {
-                alignment = TextAnchor.UpperLeft,
-                fontSize = 18,
-                richText = true,
-                wordWrap = true
-            };
-            SetReadableTextColors(_styleChatNativeLabel);
         }
 
         private static void SetReadableTextColors(GUIStyle style)
@@ -344,7 +319,6 @@ namespace YxModDll.Mod
             anniuTexture2 = RoundedUI.Texture(0, 190, 146);
             anniuTexture3 = RoundedUI.Texture(0, 112, 215);
 
-            //LoadCacheFromFile(); // 加载翻译缓存
             //Debug.Log("buttonHeight : " + buttonHeight);
         }
         private static GUIStyle CreateStyleSelectionGrid()
@@ -371,7 +345,8 @@ namespace YxModDll.Mod
                 active = { background = anniuTexture2 },
                 hover = { background = tab ? anniuTexture : anniuTexture2, textColor = Color.white },
                 alignment = TextAnchor.MiddleCenter,
-                fontSize = 20
+                fontSize = 20,
+                richText = true
             };
             return styleButton;
         }
@@ -384,7 +359,8 @@ namespace YxModDll.Mod
                 active = { background = anniuTexture2 },
                 hover = { background = anniuTexture2, textColor = Color.black },
                 alignment = TextAnchor.MiddleCenter,
-                fontSize = 20
+                fontSize = 20,
+                richText = true
             };
             return styleButton;
         }
@@ -393,7 +369,8 @@ namespace YxModDll.Mod
             var styleButton = new GUIStyle(GUI.skin.button)
             {
                 alignment = TextAnchor.MiddleLeft,
-                fontSize = 20
+                fontSize = 20,
+                richText = true
             };
             styleButton.normal.background = anniuTexture;
             styleButton.active.background = anniuTexture2;
@@ -436,7 +413,8 @@ namespace YxModDll.Mod
                 hover = { background = anniuTexture2, textColor = Color.black },
                 alignment = TextAnchor.MiddleCenter,
                 fontSize = 16,
-                fixedHeight = 28f
+                fixedHeight = 28f,
+                richText = true
             };
             return style;
         }
@@ -446,8 +424,9 @@ namespace YxModDll.Mod
             var style = new GUIStyle(GUI.skin.label)
             {
                 alignment = TextAnchor.MiddleCenter,
-                fontSize = 16,
-                wordWrap = true
+                fontSize = 20,
+                wordWrap = true,
+                richText = true
             };
             style.normal.textColor = Color.gray;
             return style;
@@ -770,11 +749,9 @@ namespace YxModDll.Mod
         public static GUIStyle SetLabelStyle_JuZhong() => _styleLabelCenter;
         public static GUIStyle SetInputCompactStyle() => _styleInputCompact;
         public static GUIStyle styleButton_Compact() => _styleButtonCompact;
-        public static GUIStyle styleChatNativeButton() => _styleChatNativeButton;
-        public static GUIStyle styleChatNativeWindow() => _styleChatNativeWindow;
-        public static GUIStyle styleChatNativeBox() => _styleChatNativeBox;
-        public static GUIStyle styleChatNativeTextArea() => _styleChatNativeTextArea;
-        public static GUIStyle styleChatNativeLabel() => _styleChatNativeLabel;
+        public static GUIStyle styleLabel() => _styleHotKeyLabel;
+        public static GUIStyle styleTitle() => _styleTitle;
+        public static GUIStyle SetTextAreaStyle() => _styleTextArea;
 
         // 缓存高度
         internal static readonly Dictionary<string, float> heightCache = new();
@@ -867,20 +844,9 @@ namespace YxModDll.Mod
             return GetColoredName(TranslateButtonText(text));
         }
 
-        internal static readonly Dictionary<string, GUIContent> contentCache = new();
         private static readonly Dictionary<string, string> translationCache = new Dictionary<string, string>();
         private static string cachedLanguageName;
         private static string cachedLanguageCode;
-
-        private static GUIContent GetContent(string text)
-        {
-            if (!contentCache.TryGetValue(text, out var content))
-            {
-                content = new GUIContent(text);
-                contentCache[text] = content;
-            }
-            return content;
-        }
 
         private static string GetHotkeyDisplayText(List<KuaiJieJian_Type> keycodes, int shuzi)
         {
@@ -1038,21 +1004,13 @@ namespace YxModDll.Mod
             }
             str = newStr;
 
-            string applyText = TranslateButtonText("更改");
-            GUIContent applyContent = GetContent(GetColoredName(applyText));
-            Rect applyRect = GUILayoutUtility.GetRect(applyContent, styleButton_Compact(), GUILayout.Width(buttonWidth), GUILayout.Height(28f));
-            if (GUI.Button(applyRect, applyContent, styleButton_Compact()))
-            {
+            if (Button("更改", styleButton_Compact(), GUILayout.Width(buttonWidth), GUILayout.Height(28f)))
                 applyCallback?.Invoke();
-            }
+            Rect applyRect = GUILayoutUtility.GetLastRect();
 
-            string resetText = TranslateButtonText("重置");
-            GUIContent resetContent = GetContent(GetColoredName(resetText));
-            Rect resetRect = GUILayoutUtility.GetRect(resetContent, styleButton_Compact(), GUILayout.Width(buttonWidth), GUILayout.Height(28f));
-            if (GUI.Button(resetRect, resetContent, styleButton_Compact()))
-            {
+            if (Button("重置", styleButton_Compact(), GUILayout.Width(buttonWidth), GUILayout.Height(28f)))
                 resetCallback?.Invoke();
-            }
+            Rect resetRect = GUILayoutUtility.GetLastRect();
 
             if (!string.IsNullOrEmpty(tooltip))
             {
@@ -1099,71 +1057,36 @@ namespace YxModDll.Mod
             GUILayout.Box("", lineStyle, GUILayout.ExpandWidth(true), GUILayout.Height(2));
         }
 
-        // 左侧按钮
         public static void CreatAnNiu_Left(string name, bool chuizhijuzhong = true, Action callback = null, string tooltip = null)
         {
-            if (chuizhijuzhong)
-            {
-                GUILayout.BeginVertical();
-                GUILayout.FlexibleSpace();
-            }
-
-            string coloredName = GetColoredName(name);
-            GUIContent content = GetContent(coloredName);
-
-            Rect buttonRect = GUILayoutUtility.GetRect(content, styleButton()); // 布局计算用 styleButton()
-
-            if (GUI.Button(buttonRect, content, styleButton_Left()))
-            {
-                callback?.Invoke();
-            }
-
-            if (!string.IsNullOrEmpty(tooltip) && buttonRect.Contains(Event.current.mousePosition))
-            {
-                currentTooltip = TranslateButtonText(tooltip);
-            }
-
-            if (chuizhijuzhong)
-            {
-                GUILayout.FlexibleSpace();
-                GUILayout.EndVertical();
-            }
-
-            buttonHeight = GetButtonHeight(styleButton(), coloredName) + 6;
+            if (DrawMenuButton(name, styleButton_Left(), chuizhijuzhong, tooltip)) callback?.Invoke();
         }
 
-        // 一般按钮
         public static void CreatAnNiu(string name, bool chuizhijuzhong = true, Action callback = null, string tooltip = null)
         {
-            if (chuizhijuzhong)
+            if (DrawMenuButton(name, styleButton(), chuizhijuzhong, tooltip)) callback?.Invoke();
+        }
+
+        private static bool DrawMenuButton(string name, GUIStyle style, bool verticallyCentered, string tooltip)
+        {
+            if (verticallyCentered)
             {
                 GUILayout.BeginVertical();
                 GUILayout.FlexibleSpace();
             }
 
-            name = TranslateButtonText(name);
-            string coloredName = GetColoredName(name); // 缓存彩色字符串
-            GUIContent content = GetContent(coloredName);
-
-            Rect buttonRect = GUILayoutUtility.GetRect(content, styleButton());
-
-            if (GUI.Button(buttonRect, content, styleButton()))
-            {
-                callback?.Invoke();
-            }
-
+            bool clicked = Button(name, style);
+            Rect buttonRect = GUILayoutUtility.GetLastRect();
             if (!string.IsNullOrEmpty(tooltip) && buttonRect.Contains(Event.current.mousePosition))
-            {
                 currentTooltip = TranslateButtonText(tooltip);
-            }
 
-            if (chuizhijuzhong)
+            if (verticallyCentered)
             {
                 GUILayout.FlexibleSpace();
                 GUILayout.EndVertical();
             }
-
-            buttonHeight = GetButtonHeight(styleButton(), coloredName) + 6;
+            buttonHeight = GetButtonHeight(style, FitTextSize(TranslateColoredText(name), style)) + 6;
+            return clicked;
         }
 
         public static bool Button(string name, params GUILayoutOption[] options)
@@ -1171,10 +1094,27 @@ namespace YxModDll.Mod
             return Button(name, styleButton(), options);
         }
 
+        public static bool HomeButton(params GUILayoutOption[] options)
+            => GUILayout.Button("Home", _styleHomeButton, options);
+
         public static void Label(string text, params GUILayoutOption[] options)
         {
-            // 动态数值不进入名称缓存；字号、菜单配色和全局 GUI 缩放与其他控件一致。
-            GUILayout.Label(ColorfulSpeek.colorshows(text), _styleHotKeyLabel, options);
+            Label(text, _styleHotKeyLabel, options);
+        }
+
+        public static void Label(string text, GUIStyle style, params GUILayoutOption[] options)
+        {
+            // 动态数值、玩家名和路径不进入名称缓存。
+            GUIStyle labelStyle = style ?? _styleHotKeyLabel;
+            string colored = ColorfulSpeek.colorshows(TranslateButtonText(text));
+            GUILayout.Label(FitTextSize(colored, labelStyle), labelStyle, options);
+        }
+
+        private static string FitTextSize(string text, GUIStyle style)
+        {
+            return style.fontSize > 0 && style.fontSize != 20
+                ? text.Replace("<size=20>", "<size=" + style.fontSize + ">")
+                : text;
         }
 
         // Fixed-position widgets share the same menu colors and styles as GUILayout controls.
@@ -1182,33 +1122,46 @@ namespace YxModDll.Mod
         public static void LabelAt(ref Rect rect, string text, GUIStyle style = null)
         {
             GUIStyle labelStyle = style ?? _styleHotKeyLabel;
-            string colored = ColorfulSpeek.colorshows(text);
-            if (labelStyle.fontSize > 0 && labelStyle.fontSize != 20)
-                colored = colored.Replace("<size=20>", "<size=" + labelStyle.fontSize + ">");
-            GUI.Label(rect, colored, labelStyle);
+            string colored = ColorfulSpeek.colorshows(TranslateButtonText(text));
+            GUI.Label(rect, FitTextSize(colored, labelStyle), labelStyle);
+        }
+
+        public static void LabelAt(float x, float y, float width, float height, string text, GUIStyle style = null)
+        {
+            Rect rect = new Rect(x, y, width, height);
+            LabelAt(ref rect, text, style);
+        }
+
+        public static bool ButtonAt(float x, float y, float width, float height, string name, GUIStyle style = null)
+        {
+            Rect rect = new Rect(x, y, width, height);
+            return ButtonAt(ref rect, name, style ?? styleButton());
         }
 
         public static bool ButtonAt(ref Rect rect, string name, bool selected = false)
         {
-            return GUI.Button(rect, TranslateColoredText(name), selected ? styleButton_Tab(true) : styleButton());
+            return ButtonAt(ref rect, name, selected ? styleButton_Tab(true) : styleButton());
         }
         public static bool ButtonAt(ref Rect rect, string name, GUIStyle style)
         {
             string colored = TranslateColoredText(name);
-            if (style.fontSize > 0 && style.fontSize != 20)
-                colored = colored.Replace("<size=20>", "<size=" + style.fontSize + ">");
-            return GUI.Button(rect, colored, style);
+            return GUI.Button(rect, FitTextSize(colored, style), style);
         }
 
         public static bool Button(string name, GUIStyle style, params GUILayoutOption[] options)
         {
-            string translatedName = TranslateButtonText(name);
-            return GUILayout.Button(GetColoredName(translatedName), style ?? styleButton(), options);
+            GUIStyle buttonStyle = style ?? styleButton();
+            return GUILayout.Button(FitTextSize(TranslateColoredText(name), buttonStyle), buttonStyle, options);
         }
 
         public static bool TabButton(string name, bool tab, params GUILayoutOption[] options)
         {
             return Button(name, styleButton_Tab(tab), options);
+        }
+
+        public static int SelectionGrid(int selected, string[] names, int columns, params GUILayoutOption[] options)
+        {
+            return GUILayout.SelectionGrid(selected, TranslateButtonTexts(names, true), columns, styleSelectionGrid(), options);
         }
 
         public static string[] TranslateButtonTexts(string[] names, bool colored = false)
@@ -1228,39 +1181,13 @@ namespace YxModDll.Mod
             return result;
         }
 
-        // Tab按钮
         public static void CreatAnNiu_AnXia(string name, ref bool tab, bool chuizhijuzhong = true, Action callback = null, string tooltip = null)
         {
-            if (chuizhijuzhong)
-            {
-                GUILayout.BeginVertical();
-                GUILayout.FlexibleSpace();
-            }
-
-            name = TranslateButtonText(name);
-            string coloredName = GetColoredName(name); // 缓存彩色字符串
-            GUIContent content = GetContent(coloredName);
-
-            Rect buttonRect = GUILayoutUtility.GetRect(content, styleButton_Tab(tab));
-
-            if (GUI.Button(buttonRect, content, styleButton_Tab(tab)))
+            if (DrawMenuButton(name, styleButton_Tab(tab), chuizhijuzhong, tooltip))
             {
                 tab = !tab;
                 callback?.Invoke();
             }
-
-            if (!string.IsNullOrEmpty(tooltip) && buttonRect.Contains(Event.current.mousePosition))
-            {
-                currentTooltip = TranslateButtonText(tooltip);
-            }
-
-            if (chuizhijuzhong)
-            {
-                GUILayout.FlexibleSpace();
-                GUILayout.EndVertical();
-            }
-
-            buttonHeight = GetButtonHeight(styleButton(), coloredName) + 6;
         }
 
         // 缓存样式
@@ -1332,9 +1259,6 @@ namespace YxModDll.Mod
             Rect rect = new Rect(mousePos.x + 15, mousePos.y + 15, width, height + 12);
             GUI.Box(rect, coloredText, tooltipStyle);
         }
-
-        // 正在翻译的记录（防止重复请求）
-        private static HashSet<Tuple<string, string>> pendingTranslations = new();
 
         private static bool TryGetDynamicHotkeyLabelInfo(string originalText, out string baseText, out List<KuaiJieJian_Type> keycodes, out int shuzi)
         {
@@ -1510,7 +1434,7 @@ namespace YxModDll.Mod
             return arg == null ? text : string.Format(text, arg);
         }
 
-        // 调用方只用这个：返回已知翻译，没翻译就先返回原文，后台自动补全
+        // 返回已收录的菜单译文；未收录的文字保留原文。
         public static string TranslateButtonText(string originalText)
         {
             if (string.IsNullOrEmpty(originalText))
@@ -1574,92 +1498,6 @@ namespace YxModDll.Mod
                 _ => "en" // fallback
             };
         }
-
-        // 异步翻译，并更新缓存（不重复请求）
-        private static DateTime lastTranslateTime = DateTime.MinValue;
-
-        private static async void StartTranslationAsync(string originalText, string targetLang)
-        {
-            var key = Tuple.Create(originalText, targetLang);
-            if (pendingTranslations.Contains(key)) return;
-
-            pendingTranslations.Add(key);
-
-            // ✅ 频率限制：与上次翻译间隔 < 600ms，则等待
-            TimeSpan delay = TimeSpan.FromMilliseconds(600);
-            var timeSinceLast = DateTime.UtcNow - lastTranslateTime;
-            if (timeSinceLast < delay)
-                await Task.Delay(delay - timeSinceLast);
-
-            lastTranslateTime = DateTime.UtcNow;
-
-            // ✅ 语言名称 -> 语言代码
-            string langCode = LanguageNameToCode(targetLang);
-
-            string translated = await TranslateViaApi(originalText, langCode);
-            pendingTranslations.Remove(key);
-
-            if (!string.IsNullOrEmpty(translated))
-            {
-                if (!buttonTranslations.ContainsKey(originalText))
-                    buttonTranslations[originalText] = new Dictionary<string, string>();
-
-                buttonTranslations[originalText][targetLang] = translated;
-                translationCache.Remove(MakeTranslationCacheKey(originalText, targetLang));
-                SaveCacheToFile(); // ✅ 保存到本地
-            }
-        }
-
-
-        private static async Task<string> TranslateViaApi(string text, string toLang)
-        {
-            try
-            {
-                WWWForm form = new WWWForm();
-                form.AddField("text", text);
-                form.AddField("from", "auto");
-                form.AddField("to", toLang);
-
-                using (UnityWebRequest www = UnityWebRequest.Post("https://tools.mgtv100.com/external/v1/baidu_translate", form))
-                {
-                    var request = www.SendWebRequest();
-                    while (!request.isDone)
-                        await Task.Yield();
-
-                    if (www.isNetworkError || www.isHttpError)
-                    {
-                        Debug.LogWarning($"翻译失败: {www.error}");
-                        return null;
-                    }
-
-                    string json = www.downloadHandler.text;
-                    Debug.Log($"翻译返回: {json}");
-
-                    // ✅ 手动提取 "trans_result":["xxx"]
-                    string key = "\"trans_result\":[\"";
-                    int start = json.IndexOf(key);
-                    if (start >= 0)
-                    {
-                        start += key.Length;
-                        int end = json.IndexOf("\"", start);
-                        if (end > start)
-                        {
-                            string translated = json.Substring(start, end - start);
-                            return translated;
-                        }
-                    }
-
-                    Debug.LogWarning("翻译失败: 无法从 JSON 中提取结果");
-                }
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"翻译失败: {e.Message}");
-            }
-
-            return null;
-        }
-
 
         private static readonly Dictionary<string, string> idChineseText = new()
         {
@@ -2263,44 +2101,5 @@ namespace YxModDll.Mod
             ["重置速度"] = new() { ["English"] = "Reset Speed", ["Korean"] = "속도 초기화" },
             ["解冻"] = new() { ["English"] = "Unfreeze", ["Korean"] = "해제" },
         };
-        private static readonly string translationCachePath = Path.Combine(Application.persistentDataPath, "button_translations.bin");
-
-        private static void SaveCacheToFile()
-        {
-            try
-            {
-                using (FileStream fs = new FileStream(translationCachePath, FileMode.Create))
-                {
-                    BinaryFormatter bf = new BinaryFormatter();
-                    bf.Serialize(fs, buttonTranslations);
-                }
-                Debug.Log("翻译缓存二进制保存成功");
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning("保存失败: " + e.Message);
-            }
-        }
-
-        private static void LoadCacheFromFile()
-        {
-            try
-            {
-                if (!File.Exists(translationCachePath))
-                    return;
-
-                using (FileStream fs = new FileStream(translationCachePath, FileMode.Open))
-                {
-                    BinaryFormatter bf = new BinaryFormatter();
-                    buttonTranslations = (Dictionary<string, Dictionary<string, string>>)bf.Deserialize(fs);
-                }
-                Debug.Log("翻译缓存二进制加载成功");
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning("加载失败: " + e.Message);
-                buttonTranslations = new Dictionary<string, Dictionary<string, string>>();
-            }
-        }
     }
 }

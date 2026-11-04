@@ -264,7 +264,7 @@ namespace YxModDll.Mod
         private static string Short(string value, int max) => value.Length <= max ? value : value.Substring(0, max - 1) + "…";
         private static void Label(float x, float y, float w, float h, string text, GUIStyle style)
         {
-            GUI.Label(new Rect(x, y, w, h), text, style);
+            UI.LabelAt(x, y, w, h, text, style);
         }
 
         internal static void Draw()
@@ -275,7 +275,7 @@ namespace YxModDll.Mod
                 UI.EnsureStyles();
                 if (nameStyle == null)
                 {
-                    nameStyle = new GUIStyle(UI.styleChatNativeLabel()) { alignment = TextAnchor.MiddleCenter, fontSize = 15, fontStyle = FontStyle.Bold, richText = false, wordWrap = false, clipping = TextClipping.Clip };
+                    nameStyle = new GUIStyle(UI.styleLabel()) { alignment = TextAnchor.MiddleCenter, fontSize = 15, fontStyle = FontStyle.Bold, richText = true, wordWrap = false, clipping = TextClipping.Clip };
                     titleStyle = new GUIStyle(nameStyle) { fontSize = 22 };
                     hintStyle = new GUIStyle(nameStyle) { fontSize = 12, fontStyle = FontStyle.Normal };
                 }

@@ -379,8 +379,7 @@ namespace YxModDll.Mod
         // Token: 0x060051D0 RID: 20944 RVA: 0x0013F7FC File Offset: 0x0013D9FC
         public static string colorshows(string msg)
         {
-            var elements = Emoji.EmojiUnicode.TextElements(msg ?? string.Empty);
-            if (elements.Count == 0) return msg ?? string.Empty;
+            if (string.IsNullOrEmpty(msg)) return msg ?? string.Empty;
             if (ColorfulSpeek.Gradual_Change)
             {
                 if (msg.Contains("<color="))
@@ -388,34 +387,23 @@ namespace YxModDll.Mod
                     return msg;
                 }
                 string[] list = ColorfulSpeek.WordSeed.list;
-                string text = "";
-                int num = ColorfulSpeek.Size_Words;
-                num = 20;
-                if (elements.Count < list.Length - 2)
+                // Preserve the original tag spans. Coloring every character of
+                // "<i>" separately made the markup appear as literal text.
+                var layout = Emoji.EmojiLayout.Build(msg, new Emoji.EmojiStyle { Size = 20, Color = 0xFFFFFFFF },
+                    float.MaxValue, false, true, (value, style) => 0);
+                var result = new System.Text.StringBuilder(msg.Length * 4);
+                result.Append("<size=20>");
+                int offset = 0, index = 0, count = layout.Units.Count;
+                foreach (var unit in layout.Units)
                 {
-                    int num2 = list.Length / elements.Count;
-                    int num3 = 0;
-                    int i = 0;
-                    while (i < list.Length)
-                    {
-                        if (num3 >= elements.Count)
-                        {
-                            break;
-                        }
-                        string text2 = string.Format("<size={2}><color={0}>{1}</color></size>", list[i], elements[num3], num);
-                        text += text2;
-                        i += num2;
-                        num3++;
-                    }
+                    result.Append(msg, offset, unit.Start - offset);
+                    int color = count < list.Length - 2 ? index * (list.Length / count) : index % list.Length;
+                    result.Append("<color=").Append(list[color]).Append('>').Append(unit.Text).Append("</color>");
+                    offset = unit.Start + unit.Length;
+                    index++;
                 }
-                else
-                {
-                    for (int j = 0; j < elements.Count; j++)
-                    {
-                        string text3 = string.Format("<size={2}><color={0}>{1}</color></size>", list[j % list.Length], elements[j], num);
-                        text += text3;
-                    }
-                }
+                result.Append(msg, offset, msg.Length - offset).Append("</size>");
+                string text = result.ToString();
                 if (ColorfulSpeek.Words_Bold)
                 {
                     text = "<b>" + text + "</b>";

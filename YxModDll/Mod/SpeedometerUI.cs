@@ -218,7 +218,7 @@ namespace YxModDll.Mod
             DrawExtra(348f, "个人参数读取当前值；仅显示，不修改物理。");
             DrawExtra(370f, "速度平方单位为 m²/s²，速度单位为 m/s。");
 
-            if (GUI.Button(new Rect(WindowWidth - 108f, 398f, 96f, 22f), "重置峰值", buttonStyle))
+            if (UI.ButtonAt(WindowWidth - 108f, 398f, 96f, 22f, "重置峰值", buttonStyle))
             {
                 peakSpeed = 0f;
             }
@@ -269,12 +269,12 @@ namespace YxModDll.Mod
 
         private void DrawValue(float y, string text)
         {
-            GUI.Label(new Rect(12f, y, WindowWidth - 24f, 34f), text, valueStyle);
+            UI.LabelAt(12f, y, WindowWidth - 24f, 34f, text, valueStyle);
         }
 
         private void DrawExtra(float y, string text)
         {
-            GUI.Label(new Rect(12f, y, WindowWidth - 24f, 22f), text, extraStyle);
+            UI.LabelAt(12f, y, WindowWidth - 24f, 22f, text, extraStyle);
         }
 
         private static string BuildRichLine(string label, float value, string unit, string colorHex, bool signed = false)
@@ -307,7 +307,7 @@ namespace YxModDll.Mod
                 fontSize = 16,
                 normal = { textColor = Color.white }
             };
-            valueStyle = new GUIStyle(GUI.skin.label)
+            valueStyle = new GUIStyle(UI.styleLabel())
             {
                 richText = true,
                 alignment = TextAnchor.MiddleLeft,
@@ -316,15 +316,10 @@ namespace YxModDll.Mod
             };
             extraStyle = new GUIStyle(valueStyle)
             {
-                richText = false,
-                fontSize = 16,
-                normal = { textColor = Color.white }
+                richText = true,
+                fontSize = 16
             };
-            buttonStyle = new GUIStyle(GUI.skin.button)
-            {
-                fontSize = 13,
-                alignment = TextAnchor.MiddleCenter
-            };
+            buttonStyle = UI.styleButton_Compact();
         }
 
         private void ClampWindowToScreen()

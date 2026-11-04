@@ -471,7 +471,7 @@ namespace YxModDll.Mod
             {
                 GUI.depth = -200;
                 UI.EnsureStyles();
-                GUI.Label(new Rect(16f, UI.GuiScreenHeight - 70f, UI.GuiScreenWidth - 32f, 54f), notice, UI.SetLabelStyle_JuZhong());
+                UI.LabelAt(16f, UI.GuiScreenHeight - 70f, UI.GuiScreenWidth - 32f, 54f, notice, UI.SetLabelStyle_JuZhong());
             }
             GUI.depth = previousDepth;
         }

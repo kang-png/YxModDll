@@ -228,7 +228,7 @@ namespace YxModDll.Mod
             Rect biaoqingButtonRect = new Rect(inputRect.xMin - inputRect.height*2 - 6f, inputRect.y, inputRect.height *2, inputRect.height);
 
             //if (GUI.Button(biaoqingButtonRect, "", UIStyles.GetButtonStyle("#828282ff", "#00be92ff")))
-            if (GUI.Button(biaoqingButtonRect, "图片"))
+            if (UI.ButtonAt(ref biaoqingButtonRect, "图片"))
             {
                 ImageManager.instance.Show = !ImageManager.instance.Show;
             }
@@ -283,7 +283,7 @@ namespace YxModDll.Mod
         private void DrawWindow(int windowID)
         {
             // 标签切换
-            int newIndex = GUILayout.SelectionGrid(tupianIndex, tupianXuanXiangs, 2);
+            int newIndex = UI.SelectionGrid(tupianIndex, tupianXuanXiangs, 2);
             if (newIndex != tupianIndex)
             {
                 tupianIndex = newIndex;
@@ -326,7 +326,7 @@ namespace YxModDll.Mod
             {
                 string tip = tupianIndex == 0 ? "暂无收藏图片" : "暂无历史发送图片记录";
                 GUI.color = Color.gray;
-                GUILayout.Label(tip, GUILayout.Height(100));
+                UI.Label(tip, GUILayout.Height(100));
                 GUI.color = Color.white;
                 GUILayout.Space(8);
                 // 只有收藏页显示加号按钮
@@ -515,17 +515,17 @@ namespace YxModDll.Mod
         //删除确认弹窗绘制函数
         private void DrawDeletePopup(int windowID)
         {
-            GUILayout.Label("确定要删除这条收藏图片吗？");
+            UI.Label("确定要删除这条收藏图片吗？");
             GUILayout.Space(10);
             GUILayout.BeginHorizontal();
 
-            if (GUILayout.Button("确认删除", GUILayout.Height(30)))
+            if (UI.Button("确认删除", GUILayout.Height(30)))
             {
                 DeleteCollectUrl(deleteTargetUrl);
                 showDeleteTip = false;
                 deleteTargetUrl = "";
             }
-            if (GUILayout.Button("取消", GUILayout.Height(30)))
+            if (UI.Button("取消", GUILayout.Height(30)))
             {
                 showDeleteTip = false;
                 deleteTargetUrl = "";
@@ -538,13 +538,7 @@ namespace YxModDll.Mod
         // 绘制加号添加按钮
         private void DrawAddButton()
         {
-            // 自定义样式：灰色边框 + +文字
-            GUIStyle addBtnStyle = new GUIStyle(GUI.skin.button);
-            addBtnStyle.fontSize = 36;
-            addBtnStyle.normal.textColor = Color.gray;
-            addBtnStyle.hover.textColor = Color.white;
-
-            if (GUILayout.Button("+", addBtnStyle, GUILayout.Width(thumbSize), GUILayout.Height(thumbSize)))
+            if (UI.Button("+", GUILayout.Width(thumbSize), GUILayout.Height(thumbSize)))
             {
                 // 打开弹窗，清空上次输入
                 showAddUrlPopup = true;
@@ -558,15 +552,15 @@ namespace YxModDll.Mod
 
         private void DrawAddUrlPopup(int windowID)
         {
-            GUILayout.Label("输入图片/GIF URL：");
+            UI.Label("输入图片/GIF URL：");
             GUILayout.Space(6);
 
             // URL输入框
-            inputCollectUrl = GUILayout.TextField(inputCollectUrl, GUILayout.Height(32));
+            inputCollectUrl = GUILayout.TextField(inputCollectUrl, UI.SetTxtStyle(), GUILayout.Height(32));
             GUILayout.Space(10);
 
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("确定添加", GUILayout.Height(30)))
+            if (UI.Button("确定添加", GUILayout.Height(30)))
             {
                 string url = inputCollectUrl.Trim();
                 if (!string.IsNullOrEmpty(url))
@@ -584,7 +578,7 @@ namespace YxModDll.Mod
                 }
                 showAddUrlPopup = false;
             }
-            if (GUILayout.Button("取消", GUILayout.Height(30)))
+            if (UI.Button("取消", GUILayout.Height(30)))
             {
                 showAddUrlPopup = false;
             }

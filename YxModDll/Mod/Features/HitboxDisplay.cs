@@ -113,8 +113,8 @@ namespace YxModDll.Mod.Features
 
         public static void DrawHitboxDisplaySettings()
         {
-            GUILayout.Label("触发器 / 存档点显示方式", UI.SetLabelStyle_JuZhong());
-            int mode = GUILayout.SelectionGrid((int)hitboxDisplayMode, HitboxDisplayNames, 3, UI.styleSelectionGrid());
+            UI.Label("触发器 / 存档点显示方式", UI.SetLabelStyle_JuZhong());
+            int mode = UI.SelectionGrid((int)hitboxDisplayMode, HitboxDisplayNames, 3);
             if (mode != (int)hitboxDisplayMode)
             {
                 hitboxDisplayMode = (HitboxDisplayMode)mode;
@@ -123,30 +123,30 @@ namespace YxModDll.Mod.Features
                 instance.RenderAirWalls();
                 instance.RenderZoneVisuals();
             }
-            GUILayout.Label("Both：材质 + GL描边；仅显示自身100米范围内的区域。", UI.SetLabelStyle_JuZhong());
+            UI.Label("Both：材质 + GL描边；仅显示自身100米范围内的区域。", UI.SetLabelStyle_JuZhong());
             UI.CreatAnNiu_AnXia("区域颜色设置 >>", ref hitboxColorsExpanded, false);
             if (!hitboxColorsExpanded) return;
-            int selected = GUILayout.SelectionGrid(selectedHitboxColor, HitboxColorNames, 4, UI.styleSelectionGrid());
+            int selected = UI.SelectionGrid(selectedHitboxColor, HitboxColorNames, 4);
             if (selected != selectedHitboxColor)
             {
                 selectedHitboxColor = selected;
                 hitboxColorInput = "#" + ColorUtility.ToHtmlStringRGB(hitboxColors[selected]);
             }
             string hex = ColorUtility.ToHtmlStringRGB(hitboxColors[selectedHitboxColor]);
-            GUILayout.Label(HitboxColorNames[selectedHitboxColor] + "：<color=#" + hex + ">████</color> #" + hex, UI.SetLabelStyle_JuZhong());
+            UI.Label(HitboxColorNames[selectedHitboxColor] + "：<color=#" + hex + ">████</color> #" + hex, UI.SetLabelStyle_JuZhong());
             GUILayout.BeginHorizontal();
             hitboxColorInput = GUILayout.TextField(hitboxColorInput, 7, UI.SetTxtStyle());
             bool valid = TryParseHitboxColor(hitboxColorInput, out Color inputColor);
             bool wasEnabled = GUI.enabled;
             GUI.enabled = wasEnabled && valid;
-            if (GUILayout.Button("应用颜色", UI.styleButton()))
+            if (UI.Button("应用颜色", UI.styleButton()))
             {
                 hitboxColors[selectedHitboxColor] = inputColor;
                 SaveHitboxColors();
             }
             GUI.enabled = wasEnabled;
             GUILayout.EndHorizontal();
-            GUILayout.Label("输入6位颜色代码（如 #0000FF）；填充和描边共用颜色。", UI.SetLabelStyle_JuZhong());
+            UI.Label("输入6位颜色代码（如 #0000FF）；填充和描边共用颜色。", UI.SetLabelStyle_JuZhong());
             UI.CreatShuZhi("填充不透明度 %", ref hitboxOpacity, 0, 100, 5, SaveHitboxColors, DefaultHitboxOpacity,
                 "数值越大颜色越明显；描边始终不透明。颜色不受地图光照和雾影响。修改后立即生效并保存。");
             UI.CreatAnNiu("恢复默认区域颜色", false, ResetHitboxColors);

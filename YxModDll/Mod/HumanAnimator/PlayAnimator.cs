@@ -181,7 +181,7 @@ namespace YxModDll.Mod.HumanAnimator
             }
         }
 
-        private static IEnumerator DownloadFile(string url, string savePath)
+        internal static IEnumerator DownloadFile(string url, string savePath)
         {
 
             using (UnityWebRequest webRequest = UnityWebRequest.Get(url))

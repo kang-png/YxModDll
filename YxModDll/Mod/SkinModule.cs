@@ -84,18 +84,18 @@ namespace YxModDll.Mod
 
             if (WorkshopRepository.instance == null || WorkshopRepository.instance.presetRepo == null)
             {
-                GUILayout.Label("皮肤仓库未加载", UI.SetLabelStyle_JuZhong());
+                UI.Label("皮肤仓库未加载", UI.SetLabelStyle_JuZhong());
                 return;
             }
 
             int skinCount = WorkshopRepository.instance.presetRepo.Count;
-            GUILayout.Label($"已读取皮肤：{skinCount} 个", UI.SetLabelStyle_JuZhong());
+            UI.Label($"已读取皮肤：{skinCount} 个", UI.SetLabelStyle_JuZhong());
 
             using (UI.ScrollView(ref _skinListScrollPos, GUILayout.Height(SkinListHeight), GUILayout.ExpandWidth(true)))
             {
                 if (skinCount <= 0)
                 {
-                    GUILayout.Label("当前没有可用皮肤，先点上面的“刷新皮肤”试试。", UI.SetLabelStyle_JuZhong());
+                    UI.Label("当前没有可用皮肤，先点上面的“刷新皮肤”试试。", UI.SetLabelStyle_JuZhong());
                     return;
                 }
 
@@ -133,7 +133,7 @@ namespace YxModDll.Mod
 
                 using (UI.Vertical(GUILayout.ExpandWidth(true), GUILayout.MinHeight(SkinItemThumbSize)))
                 {
-                    GUILayout.Label($"{index + 1}. {title}", UI.SetLabelStyle_JuZhong(), GUILayout.ExpandWidth(true));
+                    UI.Label($"{index + 1}. {title}", UI.SetLabelStyle_JuZhong(), GUILayout.ExpandWidth(true));
                     GUILayout.Space(4);
 
                     using (UI.Horizontal())
@@ -163,7 +163,7 @@ namespace YxModDll.Mod
 
                     if (!string.IsNullOrEmpty(preset.folder))
                     {
-                        GUILayout.Label($"路径: {preset.folder}", UI.SetLabelStyle_JuZhong(), GUILayout.ExpandWidth(true));
+                        UI.Label($"路径: {preset.folder}", UI.SetLabelStyle_JuZhong(), GUILayout.ExpandWidth(true));
                     }
                 }
             }
