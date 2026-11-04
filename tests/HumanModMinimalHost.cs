@@ -13,7 +13,7 @@ public class Sensor { public GameObject grabObject; }
 public static class NetChat { public static int Printed; public static void Print(string text) { Printed++; } }
 namespace Public
 {
-    public static class UI { public static bool yxRoomMode; }
+    public static class UI { public static bool p2pVerboseLog; }
     public static class RemotePetManager
     {
         public static int Publications;
@@ -30,12 +30,6 @@ namespace Public
     public static class TipStyler { public static string Private(string text) => text; }
     public static partial class ModBridge
     {
-        public static bool hostIsYx, yxMountActive;
-        public static string yxHostKind;
-        public static int LegacySends;
-        const string YX_MOUNT_ON = "wutiguajian", YX_MOUNT_OFF = "quxiaowutiguajian";
-        static bool ShouldUseYx() => UI.yxRoomMode;
-        static string GetMyYxToken() => RemotePetManager.LocalOwnerId() + "#0";
-        static void SendYx(string command, string payload) { LegacySends++; }
+        public static bool hostIsYx;
     }
 }

@@ -724,8 +724,19 @@ namespace YxModDll.Patches
             }
         }
 
+        private static bool IsNonHostClientSession(NetTransportSteam instance, CSteamID remote)
+        {
+            if (!NetGame.isClient || NetGame.isServer) return false;
+            // 大厅所有者可能已转移；游戏实际连接的房主优先，避免吞掉真正的房主断线。
+            if (NetGame.instance?.server?.connection is CSteamID connectedHost && connectedHost.IsValid())
+                return connectedHost.m_SteamID != remote.m_SteamID;
+            CSteamID host = SteamMatchmaking.GetLobbyOwner(instance.lobbyID);
+            return host.IsValid() && host.m_SteamID != remote.m_SteamID;
+        }
+
         public static void OnSessionConnectFail(NetTransportSteam instance, P2PSessionConnectFail_t param)
         {
+            if (IsNonHostClientSession(instance, param.m_steamIDRemote)) return;
             Debug.LogError("OnSessionConnectFail ( " + param.m_steamIDRemote + " ) " + (EP2PSessionError)param.m_eP2PSessionError);
             if (SteamNetworking.GetP2PSessionState(param.m_steamIDRemote, out var pConnectionState))
             {

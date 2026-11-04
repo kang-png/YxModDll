@@ -5,11 +5,15 @@ using System.Linq;
 namespace UnityEngine
 {
     public static class Time { public static float realtimeSinceStartup; }
-    public static class Debug { public static void LogWarning(object message) { TestNetwork.Warnings.Add(message.ToString()); } }
+    public static class Debug
+    {
+        public static void LogWarning(object message) { TestNetwork.Warnings.Add(message.ToString()); }
+        public static void Log(object message) { }
+    }
 }
 namespace Multiplayer
 {
-    public class NetHost { public object connection; public uint hostId; public List<NetPlayer> players = new List<NetPlayer>(); }
+    public class NetHost { public object connection; public uint hostId; public bool isReady = true; public List<NetPlayer> players = new List<NetPlayer>(); }
     public class NetPlayer { public string skinUserId; public uint localCoopIndex; public NetHost host; }
     public class NetTransportSteam { public Steamworks.CSteamID lobbyID; }
     public class NetGame
@@ -35,6 +39,8 @@ namespace Steamworks
     }
     public static class SteamNetworking
     {
+        public static bool CloseP2PSessionWithUser(CSteamID id) { TestNetwork.Closed.Add(id.m_SteamID); return true; }
+        public static bool CloseP2PChannelWithUser(CSteamID id, int channel) { TestNetwork.Closed.Add(id.m_SteamID); TestNetwork.ClosedChannels.Add(channel); return true; }
         public static bool IsP2PPacketAvailable(out uint size, int channel)
         {
             var packet = TestNetwork.Queue.FirstOrDefault(p => p.To == TestNetwork.Current && p.Channel == channel);
@@ -63,6 +69,8 @@ public static class TestNetwork
     public static ulong Current, Host;
     public static bool DropUnreliable, FailSend;
     public static readonly List<ulong> Members = new List<ulong>();
+    public static readonly List<ulong> Closed = new List<ulong>();
+    public static readonly List<int> ClosedChannels = new List<int>();
     public static readonly List<Packet> Queue = new List<Packet>(), Sends = new List<Packet>();
     public static readonly List<string> Warnings = new List<string>();
     public static Multiplayer.NetGame Game(ulong id, ulong host)

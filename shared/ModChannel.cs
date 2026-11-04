@@ -18,10 +18,12 @@ namespace HffMod.Interop
     {
         public const int Channel = 2, MaxPacket = 65536;
         public const byte Version = 1, Hello = 0x80, HelloAck = 0x81, Ping = 0x82, Pong = 0x83, YxMessage = 0x90;
-        // V8 分区（2026-11-03 HumanMod 定稿）：0x01~0x0F 共用=宠物族；0x11~0x1F 共用=TP/NTP；
-        // 0x20~0x2F HumanMod 独占（MOUNT/Y9/SHIFT/HS——按主人分区表取号）；0x80~0x83 共用握手；
-        // 0x90~0xEF YxMod 独占。旧号 0x10/0x12~0x15 空置不回收。
-        public const byte PetEmote = 1, PetState = 2, Teleport = 0x11, Levitate = 0x12, Mount = 0x20, Freeze = 0x21, Sprint = 0x22, HeadScale = 0x23;
+        // 对齐 Gitee haoren-1/testdify e9f31f9：0x01~0x0F 共用=宠物族；0x11~0x1F 共用=TP/NTP/QD；
+        // 0x20~0x2F HumanMod 独占（MOUNT/SHIFT/HS；0x21 原 Y9 已退役并保留）；0x80~0x83 共用握手；
+        // 0x90~0xEF YxMod 独占。0x10 空置；PetMood/PetAnim 和 SavePoint 仅登记编号，未接入业务。
+        public const byte PetEmote = 0x01, PetState = 0x02, PetMood = 0x03, PetAnim = 0x04;
+        public const byte Teleport = 0x11, Levitate = 0x12, SavePoint = 0x13;
+        public const byte Mount = 0x20, Freeze = 0x21, Sprint = 0x22, HeadScale = 0x23;
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
         public static byte[] Pack(string owner, byte command, byte[] args)
         {
@@ -102,6 +104,7 @@ namespace HffMod.Interop
         public float Rtt = -1, Jitter;
         internal float PingAt, PendingAt;
         internal bool HelloSent;
+        internal int MissCount;
         internal uint Sequence, Pending;
         internal ModPeer(ulong id) { Id = id; }
         public bool Supports(ModCaps caps) => Negotiated && (Caps & caps) == caps;
@@ -153,6 +156,12 @@ namespace HffMod.Interop
         }
         public static void Reset()
         {
+            ResetState(false); // OnDestroy 也会调用；此时 Steam API 可能已经关闭。
+        }
+        private static void ResetState(bool closeChannels)
+        {
+            if (closeChannels)
+                foreach (ulong id in peers.Keys) SteamNetworking.CloseP2PChannelWithUser(new CSteamID(id), ModWire.Channel);
             foreach (ulong id in peers.Keys) Disconnected?.Invoke(id);
             peers.Clear(); members.Clear(); game = null; lobby = local = 0; membersAt = 0; RejectedPackets = 0;
         }
@@ -162,9 +171,9 @@ namespace HffMod.Interop
             var steam = current != null ? current.transport as NetTransportSteam : null;
             ulong owner = current != null ? Owner(current.local) : 0;
             if (!NetGame.isNetStarted || steam == null || owner == 0 || steam.lobbyID.m_SteamID == 0)
-            { if (game != null) Reset(); return; }
+            { if (game != null) ResetState(true); return; }
             if (game != current || lobby != steam.lobbyID.m_SteamID || local != owner)
-            { Reset(); game = current; lobby = steam.lobbyID.m_SteamID; local = owner; session = unchecked((uint)Guid.NewGuid().GetHashCode()) | 1u; }
+            { ResetState(false); game = current; lobby = steam.lobbyID.m_SteamID; local = owner; session = unchecked((uint)Guid.NewGuid().GetHashCode()) | 1u; }
             float now = Time.realtimeSinceStartup;
             if (now >= membersAt)
             {
@@ -176,8 +185,19 @@ namespace HffMod.Interop
                     if (id == 0 || id == local) continue;
                     members.Add(id); if (!peers.ContainsKey(id)) peers.Add(id, new ModPeer(id));
                 }
-                departed.Clear(); foreach (ulong id in peers.Keys) if (!members.Contains(id)) departed.Add(id);
-                foreach (ulong id in departed) { peers.Remove(id); Disconnected?.Invoke(id); }
+                departed.Clear();
+                foreach (ModPeer peer in peers.Values)
+                {
+                    if (members.Contains(peer.Id)) peer.MissCount = 0;
+                    else if (++peer.MissCount >= 3) departed.Add(peer.Id);
+                }
+                foreach (ulong id in departed)
+                {
+                    peers.Remove(id);
+                    // 只关 Mod 通道；游戏通道 0/1 仍由原版连接生命周期管理。
+                    SteamNetworking.CloseP2PChannelWithUser(new CSteamID(id), ModWire.Channel);
+                    Disconnected?.Invoke(id);
+                }
             }
             // A busy extension cannot monopolize a frame or allocate an attacker-sized buffer.
             uint size;
@@ -194,6 +214,7 @@ namespace HffMod.Interop
             }
             foreach (ModPeer peer in peers.Values)
             {
+                if (!members.Contains(peer.Id)) continue;
                 // Reliable HELLO once on entry; the result lives until the peer or room changes.
                 if (!peer.Negotiated && !peer.HelloSent)
                 { peer.HelloSent = true; Send(peer, ModWire.Hello, Description()); }
@@ -238,7 +259,7 @@ namespace HffMod.Interop
                 }
                 return;
             }
-            if (!peer.Negotiated || command == 3 || command == 4) return;
+            if (!peer.Negotiated || command == ModWire.PetMood || command == ModWire.PetAnim) return;
             if ((command == ModWire.PetState || command == ModWire.PetEmote) && !peer.Supports(ModCaps.Pets)) return;
             if (command >= 0x80 && (command != ModWire.YxMessage || !peer.Supports(ModCaps.YxMessages))) return;
             if (command == ModWire.YxMessage)
@@ -250,7 +271,7 @@ namespace HffMod.Interop
         }
         public static bool Send(ModPeer peer, byte command, byte[] args, bool reliable = true)
         {
-            if (peer == null || command == 0 || command == 3 || command == 4 || local == 0 || !members.Contains(peer.Id)) return false;
+            if (peer == null || command == 0 || command == ModWire.PetMood || command == ModWire.PetAnim || local == 0 || !members.Contains(peer.Id)) return false;
             if (command != ModWire.Hello && command != ModWire.HelloAck && !peer.Negotiated) return false;
             if ((command == ModWire.PetState || command == ModWire.PetEmote) && !peer.Supports(ModCaps.Pets)) return false;
             if (command == ModWire.YxMessage)

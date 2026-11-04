@@ -1,4 +1,4 @@
-param([string]$HumanModRoot = 'D:\Documents\ChatGPT\Yxmod\参考\testdify-p2p-compat')
+param([string]$HumanModRoot = 'D:\Documents\ChatGPT\Yxmod\参考\testdify')
 $ErrorActionPreference = 'Stop'
 $taskRoot = (Resolve-Path "$PSScriptRoot/../..").Path
 $taskOut = Join-Path $taskRoot 'artifacts/mod-channel'
