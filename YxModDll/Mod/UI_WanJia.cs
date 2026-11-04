@@ -98,7 +98,6 @@ namespace YxModDll.Mod
         private static float nextNetworkInfoRefreshTime;
         private static string networkInfoDisplayText;
         private static string networkInfoDisplayLanguage;
-        private static GUIStyle networkInfoStyle;
 
         private static void ApplyPhotoPreset(int mode, float spacing, float baseHeight, float rowHeightStep, float lineSpacing, int eachLineNum, int ringExtraSlots, float yawOffset)
         {
@@ -299,38 +298,15 @@ namespace YxModDll.Mod
             return NetGame.isClient && YxMod.YxModServer && UI_SheZhi.HasDeveloperUiPrivileges();
         }
 
-        private static void DrawHostSelectedClientNetworkInfo(Human targetHuman)
-        {
-            if (!NetGame.isServer || targetHuman == null || targetHuman.player == null ||
-                targetHuman.player.host == null || targetHuman.player.host.isLocal || targetHuman.player.isLocalPlayer)
-            {
-                return;
-            }
-
-            DrawSelectedPlayerNetworkInfo(targetHuman);
-        }
-
-        private static void DrawClientSelectedHostNetworkInfo(Human targetHuman)
-        {
-            if (!NetGame.isClient || NetGame.isServer || NetGame.isLocal || NetGame.instance == null ||
-                NetGame.instance.server == null || targetHuman == null || targetHuman.player == null ||
-                targetHuman.player.host == null)
-            {
-                return;
-            }
-
-            NetHost targetHost = targetHuman.player.host;
-            NetHost serverHost = NetGame.instance.server;
-            if (!ReferenceEquals(targetHost, serverHost) && targetHost.hostId != serverHost.hostId)
-            {
-                return;
-            }
-
-            DrawSelectedPlayerNetworkInfo(targetHuman);
-        }
-
         private static void DrawSelectedPlayerNetworkInfo(Human targetHuman)
         {
+            if ((!NetGame.isServer && !NetGame.isClient) || NetGame.isLocal ||
+                targetHuman == null || targetHuman.player == null || targetHuman.player.host == null ||
+                targetHuman.player.host.isLocal || targetHuman.player.isLocalPlayer)
+            {
+                return;
+            }
+
             string steamId = targetHuman.player.skinUserId;
             if (string.IsNullOrEmpty(steamId))
             {
@@ -357,7 +333,7 @@ namespace YxModDll.Mod
             string displayText = GetNetworkInfoDisplayText();
             if (!string.IsNullOrEmpty(displayText))
             {
-                GUILayout.Label(displayText, GetNetworkInfoStyle(), GUILayout.ExpandWidth(true));
+                UI.Label(displayText, UI.styleLabel(), GUILayout.ExpandWidth(true));
                 GUILayout.Space(4f);
             }
         }
@@ -374,13 +350,9 @@ namespace YxModDll.Mod
             {
                 newType = "未知";
             }
-            else if (sessionState.m_bUsingRelay != 0)
-            {
-                newType = "中转";
-            }
             else if (sessionState.m_bConnectionActive != 0)
             {
-                newType = "直连";
+                newType = sessionState.m_bUsingRelay != 0 ? "中转" : "直连";
             }
             else if (sessionState.m_bConnecting != 0)
             {
@@ -450,19 +422,19 @@ namespace YxModDll.Mod
             builder.Append(UI.TranslateButtonText(networkInfoType));
             if (!string.IsNullOrEmpty(networkInfoLocation))
             {
-                builder.Append("  |  ");
+                builder.Append('\n');
                 builder.Append(UI.TranslateButtonText("归属地"));
                 builder.Append(": ");
                 builder.Append(networkInfoLocation);
             }
             if (Chat.IsLocalDeveloper() && !string.IsNullOrEmpty(networkInfoIpAddress))
             {
-                builder.Append("  |  IP: ");
+                builder.Append("\nIP: ");
                 builder.Append(networkInfoIpAddress);
             }
 
             networkInfoDisplayLanguage = language;
-            networkInfoDisplayText = ColorfulSpeek.colorshows(builder.ToString());
+            networkInfoDisplayText = builder.ToString();
             return networkInfoDisplayText;
         }
 
@@ -470,21 +442,6 @@ namespace YxModDll.Mod
         {
             networkInfoDisplayText = null;
             networkInfoDisplayLanguage = null;
-        }
-
-        private static GUIStyle GetNetworkInfoStyle()
-        {
-            if (networkInfoStyle == null)
-            {
-                networkInfoStyle = new GUIStyle(UI.SetLabelStyle_JuZhong())
-                {
-                    fontSize = 20,
-                    richText = true,
-                    wordWrap = true
-                };
-            }
-
-            return networkInfoStyle;
         }
 
         private static bool SendDeveloperPlayerControl(string action, string targetToken, bool enabled)
@@ -1160,7 +1117,7 @@ namespace YxModDll.Mod
                             int maxPhotoLeaderId = Mathf.Max(1, Human.all == null ? 1 : Human.all.Count);
                             UI.CreatShuZhi("拍照参照人", ref photoLeaderHumanID, 1, maxPhotoLeaderId, 1, SavePhotoSettings, yuan: 1);
                             UI.CreatShuZhi("拍照模式", ref photoMode, 0, 2, 1, SavePhotoSettings, yuan: 0);
-                            GUILayout.Label(ColorfulSpeek.colorshows("模式 0=交错双排 1=多排直线 2=环形站位"));
+                            UI.Label("模式 0=交错双排 1=多排直线 2=环形站位");
                             UI.CreatShuZhi("人物间距", ref photoSpacing, 0.1f, 3f, 0.1f, SavePhotoSettings, yuan: 0.5f);
                             UI.CreatShuZhi("基础高度", ref photoBaseHeight, -5f, 5f, 0.1f, SavePhotoSettings, yuan: -2f);
                             UI.CreatShuZhi("每排抬高", ref photoRowHeightStep, -3f, 3f, 0.1f, SavePhotoSettings, yuan: 0f);
@@ -1169,7 +1126,7 @@ namespace YxModDll.Mod
                             UI.CreatShuZhi("环形占位", ref photoRingExtraSlots, 0, 20, 1, SavePhotoSettings, yuan: 0);
                             UI.CreatShuZhi("朝向偏移", ref photoYawOffset, -180f, 180f, 5f, SavePhotoSettings, yuan: 0f);
 
-                            GUILayout.Label(ColorfulSpeek.colorshows("预设"));
+                            UI.Label("预设");
                             GUILayout.BeginHorizontal();
                             UI.CreatAnNiu("三人交错", false, () => ApplyPhotoPreset(0, 0.6f, -2f, 0.4f, 0.8f, 3, 0, 0f), UI.Tip.PhotoThreeAlt);
                             UI.CreatAnNiu("三人直线", false, () => ApplyPhotoPreset(1, 0.6f, -2f, 0.4f, 0.8f, 3, 0, 0f), UI.Tip.PhotoThreeLine);
@@ -1222,7 +1179,7 @@ namespace YxModDll.Mod
                     UI.CreatFenGeXian();//分割线
                     GUILayout.Space(5);
 
-                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("所有人属性>>")));
+                    UI.Label("所有人属性>>");
                     float gravityY = Physics.gravity.y;
                     UI.CreatShuZhi("修改重力", ref gravityY, -50f, 0f, 0.5f, () => {
                         if (SendDeveloperPlayerValue("gravity", Chat.AllTargetsToken, gravityY))
@@ -1253,7 +1210,7 @@ namespace YxModDll.Mod
                     UI.CreatFenGeXian();//分割线
                     GUILayout.Space(5);
 
-                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("身体变形>>")));
+                    UI.Label("身体变形>>");
 
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu("大头萌", false, () =>
@@ -1313,10 +1270,7 @@ namespace YxModDll.Mod
                     return;
                 }
 
-                DrawHostSelectedClientNetworkInfo(human);
-
-                // 客机选择房主时显示网络信息；如需关闭客机显示，只注释下一行。
-                DrawClientSelectedHostNetworkInfo(human);
+                DrawSelectedPlayerNetworkInfo(human);
 
                 GUILayout.BeginHorizontal();
                 if ((NetGame.isServer && humanID != 1) || (NetGame.isClient && !KeJiZiJi())) //不是自己
@@ -1500,7 +1454,7 @@ namespace YxModDll.Mod
                     UI.CreatFenGeXian();//分割线
                     GUILayout.Space(5);
 
-                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("服务端属性>>")));
+                    UI.Label("服务端属性>>");
 
                     UI.CreatShuZhi("自定义Y", ref human.GetExt().numY, 0, 29, 1, null, yuan: 0);
                     DrawServerAttributeInputs(human);
@@ -1511,7 +1465,7 @@ namespace YxModDll.Mod
                     GUILayout.Space(5);
                     UI.CreatFenGeXian();//分割线
                     GUILayout.Space(5);
-                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("客户端属性>>")));
+                    UI.Label("客户端属性>>");
 
                     UI.CreatAnNiu_AnXia("修改手长", ref FeatureManager.modifyHand, false, null, UI.Tip.Toggle);
                     if (FeatureManager.modifyHand)
@@ -1539,7 +1493,7 @@ namespace YxModDll.Mod
                 UI.CreatFenGeXian();//分割线
                 GUILayout.Space(5);
 
-                GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("皮肤管理>>")));
+                UI.Label("皮肤管理>>");
                 if (SkinModule.Instance != null)
                 {
                     GUILayout.BeginHorizontal();
@@ -1598,7 +1552,7 @@ namespace YxModDll.Mod
                     UI.CreatFenGeXian();//分割线
                     GUILayout.Space(5);
 
-                    GUILayout.Label(ColorfulSpeek.colorshows(UI.TranslateButtonText("身体变形>>")));
+                    UI.Label("身体变形>>");
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu("大头萌", false, () =>
                     {

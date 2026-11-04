@@ -104,7 +104,23 @@ namespace YxModDll.Mod
             sessionState = default(P2PSessionState_t);
             ipAddress = null;
 
-            if (host == null || !(host.connection is CSteamID connectionId))
+            if (host == null || host.isLocal)
+            {
+                return false;
+            }
+
+            CSteamID connectionId;
+            if (host.connection is CSteamID steamConnection)
+            {
+                connectionId = steamConnection;
+            }
+            else if (host.connection == null && host.players != null && host.players.Count > 0 &&
+                ulong.TryParse(host.players[0].skinUserId, out ulong steamIdValue) && steamIdValue != 0)
+            {
+                // 客机上的其他客机没有游戏连接句柄；Mod mesh 会话仍按账号存在。
+                connectionId = new CSteamID(steamIdValue);
+            }
+            else
             {
                 return false;
             }

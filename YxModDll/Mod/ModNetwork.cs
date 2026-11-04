@@ -14,7 +14,7 @@ namespace YxModDll.Mod
     internal sealed class ModNetwork : MonoBehaviour
     {
         private static readonly HashSet<ulong> registered = new HashSet<ulong>();
-        private static readonly Dictionary<ulong, string> quality = new Dictionary<ulong, string>();
+        private static readonly Dictionary<ulong, string[]> quality = new Dictionary<ulong, string[]>();
         private static float qualityAt;
         private void Awake()
         {
@@ -184,21 +184,24 @@ namespace YxModDll.Mod
         internal static void DrawPlayer(NetPlayer player)
         {
             if (player == null) return;
-            GUILayout.Label("Mod：" + Label(player), UI.SetLabelStyle_JuZhong());
+            UI.Label("Mod：" + Label(player), UI.SetLabelStyle_JuZhong());
             ulong id = ModChannel.Owner(player.host); ModPeer peer = ModChannel.Get(id);
             if (peer == null) return;
-            string text;
-            if (!quality.TryGetValue(id, out text))
+            string[] lines;
+            if (!quality.TryGetValue(id, out lines))
             {
                 string latency = peer.Rtt < 0 ? "未协商探测" : string.Format(CultureInfo.InvariantCulture, "往返 {0:0} ms · 波动 {1:0} ms · 探测超时 {2}", peer.Rtt, peer.Jitter, peer.ProbeTimeouts);
                 P2PSessionState_t state; string route = "连接未就绪";
                 if (SteamNetworking.GetP2PSessionState(new CSteamID(id), out state))
-                    route = (state.m_bUsingRelay != 0 ? "Steam 中继" : "P2P 直连") + " · 待发 " + state.m_nBytesQueuedForSend + " B / " + state.m_nPacketsQueuedForSend + " 包";
-                text = (peer.Negotiated ? "专用通道 2 · 协议 v1" : "兼容模式") + "\n" + latency + "\n" + route
-                    + "\nMod 收/发 " + peer.ReceivedBytes + "/" + peer.SentBytes + " B · 发送失败 " + peer.SendFailures;
-                quality[id] = text;
+                    route = (state.m_bConnectionActive != 0 ? (state.m_bUsingRelay != 0 ? "Steam 中继" : "P2P 直连")
+                        : state.m_bConnecting != 0 ? "P2P 连接中" : "P2P 未连接")
+                        + " · 待发 " + state.m_nBytesQueuedForSend + " B / " + state.m_nPacketsQueuedForSend + " 包";
+                lines = new[] { peer.Negotiated ? "专用通道 2 · 协议 v1" : "兼容模式", latency, route,
+                    "Mod 收/发 " + peer.ReceivedBytes + "/" + peer.SentBytes + " B · 发送失败 " + peer.SendFailures };
+                quality[id] = lines;
             }
-            GUILayout.Label(text, UI.SetLabelStyle_JuZhong());
+            foreach (string line in lines)
+                UI.Label(line, UI.SetLabelStyle_JuZhong(), GUILayout.ExpandWidth(true));
             ModPeer host = ModChannel.Get(ModChannel.ServerId);
             if (NetGame.isClient && host != null && host.Mod == "HumanMod")
             {
