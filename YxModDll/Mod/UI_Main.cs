@@ -583,11 +583,6 @@ namespace YxModDll.Mod
                 if (MenuSystem.instance != null) MenuSystem.instance.EnterMenuInputMode();
                 return;
             }
-            if (!NetChat.typing && GUIUtility.keyboardControl == 0 && HotKey.Is(HotKey.Pets))
-            {
-                Pets.PetHostUI.Toggle();
-                return;
-            }
             
 
             if (Input.GetKeyDown(KeyCode.Home))
@@ -701,7 +696,7 @@ namespace YxModDll.Mod
                 }
 
             }
-            bool shouldShowMouse = ShowShuBiao || NetChat.typing || MiniMap.IsWorldMapOpen || Pets.PetHostUI.petWindowOn;
+            bool shouldShowMouse = ShowShuBiao || NetChat.typing || MiniMap.IsWorldMapOpen;
             bool isMouseShown = Utils.useMenuInput.Invoke(MenuSystem.instance);
 
             if (shouldShowMouse != isMouseShown)

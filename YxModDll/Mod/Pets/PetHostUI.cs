@@ -41,33 +41,99 @@ namespace YxModDll.Mod.Pets
     internal static class PetHostUI
     {
         internal static bool petWindowOn;
-        internal static int petDisplayMode;
-        internal static string Private(string text) => text;
-        private static GUIStyle buttonStyle, labelStyle;
-        private static int TextSize(string text, int fallback)
+        internal static int petDisplayMode = 1;
+        private static int lastMode = 1;
+        internal static bool Enabled => petDisplayMode != 0;
+        internal static bool FollowUnlocked => PetGrowth.CurrentStage == PetGrowth.StageMature && PetGrowth.BondLevel >= PetGrowth.PetSyncLevel;
+        internal static void LoadPreferences()
         {
-            int start = 0, size = fallback;
-            while (text != null && (start = text.IndexOf("<size=", start, StringComparison.Ordinal)) >= 0)
-            {
-                start += 6; int number = 0;
-                while (start < text.Length && text[start] >= '0' && text[start] <= '9') number = number * 10 + text[start++] - '0';
-                if (number > 0) size = Math.Min(size, number);
-            }
-            return size;
+            if (PetPaths.TestRoot != null) return;
+            int mode;
+            if (int.TryParse(SteamScopedPrefs.GetStringForAccount("YxMod_PetMode", PetPaths.Account), out mode) && mode >= 0 && mode <= 2) petDisplayMode = mode;
+            if (int.TryParse(SteamScopedPrefs.GetStringForAccount("YxMod_PetLastMode", PetPaths.Account), out mode) && mode >= 1 && mode <= 2) lastMode = mode;
+            ValidateMode();
         }
-        internal static bool Button(Rect rect, string text)
+        internal static void ValidateMode()
         {
-            if (buttonStyle == null) buttonStyle = new GUIStyle(UI.styleButton()) { padding = new RectOffset(2, 2, 0, 0), fixedHeight = 0 };
-            buttonStyle.fontSize = TextSize(text, 12);
-            return UI.ButtonAt(ref rect, text, buttonStyle);
+            if (petDisplayMode == 2 && !FollowUnlocked) { SetMode(1); Print("当前伙伴尚未解锁脚边跟随，已回到屏幕散养"); }
+        }
+        internal static void SetMode(int mode)
+        {
+            if (mode < 0 || mode > 2 || mode == 2 && !FollowUnlocked) return;
+            if (mode != 0) lastMode = mode;
+            petDisplayMode = mode;
+            if (mode == 0) petWindowOn = false;
+            PetSystem.instance?.CloseQuickMenu();
+            PetSystem.instance?.Pet.CancelInteraction();
+            if (PetPaths.TestRoot == null && PetPaths.TryBindLocalAccount())
+            {
+                SteamScopedPrefs.SetStringForAccount("YxMod_PetMode", PetPaths.Account, mode.ToString());
+                SteamScopedPrefs.SetStringForAccount("YxMod_PetLastMode", PetPaths.Account, lastMode.ToString());
+            }
+            PetChannel.Publish();
+        }
+        internal static string Private(string text) => text;
+        private static GUIStyle buttonStyle, selectedStyle, labelStyle, inputStyle;
+        private static Font panelFont;
+        internal static Font TextFont { get { EnsureStyles(); return panelFont; } }
+        internal static GUIStyle TextStyle { get { EnsureStyles(); return labelStyle; } }
+        private static void EnsureStyles()
+        {
+            if (labelStyle != null) return;
+            UI.EnsureStyles();
+            panelFont = Font.CreateDynamicFontFromOSFont("Microsoft YaHei", 20);
+            labelStyle = new GUIStyle(UI.styleLabel())
+            {
+                font = panelFont, fontSize = 20, fontStyle = FontStyle.Normal,
+                alignment = TextAnchor.MiddleLeft, wordWrap = true,
+                padding = new RectOffset(), richText = true
+            };
+            buttonStyle = new GUIStyle(UI.styleButton())
+            {
+                font = panelFont, fontSize = 20, fontStyle = FontStyle.Normal,
+                padding = new RectOffset(8, 8, 0, 0), fixedHeight = 0,
+                contentOffset = Vector2.zero, richText = true
+            };
+            buttonStyle.normal.background = RoundedUI.Texture(53, 63, 79);
+            buttonStyle.hover.background = RoundedUI.Texture(67, 83, 101);
+            buttonStyle.active.background = RoundedUI.Texture(30, 126, 113);
+            buttonStyle.normal.textColor = buttonStyle.hover.textColor = buttonStyle.active.textColor = Color.white;
+            selectedStyle = new GUIStyle(buttonStyle);
+            selectedStyle.normal.background = RoundedUI.Texture(28, 131, 116);
+            selectedStyle.hover.background = RoundedUI.Texture(33, 150, 132);
+            inputStyle = new GUIStyle(GUI.skin.textField)
+            {
+                font = panelFont, fontSize = 20, alignment = TextAnchor.MiddleLeft,
+                padding = new RectOffset(8, 8, 2, 2)
+            };
+            RoundedUI.InputStyle(inputStyle);
+            inputStyle.normal.textColor = inputStyle.focused.textColor = Color.white;
+        }
+        internal static bool Button(Rect rect, string text, bool selected = false)
+        {
+            EnsureStyles();
+            return GUI.Button(rect, UI.TranslateButtonText(text), selected ? selectedStyle : buttonStyle);
         }
         internal static void Label(Rect rect, string text, GUIStyle style = null)
         {
-            if (labelStyle == null) labelStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, wordWrap = true, padding = new RectOffset(), richText = true };
+            EnsureStyles();
             style = style ?? labelStyle;
-            style.fontSize = TextSize(text, 11);
-            style.padding = labelStyle.padding;
-            UI.LabelAt(ref rect, text, style);
+            // The menu's per-character gradient splits existing <size>/<b> tags.
+            // Pet copy already defines its emphasis and colors; preserve it intact.
+            GUI.Label(rect, UI.TranslateButtonText(text), style);
+        }
+        internal static void Surface(Rect rect, Color color)
+        {
+            Color previous = GUI.color;
+            GUI.color = previous * color;
+            RoundedUI.Panel(ref rect);
+            GUI.color = previous;
+        }
+        internal static void Card(Rect rect) => Surface(rect, new Color32(36, 44, 57, 255));
+        internal static string TextField(Rect rect, string value, int maxLength)
+        {
+            EnsureStyles();
+            return GUI.TextField(rect, value, maxLength, inputStyle);
         }
         internal static void Print(string text)
         {
@@ -77,12 +143,7 @@ namespace YxModDll.Mod.Pets
         internal static void Toggle()
         {
             PetSystem.EnsureInstance();
-            petWindowOn = !petWindowOn;
-        }
-        internal static void DrawPanelBg(Rect rect)
-        {
-            UI.CreatUiBox(rect, UI_Windows.WindowsTexture);
-            UI.CreatUiBox(new Rect(5, 30, rect.width - 10, rect.height - 66), UI_Windows.gongnengquTexture);
+            SetMode(Enabled ? 0 : lastMode == 2 && !FollowUnlocked ? 1 : lastMode);
         }
     }
 

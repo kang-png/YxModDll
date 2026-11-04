@@ -44,7 +44,13 @@ namespace YxModDll.Mod.Pets
             if (!dirty && shown == lastShown && pet == lastPet && action == lastAction && name == lastName) return;
             RemotePetManager.Apply(owner, pet, action, name);
             if (NetGame.isNetStarted)
+            {
+                // Old HumanMod ignores unknown catalog entries. Clear the previous
+                // appearance first so a newly configured pet cannot leave it stuck.
+                if (shown && (pet != lastPet || action != lastAction))
+                    ModChannel.Broadcast(ModWire.PetState, ModWire.Join(ModWire.Text(""),ModWire.Text("off"),ModWire.Text("")),ModCaps.Pets);
                 ModChannel.Broadcast(ModWire.PetState, ModWire.Join(ModWire.Text(pet), ModWire.Text(action), ModWire.Text(name)), ModCaps.Pets);
+            }
             lastShown = shown; lastPet = pet; lastAction = action; lastName = name; dirty = false;
         }
         internal static void Emote(string name, float duration)

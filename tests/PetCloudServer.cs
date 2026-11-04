@@ -16,6 +16,7 @@ sealed class PetCloudServer : IDisposable
     bool stopped;
     internal readonly string Base;
     internal string Payload, LastCloudPath;
+    internal string Manifest;
     internal int Posts, Puts, ResourceDownloads;
     internal string LastListPath;
     internal Exception Error;
@@ -63,6 +64,8 @@ sealed class PetCloudServer : IDisposable
                         response = Encoding.UTF8.GetBytes("{\"sha\" : \"fixture-sha\", \"content\" : \"" + b64 + "\"}");
                     }
                 }
+                else if (path == "/api/pets/manifest.json")
+                    response = Encoding.UTF8.GetBytes(Manifest == null ? "[]" : "{\"sha\":\"fixture-manifest\",\"content\":\"" + Convert.ToBase64String(Encoding.UTF8.GetBytes(Manifest)) + "\"}");
                 else if (path == "/api/pets/_shared")
                     response = Encoding.UTF8.GetBytes("[{\"name\":\"\\u672a\\u6765_1.png\",\"type\":\"file\"},{\"name\":\"bad_1.png\",\"type\":\"file\"},{\"name\":\"stage1_8.png\",\"type\":\"file\"},{\"name\":\"../outside.png\",\"type\":\"file\"}]");
                 else if (path.StartsWith("/api/pets/")) response = Encoding.UTF8.GetBytes("[]");

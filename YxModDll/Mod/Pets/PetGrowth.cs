@@ -9,6 +9,7 @@ namespace YxModDll.Mod.Pets
     /// 宠物养成事件类型（2026-10-28 定稿事件表；各游戏功能触发点一行 Notify 接入，
     /// 调研结论见设计规划.md 第三节）：桌宠交互 3 种 + 游戏事件 5 种。
     /// </summary>
+    [System.Reflection.Obfuscation(Exclude = true, Feature = "renaming", ApplyToMembers = true)]
     public enum PetEventKind
     {
         Tap,        // 桌宠点按
@@ -151,7 +152,7 @@ namespace YxModDll.Mod.Pets
                 EnsureLoaded();
                 PetDefinition newDef = PetCatalog.Find(petId);
                 if (newDef == null || newDef == def) return;
-                if (!PetEconomy.OwnsPet(petId)) return;   // 所有权校验（GPT P1：注册≠拥有——商城上线后未购宠不可切）
+                if (!PetEconomy.OwnsPet(petId) || !PetResources.HasPetAssets(newDef)) return;   // 所有权校验（GPT P1：注册≠拥有——商城上线后未购宠不可切）
                 PetSaveManager.Save(def, data);   // 1. 旧宠持久数据落盘
                 // 2. 清运行时临时态（GPT：切换必须清，防新宠继承旧宠气泡/冷却/连击/破壳）
                 for (int i = 0; i < lastTime.Length; i++) lastTime[i] = -100000f;   // 事件冷却复位（防吞新宠首事件）
@@ -175,6 +176,7 @@ namespace YxModDll.Mod.Pets
                     pet.InitAssets(def);   // 5. 重载素材+Emotes 注入（内部清瞬态+中断破壳）
                     SyncToPet();           // 6. 按新档阶段同步显示
                 }
+                PetHostUI.ValidateMode();
                 PetChannel.Publish();   // 联机同步（2026-10-30）：切宠即广播（新宠蛋/低等级自动 pet off 清旧）
                 // 7. UI：面板每帧读公共 API 自动刷新，无需通知
             }
@@ -187,6 +189,16 @@ namespace YxModDll.Mod.Pets
         /// 文件又覆盖回去）。运行时态清空/心情重置 60/素材重扫/孵化就绪重建（SyncToPet 内）/
         /// 联机广播语义全部对齐 ActivatePet
         /// </summary>
+        internal static void RebindCatalog()
+        {
+            if (data == null) return;
+            PetDefinition next = PetCatalog.Find(def.PetId);
+            if (next != null) def = next;
+            else { Save(); def = PetCatalog.First; data = PetSaveManager.Load(def); }
+            moodState = -1;
+            PetHostUI.ValidateMode();
+        }
+
         public static void ReloadCurrent()
         {
             try
@@ -236,31 +248,31 @@ namespace YxModDll.Mod.Pets
 
         /// <summary>换装功能解锁等级（2026-10-29 用户决策：自由换皮肤=亲密度 Lv.5「老朋友」真奖励——
         /// Lv.5 前皮肤列表整体禁用，杜绝"买了皮肤却穿不上"；BondLevel 非成熟期恒 0=蛋/幼崽期天然锁定）</summary>
-        public const int SkinSwapLevel = 5;
+        public static int SkinSwapLevel => PetManifest.Current.Rules.SkinSwapLevel;
 
         /// <summary>联机同步解锁等级（2026-10-30 用户改定后移 Lv.6=换装 Lv.5 的后一档——
         /// Lv.5 穿上新衣、Lv.6 带出门见人，叙事递进；非成熟期亲密度恒 0=蛋/幼崽天然不显示，
         /// 用户"蛋期不显示"顺带全覆盖）</summary>
-        public const int PetSyncLevel = 6;
+        public static int PetSyncLevel => PetManifest.Current.Rules.PetSyncLevel;
 
         /// <summary>台词表演解锁等级（2026-10-30 用户方案A）：专属台词开始配专属表情——Lv.4"学会用表情说话"，
         /// 表情名按本宠表查帧，本宠没有该表情自动无效化（line.emote 与 ShowEmote 双侧容错）</summary>
-        public const int EmoteTalkLevel = 4;
+        public static int EmoteTalkLevel => PetManifest.Current.Rules.EmoteTalkLevel;
 
         /// <summary>心情可视化解锁等级（2026-10-30 用户方案C）：挂机 30s+ 无人互动时心情外露——
         /// 开心态偶发"星星眼"/低落态偶发"哭泣"（1Hz 轮询 2% 概率，表情名查表缺了自动落空）</summary>
-        public const int MoodEmoteLevel = 7;
+        public static int MoodEmoteLevel => PetManifest.Current.Rules.MoodEmoteLevel;
 
         /// <summary>冷落回归下限（2026-10-31 用户定稿）：挂机 30s+ 无互动心情一路下滑到 40 停——
         /// 低落线已同步抬高（cupcake 44 / jellyfish 42，均高于下限，回归停在 39.8~40.1 稳定
         /// 触发低落不卡边界）；长时间冷落可看到低落态（哭泣外露/行为安静/心情条变红），
         /// 恢复靠互动加分与零食 +20，回来哄几秒就回暖。原基准 60（挂机只缓和不惩罚）已废；
         /// 想要更温和把此值调回 50~60（需 ≥ 低落线才不触发）</summary>
-        private const float LonelinessFloor = 40f;
+        private static float LonelinessFloor => PetManifest.Current.Rules.LonelinessFloor;
 
         /// <summary>连击彩蛋解锁等级（2026-10-30 用户方案B）：连点第 6 下起触发本宠标志性表情
         /// （=该阶段特殊表情表末位，cupcake=调皮）替代生气循环——探索型奖励</summary>
-        public const int ComboEmoteLevel = 8;
+        public static int ComboEmoteLevel => PetManifest.Current.Rules.ComboEmoteLevel;
 
         /// <summary>
         /// 装备皮肤（PetPanelUI 皮肤列表调用；用户方案：换皮=换成熟期待机动作名零素材重载）。

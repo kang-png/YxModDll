@@ -69,15 +69,13 @@ public static class HotKeyEditorTests
             keyType = Assembly.LoadFrom(Path.Combine(libs, "UnityEngine.CoreModule.dll")).GetType("UnityEngine.KeyCode", true);
             Call(hotkey, null, "EnsureLoaded");
             var bindings = (IList)hotkey.GetField("Bindings", All).GetValue(null);
-            Check(bindings.Count == 41, "all existing, pet and object-camera bindings registered");
+            Check(bindings.Count == 40, "existing and object-camera bindings registered without a pet shortcut");
             var cameraKeys = (IList)hotkey.GetField("WuTiJingTouGenSui", All).GetValue(null);
             Check(cameraKeys.Count == 1 && Field(cameraKeys[0], "keyCode1").ToString() == "None",
                 "object-camera shortcut is unbound by default");
             var reachKeys = (IList)hotkey.GetField("AutoReach", All).GetValue(null);
             Check(Field(reachKeys[0], "keyCode1").ToString() == "L", "automatic reach retains its L shortcut");
-            var petKeys = (IList)hotkey.GetField("Pets", All).GetValue(null);
-            Check(petKeys.Count == 1 && petKeys[0].GetType().GetField("keyCode1", All).GetValue(petKeys[0]).ToString() == "LeftControl"
-                && petKeys[0].GetType().GetField("keyCode2", All).GetValue(petKeys[0]).ToString() == "P", "pet shortcut defaults to Ctrl+P without replacing X");
+            Check(hotkey.GetField("Pets", All) == null, "pet shortcut registration is removed");
             if (args.Length > 3 && !string.IsNullOrEmpty(args[3]))
             {
                 var export = new System.Collections.Generic.List<string>();

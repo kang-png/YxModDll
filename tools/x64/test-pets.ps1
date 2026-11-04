@@ -1,7 +1,13 @@
-param([switch]$Protected)
+param(
+    [switch]$Protected,
+    [switch]$LiveAuthorReadOnly,
+    [string]$HumanModRoot = 'D:/Documents/ChatGPT/Yxmod/参考/testdify',
+    [string]$OutputDirectory = ''
+)
 $ErrorActionPreference = 'Stop'
 $taskRoot = (Resolve-Path "$PSScriptRoot/../..").Path
 $taskOut = Join-Path $taskRoot $(if ($Protected) { 'artifacts/pets-release' } else { 'artifacts/pets' })
+if ($OutputDirectory) { $taskOut = [IO.Path]::GetFullPath((Join-Path $taskRoot $OutputDirectory)) }
 $taskRuntime = Join-Path $taskOut 'runtime'
 $taskGame = 'E:\SteamLibrary\steamapps\common\Human Fall Flat'
 $taskPrefs = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\NoBrakesGames\Human', $true)
@@ -18,11 +24,14 @@ try {
         Copy-Item -LiteralPath "$taskGame/$taskName" -Destination $taskRuntime
     }
     foreach ($taskItem in Get-ChildItem -LiteralPath "$taskGame/Human_Data") {
+        if ($taskItem.Name -eq 'globalgamemanagers') { continue }
         if ($taskItem.Name -eq 'Managed') { continue }
         $taskTarget = Join-Path "$taskRuntime/Human_Data" $taskItem.Name
         if ($taskItem.PSIsContainer) { New-Item -ItemType Junction -Path $taskTarget -Target $taskItem.FullName | Out-Null }
         else { New-Item -ItemType SymbolicLink -Path $taskTarget -Target $taskItem.FullName | Out-Null }
     }
+    python "$taskRoot/tools/x64/prepare-hidden-player.py" "$taskGame/Human_Data/globalgamemanagers" "$taskRuntime/Human_Data/globalgamemanagers"
+    if ($LASTEXITCODE -ne 0) { throw 'Hidden test Player preparation failed' }
     foreach ($taskItem in Get-ChildItem -LiteralPath "$taskGame/Human_Data/Managed") {
         if ($taskItem.Name -eq 'Assembly-CSharp.dll') { continue }
         $taskTarget = Join-Path "$taskRuntime/Human_Data/Managed" $taskItem.Name
@@ -48,13 +57,15 @@ try {
     }
     $taskAssembly.Write("$taskRuntime/Human_Data/Managed/Assembly-CSharp.dll"); $taskAssembly.Dispose()
     $taskProduct = if ($Protected) { "$taskRoot/YxModDll/bin/Release/YxModDll-x64.dll" } else { "$taskRoot/YxModDll/obj/Release/YxModDll-x64.dll" }
-    [ordered]@{ product_sha256 = (Get-FileHash -LiteralPath $taskProduct).Hash; protected = [bool]$Protected } | ConvertTo-Json | Set-Content -LiteralPath "$taskOut/verification-inputs.json" -Encoding utf8
     Copy-Item -LiteralPath $taskProduct -Destination "$taskRuntime/Product.dll"
-    $taskHumanSource = 'D:/Documents/ChatGPT/Yxmod/参考/testdify-p2p-compat/HumanMod/bin/Release/HumanMod.dll'
+    [ordered]@{ product_sha256 = (Get-FileHash -LiteralPath "$taskRuntime/Product.dll").Hash; protected = [bool]$Protected } | ConvertTo-Json | Set-Content -LiteralPath "$taskOut/verification-inputs.json" -Encoding utf8
+    $taskHumanSource = Join-Path $HumanModRoot 'HumanMod/bin/Release/HumanMod.dll'
     if (Test-Path -LiteralPath $taskHumanSource) {
         Copy-Item -LiteralPath $taskHumanSource -Destination "$taskRuntime/HumanPeer.dll"
         $taskInputs = Get-Content -LiteralPath "$taskOut/verification-inputs.json" -Raw | ConvertFrom-Json
         $taskInputs | Add-Member -NotePropertyName human_product_sha256 -NotePropertyValue (Get-FileHash -LiteralPath $taskHumanSource).Hash
+        $taskInputs | Add-Member -NotePropertyName human_source_commit -NotePropertyValue (git -C $HumanModRoot rev-parse HEAD)
+        $taskInputs | Add-Member -NotePropertyName live_author_read_only -NotePropertyValue ([bool]$LiveAuthorReadOnly)
         $taskInputs | ConvertTo-Json | Set-Content -LiteralPath "$taskOut/verification-inputs.json" -Encoding utf8
         Copy-Item -LiteralPath 'D:/Documents/ChatGPT/Yxmod/参考/testdify/lib/BepInEx/BepInEx.dll' -Destination $taskRuntime
     }
@@ -78,18 +89,20 @@ try {
         $taskCecil = "$taskRoot/packages/Mono.Cecil.0.11.4/lib/net40/Mono.Cecil.dll"
         & $taskCompiler /nologo "/r:$taskCecil" "/out:$taskOut/ProbeSymbols.exe" "$taskRoot/tools/pets/ProbeSymbols.cs"
         if ($LASTEXITCODE -ne 0) { throw 'Pet symbol mapper compilation failed' }
-        & "$taskOut/ProbeSymbols.exe" "$taskRoot/YxModDll/obj/Release/YxModDll-x64.dll" $taskProduct "$taskRuntime/pet-symbols.tsv" $taskCecil
+        & "$taskOut/ProbeSymbols.exe" "$taskRoot/YxModDll/obj/Release/YxModDll-x64.dll" "$taskRuntime/Product.dll" "$taskRuntime/pet-symbols.tsv" $taskCecil
         if ($LASTEXITCODE -ne 0) { throw 'Pet symbol mapping failed' }
     }
-    & $taskCompiler /nologo /target:library /codepage:65001 "/out:$taskOut/PetRuntimeProbe.dll" @taskRefs $taskProbeSource "$taskRoot/tests/PetCloudServer.cs"
+    & $taskCompiler /nologo /target:library /codepage:65001 "/out:$taskOut/PetRuntimeProbe.dll" @taskRefs $taskProbeSource "$taskRoot/tests/PetCrossModChecks.cs" "$taskRoot/tests/PetCloudServer.cs" "$taskRoot/tests/PetManifestInputChecks.cs"
     if ($LASTEXITCODE -ne 0) { throw 'Pet probe compilation failed' }
     Copy-Item -LiteralPath "$taskOut/PetRuntimeProbe.dll" -Destination "$taskRuntime/YxModDll-x64.dll"
+    if ($LiveAuthorReadOnly) { Set-Content -LiteralPath "$taskRuntime/live-author-readonly.flag" -Value '' }
     # 隔离的隐藏窗口运行原版网络管线、脚边渲染、养成与宠物 IMGUI。
     $taskProcess = Start-Process -FilePath "$taskRuntime/Human.exe" -ArgumentList @('-force-d3d11','-popupwindow','-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',"$taskOut/engine.txt") -WorkingDirectory $taskRuntime -WindowStyle Hidden -PassThru
     if (-not $taskProcess.WaitForExit(55000)) { $taskProcess.Kill(); $taskProcess.WaitForExit(); throw 'Pet probe timed out' }
     Get-Content -LiteralPath "$taskOut/results.txt"
     if ((Get-Content -LiteralPath "$taskOut/results.txt" -Tail 1) -notmatch '^DONE ') { throw 'Pet probe failed' }
     if (Select-String -LiteralPath "$taskOut/engine.txt" -Pattern '^Crash!!!' -Quiet) { throw 'Pet probe crashed during shutdown' }
+    if (Select-String -LiteralPath "$taskOut/engine.txt" -Pattern '^[A-Za-z_][A-Za-z0-9_.]*Exception:' -Quiet) { throw 'Pet probe logged an unhandled Unity exception' }
 } finally {
     if ($taskProcess -and -not $taskProcess.HasExited) { $taskProcess.Kill(); $taskProcess.WaitForExit() }
     foreach ($taskName in $taskPrefs.GetValueNames()) {

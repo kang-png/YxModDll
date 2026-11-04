@@ -52,6 +52,7 @@ namespace YxModDll.Mod.Pets
             else
             {
                 var def = Array.Find(PetCatalog.All, item => item.PetId == pet.petId);
+                if (def == null) return;
                 var skin = Array.Find(def.Skins, item => item.action == pet.action);
                 index = Array.IndexOf(def.Expression.EmotesFor(skin.emoteStage), name);
                 if (index < 0) return;
@@ -60,6 +61,7 @@ namespace YxModDll.Mod.Pets
             pet.emoteUntil = Time.realtimeSinceStartup + duration;
         }
         internal static void Remove(ulong owner) { pets.Remove(owner); }
+        internal static bool HitLocal(Vector2 point) => renderer != null && renderer.HitLocal(point);
         internal static void ResetState() { pets.Clear(); }
         internal static void OnAssetsChanged()
         {
@@ -71,7 +73,9 @@ namespace YxModDll.Mod.Pets
         {
             try
             {
-                string dir = Path.Combine(Path.Combine(PetPaths.BepInExRoot, "pets"), petId);
+                var definition = PetCatalog.Find(petId);
+                if (definition == null) return null;
+                string dir = Path.Combine(PetPaths.BepInExRoot, definition.SpriteDir);
                 if (!Directory.Exists(dir)) return null;
                 string[] files = Directory.GetFiles(dir, "*.png");
                 string prefix = action + "_";
@@ -131,6 +135,20 @@ namespace YxModDll.Mod.Pets
         /// OnGUI 只画名字标签（世界坐标投影屏幕）。懒创建（首次广播/收包时），常驻无宠物零开销</summary>
         private class RemotePetRenderer : MonoBehaviour
         {
+            internal bool HitLocal(Vector2 point)
+            {
+                Billboard bb; Camera cam=Camera.main;
+                if (cam == null || !billboards.TryGetValue(PetChannel.LocalOwner,out bb) || bb.go == null || !bb.rdr.enabled || cam.WorldToScreenPoint(bb.go.transform.position).z <= 0) return false;
+                Bounds bounds=bb.rdr.bounds;
+                Vector2 min=new Vector2(float.PositiveInfinity,float.PositiveInfinity), max=new Vector2(float.NegativeInfinity,float.NegativeInfinity);
+                for (int i=0;i<8;i++)
+                {
+                    Vector3 p=bounds.center + Vector3.Scale(bounds.extents,new Vector3((i&1)==0?-1:1,(i&2)==0?-1:1,(i&4)==0?-1:1));
+                    Vector2 q=UI.ScreenToGuiPoint(cam.WorldToScreenPoint(p)); min=Vector2.Min(min,q); max=Vector2.Max(max,q);
+                }
+                Vector2 center=(min+max)*0.5f, radius=(max-min)*0.5f;
+                return radius.x>0 && radius.y>0 && Mathf.Pow((point.x-center.x)/radius.x,2)+Mathf.Pow((point.y-center.y)/radius.y,2)<=1;
+            }
             internal void InvalidateSprites()
             {
                 foreach (var board in billboards.Values) { board.spriteKey = null; board.frame = -1; }
@@ -215,9 +233,9 @@ namespace YxModDll.Mod.Pets
                 List<ulong> dead = null;   // 惰性分配：本帧需销毁的公告板（Human 消失/面板模式切换）
                 foreach (KeyValuePair<ulong, RemotePet> kv in pets)
                 {
-                    // 本地自己仅联机档画脚边副本（2026-10-30 显示档改版：联机档即使窗口开着也画=双显；
-                    // 散养/关档自己的 2D 已由全屏/面板表现）
-                    bool hidden = kv.Key.Equals(myId) && PetHostUI.petDisplayMode != 2;
+                    // The management home owns the local pet while its stage is visible.
+                    bool hidden = kv.Key.Equals(myId) && (PetHostUI.petDisplayMode != 2
+                        || (PetSystem.instance != null && PetSystem.instance.ShowsPetInPanel));
 
                     RemotePet rp = kv.Value;
                     float now = Time.realtimeSinceStartup;
@@ -405,8 +423,7 @@ namespace YxModDll.Mod.Pets
                     nameStyle = new GUIStyle(GUI.skin.label);
                     nameStyle.alignment = TextAnchor.LowerCenter;
                     nameStyle.richText = false;
-                    Font nf = UI_Windows.TitleStyle().font;   // 微软雅黑（internal 同程序集；加载失败回退默认）
-                    if (nf != null) nameStyle.font = nf;
+                    nameStyle.font = PetHostUI.TextFont;
                     nameStyle.fontStyle = FontStyle.Bold;
                     nameShadowStyle = new GUIStyle(nameStyle);
                     nameShadowStyle.normal.textColor = new Color(0f, 0f, 0f, 0.6f);

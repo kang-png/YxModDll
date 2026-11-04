@@ -56,7 +56,9 @@ namespace YxModDll.Mod
             gaodu = 0;
             //scrollPosition = GUILayout.BeginScrollView(scrollPosition, GUILayout.ExpandWidth(true)); //开始滚动视图区域
             scrollPosition = GUILayout.BeginScrollView(scrollPosition); //开始滚动视图区域
-            UI.CreatAnNiu("宠物(" + HotKey.GetKeyName(HotKey.Pets) + ")", false, Pets.PetHostUI.Toggle);
+            bool petEnabled = Pets.PetHostUI.Enabled;
+            UI.CreatAnNiu_AnXia("宠物", ref petEnabled, false, Pets.PetHostUI.Toggle,
+                "宠物系统由好人与飞鱼鱼共同开发，支持 YxMod 与好人 Mod 之间的宠物互通。");
             gaodu += UI.buttonHeight;
             //UI.CreatAnNiu("继续", false, JiXu);
             //gaodu += UI.buttonHeight;

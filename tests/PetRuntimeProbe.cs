@@ -32,7 +32,7 @@ namespace Doorstop
     }
 }
 
-public sealed class PetRuntimeProbe : MonoBehaviour
+public sealed partial class PetRuntimeProbe : MonoBehaviour
 {
     const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
     sealed class Packet { internal NetHost Host; internal byte[] Bytes; internal int Frame; }
@@ -62,6 +62,31 @@ public sealed class PetRuntimeProbe : MonoBehaviour
     int checks, repaints;
     bool draw;
     Exception guiError;
+    static bool watchUi;
+    static int petPaints;
+    static float petMatrixScale;
+    static string headerText;
+    static Font headerFont;
+    static bool headerRich;
+    static readonly HashSet<string> clippedLabels = new HashSet<string>();
+    static void PetPaint()
+    {
+        if (!watchUi || Event.current.type != EventType.Repaint) return;
+        petPaints++;
+        petMatrixScale = GUI.matrix.MultiplyVector(Vector3.up).magnitude;
+    }
+    static void LabelPaint(Rect __0, GUIContent __1, GUIStyle __2)
+    {
+        if (!watchUi || Event.current.type != EventType.Repaint || __1.text == null) return;
+        if (__1.text.StartsWith("<size=24><b>", StringComparison.Ordinal))
+        { headerText = __1.text; headerFont = __2.font; headerRich = __2.richText; }
+        if (__2.font == null || !__2.font.name.Contains("YaHei")) return;
+        Type gui = Doorstop.Entrypoint.Product.GetType("YxModDll.Mod.Emoji.EmojiModGui", true);
+        object layout = gui.GetMethod("Layout", All).Invoke(null, new object[] {
+            __1.text, __2, __0.width - __2.padding.horizontal, __2.wordWrap, __2.richText, false, __0 });
+        float required = (float)layout.GetType().GetField("Height", All).GetValue(layout) + __2.padding.vertical;
+        if (required > __0.height + 1f) clippedLabels.Add(__1.text + ": " + required + " > " + __0.height);
+    }
     static string click;
     static bool Click(GUIContent __1, GUIStyle __2, ref bool __result)
     {
@@ -193,6 +218,7 @@ public sealed class PetRuntimeProbe : MonoBehaviour
         Call(manager, "OnP2PPetState", new CSteamID(76561198000000002UL), "76561198000000002", PetArgs("", "off", ""), 0);
         Check(pets.Count == 0, "compiled HumanMod off state clears the same pet");
         Check((string)Call(manager, "LocalOwnerId") == game.local.players[0].skinUserId, "both adapters take owner identity from the actual game player");
+        VerifyAllPetStates(human);
         Call(manager, "ResetState");
     }
     IEnumerator Start()
@@ -274,17 +300,20 @@ public sealed class PetRuntimeProbe : MonoBehaviour
             Call(growth, "Save");
             Check(Directory.GetFiles(saveRoot, "*.dat", SearchOption.AllDirectories).Length >= 2, "growth and wallet stored separately in isolated account directory");
         }
+        Check(!(bool)hostUI.GetField("petWindowOn", All).GetValue(null)
+            && (int)hostUI.GetField("petDisplayMode", All).GetValue(null) == 1, "default view is the roaming pet with management closed");
         hostUI.GetField("petWindowOn", All).SetValue(null, true);
         harmony.Patch(typeof(GUI).GetMethod("Button", All, null, new[] { typeof(Rect), typeof(GUIContent), typeof(GUIStyle) }, null), prefix: new HarmonyMethod(typeof(PetRuntimeProbe), nameof(Click)));
+        harmony.Patch(T("Pet2D").GetMethod(Member(T("Pet2D"), "m", "DrawAndInteract"), All), prefix: new HarmonyMethod(typeof(PetRuntimeProbe), nameof(PetPaint)));
+        harmony.Patch(typeof(GUI).GetMethod("Label", All, null, new[] { typeof(Rect), typeof(GUIContent), typeof(GUIStyle) }, null), prefix: new HarmonyMethod(typeof(PetRuntimeProbe), nameof(LabelPaint)) { priority = Priority.First });
         draw = true;
-        foreach (string page in new[] { "宠物", "商城", "首页", "设置" })
+        foreach (string page in new[] { "伙伴", "商城", "互动", "设置" })
         {
             click = page; int target = repaints + 3; while (repaints < target) yield return null;
             Check(click == null && guiError == null, "YxMod themed pet UI renders and switches " + page);
         }
-        yield return new WaitForEndOfFrame();
-        ScreenCapture.CaptureScreenshot(Path.Combine(Doorstop.Entrypoint.Output, "pet-ui.png"));
-        yield return null;
+        IEnumerator uiChecks = VerifyUi(); while (uiChecks.MoveNext()) yield return uiChecks.Current;
+        IEnumerator expanded = VerifyManifestAndInput(); while (expanded.MoveNext()) yield return expanded.Current;
         draw = false; Destroy(system.gameObject); yield return null;
         Check(guiError == null, "pet UI restores GUI state after drawing");
         Type paths = T("PetPaths");
@@ -338,16 +367,157 @@ public sealed class PetRuntimeProbe : MonoBehaviour
                     Check(File.Exists(Path.Combine(assetDir, "未来_1.png")) && http.ResourceDownloads == 2, "author resource listing decodes Unicode and fetches only missing assets");
                     Check(!File.Exists(Path.Combine(assetDir, "bad_1.png")) && !File.Exists(Path.Combine(assetDir, "..", "outside.png")) && png.SequenceEqual(File.ReadAllBytes(Path.Combine(assetDir, "stage1_8.png"))), "resource fill preserves existing PNGs and rejects invalid images and paths");
                     Check(http.Error == null && steamCalls == 0, "cloud and resource requests complete without any independent Steam ID reads");
+                    string humanPath = Path.Combine(Path.GetDirectoryName(Doorstop.Entrypoint.Product.Location), "HumanPeer.dll");
+                    if (File.Exists(humanPath))
+                    {
+                        IEnumerator crossCloud = VerifyCrossModCloud(Assembly.LoadFrom(humanPath), http);
+                        while (crossCloud.MoveNext()) yield return crossCloud.Current;
+                        Check(steamCalls == 0, "cross-Mod cloud conversion also preserves the bound skinUserId without Steam API reads");
+                    }
                 }
                 finally { service.GetField("ApiBase", All).SetValue(null, originalApi); service.GetField("RawBase", All).SetValue(null, originalRaw); }
             }
         }
         finally { game.local = local; paths.GetField("TestRoot", All).SetValue(null, saveRoot); }
+        if (File.Exists(Path.Combine(Path.GetDirectoryName(Doorstop.Entrypoint.Product.Location), "live-author-readonly.flag")))
+        {
+            IEnumerator live = VerifyLiveAuthorResources();
+            while (live.MoveNext()) yield return live.Current;
+        }
+    }
+    IEnumerator Frames()
+    {
+        int target = repaints + 3;
+        while (repaints < target) yield return null;
+        yield return new WaitForEndOfFrame();
+        if (guiError != null) throw new Exception("pet GUI failed", guiError);
+    }
+    void SaveFrame(string name, Rect? capture = null)
+    {
+        Rect rect = capture ?? new Rect(0, 0, Screen.width, Screen.height);
+        var shot = new Texture2D(Mathf.RoundToInt(rect.width), Mathf.RoundToInt(rect.height), TextureFormat.RGB24, false);
+        try
+        {
+            shot.ReadPixels(rect, 0, 0); shot.Apply();
+            File.WriteAllBytes(Path.Combine(Doorstop.Entrypoint.Output, name), shot.EncodeToPNG());
+        }
+        finally { Destroy(shot); }
+    }
+    IEnumerator VerifyUi()
+    {
+        Type ui = Doorstop.Entrypoint.Product.GetType(Symbol("YxModDll.Mod.UI"), true);
+        Type colors = Doorstop.Entrypoint.Product.GetType(Symbol("YxModDll.Mod.ColorfulSpeek"), true);
+        FieldInfo gradual = colors.GetField(Member(colors, "f", "Gradual_Change"), All);
+        FieldInfo seedField = colors.GetField(Member(colors, "f", "WordSeed"), All);
+        object oldSeed = seedField.GetValue(null), oldGradual = gradual.GetValue(null);
+        object seed = Activator.CreateInstance(seedField.FieldType);
+        seedField.FieldType.GetField(Member(seedField.FieldType, "f", "list"), All).SetValue(seed, new[] { "#FFFFFF", "#66CCFF", "#99DDCC" });
+        try
+        {
+            seedField.SetValue(null, seed); gradual.SetValue(null, true);
+            foreach (string text in new[] { "<i>仅房主或YxMod的房间有效</i>", "<b><i>菜单说明 😀</i></b>", "<size=24><b>宠物标题</b></size>" })
+            {
+                string colored = (string)Call(colors, "colorshows", text);
+                Check(System.Text.RegularExpressions.Regex.Replace(colored, "<[^>]*>", "")
+                    == System.Text.RegularExpressions.Regex.Replace(text, "<[^>]*>", ""), "menu gradient preserves rich-text tags: " + text);
+                Check(colored.Contains(text.Substring(0, text.IndexOf('>') + 1)), "menu rich-text opening tag stays intact");
+            }
+        }
+        finally { seedField.SetValue(null, oldSeed); gradual.SetValue(null, oldGradual); }
+        GUIStyle centered = (GUIStyle)Call(ui, "SetLabelStyle_JuZhong");
+        GUIStyle button = (GUIStyle)Call(ui, "styleButton");
+        Check(centered.fontSize == button.fontSize && centered.fontSize == 20, "centered menu hints use the same font size as other controls");
+        GUIStyle homeStyle = (GUIStyle)ui.GetField(Member(ui, "f", "_styleHomeButton"), All).GetValue(null);
+        Check(homeStyle.normal.background.name.EndsWith("EA847BFF", StringComparison.Ordinal)
+            && homeStyle.hover.background == homeStyle.normal.background, "Home restores the original soft coral color and unchanged hover background");
+        Type panelType = T("PetPanelUI"); object panel = Get(system, "panel");
+        FieldInfo page = panelType.GetField(Member(panelType, "f", "currentPage"), All);
+        Check(panelType.GetField("PetScale", All) == null, "pet window has no second scale setting");
+        RenderableHuman(local.players[0]);
+        Camera camera = Camera.main; camera.cullingMask = 0;
+        camera.backgroundColor = new Color(0.18f, 0.32f, 0.42f);
+        Color background = camera.backgroundColor;
+        watchUi = true;
+        hostUI.GetField("petDisplayMode", All).SetValue(null, 2);
+        hostUI.GetField("petWindowOn", All).SetValue(null, false);
+        IEnumerator foot = Frames(); while (foot.MoveNext()) yield return foot.Current;
+        MeshRenderer localPet = FindObjectsOfType<MeshRenderer>().SingleOrDefault(r => r.gameObject.name == "RemotePet_76561198000000001");
+        Check(localPet != null && localPet.enabled && petPaints == 0, "linked mode shows one local foot pet without a second screen pet");
+        hostUI.GetField("petWindowOn", All).SetValue(null, true);
+        page.SetValue(panel, Enum.ToObject(page.FieldType, 0));
+        IEnumerator hosted = Frames(); while (hosted.MoveNext()) yield return hosted.Current;
+        Check(localPet != null && !localPet.enabled && petPaints == 1, "management home hides the local foot copy while displaying the actual pet");
+        page.SetValue(panel, Enum.ToObject(page.FieldType, 3));
+        IEnumerator released = Frames(); while (released.MoveNext()) yield return released.Current;
+        Check(localPet != null && localPet.enabled && petPaints == 0, "leaving management home restores only the local foot pet");
+        hostUI.GetField("petDisplayMode", All).SetValue(null, 1);
+        foreach (float custom in new[] { 0.5f, 1f, 1.5f, 2f })
+        {
+            Call(ui, "ApplyCustomGuiScale", custom);
+            foreach (bool managed in new[] { false, true })
+            {
+                hostUI.GetField("petWindowOn", All).SetValue(null, managed);
+                page.SetValue(panel, Enum.ToObject(page.FieldType, 0));
+                IEnumerator frames = Frames(); while (frames.MoveNext()) yield return frames.Current;
+                Check(petPaints == 1, "scale " + custom + (managed ? " managed" : " overlay") + " paints one actual pet");
+                float expected = (float)Call(ui, "get_GuiScale");
+                Check(Mathf.Abs(petMatrixScale - expected) < 0.001f, "scale " + custom + " composes with the global UI scale");
+                if (managed)
+                {
+                    Check(headerRich && headerFont != null && headerFont.name.Contains("YaHei") && headerText.Contains("</b></size>"), "management header preserves rich tags and uses the Chinese font");
+                    Rect window = (Rect)Get(system, "window");
+                    var sample = new Texture2D(1, 1, TextureFormat.RGB24, false);
+                    sample.ReadPixels(new Rect(Mathf.Round((window.x + 6) * expected), Screen.height - Mathf.Round((window.y + 40) * expected), 1, 1), 0, 0); sample.Apply();
+                    Color actual = sample.GetPixel(0, 0); Destroy(sample);
+                    Check(Mathf.Abs(actual.r - background.r) + Mathf.Abs(actual.g - background.g) + Mathf.Abs(actual.b - background.b) > .1f,
+                        "scale " + custom + " gives management an opaque background independent of the game scene");
+                }
+                else Check(headerText == null, "overlay keeps management controls hidden");
+            }
+        }
+        Call(ui, "ApplyCustomGuiScale", 2f);
+        IEnumerator fitted = Frames(); while (fitted.MoveNext()) yield return fitted.Current;
+        Rect fit = (Rect)Get(system, "window");
+        Check(fit.xMax * petMatrixScale <= Screen.width + 1 && fit.yMax * petMatrixScale <= Screen.height + 1, "global scale keeps management inside the screen");
+        Call(ui, "ApplyCustomGuiScale", 1f);
+        page.SetValue(panel, Enum.ToObject(page.FieldType, 3));
+        Screen.SetResolution(1920, 1080, false);
+        IEnumerator resized = Frames(); while (resized.MoveNext()) yield return resized.Current;
+        SaveFrame("pet-ui.png");
+        page.SetValue(panel, Enum.ToObject(page.FieldType, 0));
+        IEnumerator home = Frames(); while (home.MoveNext()) yield return home.Current;
+        Check(petPaints == 1, "1080p management home shows one pet after resizing");
+        SaveFrame("pet-home.png");
+        Rect previewWindow = (Rect)Get(system, "window");
+        float previewScale = (float)Call(ui, "get_GuiScale");
+        SaveFrame("pet-panel-preview.png", Rect.MinMaxRect(Mathf.Round(previewWindow.xMin * previewScale),
+            Screen.height - Mathf.Round(previewWindow.yMax * previewScale), Mathf.Round(previewWindow.xMax * previewScale),
+            Screen.height - Mathf.Round(previewWindow.yMin * previewScale)));
+        clippedLabels.Clear();
+        foreach (int index in new[] { 0, 1, 2, 3 })
+        {
+            page.SetValue(panel, Enum.ToObject(page.FieldType, index));
+            IEnumerator rendered = Frames(); while (rendered.MoveNext()) yield return rendered.Current;
+            Check(clippedLabels.Count == 0, "larger typography fits pet page " + index + ": " + string.Join("; ", clippedLabels.ToArray()));
+            if (index == 1) SaveFrame("pet-owned.png");
+            if (index == 2) SaveFrame("pet-shop.png");
+        }
+        hostUI.GetField("petWindowOn", All).SetValue(null, false);
+        IEnumerator overlay = Frames(); while (overlay.MoveNext()) yield return overlay.Current;
+        Check(petPaints == 1 && headerText == null, "1080p default overlay shows only the pet");
+        SaveFrame("pet-overlay.png");
+        watchUi = false;
+    }
+    void Update()
+    {
+        if (!draw || system == null) return;
+        try { Invoke(system, "Update"); } catch (Exception error) { guiError = error; }
     }
     void OnGUI()
     {
         if (!draw || system == null) return;
-        try { Invoke(system, "OnGUI"); if (Event.current.type == EventType.Repaint) repaints++; }
+        if (watchUi && Event.current.type == EventType.Repaint) { petPaints = 0; headerText = null; }
+        try { humanGuiChecks?.Invoke(); PumpPetGui(); if (Event.current.type == EventType.Repaint) repaints++; }
         catch (Exception error) { guiError = error; }
     }
 }

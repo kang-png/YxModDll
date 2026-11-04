@@ -17,7 +17,8 @@ namespace YxModDll.Mod.Pets
     public static class PetDialogue
     {
         /// <summary>台词触发类型（cooldown 用全局冷却替代按条冷却）</summary>
-        public enum Trigger
+        [System.Reflection.Obfuscation(Exclude = true, Feature = "renaming", ApplyToMembers = true)]
+    public enum Trigger
         {
             IdleChat,   // 待机随机闲聊（行为调度器）
             Tap,        // 点按回应
@@ -111,7 +112,7 @@ namespace YxModDll.Mod.Pets
                 {
                     if (pick == 0)
                     {
-                        currentRich = "<size=10>" + lines[i].text + "</size>";
+                        currentRich = "<size=18>" + lines[i].text + "</size>";
                         showTimer = profile.ShowDuration;
                         lastSay = now;
                         if (lv >= PetGrowth.EmoteTalkLevel && !string.IsNullOrEmpty(lines[i].emote))

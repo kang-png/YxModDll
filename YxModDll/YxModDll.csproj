@@ -347,6 +347,7 @@
     <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Mod\Pets\Assets\catalog.json"><LogicalName>YxModDll.Pets.catalog.json</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="Mod\Emoji\UnicodeAssets\sequences.tsv;Mod\Emoji\UnicodeAssets\properties.tsv;Mod\Emoji\UnicodeAssets\NOTICE.txt;Mod\Emoji\UnicodeAssets\LICENSE-*.txt;Mod\Emoji\UnicodeAssets\sources.json;Mod\Emoji\UnicodeAssets\variation-sources.json">
       <LogicalName>YxModDll.EmojiAssets.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>

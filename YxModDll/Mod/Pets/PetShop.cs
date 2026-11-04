@@ -9,6 +9,7 @@ namespace YxModDll.Mod.Pets
     /// <summary>商城商品类型（2026-10-29 商城第一版：宠物解锁/皮肤解锁/心情零食；
     /// 2026-10-31 消耗品定稿：亲密度零食（喂亲密度）、孵化器具（孵化时消耗）——
     /// 小食档已砍（用户定稿：语义重复没人买）</summary>
+    [System.Reflection.Obfuscation(Exclude = true, Feature = "renaming", ApplyToMembers = true)]
     public enum ShopItemType { Pet = 0, Skin = 1, Snack = 2, BondSnackL = 4, Incubator = 5 }
 
     /// <summary>商品条目（ShopCatalog 声明式注册——加商品=加一行）</summary>
@@ -33,39 +34,7 @@ namespace YxModDll.Mod.Pets
         /// 正常玩≈40~80 徽记/分钟：零食 50≈1 分钟 / 草莓 600≈10~15 分钟 / 宠物 3000≈40~70 分钟；
         /// 2026-10-30 水母上线同 3000 档；万圣节/海盗 700 略高于蛋糕皮肤（素材带场景道具），
         /// 阳光沙滩 400 便宜档——用户定稿 700/700/400；点点蛋糕 2026-10-31 下架（测试宠物）</summary>
-        public static readonly ShopItem[] All =
-        {
-            new ShopItem { id = "skin_cup_teacup", name = "纸杯蛋糕·茶杯", price = 600, type = ShopItemType.Skin, targetId = "cupcake", skinAction = "mature_茶杯" },
-            new ShopItem { id = "skin_cup_straw", name = "纸杯蛋糕·草莓", price = 600, type = ShopItemType.Skin, targetId = "cupcake", skinAction = "mature_草莓" },
-            new ShopItem { id = "pet_jellyfish", name = "水母", price = 3000, type = ShopItemType.Pet, targetId = "jellyfish" },
-            new ShopItem { id = "skin_jf_halloween", name = "水母·万圣节", price = 700, type = ShopItemType.Skin, targetId = "jellyfish", skinAction = "mature_万圣节" },
-            new ShopItem { id = "skin_jf_pirate", name = "水母·海盗", price = 700, type = ShopItemType.Skin, targetId = "jellyfish", skinAction = "mature_海盗" },
-            new ShopItem { id = "skin_jf_beach", name = "水母·阳光沙滩", price = 400, type = ShopItemType.Skin, targetId = "jellyfish", skinAction = "mature_阳光沙滩" },
-            new ShopItem { id = "pet_bear", name = "奥比岛小熊", price = 1314, type = ShopItemType.Pet, targetId = "bear" },
-            new ShopItem { id = "skin_bear_red", name = "小熊·红色小熊", price = 274, type = ShopItemType.Skin, targetId = "bear", skinAction = "mature_红色" },
-            new ShopItem { id = "skin_bear_yellow", name = "小熊·黄色小熊", price = 274, type = ShopItemType.Skin, targetId = "bear", skinAction = "mature_黄色" },
-            new ShopItem { id = "skin_bear_brown", name = "小熊·棕色小熊", price = 274, type = ShopItemType.Skin, targetId = "bear", skinAction = "mature_棕色" },
-            new ShopItem { id = "pet_matcha", name = "抹茶团", price = 2000, type = ShopItemType.Pet, targetId = "matcha" },
-            new ShopItem { id = "skin_matcha_bee", name = "抹茶团·小蜜蜂", price = 600, type = ShopItemType.Skin, targetId = "matcha", skinAction = "mature_小蜜蜂" },
-            new ShopItem { id = "skin_matcha_red", name = "抹茶团·小红帽", price = 400, type = ShopItemType.Skin, targetId = "matcha", skinAction = "mature_小红帽" },
-            new ShopItem { id = "skin_matcha_mage", name = "抹茶团·魔法师", price = 600, type = ShopItemType.Skin, targetId = "matcha", skinAction = "mature_魔法师" },
-            new ShopItem { id = "pet_capybara", name = "卡皮巴拉", price = 4000, type = ShopItemType.Pet, targetId = "capybara" },
-            new ShopItem { id = "skin_cap_knight", name = "卡皮巴拉·小骑士团", price = 300, type = ShopItemType.Skin, targetId = "capybara", skinAction = "mature_小骑士团" },
-            new ShopItem { id = "skin_cap_pajama", name = "卡皮巴拉·睡衣", price = 600, type = ShopItemType.Skin, targetId = "capybara", skinAction = "mature_睡衣" },
-            new ShopItem { id = "skin_cap_fortune", name = "卡皮巴拉·财神爷", price = 999, type = ShopItemType.Skin, targetId = "capybara", skinAction = "mature_财神爷" },
-            // 库洛米（2026-11-02 用户定稿定价：奢华档 IP 宠——本体 60000/皮肤 18888~38888）
-            new ShopItem { id = "pet_kuromi", name = "库洛米", price = 60000, type = ShopItemType.Pet, targetId = "kuromi" },
-            new ShopItem { id = "skin_ku_chanel", name = "库洛米·小香风", price = 18888, type = ShopItemType.Skin, targetId = "kuromi", skinAction = "mature_小香风" },
-            new ShopItem { id = "skin_ku_goth", name = "库洛米·甜酷哥特", price = 18888, type = ShopItemType.Skin, targetId = "kuromi", skinAction = "mature_甜酷哥特" },
-            new ShopItem { id = "skin_ku_winter", name = "库洛米·冬日恋歌", price = 18888, type = ShopItemType.Skin, targetId = "kuromi", skinAction = "mature_冬日恋歌" },
-            new ShopItem { id = "skin_ku_lolita", name = "库洛米·洛丽塔", price = 23888, type = ShopItemType.Skin, targetId = "kuromi", skinAction = "mature_洛丽塔" },
-            new ShopItem { id = "skin_ku_festival", name = "库洛米·节日庆典", price = 38888, type = ShopItemType.Skin, targetId = "kuromi", skinAction = "mature_节日庆典" },
-            // 猫猫（2026-11-02 用户定稿：2026 定价、无皮肤、秒过幼崽期）
-            new ShopItem { id = "pet_cat", name = "猫猫", price = 2026, type = ShopItemType.Pet, targetId = "cat" },
-            new ShopItem { id = "snack", name = "心情零食", price = 20, type = ShopItemType.Snack },   // 2026-10-31 用户定价 20 徽记=+20 心情 1:1
-            new ShopItem { id = "bond_l", name = "亲密度零食", price = 200, type = ShopItemType.BondSnackL },
-            new ShopItem { id = "incubator", name = "孵化器具", price = 300, type = ShopItemType.Incubator },
-        };
+        public static ShopItem[] All => PetManifest.Current.Shop;
 
         /// <summary>按 ID 查商品（未找到 id=null）</summary>
         public static ShopItem Find(string id)
@@ -110,7 +79,8 @@ namespace YxModDll.Mod.Pets
         public int bondSnacksL;          // 亲密度零食库存（2026-10-31 消耗品定稿：+500；小食档已砍）
         public int incubators;           // 孵化器具库存（孵化时消耗，没库存不让孵化）
         public readonly List<string> ownedPets = new List<string>();      // 已拥有 petId
-        public readonly List<string> ownedSkins = new List<string>();     // 已拥有皮肤 "petId/动作名"
+        public readonly List<string> ownedSkins = new List<string>();
+        public string gameStats; // Preserve the current author wallet extension without adding its games.     // 已拥有皮肤 "petId/动作名"
     }
 
     /// <summary>
@@ -123,23 +93,8 @@ namespace YxModDll.Mod.Pets
     public static class PetEconomy
     {
         private static PetPlayerData data;
-        // ---- 徽记产出规则（2026-10-29 用户数值定稿：六事件产出，每事件独立经济冷却——表驱动，与成长事件表分离） ----
-        private struct RewardCfg
-        {
-            public PetEventKind kind;
-            public int coins;       // 单次产出
-            public float cooldown;  // 独立经济冷却（与成长冷却分开防刷）
-        }
-        private static readonly RewardCfg[] Rewards =
-        {
-            new RewardCfg { kind = PetEventKind.Tap,       coins = 1,  cooldown = 5f  },  // 点按：高频微收
-            new RewardCfg { kind = PetEventKind.Shake,     coins = 2,  cooldown = 5f  },
-            new RewardCfg { kind = PetEventKind.Throw,     coins = 10, cooldown = 30f },  // 甩飞：基础收入 20/分钟
-            new RewardCfg { kind = PetEventKind.OverSpeed, coins = 15, cooldown = 30f },  // 超速：跑图大额（需真实超速行为；2026-11-01 用户 30→15 觉得偏高）
-            new RewardCfg { kind = PetEventKind.Checkpoint,coins = 50, cooldown = 30f },  // 存档点：地图事件（编号前进天然每点一次）
-            new RewardCfg { kind = PetEventKind.Respawn,  coins = 2,  cooldown = 5f  },
-        };
-        private static readonly float[] lastReward = new float[Rewards.Length];
+        private static PetReward[] Rewards => PetManifest.Current.Rules.Rewards;
+        private static readonly float[] lastReward = new float[8];
         static PetEconomy()
         {
             for (int i = 0; i < lastReward.Length; i++) lastReward[i] = -100000f;   // 预置大负数防吞首次（同 PetGrowth 坑）
@@ -198,10 +153,10 @@ namespace YxModDll.Mod.Pets
                 float now = Time.unscaledTime;
                 for (int i = 0; i < Rewards.Length; i++)
                 {
-                    if (Rewards[i].kind != kind) continue;
-                    if (now - lastReward[i] < Rewards[i].cooldown) return;   // 经济冷却中
-                    lastReward[i] = now;
-                    data.coins += Rewards[i].coins;
+                    if (Rewards[i].Kind != kind) continue;
+                    if (now - lastReward[(int)kind] < Rewards[i].Cooldown) return;   // 经济冷却中
+                    lastReward[(int)kind] = now;
+                    data.coins += Rewards[i].Coins;
                     return;
                 }
             }
@@ -217,6 +172,8 @@ namespace YxModDll.Mod.Pets
                 EnsureLoaded();
                 ShopItem item = ShopCatalog.Find(itemId);
                 if (item.id == null) return false;
+                if (item.type == ShopItemType.Pet && !PetResources.HasPetAssets(PetCatalog.Find(item.targetId))) return false;
+                if (item.type == ShopItemType.Skin && !PetResources.HasAction(PetCatalog.Find(item.targetId), item.skinAction)) return false;
                 string rollbackPet = null, rollbackSkin = null;
                 switch (item.type)
                 {
@@ -284,7 +241,7 @@ namespace YxModDll.Mod.Pets
                     data.snacks++;   // 写盘失败回滚：零食没喂出去
                     return false;
                 }
-                PetGrowth.FeedMood(20f);   // 心情在玩家档确认后应用（宠物档写失败仅丢一次心情，可接受）
+                PetGrowth.FeedMood(PetManifest.Current.Rules.SnackMood);   // 心情在玩家档确认后应用（宠物档写失败仅丢一次心情，可接受）
                 return true;
             }
             catch { return false; }
@@ -310,7 +267,7 @@ namespace YxModDll.Mod.Pets
                     data.bondSnacksL++;   // 写盘失败回滚
                     return false;
                 }
-                PetGrowth.FeedBond(200f);
+                PetGrowth.FeedBond(PetManifest.Current.Rules.BondSnackProgress);
                 return true;
             }
             catch { return false; }
@@ -355,6 +312,7 @@ namespace YxModDll.Mod.Pets
                 sb.AppendLine("incubators=" + data.incubators);      // 孵化器具库存
                 sb.AppendLine("ownedpets=" + string.Join(",", data.ownedPets.ToArray()));
                 sb.AppendLine("ownedskins=" + string.Join(",", data.ownedSkins.ToArray()));
+                if (!string.IsNullOrEmpty(data.gameStats)) sb.AppendLine("gamestats=" + data.gameStats);
                 sb.AppendLine("gravity=" + Pet2D.Gravity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
                 sb.AppendLine("bounce=" + Pet2D.BounceFactor.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
                 sb.AppendLine("friction=" + Pet2D.FloorFriction.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
@@ -383,7 +341,7 @@ namespace YxModDll.Mod.Pets
                 if (text == null && !File.Exists(file))
                 {
                     // 首次建档（用户拍板第一版）：固定授予首宠 cupcake（将来首宠选择 UI 上线后改选择流程）
-                    data.ownedPets.Add("cupcake");
+                    foreach (string initial in PetManifest.Current.Rules.InitialOwnedPets) if (!data.ownedPets.Contains(initial)) data.ownedPets.Add(initial);
                     // 商城上线前免费期已切换在玩的宠物也授予（防"切走就切不回来"锁死）
                     string petId = PetGrowth.Def.PetId;
                     if (petId != "cupcake" && !data.ownedPets.Contains(petId)) data.ownedPets.Add(petId);
@@ -415,6 +373,7 @@ namespace YxModDll.Mod.Pets
                         else if (key == "snacks" && int.TryParse(val, out n)) data.snacks = Mathf.Max(0, n);
                         else if (key == "bondl" && int.TryParse(val, out n)) data.bondSnacksL = Mathf.Max(0, n);
                         else if (key == "incubators" && int.TryParse(val, out n)) data.incubators = Mathf.Max(0, n);
+                        else if (key == "gamestats") data.gameStats = val;
                         else if (key == "ownedpets") ParseList(val, data.ownedPets, IsRegisteredPet);
                         else if (key == "ownedskins") ParseList(val, data.ownedSkins, IsRegisteredSkin);
                         else if (float.TryParse(val, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f))
@@ -428,7 +387,7 @@ namespace YxModDll.Mod.Pets
             // 不变量修复（GPT P1：档案缺字段/条目全被过滤时不能把玩家锁死；2026-10-30 挪出 try——
             // 解析中途异常也保证兜底，防坏档锁死玩家）：
             // 宁可白送不可锁死——ownedPets 空=回保底 cupcake；当前宠不在拥有表（坏档/宠物下架）=直接授予当前宠
-            if (data.ownedPets.Count == 0) data.ownedPets.Add("cupcake");
+            if (data.ownedPets.Count == 0) foreach (string initial in PetManifest.Current.Rules.InitialOwnedPets) if (!data.ownedPets.Contains(initial)) data.ownedPets.Add(initial);
             if (!data.ownedPets.Contains(PetGrowth.Def.PetId)) data.ownedPets.Add(PetGrowth.Def.PetId);
         }
 
@@ -454,25 +413,14 @@ namespace YxModDll.Mod.Pets
             }
         }
 
-        /// <summary>宠物所有权校验：未注册的 petId 不入拥有表（防手改坏档/宠物下架残留）</summary>
-        private static bool IsRegisteredPet(string petId)
-        {
-            return PetCatalog.Find(petId) != null;
-        }
+        /// <summary>保留合法的暂时下架 ID，避免清单更新丢失已购所有权</summary>
+        private static bool IsRegisteredPet(string petId) => PetManifest.ValidId(petId);
 
-        /// <summary>皮肤所有权校验：格式 宠物/动作，目标宠确实注册了该皮肤才有效</summary>
+        /// <summary>保留合法外观标识；使用时仍按当前目录和解锁条件校验</summary>
         private static bool IsRegisteredSkin(string entry)
         {
-            int sp = entry.IndexOf('/');
-            if (sp <= 0 || sp >= entry.Length - 1) return false;
-            PetDefinition def = PetCatalog.Find(entry.Substring(0, sp));
-            if (def == null) return false;
-            string action = entry.Substring(sp + 1);
-            for (int i = 0; i < def.Skins.Length; i++)
-            {
-                if (def.Skins[i].action == action) return true;
-            }
-            return false;
+            int at=entry.IndexOf('/');
+            return at>0 && PetManifest.ValidId(entry.Substring(0,at)) && at<entry.Length-1 && entry.IndexOf('/',at+1)<0 && entry.IndexOf('\\')<0 && entry.IndexOf(',')<0;
         }
     }
 }

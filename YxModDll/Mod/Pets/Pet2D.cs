@@ -22,6 +22,10 @@ namespace YxModDll.Mod.Pets
     /// - 素材：BepInEx/pets/ 下条图（动作名_帧数.png）；开发期占位
     ///   加载 _dev/（正式版换 pets/<宠物>/<阶段>/ 目录，链路一致）
     /// </summary>
+    // Unity 2017 Mono's value-type ABI is incompatible with Reactor call proxies
+    // around Vector2/Rect input methods. Keep normal protection and renaming;
+    // render/input calls use their original signatures, as EmojiModGui does.
+    [System.Reflection.Obfuscation(Exclude = true, Feature = "hidemethods", ApplyToMembers = true)]
     public class Pet2D
     {
         // ---- 调参（8 个核心手感外置 A_手感参数.txt，设置页滑条/手改文件同源；交互判定 2 个仍内置） ----
@@ -154,6 +158,17 @@ namespace YxModDll.Mod.Pets
         public bool IsHatching { get { return hatching; } }
         /// <summary>动作素材是否已加载（PetGrowth.EquipSkin 皮肤条图部署检查用）</summary>
         public bool HasAction(string action) { return anim.HasAction(action); }
+        internal bool IsDragging => state == PetState.Dragged;
+        internal void CancelInteraction()
+        {
+            if (dragControlId != 0 && GUIUtility.hotControl == dragControlId) GUIUtility.hotControl = 0;
+            if (state == PetState.Dragged) { state = PetState.Idle; vel = Vector2.zero; dragVelSmooth = Vector2.zero; PlayStateAction(); }
+            releasedFrames = 0;
+        }
+        internal bool HitTest(Vector2 point, Rect area)
+        {
+            return anim.Tex != null && EllipseHit(point, area, CollisionHalfW(Mathf.RoundToInt(area.height)) * 1.1f, CollisionHalfH(Mathf.RoundToInt(area.height)) * 1.1f);
+        }
         public void Dispose() { ResetPhysicsState(); anim.Dispose(); }
 
         /// <summary>
@@ -489,7 +504,7 @@ namespace YxModDll.Mod.Pets
                     releasedFrames = Input.GetMouseButton(0) ? 0 : releasedFrames + 1;
                     if (releasedFrames >= 2)
                     {
-                        GUIUtility.hotControl = 0;
+                        if (GUIUtility.hotControl == dragControlId) GUIUtility.hotControl = 0;
                         vel = Vector2.ClampMagnitude(dragVelSmooth, 2600f);
                         int keptFrame = emoteFrame;
                         float keptTimer = emoteTimer;
@@ -841,23 +856,21 @@ namespace YxModDll.Mod.Pets
             GUI.matrix = prev;
 
             // ---- 台词气泡（本地可见，不走 NetChat；富文本已缓存零分配）。
-            // 外观 2026-10-31 对齐气泡聊天：圆角九宫格背景+同款背景色（取 ChatBubbleManager 配置，
-            // 设置里改色这边自动跟随；未初始化兜底同默认紫）。
-            // 高度 34（2026-10-31 修复"文字部分深紫色方框"）：圆角 border 16×2=32，原高 24 时九宫格
-            // 上下切片重叠→中段多重混色叠出深色块；34=文字~14+padding 10×2（与气泡聊天单行同比例） ----
+            // 气泡随实际字号和换行高度展开，并始终保持在互动区域内。
             string dlg = PetDialogue.CurrentRich;
             if (dlg != null)
             {
-                const float bw = 150f, bh = 34f;
+                EnsureBubbleStyle();
+                float bw = Mathf.Min(280f, area.width);
+                float bh = Mathf.Max(42f, bubbleLabelStyle.CalcHeight(new GUIContent(dlg), bw) + 2f);
                 float top = pivot.y - h * sy * 0.5f - bh - 8f;
                 // 上下翻转判定用稳定 pos（2026-10-30 实测修复"舞台顶上下抽搐"）：pivot 含待机呼吸
                 // ±2.5px/溜达弹跳等程序偏移，宠物停在舞台顶时判定值每帧跨阈值→气泡上下反复翻转；
                 // pos 只随物理变化，同位置判定稳定不翻转
                 if (area.y + pos.y - h * sy * 0.5f - bh - 8f < area.y + 2f) top = pivot.y + h * sy * 0.5f + 8f;
-                // x 夹舞台内（宠物贴左右缘时 150 宽气泡伸出范围）
+                // 横向限制在舞台内。
                 float bx = Mathf.Clamp(pivot.x - bw * 0.5f, area.x, area.x + area.width - bw);
-                Rect bubble = new Rect(bx, top, bw, bh);
-                EnsureBubbleStyle();
+                Rect bubble = new Rect(bx, Mathf.Clamp(top, area.y, Mathf.Max(area.y, area.yMax - bh)), bw, bh);
                 Color prevColor = GUI.color;
                 GUI.color = BubbleBgColor();
                 GUI.Box(bubble, "", bubbleStyle);
@@ -872,6 +885,13 @@ namespace YxModDll.Mod.Pets
             // 每次 OnGUI 同位置取 ID（Layout/Repaint 序一致，ID 稳定）；
             // hotControl 让 MouseUp 即使发生在窗口外也能送回这里（点评采纳）
             dragControlId = GUIUtility.GetControlID(FocusType.Passive);
+
+            if (e.type == EventType.MouseDown && e.button == 1 && HitTest(e.mousePosition, area)
+                && (noGrab.width <= 0f || !noGrab.Contains(e.mousePosition)))
+            {
+                PetSystem.instance?.OpenQuickMenu(GUIUtility.GUIToScreenPoint(e.mousePosition));
+                e.Use(); return true;
+            }
 
             if (e.type == EventType.MouseDown && e.button == 0 && !hatching && EllipseHit(e.mousePosition, area, hw, hh)
                 && (noGrab.width <= 0f || !noGrab.Contains(e.mousePosition)))   // 散养双显：面板矩形内不抢点击
@@ -917,7 +937,7 @@ namespace YxModDll.Mod.Pets
             if ((e.type == EventType.MouseUp || e.rawType == EventType.MouseUp)
                 && e.button == 0 && !hatching && state == PetState.Dragged)
             {
-                GUIUtility.hotControl = 0; // 释放事件锁
+                if (GUIUtility.hotControl == dragControlId) GUIUtility.hotControl = 0;
                 float dist = (e.mousePosition - dragStartPos).magnitude;
                 if (dist < DragClickThreshold)
                 {
@@ -954,7 +974,7 @@ namespace YxModDll.Mod.Pets
         }
 
         /// <summary>组合特效参数（果冻/拖拽形变/旋转/程序位移——DrawAndInteract 主绘制与
-        /// DrawMirror 散养镜像共用，保证两处画面同一套表现）</summary>
+        /// 本体绘制使用同一套表现）</summary>
         private Vector2 ComputeDrawEffect(out float sx, out float sy, out float rot)
         {
             sx = 1f; sy = 1f; rot = 0f;
@@ -1014,69 +1034,16 @@ namespace YxModDll.Mod.Pets
             return drawPos;
         }
 
-        /// <summary>
-        /// 散养双显舞台镜像（2026-10-30 显示档改版）：散养档开着宠物面板时，首页舞台画一份
-        /// 全屏宠物的镜像（ComputeDrawEffect 共用同一套程序特效）。
-        /// 2026-10-31 外部评审采纳改等比缩略图：原版位置映射了但图片仍原尺寸——220px 宠塞进
-        /// 336×246 舞台贴边必伸出，且 x/y 各自缩放非等比、运动轨迹变形（圆变椭圆）。
-        /// 改为整套统一 mapScale=min(宽比,高比)+letterbox 居中：位置/图/偏移同乘一个比例，
-        /// =整个屏幕的等比缩略视图（1920 屏映射后宠物 ~38px 高——小是小，但比例关系正确）。
-        /// 纯展示：不收鼠标事件、不画气泡（真身在屏幕上可直接交互）
-        /// </summary>
-        public void DrawMirror(Rect area, float srcW, float srcH)
-        {
-            Texture2D tex = anim.Tex;
-            if (tex == null || srcW <= 1f || srcH <= 1f) return;
-
-            int h = DrawH(Mathf.RoundToInt(area.height));
-            int w = Mathf.RoundToInt(h * ((float)tex.width / anim.FrameCount) / tex.height);
-
-            float sx, sy, rot;
-            Vector2 drawPos = ComputeDrawEffect(out sx, out sy, out rot);
-
-            // 等比缩略：srcW×srcH 屏幕等比缩进 area，letterbox 居中；图与位置同乘 mapScale
-            float mapScale = Mathf.Min(area.width / srcW, area.height / srcH);
-            float offsetX = (area.width - srcW * mapScale) * 0.5f;
-            float offsetY = (area.height - srcH * mapScale) * 0.5f;
-            Vector2 mapped = new Vector2(offsetX + drawPos.x * mapScale, offsetY + drawPos.y * mapScale);
-            w = Mathf.RoundToInt(w * mapScale);
-            h = Mathf.RoundToInt(h * mapScale);   // 图随缩略比例缩小（原 bug：位置缩了图没缩）
-
-            Vector2 off = new Vector2((anim.ShapeCx - 0.5f) * w, (0.5f - anim.ShapeCy) * h);
-            Matrix4x4 prev = GUI.matrix;
-            Vector2 pivot = new Vector2(area.x + mapped.x, area.y + mapped.y);
-            if (rot != 0f) GUIUtility.RotateAroundPivot(rot, pivot);
-            Vector2 rectCenter = pivot - off;
-            Rect drawRect = new Rect(rectCenter.x - w * sx * 0.5f, rectCenter.y - h * sy * 0.5f, w * sx, h * sy);
-            GUI.DrawTextureWithTexCoords(drawRect, tex, anim.TexCoords, true);
-            GUI.matrix = prev;
-        }
-
-        /// <summary>懒建圆角气泡资源（背景纹理/九宫格样式/文字样式各建一次；OnGUI 零 GC）。
-        /// 纹理/圆角常量直接复用 ChatBubbleManager（同算法同参数，改一处两边同步）</summary>
         private void EnsureBubbleStyle()
         {
             if (bubbleStyle != null) return;
-            bubbleTex = RoundedUI.Texture(255, 255, 255, 245);
-            bubbleStyle = new GUIStyle();
-            bubbleStyle.border = new RectOffset(
-                RoundedUI.Radius, RoundedUI.Radius,
-                RoundedUI.Radius, RoundedUI.Radius);
-            bubbleStyle.normal.background = bubbleTex;
-            bubbleLabelStyle = new GUIStyle();   // 空 GUIStyle 渲染走默认字体（同 ChatBubbleManager._indicatorStyle 先例）
-            bubbleLabelStyle.alignment = TextAnchor.MiddleCenter;
-            bubbleLabelStyle.richText = true;    // 台词带 <size=10> 富文本
-            bubbleLabelStyle.normal.textColor = Color.white;
-            bubbleLabelStyle.fontSize = 10;
-            bubbleLabelStyle.wordWrap = true;
+            bubbleTex = RoundedUI.Texture(255,255,255,245);
+            bubbleStyle = new GUIStyle { border = new RectOffset(RoundedUI.Radius,RoundedUI.Radius,RoundedUI.Radius,RoundedUI.Radius) };
+            bubbleStyle.normal.background=bubbleTex;
+            bubbleLabelStyle=new GUIStyle { font=PetHostUI.TextFont, fontSize=20, alignment=TextAnchor.MiddleCenter, richText=true, wordWrap=true };
+            bubbleLabelStyle.normal.textColor=Color.white;
         }
-
-        /// <summary>气泡背景色：直接取气泡聊天同款（GetBubbleBgColor 自带配置缓存解析，OnGUI 零分配）；
-        /// ChatBubbleManager 未初始化兜底同默认紫色 #660099 40%</summary>
-        private static Color BubbleBgColor()
-        {
-            return new Color32(50, 50, 50, 245);
-        }
+        private static Color BubbleBgColor() => new Color32(50,50,50,245);
 
         /// <summary>椭圆命中测试（屏幕坐标鼠标 → 显示区局部）</summary>
         private bool EllipseHit(Vector2 mouse, Rect area, float hw, float hh)

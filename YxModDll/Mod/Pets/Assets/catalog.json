@@ -1,0 +1,1745 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "cad7041ee6765b9fe50081b42be73238c83cd3e9",
+  "defaults": {
+    "growth": {
+      "hatchTarget": 1000,
+      "babyTarget": 2000,
+      "eggSmallCrack": 600,
+      "eggBigCrack": 900,
+      "bondThresholds": [
+        0,
+        250,
+        550,
+        900,
+        1300,
+        1750,
+        2250,
+        2800,
+        3400,
+        4000,
+        5000
+      ]
+    },
+    "events": {
+      "cfg": [
+        {
+          "weight": 1,
+          "cooldown": 0.5,
+          "emote": null,
+          "mood": 2,
+          "maxShare": 0.16
+        },
+        {
+          "weight": 2,
+          "cooldown": 2,
+          "emote": null,
+          "mood": 3,
+          "maxShare": 0.2
+        },
+        {
+          "weight": 3,
+          "cooldown": 3,
+          "emote": null,
+          "mood": 5,
+          "maxShare": 0.29
+        },
+        {
+          "weight": 5,
+          "cooldown": 5,
+          "emote": "疑惑",
+          "mood": 1,
+          "maxShare": 0.2
+        },
+        {
+          "weight": 10,
+          "cooldown": 10,
+          "emote": "喜欢",
+          "mood": 2,
+          "maxShare": 0.4
+        },
+        {
+          "weight": 1,
+          "cooldown": 15,
+          "emote": "哭泣",
+          "mood": -2,
+          "maxShare": 0.16
+        },
+        {
+          "weight": 2,
+          "cooldown": 30,
+          "emote": "喜欢",
+          "mood": 2,
+          "maxShare": 0.2
+        },
+        {
+          "weight": 0.5,
+          "cooldown": 60,
+          "emote": "睡觉",
+          "mood": 0,
+          "maxShare": 0.06
+        }
+      ]
+    },
+    "behavior": {
+      "moveMode": "Float",
+      "avoidCenter": true,
+      "wanderWeight": 0.4,
+      "casualWeight": 0.3,
+      "idleIntervalMin": 45,
+      "idleIntervalMax": 120,
+      "wanderSpeed": 90,
+      "casualActions": [
+        "happy",
+        "shock"
+      ]
+    },
+    "dialogue": {
+      "lines": [
+        {
+          "trigger": "IdleChat",
+          "text": "今天也要一起玩呀",
+          "minBond": 1,
+          "emote": null
+        },
+        {
+          "trigger": "IdleChat",
+          "text": "我在这儿看着你哦",
+          "minBond": 1,
+          "emote": null
+        },
+        {
+          "trigger": "IdleChat",
+          "text": "陪我待一会儿嘛",
+          "minBond": 1,
+          "emote": null
+        },
+        {
+          "trigger": "IdleChat",
+          "text": "发什么呆，摸摸我",
+          "minBond": 1,
+          "emote": null
+        },
+        {
+          "trigger": "IdleChat",
+          "text": "我们是不是很有默契",
+          "minBond": 3,
+          "emote": null
+        },
+        {
+          "trigger": "IdleChat",
+          "text": "最喜欢和你待在一起",
+          "minBond": 3,
+          "emote": null
+        },
+        {
+          "trigger": "IdleChat",
+          "text": "你回来了！我等好久了",
+          "minBond": 3,
+          "emote": null
+        },
+        {
+          "trigger": "Tap",
+          "text": "干嘛戳我",
+          "minBond": 1,
+          "emote": null
+        },
+        {
+          "trigger": "Tap",
+          "text": "再戳我要生气啦",
+          "minBond": 1,
+          "emote": null
+        },
+        {
+          "trigger": "Tap",
+          "text": "哈哈，好痒~",
+          "minBond": 3,
+          "emote": null
+        },
+        {
+          "trigger": "Checkpoint",
+          "text": "这个位置我记住了",
+          "minBond": 1,
+          "emote": null
+        },
+        {
+          "trigger": "Checkpoint",
+          "text": "新的存档点，冲！",
+          "minBond": 1,
+          "emote": null
+        },
+        {
+          "trigger": "Respawn",
+          "text": "摔疼了没？",
+          "minBond": 1,
+          "emote": null
+        },
+        {
+          "trigger": "Respawn",
+          "text": "没事，从头再来",
+          "minBond": 1,
+          "emote": null
+        },
+        {
+          "trigger": "PlayerJoin",
+          "text": "有新朋友来了！",
+          "minBond": 1,
+          "emote": null
+        },
+        {
+          "trigger": "PlayerJoin",
+          "text": "人多热闹了~",
+          "minBond": 1,
+          "emote": null
+        },
+        {
+          "trigger": "HangIdle",
+          "text": "你在发呆吗？",
+          "minBond": 1,
+          "emote": null
+        },
+        {
+          "trigger": "HangIdle",
+          "text": "我陪你一起发呆",
+          "minBond": 1,
+          "emote": null
+        },
+        {
+          "trigger": "LevelUp",
+          "text": "我们更亲近了！",
+          "minBond": 1,
+          "emote": null
+        },
+        {
+          "trigger": "LevelUp",
+          "text": "谢谢你一直陪着我",
+          "minBond": 1,
+          "emote": null
+        },
+        {
+          "trigger": "Maxed",
+          "text": "挚友达成！我们永远不分开了",
+          "minBond": 1,
+          "emote": null
+        },
+        {
+          "trigger": "Maxed",
+          "text": "满级啦！谢谢你陪我到今天",
+          "minBond": 1,
+          "emote": null
+        }
+      ],
+      "cooldown": 18,
+      "showDuration": 3.5
+    },
+    "skins": [
+      {
+        "name": "原皮",
+        "action": "mature",
+        "emoteStage": 2,
+        "unlockBond": 0
+      }
+    ],
+    "mood": {
+      "happyEnter": 70,
+      "happyExit": 60,
+      "lowEnter": 30,
+      "lowExit": 40,
+      "positiveSensitivity": 1,
+      "negativeSensitivity": 1,
+      "happyEmote": "星星眼",
+      "lowEmote": "哭泣"
+    },
+    "eggDir": "pets/_shared",
+    "expression": {
+      "babyEmotes": [],
+      "matureEmotes": []
+    }
+  },
+  "rules": {
+    "defaultPetId": "cupcake",
+    "initialOwnedPets": [
+      "cupcake"
+    ],
+    "rewards": [
+      {
+        "kind": "Tap",
+        "coins": 1,
+        "cooldown": 5
+      },
+      {
+        "kind": "Shake",
+        "coins": 2,
+        "cooldown": 5
+      },
+      {
+        "kind": "Throw",
+        "coins": 10,
+        "cooldown": 30
+      },
+      {
+        "kind": "OverSpeed",
+        "coins": 15,
+        "cooldown": 30
+      },
+      {
+        "kind": "Checkpoint",
+        "coins": 50,
+        "cooldown": 30
+      },
+      {
+        "kind": "Respawn",
+        "coins": 2,
+        "cooldown": 5
+      }
+    ],
+    "skinSwapLevel": 5,
+    "petSyncLevel": 6,
+    "emoteTalkLevel": 4,
+    "moodEmoteLevel": 7,
+    "comboEmoteLevel": 8,
+    "lonelinessFloor": 40,
+    "snackMood": 20,
+    "bondSnackProgress": 200
+  },
+  "pets": [
+    {
+      "petId": "cupcake",
+      "displayName": "纸杯蛋糕",
+      "spriteDir": "pets/cupcake",
+      "eggDir": "pets/_shared",
+      "growth": {
+        "hatchTarget": 1000,
+        "babyTarget": 2000,
+        "eggSmallCrack": 600,
+        "eggBigCrack": 900,
+        "bondThresholds": [
+          0,
+          250,
+          550,
+          900,
+          1300,
+          1750,
+          2250,
+          2800,
+          3400,
+          4000,
+          5000
+        ]
+      },
+      "events": {
+        "cfg": [
+          {
+            "weight": 1,
+            "cooldown": 0.5,
+            "emote": null,
+            "mood": 2,
+            "maxShare": 0.16
+          },
+          {
+            "weight": 2,
+            "cooldown": 2,
+            "emote": null,
+            "mood": 3,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 3,
+            "cooldown": 3,
+            "emote": null,
+            "mood": 5,
+            "maxShare": 0.29
+          },
+          {
+            "weight": 5,
+            "cooldown": 5,
+            "emote": "疑惑",
+            "mood": 1,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 10,
+            "cooldown": 10,
+            "emote": "喜欢",
+            "mood": 2,
+            "maxShare": 0.4
+          },
+          {
+            "weight": 1,
+            "cooldown": 15,
+            "emote": "哭泣",
+            "mood": -2,
+            "maxShare": 0.16
+          },
+          {
+            "weight": 2,
+            "cooldown": 30,
+            "emote": "喜欢",
+            "mood": 2,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 0.5,
+            "cooldown": 60,
+            "emote": "睡觉",
+            "mood": 0,
+            "maxShare": 0.06
+          }
+        ]
+      },
+      "expression": {
+        "babyEmotes": [
+          "傲娇",
+          "流口水"
+        ],
+        "matureEmotes": [
+          "傲娇",
+          "惊讶",
+          "星星眼",
+          "调皮"
+        ]
+      },
+      "behavior": {
+        "moveMode": "Float",
+        "avoidCenter": true,
+        "wanderWeight": 0.4,
+        "casualWeight": 0.3,
+        "idleIntervalMin": 45,
+        "idleIntervalMax": 120,
+        "wanderSpeed": 90,
+        "casualActions": [
+          "happy",
+          "shock"
+        ]
+      },
+      "dialogue": {
+        "lines": [
+          {
+            "trigger": "IdleChat",
+            "text": "我是甜品，不是早餐",
+            "minBond": 1,
+            "emote": "傲娇"
+          },
+          {
+            "trigger": "Tap",
+            "text": "别按了，奶油要塌啦",
+            "minBond": 1,
+            "emote": "调皮"
+          },
+          {
+            "trigger": "Checkpoint",
+            "text": "甜过这个存档点",
+            "minBond": 3,
+            "emote": "星星眼"
+          }
+        ],
+        "cooldown": 18,
+        "showDuration": 3.5
+      },
+      "skins": [
+        {
+          "name": "原皮",
+          "action": "mature",
+          "emoteStage": 2,
+          "unlockBond": 0
+        },
+        {
+          "name": "幼崽装",
+          "action": "baby",
+          "emoteStage": 1,
+          "unlockBond": 5
+        },
+        {
+          "name": "茶杯",
+          "action": "mature_茶杯",
+          "emoteStage": 2,
+          "unlockBond": 0
+        },
+        {
+          "name": "草莓",
+          "action": "mature_草莓",
+          "emoteStage": 2,
+          "unlockBond": 0
+        }
+      ],
+      "mood": {
+        "happyEnter": 58,
+        "happyExit": 48,
+        "lowEnter": 44,
+        "lowExit": 54,
+        "positiveSensitivity": 1.3,
+        "negativeSensitivity": 0.7,
+        "happyEmote": "星星眼",
+        "lowEmote": "哭泣"
+      }
+    },
+    {
+      "petId": "jellyfish",
+      "displayName": "水母",
+      "spriteDir": "pets/jellyfish",
+      "eggDir": "pets/_shared",
+      "growth": {
+        "hatchTarget": 1000,
+        "babyTarget": 2000,
+        "eggSmallCrack": 600,
+        "eggBigCrack": 900,
+        "bondThresholds": [
+          0,
+          250,
+          550,
+          900,
+          1300,
+          1750,
+          2250,
+          2800,
+          3400,
+          4000,
+          5000
+        ]
+      },
+      "events": {
+        "cfg": [
+          {
+            "weight": 1,
+            "cooldown": 0.5,
+            "emote": null,
+            "mood": 2,
+            "maxShare": 0.16
+          },
+          {
+            "weight": 2,
+            "cooldown": 2,
+            "emote": null,
+            "mood": 3,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 3,
+            "cooldown": 3,
+            "emote": null,
+            "mood": 5,
+            "maxShare": 0.29
+          },
+          {
+            "weight": 5,
+            "cooldown": 5,
+            "emote": "疑惑",
+            "mood": 1,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 10,
+            "cooldown": 10,
+            "emote": "喜欢",
+            "mood": 2,
+            "maxShare": 0.4
+          },
+          {
+            "weight": 1,
+            "cooldown": 15,
+            "emote": "哭泣",
+            "mood": -2,
+            "maxShare": 0.16
+          },
+          {
+            "weight": 2,
+            "cooldown": 30,
+            "emote": "喜欢",
+            "mood": 2,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 0.5,
+            "cooldown": 60,
+            "emote": "睡觉",
+            "mood": 0,
+            "maxShare": 0.06
+          }
+        ]
+      },
+      "expression": {
+        "babyEmotes": [
+          "委屈",
+          "流口水",
+          "生气二"
+        ],
+        "matureEmotes": [
+          "委屈",
+          "惊讶",
+          "期待",
+          "调皮"
+        ]
+      },
+      "behavior": {
+        "moveMode": "Float",
+        "avoidCenter": true,
+        "wanderWeight": 0.4,
+        "casualWeight": 0.3,
+        "idleIntervalMin": 45,
+        "idleIntervalMax": 120,
+        "wanderSpeed": 90,
+        "casualActions": [
+          "happy",
+          "shock"
+        ]
+      },
+      "dialogue": {
+        "lines": [
+          {
+            "trigger": "IdleChat",
+            "text": "飘来飘去，好舒服呀",
+            "minBond": 1,
+            "emote": "期待"
+          },
+          {
+            "trigger": "Tap",
+            "text": "轻轻的，别戳破我",
+            "minBond": 1,
+            "emote": "委屈"
+          },
+          {
+            "trigger": "Checkpoint",
+            "text": "跟着你漂真好",
+            "minBond": 3,
+            "emote": "期待"
+          },
+          {
+            "trigger": "PlayerJoin",
+            "text": "一起漂吗",
+            "minBond": 1,
+            "emote": "调皮"
+          }
+        ],
+        "cooldown": 18,
+        "showDuration": 3.5
+      },
+      "skins": [
+        {
+          "name": "原皮",
+          "action": "mature",
+          "emoteStage": 2,
+          "unlockBond": 0
+        },
+        {
+          "name": "幼崽装",
+          "action": "baby",
+          "emoteStage": 1,
+          "unlockBond": 5
+        },
+        {
+          "name": "万圣节",
+          "action": "mature_万圣节",
+          "emoteStage": 2,
+          "unlockBond": 0
+        },
+        {
+          "name": "海盗",
+          "action": "mature_海盗",
+          "emoteStage": 2,
+          "unlockBond": 0
+        },
+        {
+          "name": "阳光沙滩",
+          "action": "mature_阳光沙滩",
+          "emoteStage": 2,
+          "unlockBond": 0
+        }
+      ],
+      "mood": {
+        "happyEnter": 55,
+        "happyExit": 45,
+        "lowEnter": 42,
+        "lowExit": 52,
+        "positiveSensitivity": 1.2,
+        "negativeSensitivity": 0.6,
+        "happyEmote": "星星眼",
+        "lowEmote": "哭泣"
+      }
+    },
+    {
+      "petId": "bear",
+      "displayName": "奥比岛小熊",
+      "spriteDir": "pets/bear",
+      "eggDir": "pets/_shared",
+      "growth": {
+        "hatchTarget": 1000,
+        "babyTarget": 2000,
+        "eggSmallCrack": 600,
+        "eggBigCrack": 900,
+        "bondThresholds": [
+          0,
+          250,
+          550,
+          900,
+          1300,
+          1750,
+          2250,
+          2800,
+          3400,
+          4000,
+          5000
+        ]
+      },
+      "events": {
+        "cfg": [
+          {
+            "weight": 1,
+            "cooldown": 0.5,
+            "emote": null,
+            "mood": 2,
+            "maxShare": 0.16
+          },
+          {
+            "weight": 2,
+            "cooldown": 2,
+            "emote": null,
+            "mood": 3,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 3,
+            "cooldown": 3,
+            "emote": null,
+            "mood": 5,
+            "maxShare": 0.29
+          },
+          {
+            "weight": 5,
+            "cooldown": 5,
+            "emote": "疑惑",
+            "mood": 1,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 10,
+            "cooldown": 10,
+            "emote": "喜欢",
+            "mood": 2,
+            "maxShare": 0.4
+          },
+          {
+            "weight": 1,
+            "cooldown": 15,
+            "emote": "哭泣",
+            "mood": -2,
+            "maxShare": 0.16
+          },
+          {
+            "weight": 2,
+            "cooldown": 30,
+            "emote": "喜欢",
+            "mood": 2,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 0.5,
+            "cooldown": 60,
+            "emote": "睡觉",
+            "mood": 0,
+            "maxShare": 0.06
+          }
+        ]
+      },
+      "expression": {
+        "babyEmotes": [],
+        "matureEmotes": [
+          "委屈",
+          "期待"
+        ]
+      },
+      "behavior": {
+        "moveMode": "Float",
+        "avoidCenter": true,
+        "wanderWeight": 0.4,
+        "casualWeight": 0.3,
+        "idleIntervalMin": 45,
+        "idleIntervalMax": 120,
+        "wanderSpeed": 90,
+        "casualActions": [
+          "happy",
+          "shock"
+        ]
+      },
+      "dialogue": {
+        "lines": [
+          {
+            "trigger": "IdleChat",
+            "text": "欢迎回到奥比岛~",
+            "minBond": 1,
+            "emote": "期待"
+          },
+          {
+            "trigger": "Tap",
+            "text": "熊熊也是会生气的哦",
+            "minBond": 1,
+            "emote": "委屈"
+          },
+          {
+            "trigger": "Checkpoint",
+            "text": "这站像奥比广场一样热闹",
+            "minBond": 3,
+            "emote": "期待"
+          },
+          {
+            "trigger": "PlayerJoin",
+            "text": "要一起去淘宝街吗",
+            "minBond": 1,
+            "emote": "期待"
+          }
+        ],
+        "cooldown": 18,
+        "showDuration": 3.5
+      },
+      "skins": [
+        {
+          "name": "原皮",
+          "action": "mature",
+          "emoteStage": 2,
+          "unlockBond": 0
+        },
+        {
+          "name": "幼崽装",
+          "action": "baby",
+          "emoteStage": 1,
+          "unlockBond": 5
+        },
+        {
+          "name": "红色小熊",
+          "action": "mature_红色",
+          "emoteStage": 2,
+          "unlockBond": 0
+        },
+        {
+          "name": "黄色小熊",
+          "action": "mature_黄色",
+          "emoteStage": 2,
+          "unlockBond": 0
+        },
+        {
+          "name": "棕色小熊",
+          "action": "mature_棕色",
+          "emoteStage": 2,
+          "unlockBond": 0
+        }
+      ],
+      "mood": {
+        "happyEnter": 60,
+        "happyExit": 50,
+        "lowEnter": 46,
+        "lowExit": 56,
+        "positiveSensitivity": 1.4,
+        "negativeSensitivity": 0.8,
+        "happyEmote": "星星眼",
+        "lowEmote": "哭泣"
+      }
+    },
+    {
+      "petId": "matcha",
+      "displayName": "抹茶团",
+      "spriteDir": "pets/matcha",
+      "eggDir": "pets/_shared",
+      "growth": {
+        "hatchTarget": 1000,
+        "babyTarget": 2000,
+        "eggSmallCrack": 600,
+        "eggBigCrack": 900,
+        "bondThresholds": [
+          0,
+          250,
+          550,
+          900,
+          1300,
+          1750,
+          2250,
+          2800,
+          3400,
+          4000,
+          5000
+        ]
+      },
+      "events": {
+        "cfg": [
+          {
+            "weight": 1,
+            "cooldown": 0.5,
+            "emote": null,
+            "mood": 2,
+            "maxShare": 0.16
+          },
+          {
+            "weight": 2,
+            "cooldown": 2,
+            "emote": null,
+            "mood": 3,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 3,
+            "cooldown": 3,
+            "emote": null,
+            "mood": 5,
+            "maxShare": 0.29
+          },
+          {
+            "weight": 5,
+            "cooldown": 5,
+            "emote": "疑惑",
+            "mood": 1,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 10,
+            "cooldown": 10,
+            "emote": "喜欢",
+            "mood": 2,
+            "maxShare": 0.4
+          },
+          {
+            "weight": 1,
+            "cooldown": 15,
+            "emote": "哭泣",
+            "mood": -2,
+            "maxShare": 0.16
+          },
+          {
+            "weight": 2,
+            "cooldown": 30,
+            "emote": "喜欢",
+            "mood": 2,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 0.5,
+            "cooldown": 60,
+            "emote": "睡觉",
+            "mood": 0,
+            "maxShare": 0.06
+          }
+        ]
+      },
+      "expression": {
+        "babyEmotes": [
+          "惊讶"
+        ],
+        "matureEmotes": [
+          "惊讶"
+        ]
+      },
+      "behavior": {
+        "moveMode": "Float",
+        "avoidCenter": true,
+        "wanderWeight": 0.4,
+        "casualWeight": 0.3,
+        "idleIntervalMin": 45,
+        "idleIntervalMax": 120,
+        "wanderSpeed": 90,
+        "casualActions": [
+          "happy",
+          "shock"
+        ]
+      },
+      "dialogue": {
+        "lines": [
+          {
+            "trigger": "IdleChat",
+            "text": "有点苦？再含一会儿，回味是甜的",
+            "minBond": 1,
+            "emote": "喜欢"
+          },
+          {
+            "trigger": "Tap",
+            "text": "哇！别戳，团子会变形的",
+            "minBond": 1,
+            "emote": "惊讶"
+          },
+          {
+            "trigger": "Checkpoint",
+            "text": "歇口气，回甘的滋味最好",
+            "minBond": 3,
+            "emote": "喜欢"
+          },
+          {
+            "trigger": "PlayerJoin",
+            "text": "新朋友！分你一口甜",
+            "minBond": 1,
+            "emote": "惊讶"
+          }
+        ],
+        "cooldown": 18,
+        "showDuration": 3.5
+      },
+      "skins": [
+        {
+          "name": "原皮",
+          "action": "mature",
+          "emoteStage": 2,
+          "unlockBond": 0
+        },
+        {
+          "name": "幼崽装",
+          "action": "baby",
+          "emoteStage": 1,
+          "unlockBond": 5
+        },
+        {
+          "name": "小蜜蜂",
+          "action": "mature_小蜜蜂",
+          "emoteStage": 2,
+          "unlockBond": 0
+        },
+        {
+          "name": "小红帽",
+          "action": "mature_小红帽",
+          "emoteStage": 2,
+          "unlockBond": 0
+        },
+        {
+          "name": "魔法师",
+          "action": "mature_魔法师",
+          "emoteStage": 2,
+          "unlockBond": 0
+        }
+      ],
+      "mood": {
+        "happyEnter": 56,
+        "happyExit": 46,
+        "lowEnter": 43,
+        "lowExit": 53,
+        "positiveSensitivity": 1.25,
+        "negativeSensitivity": 0.65,
+        "happyEmote": "星星眼",
+        "lowEmote": "哭泣"
+      }
+    },
+    {
+      "petId": "capybara",
+      "displayName": "卡皮巴拉",
+      "spriteDir": "pets/capybara",
+      "eggDir": "pets/_shared",
+      "growth": {
+        "hatchTarget": 1000,
+        "babyTarget": 2000,
+        "eggSmallCrack": 600,
+        "eggBigCrack": 900,
+        "bondThresholds": [
+          0,
+          250,
+          550,
+          900,
+          1300,
+          1750,
+          2250,
+          2800,
+          3400,
+          4000,
+          5000
+        ]
+      },
+      "events": {
+        "cfg": [
+          {
+            "weight": 1,
+            "cooldown": 0.5,
+            "emote": null,
+            "mood": 2,
+            "maxShare": 0.16
+          },
+          {
+            "weight": 2,
+            "cooldown": 2,
+            "emote": null,
+            "mood": 3,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 3,
+            "cooldown": 3,
+            "emote": null,
+            "mood": 5,
+            "maxShare": 0.29
+          },
+          {
+            "weight": 5,
+            "cooldown": 5,
+            "emote": "疑惑",
+            "mood": 1,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 10,
+            "cooldown": 10,
+            "emote": "喜欢",
+            "mood": 2,
+            "maxShare": 0.4
+          },
+          {
+            "weight": 1,
+            "cooldown": 15,
+            "emote": "哭泣",
+            "mood": -2,
+            "maxShare": 0.16
+          },
+          {
+            "weight": 2,
+            "cooldown": 30,
+            "emote": "喜欢",
+            "mood": 2,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 0.5,
+            "cooldown": 60,
+            "emote": "睡觉",
+            "mood": 0,
+            "maxShare": 0.06
+          }
+        ]
+      },
+      "expression": {
+        "babyEmotes": [],
+        "matureEmotes": []
+      },
+      "behavior": {
+        "moveMode": "Float",
+        "avoidCenter": true,
+        "wanderWeight": 0.4,
+        "casualWeight": 0.3,
+        "idleIntervalMin": 45,
+        "idleIntervalMax": 120,
+        "wanderSpeed": 90,
+        "casualActions": [
+          "happy",
+          "shock"
+        ]
+      },
+      "dialogue": {
+        "lines": [
+          {
+            "trigger": "IdleChat",
+            "text": "有事别慌，先泡个澡",
+            "minBond": 1,
+            "emote": "呆住"
+          },
+          {
+            "trigger": "Tap",
+            "text": "随便戳，水豚不生气",
+            "minBond": 1,
+            "emote": "呆住"
+          },
+          {
+            "trigger": "Checkpoint",
+            "text": "又到一站？行吧，都行",
+            "minBond": 3,
+            "emote": "喜欢"
+          },
+          {
+            "trigger": "PlayerJoin",
+            "text": "新朋友？挤挤一起泡",
+            "minBond": 1,
+            "emote": "睡觉"
+          }
+        ],
+        "cooldown": 18,
+        "showDuration": 3.5
+      },
+      "skins": [
+        {
+          "name": "原皮",
+          "action": "mature",
+          "emoteStage": 2,
+          "unlockBond": 0
+        },
+        {
+          "name": "幼崽装",
+          "action": "baby",
+          "emoteStage": 1,
+          "unlockBond": 5
+        },
+        {
+          "name": "小骑士团",
+          "action": "mature_小骑士团",
+          "emoteStage": 2,
+          "unlockBond": 0
+        },
+        {
+          "name": "睡衣",
+          "action": "mature_睡衣",
+          "emoteStage": 2,
+          "unlockBond": 0
+        },
+        {
+          "name": "财神爷",
+          "action": "mature_财神爷",
+          "emoteStage": 2,
+          "unlockBond": 0
+        }
+      ],
+      "mood": {
+        "happyEnter": 52,
+        "happyExit": 42,
+        "lowEnter": 41,
+        "lowExit": 51,
+        "positiveSensitivity": 1.1,
+        "negativeSensitivity": 0.5,
+        "happyEmote": "星星眼",
+        "lowEmote": "哭泣"
+      }
+    },
+    {
+      "petId": "kuromi",
+      "displayName": "库洛米",
+      "spriteDir": "pets/kuromi",
+      "eggDir": "pets/_shared",
+      "growth": {
+        "hatchTarget": 400,
+        "babyTarget": 1,
+        "eggSmallCrack": 240,
+        "eggBigCrack": 360,
+        "bondThresholds": [
+          0,
+          250,
+          550,
+          900,
+          1300,
+          1750,
+          2250,
+          2800,
+          3400,
+          4000,
+          5000
+        ]
+      },
+      "events": {
+        "cfg": [
+          {
+            "weight": 1,
+            "cooldown": 0.5,
+            "emote": null,
+            "mood": 2,
+            "maxShare": 0.16
+          },
+          {
+            "weight": 2,
+            "cooldown": 2,
+            "emote": null,
+            "mood": 3,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 3,
+            "cooldown": 3,
+            "emote": null,
+            "mood": 5,
+            "maxShare": 0.29
+          },
+          {
+            "weight": 5,
+            "cooldown": 5,
+            "emote": "疑惑",
+            "mood": 1,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 10,
+            "cooldown": 10,
+            "emote": "喜欢",
+            "mood": 2,
+            "maxShare": 0.4
+          },
+          {
+            "weight": 1,
+            "cooldown": 15,
+            "emote": "哭泣",
+            "mood": -2,
+            "maxShare": 0.16
+          },
+          {
+            "weight": 2,
+            "cooldown": 30,
+            "emote": "喜欢",
+            "mood": 2,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 0.5,
+            "cooldown": 60,
+            "emote": "睡觉",
+            "mood": 0,
+            "maxShare": 0.06
+          }
+        ]
+      },
+      "expression": {
+        "babyEmotes": [],
+        "matureEmotes": []
+      },
+      "behavior": {
+        "moveMode": "Float",
+        "avoidCenter": true,
+        "wanderWeight": 0.4,
+        "casualWeight": 0.3,
+        "idleIntervalMin": 45,
+        "idleIntervalMax": 120,
+        "wanderSpeed": 90,
+        "casualActions": [
+          "happy",
+          "shock"
+        ]
+      },
+      "dialogue": {
+        "lines": [
+          {
+            "trigger": "IdleChat",
+            "text": "哼哼，本小姐今天心情不错",
+            "minBond": 1,
+            "emote": "喜欢"
+          },
+          {
+            "trigger": "Tap",
+            "text": "再戳就把你记进小本本！",
+            "minBond": 1,
+            "emote": "生气"
+          },
+          {
+            "trigger": "Checkpoint",
+            "text": "这点距离，闭着眼也赢给你看",
+            "minBond": 3,
+            "emote": "喜欢"
+          },
+          {
+            "trigger": "PlayerJoin",
+            "text": "新来的？敢不敢和本小姐比一场",
+            "minBond": 1,
+            "emote": "生气"
+          }
+        ],
+        "cooldown": 18,
+        "showDuration": 3.5
+      },
+      "skins": [
+        {
+          "name": "原皮",
+          "action": "mature",
+          "emoteStage": 2,
+          "unlockBond": 0
+        },
+        {
+          "name": "小香风",
+          "action": "mature_小香风",
+          "emoteStage": 2,
+          "unlockBond": 0
+        },
+        {
+          "name": "甜酷哥特",
+          "action": "mature_甜酷哥特",
+          "emoteStage": 2,
+          "unlockBond": 0
+        },
+        {
+          "name": "冬日恋歌",
+          "action": "mature_冬日恋歌",
+          "emoteStage": 2,
+          "unlockBond": 0
+        },
+        {
+          "name": "洛丽塔",
+          "action": "mature_洛丽塔",
+          "emoteStage": 2,
+          "unlockBond": 0
+        },
+        {
+          "name": "节日庆典",
+          "action": "mature_节日庆典",
+          "emoteStage": 2,
+          "unlockBond": 0
+        }
+      ],
+      "mood": {
+        "happyEnter": 57,
+        "happyExit": 47,
+        "lowEnter": 45,
+        "lowExit": 55,
+        "positiveSensitivity": 1.35,
+        "negativeSensitivity": 0.9,
+        "happyEmote": "星星眼",
+        "lowEmote": "哭泣"
+      }
+    },
+    {
+      "petId": "cat",
+      "displayName": "猫猫",
+      "spriteDir": "pets/cat",
+      "eggDir": "pets/_shared",
+      "growth": {
+        "hatchTarget": 1000,
+        "babyTarget": 1,
+        "eggSmallCrack": 600,
+        "eggBigCrack": 900,
+        "bondThresholds": [
+          0,
+          250,
+          550,
+          900,
+          1300,
+          1750,
+          2250,
+          2800,
+          3400,
+          4000,
+          5000
+        ]
+      },
+      "events": {
+        "cfg": [
+          {
+            "weight": 1,
+            "cooldown": 0.5,
+            "emote": null,
+            "mood": 2,
+            "maxShare": 0.16
+          },
+          {
+            "weight": 2,
+            "cooldown": 2,
+            "emote": null,
+            "mood": 3,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 3,
+            "cooldown": 3,
+            "emote": null,
+            "mood": 5,
+            "maxShare": 0.29
+          },
+          {
+            "weight": 5,
+            "cooldown": 5,
+            "emote": "疑惑",
+            "mood": 1,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 10,
+            "cooldown": 10,
+            "emote": "喜欢",
+            "mood": 2,
+            "maxShare": 0.4
+          },
+          {
+            "weight": 1,
+            "cooldown": 15,
+            "emote": "哭泣",
+            "mood": -2,
+            "maxShare": 0.16
+          },
+          {
+            "weight": 2,
+            "cooldown": 30,
+            "emote": "喜欢",
+            "mood": 2,
+            "maxShare": 0.2
+          },
+          {
+            "weight": 0.5,
+            "cooldown": 60,
+            "emote": "睡觉",
+            "mood": 0,
+            "maxShare": 0.06
+          }
+        ]
+      },
+      "expression": {
+        "babyEmotes": [],
+        "matureEmotes": []
+      },
+      "behavior": {
+        "moveMode": "Float",
+        "avoidCenter": true,
+        "wanderWeight": 0.4,
+        "casualWeight": 0.3,
+        "idleIntervalMin": 45,
+        "idleIntervalMax": 120,
+        "wanderSpeed": 90,
+        "casualActions": [
+          "happy",
+          "shock"
+        ]
+      },
+      "dialogue": {
+        "lines": [
+          {
+            "trigger": "IdleChat",
+            "text": "喵…才不是在等你呢",
+            "minBond": 1,
+            "emote": "生气"
+          },
+          {
+            "trigger": "Tap",
+            "text": "喵！摸这里，就这里",
+            "minBond": 1,
+            "emote": "喜欢"
+          },
+          {
+            "trigger": "Checkpoint",
+            "text": "喵呜~跟着你走果然没错",
+            "minBond": 3,
+            "emote": "喜欢"
+          },
+          {
+            "trigger": "PlayerJoin",
+            "text": "喵？新气味…先观察一下",
+            "minBond": 1,
+            "emote": "疑惑"
+          }
+        ],
+        "cooldown": 18,
+        "showDuration": 3.5
+      },
+      "skins": [
+        {
+          "name": "原皮",
+          "action": "mature",
+          "emoteStage": 2,
+          "unlockBond": 0
+        }
+      ],
+      "mood": {
+        "happyEnter": 54,
+        "happyExit": 44,
+        "lowEnter": 42,
+        "lowExit": 52,
+        "positiveSensitivity": 1.15,
+        "negativeSensitivity": 0.95,
+        "happyEmote": "星星眼",
+        "lowEmote": "哭泣"
+      }
+    }
+  ],
+  "shop": [
+    {
+      "id": "skin_cup_teacup",
+      "name": "纸杯蛋糕·茶杯",
+      "price": 600,
+      "type": "Skin",
+      "targetId": "cupcake",
+      "skinAction": "mature_茶杯"
+    },
+    {
+      "id": "skin_cup_straw",
+      "name": "纸杯蛋糕·草莓",
+      "price": 600,
+      "type": "Skin",
+      "targetId": "cupcake",
+      "skinAction": "mature_草莓"
+    },
+    {
+      "id": "pet_jellyfish",
+      "name": "水母",
+      "price": 3000,
+      "type": "Pet",
+      "targetId": "jellyfish",
+      "skinAction": null
+    },
+    {
+      "id": "skin_jf_halloween",
+      "name": "水母·万圣节",
+      "price": 700,
+      "type": "Skin",
+      "targetId": "jellyfish",
+      "skinAction": "mature_万圣节"
+    },
+    {
+      "id": "skin_jf_pirate",
+      "name": "水母·海盗",
+      "price": 700,
+      "type": "Skin",
+      "targetId": "jellyfish",
+      "skinAction": "mature_海盗"
+    },
+    {
+      "id": "skin_jf_beach",
+      "name": "水母·阳光沙滩",
+      "price": 400,
+      "type": "Skin",
+      "targetId": "jellyfish",
+      "skinAction": "mature_阳光沙滩"
+    },
+    {
+      "id": "pet_bear",
+      "name": "奥比岛小熊",
+      "price": 1314,
+      "type": "Pet",
+      "targetId": "bear",
+      "skinAction": null
+    },
+    {
+      "id": "skin_bear_red",
+      "name": "小熊·红色小熊",
+      "price": 274,
+      "type": "Skin",
+      "targetId": "bear",
+      "skinAction": "mature_红色"
+    },
+    {
+      "id": "skin_bear_yellow",
+      "name": "小熊·黄色小熊",
+      "price": 274,
+      "type": "Skin",
+      "targetId": "bear",
+      "skinAction": "mature_黄色"
+    },
+    {
+      "id": "skin_bear_brown",
+      "name": "小熊·棕色小熊",
+      "price": 274,
+      "type": "Skin",
+      "targetId": "bear",
+      "skinAction": "mature_棕色"
+    },
+    {
+      "id": "pet_matcha",
+      "name": "抹茶团",
+      "price": 2000,
+      "type": "Pet",
+      "targetId": "matcha",
+      "skinAction": null
+    },
+    {
+      "id": "skin_matcha_bee",
+      "name": "抹茶团·小蜜蜂",
+      "price": 600,
+      "type": "Skin",
+      "targetId": "matcha",
+      "skinAction": "mature_小蜜蜂"
+    },
+    {
+      "id": "skin_matcha_red",
+      "name": "抹茶团·小红帽",
+      "price": 400,
+      "type": "Skin",
+      "targetId": "matcha",
+      "skinAction": "mature_小红帽"
+    },
+    {
+      "id": "skin_matcha_mage",
+      "name": "抹茶团·魔法师",
+      "price": 600,
+      "type": "Skin",
+      "targetId": "matcha",
+      "skinAction": "mature_魔法师"
+    },
+    {
+      "id": "pet_capybara",
+      "name": "卡皮巴拉",
+      "price": 4000,
+      "type": "Pet",
+      "targetId": "capybara",
+      "skinAction": null
+    },
+    {
+      "id": "skin_cap_knight",
+      "name": "卡皮巴拉·小骑士团",
+      "price": 300,
+      "type": "Skin",
+      "targetId": "capybara",
+      "skinAction": "mature_小骑士团"
+    },
+    {
+      "id": "skin_cap_pajama",
+      "name": "卡皮巴拉·睡衣",
+      "price": 600,
+      "type": "Skin",
+      "targetId": "capybara",
+      "skinAction": "mature_睡衣"
+    },
+    {
+      "id": "skin_cap_fortune",
+      "name": "卡皮巴拉·财神爷",
+      "price": 999,
+      "type": "Skin",
+      "targetId": "capybara",
+      "skinAction": "mature_财神爷"
+    },
+    {
+      "id": "pet_kuromi",
+      "name": "库洛米",
+      "price": 60000,
+      "type": "Pet",
+      "targetId": "kuromi",
+      "skinAction": null
+    },
+    {
+      "id": "skin_ku_chanel",
+      "name": "库洛米·小香风",
+      "price": 18888,
+      "type": "Skin",
+      "targetId": "kuromi",
+      "skinAction": "mature_小香风"
+    },
+    {
+      "id": "skin_ku_goth",
+      "name": "库洛米·甜酷哥特",
+      "price": 18888,
+      "type": "Skin",
+      "targetId": "kuromi",
+      "skinAction": "mature_甜酷哥特"
+    },
+    {
+      "id": "skin_ku_winter",
+      "name": "库洛米·冬日恋歌",
+      "price": 18888,
+      "type": "Skin",
+      "targetId": "kuromi",
+      "skinAction": "mature_冬日恋歌"
+    },
+    {
+      "id": "skin_ku_lolita",
+      "name": "库洛米·洛丽塔",
+      "price": 23888,
+      "type": "Skin",
+      "targetId": "kuromi",
+      "skinAction": "mature_洛丽塔"
+    },
+    {
+      "id": "skin_ku_festival",
+      "name": "库洛米·节日庆典",
+      "price": 38888,
+      "type": "Skin",
+      "targetId": "kuromi",
+      "skinAction": "mature_节日庆典"
+    },
+    {
+      "id": "pet_cat",
+      "name": "猫猫",
+      "price": 2026,
+      "type": "Pet",
+      "targetId": "cat",
+      "skinAction": null
+    },
+    {
+      "id": "snack",
+      "name": "心情零食",
+      "price": 20,
+      "type": "Snack",
+      "targetId": null,
+      "skinAction": null
+    },
+    {
+      "id": "bond_l",
+      "name": "亲密度零食",
+      "price": 200,
+      "type": "BondSnackL",
+      "targetId": null,
+      "skinAction": null
+    },
+    {
+      "id": "incubator",
+      "name": "孵化器具",
+      "price": 300,
+      "type": "Incubator",
+      "targetId": null,
+      "skinAction": null
+    }
+  ]
+}

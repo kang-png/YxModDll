@@ -41,10 +41,12 @@ public static class ProbeSymbols
                 var rows = new List<string>();
                 var mappedTypes = new Dictionary<string, TypeDefinition>();
                 var targets = new List<TypeDefinition>();
-                foreach (string name in new[] { "PetGrowth", "PetEconomy", "PetSaveData", "PetPlayerData", "Pet2D", "RemotePetManager" })
+                if (args.Length > 4)
+                    targets.AddRange(args.Skip(4).Select(name => raw.MainModule.Types.Single(t => t.FullName == name)));
+                else foreach (string name in new[] { "PetQuickMenu", "ShopCatalog", "ShopItem", "PetGrowthProfile", "PetEventProfile", "PetBehaviorProfile", "PetDialogueProfile", "PetMoodProfile", "PetGrowth", "PetEconomy", "PetSaveData", "PetPlayerData", "PetCatalog", "PetDefinition", "PetExpressionProfile", "PetSkinDef", "PetSaveManager", "Pet2D", "PetPanelUI", "RemotePetManager", "UI", "ColorfulSpeek" })
                 {
-                    var type = raw.MainModule.Types.Single(t => t.FullName == "YxModDll.Mod.Pets." + name);
-                    if (name == "RemotePetManager") targets.AddRange(WithNested(type)); else targets.Add(type);
+                    var type = raw.MainModule.Types.Single(t => t.FullName == (name == "UI" || name == "ColorfulSpeek" ? "YxModDll.Mod." + name : "YxModDll.Mod.Pets." + name));
+                    if (name == "RemotePetManager" || name == "ColorfulSpeek" || name == "PetEventProfile" || name == "PetDialogueProfile") targets.AddRange(WithNested(type)); else targets.Add(type);
                 }
                 foreach (TypeDefinition original in targets)
                 {
