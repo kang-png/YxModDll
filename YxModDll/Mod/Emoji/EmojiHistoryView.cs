@@ -88,9 +88,8 @@ namespace YxModDll.Mod.Emoji
             GUI.Box(rect, GUIContent.none, background);
             int first = Math.Min(anchor, focus), last = Math.Max(anchor, focus);
             Color original = GUI.color;
-            // Unity's GUIToScreenPoint scales the content position before the
-            // scroll offset. Rebase to the viewport so glyphs, emoji and selection
-            // share native GUI clipping at every UI scale and scroll position.
+            // Rebase to the viewport so glyphs, emoji and selection share native
+            // GUI clipping at every UI scale and scroll position.
             GUI.BeginGroup(new Rect(rect.x + visible.x, rect.y + visible.y, visible.width, visible.height));
             try
             {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using UnityEngine;
 
@@ -15,6 +16,12 @@ namespace YxModDll.Mod.Emoji
     {
         private static bool installed, drawing, global;
         private static int depth;
+        private static readonly ConditionalWeakTable<object, WordWrapContext> wordWrapEntries = new ConditionalWeakTable<object, WordWrapContext>();
+        private sealed class WordWrapContext
+        {
+            internal Matrix4x4 Matrix;
+            internal GUISkin Skin;
+        }
         private static readonly Dictionary<string, bool> emojiCache = new Dictionary<string, bool>();
         internal static int DrawCount;
         internal static int WindowRepaints;
@@ -40,15 +47,53 @@ namespace YxModDll.Mod.Emoji
                 new HarmonyMethod(typeof(EmojiModGui), nameof(TogglePrefix)), new HarmonyMethod(typeof(EmojiModGui), nameof(DrawPostfix)));
             harmony.Patch(AccessTools.Method(typeof(GUIStyle), "Draw", new[] { typeof(Rect), typeof(GUIContent), typeof(bool), typeof(bool), typeof(bool), typeof(bool) }),
                 new HarmonyMethod(typeof(EmojiModGui), nameof(StyleDrawPrefix)), new HarmonyMethod(typeof(EmojiModGui), nameof(DrawPostfix)));
+            harmony.Patch(AccessTools.Method(typeof(GUIStyle), "Draw", new[] { typeof(Rect), typeof(GUIContent), typeof(int), typeof(bool) }),
+                new HarmonyMethod(typeof(EmojiModGui), nameof(ControlDrawPrefix)), new HarmonyMethod(typeof(EmojiModGui), nameof(DrawPostfix)));
             harmony.Patch(AccessTools.Method(typeof(GUIStyle), "CalcSize", new[] { typeof(GUIContent) }), new HarmonyMethod(typeof(EmojiModGui), nameof(SizePrefix)));
             harmony.Patch(AccessTools.Method(typeof(GUIStyle), "CalcHeight", new[] { typeof(GUIContent), typeof(float) }), new HarmonyMethod(typeof(EmojiModGui), nameof(HeightPrefix)));
             harmony.Patch(AccessTools.Method(typeof(GUIStyle), "CalcMinMaxWidth"), new HarmonyMethod(typeof(EmojiModGui), nameof(MinMaxPrefix)));
             harmony.Patch(AccessTools.Method(typeof(GUIStyle), "CalcSizeWithConstraints"), new HarmonyMethod(typeof(EmojiModGui), nameof(ConstraintsPrefix)));
+            // GUILayout measures wrapped entries after OnGUI has left our scope.
+            // Remember each entry's origin so measurement uses the same glyphs as painting.
+            Type wordWrapSizer = typeof(GUI).Assembly.GetType("UnityEngine.GUIWordWrapSizer");
+            harmony.Patch(AccessTools.Constructor(wordWrapSizer, new[] { typeof(GUIStyle), typeof(GUIContent), typeof(GUILayoutOption[]) }),
+                postfix: new HarmonyMethod(typeof(EmojiModGui), nameof(WordWrapCreated)));
+            foreach (string name in new[] { "CalcWidth", "CalcHeight" })
+                harmony.Patch(AccessTools.Method(wordWrapSizer, name),
+                    new HarmonyMethod(typeof(EmojiModGui), nameof(WordWrapBegin)), new HarmonyMethod(typeof(EmojiModGui), nameof(WordWrapEnd)));
             harmony.Patch(AccessTools.Method(typeof(GUI), "DoWindow"),
                 new HarmonyMethod(typeof(EmojiModGui), nameof(WindowPrefix)));
             harmony.Patch(AccessTools.Method(typeof(GUI), "DoTextField", new[] { typeof(Rect), typeof(int), typeof(GUIContent), typeof(bool), typeof(int), typeof(GUIStyle), typeof(string), typeof(char) }),
                 new HarmonyMethod(typeof(EmojiModGui), nameof(TextFieldPrefix)));
+            harmony.Patch(AccessTools.Method(typeof(TextEditor), "DrawCursor", new[] { typeof(string) }),
+                new HarmonyMethod(typeof(EmojiModGui), nameof(NativeCursorPrefix)));
+            harmony.Patch(AccessTools.Method(typeof(GUIStyle), "GetCursorPixelPosition", new[] { typeof(Rect), typeof(GUIContent), typeof(int) }),
+                new HarmonyMethod(typeof(EmojiModGui), nameof(CursorPositionPrefix)));
+            harmony.Patch(AccessTools.Method(typeof(GUIStyle), "GetCursorStringIndex", new[] { typeof(Rect), typeof(GUIContent), typeof(Vector2) }),
+                new HarmonyMethod(typeof(EmojiModGui), nameof(CursorIndexPrefix)));
             installed = true;
+        }
+
+        private static void WordWrapCreated(object __instance)
+        {
+            if (depth > 0) wordWrapEntries.Add(__instance, new WordWrapContext { Matrix = GUI.matrix, Skin = GUI.skin });
+        }
+        private static void WordWrapBegin(object __instance, out WordWrapContext __state)
+        {
+            WordWrapContext context;
+            __state = null;
+            if (!wordWrapEntries.TryGetValue(__instance, out context)) return;
+            __state = new WordWrapContext { Matrix = GUI.matrix, Skin = GUI.skin };
+            GUI.matrix = context.Matrix;
+            GUI.skin = context.Skin;
+            depth++;
+        }
+        private static void WordWrapEnd(WordWrapContext __state)
+        {
+            if (__state == null) return;
+            depth--;
+            GUI.matrix = __state.Matrix;
+            GUI.skin = __state.Skin;
         }
 
         internal static bool ContainsEmoji(string value)
@@ -65,7 +110,12 @@ namespace YxModDll.Mod.Emoji
             emojiCache.Add(value, found); return found;
         }
         private static bool Applies(GUIContent content)
-        { return (global || depth > 0) && !drawing && content != null && ContainsEmoji(content.text); }
+        {
+            // Every Mod label uses the chat renderer's final-pixel glyphs.
+            // Outside our scope, only the existing emoji integration applies.
+            return !drawing && content != null && !string.IsNullOrEmpty(content.text)
+                && (depth > 0 || global && ContainsEmoji(content.text));
+        }
 
         private static DrawState Prepare(ref Rect position, ref GUIContent content, GUIStyle style, bool on)
         {
@@ -86,6 +136,8 @@ namespace YxModDll.Mod.Emoji
         { __state = Prepare(ref __0, ref __2, __3, __1); }
         private static void StyleDrawPrefix(GUIStyle __instance, ref Rect __0, ref GUIContent __1, bool __4, out DrawState __state)
         { __state = Prepare(ref __0, ref __1, __instance, __4); }
+        private static void ControlDrawPrefix(GUIStyle __instance, ref Rect __0, ref GUIContent __1, bool __3, out DrawState __state)
+        { __state = Prepare(ref __0, ref __1, __instance, __3); }
         private static void DrawPostfix(DrawState __state)
         {
             if (__state == null) return;
@@ -188,6 +240,9 @@ namespace YxModDll.Mod.Emoji
         // Text is clipped to the native content rectangle. Draw calls below are
         // guarded, so they cannot recursively enter the patched GUI methods.
         internal static void Draw(ref Rect position, string text, GUIStyle style, bool on, int selectionFirst, int selectionLast, int caret, float scroll)
+        { DrawText(ref position, text, style, on, selectionFirst, selectionLast, caret, scroll, 0); }
+
+        private static void DrawText(ref Rect position, string text, GUIStyle style, bool on, int selectionFirst, int selectionLast, int caret, float scroll, float scrollY)
         {
             bool previous = drawing; drawing = true;
             Color original = GUI.color;
@@ -196,7 +251,7 @@ namespace YxModDll.Mod.Emoji
             {
                 var layout = Layout(text, style, inner.width, style.wordWrap, selectionFirst < 0 && style.richText, on, ref position);
                 int vertical = (int)style.alignment / 3, horizontal = (int)style.alignment % 3;
-                float top = Math.Max(0, inner.height - layout.Height) * (vertical == 1 ? .5f : vertical == 2 ? 1 : 0);
+                float top = VerticalOffset(layout, style, inner.height);
                 Font font = ResolveFont(style);
                 GUI.BeginGroup(inner);
                 try
@@ -206,14 +261,14 @@ namespace YxModDll.Mod.Emoji
                         if (unit.Newline || unit.Start >= selectionLast || unit.Start + unit.Length <= selectionFirst) continue;
                         float left = Math.Max(0, inner.width - layout.Lines[unit.Line].Width) * (horizontal == 1 ? .5f : horizontal == 2 ? 1 : 0);
                         GUI.color = GUI.skin.settings.selectionColor;
-                        GUI.DrawTexture(new Rect(unit.X + left + style.contentOffset.x - scroll, unit.Y + top + style.contentOffset.y, unit.Width, unit.Height), Texture2D.whiteTexture);
+                        GUI.DrawTexture(new Rect(unit.X + left + style.contentOffset.x - scroll, unit.Y + top + style.contentOffset.y - scrollY, unit.Width, unit.Height), Texture2D.whiteTexture);
                     }
                     for (int index = 0; index < layout.Units.Count; index++)
                     {
                         var unit = layout.Units[index];
                         if (unit.Newline) continue;
                         float left = Math.Max(0, inner.width - layout.Lines[unit.Line].Width) * (horizontal == 1 ? .5f : horizontal == 2 ? 1 : 0);
-                        float x = unit.X + left + style.contentOffset.x - scroll, y = unit.Y + top + style.contentOffset.y;
+                        float x = unit.X + left + style.contentOffset.x - scroll, y = unit.Y + top + style.contentOffset.y - scrollY;
                         if (x + unit.Width < 0 || x > inner.width || y + unit.Height < 0 || y > inner.height) continue;
                         if (unit.Image != null)
                         {
@@ -230,14 +285,117 @@ namespace YxModDll.Mod.Emoji
                     }
                     if (caret >= 0 && Time.realtimeSinceStartup % 1f < .55f)
                     {
-                        float x, y, height; layout.Caret(caret, out x, out y, out height);
+                        float height;
+                        Vector2 point = AlignedCaret(layout, style, inner, caret, out height);
                         GUI.color = GUI.skin.settings.cursorColor;
-                        GUI.DrawTexture(new Rect(x - scroll, y + top, 1, height), Texture2D.whiteTexture);
+                        GUI.DrawTexture(new Rect(point.x - scroll, point.y - scrollY, 1, height), Texture2D.whiteTexture);
                     }
                 }
                 finally { GUI.EndGroup(); }
             }
             finally { GUI.color = original; drawing = previous; }
+        }
+
+        private static Vector2 AlignedCaret(EmojiLayout layout, GUIStyle style, Rect inner, int index, out float height)
+        {
+            float x, y; layout.Caret(index, out x, out y, out height);
+            float width = layout.Width;
+            foreach (var line in layout.Lines) if (line.Y == y) { width = line.Width; break; }
+            x += Math.Max(0, inner.width - width) * ((int)style.alignment % 3) * .5f;
+            y += VerticalOffset(layout, style, inner.height);
+            return new Vector2(x, y) + style.contentOffset;
+        }
+
+        private static float VerticalOffset(EmojiLayout layout, GUIStyle style, float height)
+        {
+            int anchor = (int)style.alignment / 3;
+            float offset = Math.Max(0, height - layout.Height) * anchor * .5f;
+            if (anchor != 1) return offset;
+            // The line box includes leading/descent space. Center the actual
+            // rasterized glyphs so menu labels do not sit above their buttons.
+            Font font = ResolveFont(style);
+            float scale = EmojiFont.GuiRasterScale(font);
+            float min = float.PositiveInfinity, max = float.NegativeInfinity;
+            foreach (var unit in layout.Units)
+            {
+                if (unit.Newline) continue;
+                if (unit.Image != null)
+                {
+                    float top = unit.Y + unit.Baseline - unit.Style.Size * .9f;
+                    min = Math.Min(min, top); max = Math.Max(max, top + unit.Style.Size);
+                    continue;
+                }
+                int size = EmojiFont.RasterSize(unit.Style, scale);
+                float baseline = unit.Y + unit.Baseline - unit.Style.Size
+                    + font.ascent * (float)unit.Style.Size / Math.Max(1, font.fontSize);
+                for (int i = 0; i < unit.Text.Length; i++)
+                {
+                    int cp = EmojiUnicode.Scalar(unit.Text, i); if (cp > 0xFFFF) i++;
+                    if (cp == 0xFE0E || cp == 0xFE0F || cp == 0x200D) continue;
+                    char ch = cp > 0xFFFF ? '\u25a1' : (char)cp;
+                    CharacterInfo glyph;
+                    if (!font.GetCharacterInfo(ch, out glyph, size, EmojiFont.Style(unit.Style)))
+                        font.GetCharacterInfo('?', out glyph, size, EmojiFont.Style(unit.Style));
+                    if (glyph.maxY <= glyph.minY || glyph.maxX <= glyph.minX) continue;
+                    min = Math.Min(min, baseline - glyph.maxY / scale);
+                    max = Math.Max(max, baseline - glyph.minY / scale);
+                }
+            }
+            return min <= max ? (height - (max - min)) * .5f - min : offset;
+        }
+
+        // Plain-text fields keep Unity's editor (IME, word selection, undo and
+        // vertical movement). Only painting and pixel metrics are replaced.
+        private static bool NativeCursorPrefix(TextEditor __instance, string __0)
+        {
+            if (depth == 0 || drawing || Event.current.type != EventType.Repaint) return true;
+            var editor = __instance;
+            Rect rect = editor.position;
+            GUIStyle style = editor.style;
+            string text = __0 ?? string.Empty;
+            int first = Math.Min(editor.cursorIndex, editor.selectIndex), last = Math.Max(editor.cursorIndex, editor.selectIndex);
+            string composition = Input.compositionString ?? string.Empty;
+            int caret = editor.cursorIndex;
+            if (composition.Length > 0)
+            {
+                text = text.Substring(0, first) + composition + text.Substring(last);
+                last = first + composition.Length; caret = last;
+            }
+            bool previous = drawing; drawing = true;
+            try { style.Draw(rect, GUIContent.none, editor.controlID, false); }
+            finally { drawing = previous; }
+            DrawText(ref rect, text, style, false, first, last, first == last || composition.Length > 0 ? caret : -1,
+                editor.scrollOffset.x, editor.scrollOffset.y);
+            var layout = Layout(text, style, Math.Max(1, rect.width - style.padding.horizontal), style.wordWrap, false, false, ref rect);
+            float height;
+            Rect inner = style.padding.Remove(rect);
+            Vector2 point = AlignedCaret(layout, style, inner, caret, out height);
+            Input.compositionCursorPos = EmojiFont.GuiPixelMatrix().MultiplyPoint3x4(new Vector3(
+                inner.x + point.x - editor.scrollOffset.x, inner.y + point.y + height - editor.scrollOffset.y, 0));
+            return false;
+        }
+
+        private static bool CursorPositionPrefix(GUIStyle __instance, Rect __0, GUIContent __1, int __2, ref Vector2 __result)
+        {
+            if (!Applies(__1) && !(depth > 0 && !drawing && __1 != null)) return true;
+            Rect inner = __instance.padding.Remove(__0);
+            var layout = Layout(__1.text, __instance, Math.Max(1, inner.width), __instance.wordWrap, false, false, ref __0);
+            float height;
+            __result = inner.position + AlignedCaret(layout, __instance, inner, __2, out height);
+            return false;
+        }
+
+        private static bool CursorIndexPrefix(GUIStyle __instance, Rect __0, GUIContent __1, Vector2 __2, ref int __result)
+        {
+            if (!Applies(__1) && !(depth > 0 && !drawing && __1 != null)) return true;
+            Rect inner = __instance.padding.Remove(__0);
+            var layout = Layout(__1.text, __instance, Math.Max(1, inner.width), __instance.wordWrap, false, false, ref __0);
+            float y = __2.y - inner.y - __instance.contentOffset.y - VerticalOffset(layout, __instance, inner.height);
+            int row = 0;
+            while (row + 1 < layout.Lines.Count && y >= layout.Lines[row].Y + layout.Lines[row].Height) row++;
+            float left = Math.Max(0, inner.width - layout.Lines[row].Width) * ((int)__instance.alignment % 3) * .5f;
+            __result = layout.Hit(__2.x - inner.x - __instance.contentOffset.x - left, y);
+            return false;
         }
 
         private static readonly Dictionary<int, EditState> editors = new Dictionary<int, EditState>();

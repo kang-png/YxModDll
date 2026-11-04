@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Reflection;
+using System.Linq;
+using System.Text.RegularExpressions;
 using HarmonyLib;
 using Multiplayer;
 using UnityEngine;
@@ -40,6 +42,11 @@ public sealed class EmojiMediaProbe : MonoBehaviour
     bool hoverPainted;
     int tab = 3;
     Exception guiError;
+    bool drawCommonUi, commonUiPainted;
+    Type commonUi;
+    string commonLabel, commonButton;
+    GUIStyle commonLabelStyle, commonButtonStyle, commonToggleStyle;
+    GUIContent[] commonChoices;
     readonly bool[] painted = new bool[4];
     static byte[] clipboardFixture;
     static bool ClipboardFixture(ref byte[] bytes, ref string error, ref bool __result)
@@ -52,6 +59,11 @@ public sealed class EmojiMediaProbe : MonoBehaviour
     void OnGUI()
     {
         if (EmojiGuiScaleChecks.Active) { EmojiGuiScaleChecks.OnGUI(); return; }
+        if (drawCommonUi)
+        {
+            try { DrawCommonUi(); } catch (Exception e) { guiError = e; }
+            return;
+        }
         if (!draw && !drawPanorama) return;
         try
         {
@@ -84,6 +96,85 @@ public sealed class EmojiMediaProbe : MonoBehaviour
             }
         }
         catch (Exception e) { guiError = e; draw = false; }
+    }
+
+    static bool Signature(MethodInfo method, Type result, params Type[] parameters)
+        => method.IsStatic && method.ReturnType == result && method.GetParameters().Select(p => p.ParameterType).SequenceEqual(parameters);
+    MethodInfo CommonMethod(Type result, params Type[] parameters)
+        => commonUi.GetMethods(All).Single(m => Signature(m, result, parameters));
+    static string Plain(string text) => Regex.Replace(text ?? "", "<[^>]*>", "");
+    static EmojiMediaProbe commonCapture;
+    static void CaptureCommonLabel(GUIContent __1, GUIStyle __2)
+    {
+        if (commonCapture == null || Event.current.type != EventType.Repaint) return;
+        commonCapture.commonLabel = __1.text; commonCapture.commonLabelStyle = __2;
+    }
+    static void CaptureCommonButton(GUIContent __1, GUIStyle __2)
+    {
+        if (commonCapture == null || Event.current.type != EventType.Repaint) return;
+        if (Plain(__1.text) == "Translate") { commonCapture.commonButton = __1.text; commonCapture.commonButtonStyle = __2; }
+        else if (Plain(__1.text) == "Auto-translate received chat") commonCapture.commonToggleStyle = __2;
+    }
+    static void CaptureCommonGrid(GUIContent[] __2)
+    {
+        if (commonCapture != null && Event.current.type == EventType.Repaint) commonCapture.commonChoices = __2;
+    }
+    void DrawCommonUi()
+    {
+        T("EmojiManager").GetMethod("EnsureStyles", All).Invoke(panel, null);
+        Matrix4x4 before = GUI.matrix;
+        GUISkin skin = GUI.skin;
+        using ((IDisposable)CommonMethod(typeof(IDisposable)).Invoke(null, null))
+        {
+            GUILayout.BeginArea(new Rect(20, 20, 700, 400));
+            var style = new GUIStyle((GUIStyle)T("EmojiManager").GetField("actionButtonStyle", All).GetValue(panel)) { fontSize = 16 };
+            commonCapture = this;
+            try
+            {
+                CommonMethod(typeof(void), typeof(string), typeof(GUIStyle), typeof(GUILayoutOption[]))
+                    .Invoke(null, new object[] { "翻译", style, new GUILayoutOption[0] });
+                CommonMethod(typeof(bool), typeof(string), typeof(GUIStyle), typeof(GUILayoutOption[]))
+                    .Invoke(null, new object[] { "翻译", style, new GUILayoutOption[0] });
+                CommonMethod(typeof(void), typeof(string), typeof(bool).MakeByRefType(), typeof(bool), typeof(Action), typeof(string))
+                    .Invoke(null, new object[] { "接收聊天自动翻译", true, false, null, null });
+                CommonMethod(typeof(int), typeof(int), typeof(string[]), typeof(int), typeof(GUILayoutOption[]))
+                    .Invoke(null, new object[] { 0, new[] { "翻译", "English" }, 2, new GUILayoutOption[0] });
+            }
+            finally { commonCapture = null; GUILayout.EndArea(); }
+        }
+        if (GUI.matrix != before || GUI.skin != skin) throw new Exception("Shared UI scope did not restore GUI state");
+        if (Event.current.type == EventType.Repaint) commonUiPainted = true;
+    }
+
+    IEnumerator CheckCommonUi()
+    {
+        commonUi = Doorstop.Entrypoint.Product.GetTypes().Single(t => t.GetMethods(All).Any(m =>
+            Signature(m, typeof(int), typeof(int), typeof(string[]), typeof(int), typeof(GUILayoutOption[]))));
+        var harmony = new Harmony("YxMod.CommonUiProbe");
+        harmony.Patch(AccessTools.Method(typeof(GUI), "Label", new[] { typeof(Rect), typeof(GUIContent), typeof(GUIStyle) }),
+            new HarmonyMethod(typeof(EmojiMediaProbe), nameof(CaptureCommonLabel)));
+        harmony.Patch(AccessTools.Method(typeof(GUI), "Button", new[] { typeof(Rect), typeof(GUIContent), typeof(GUIStyle) }),
+            new HarmonyMethod(typeof(EmojiMediaProbe), nameof(CaptureCommonButton)));
+        harmony.Patch(AccessTools.Method(typeof(GUI), "SelectionGrid", new[] { typeof(Rect), typeof(int), typeof(GUIContent[]), typeof(int), typeof(GUIStyle) }),
+            new HarmonyMethod(typeof(EmojiMediaProbe), nameof(CaptureCommonGrid)));
+        FieldInfo language = typeof(I2.Loc.LocalizationManager).GetField("_CurrentLanguage", All);
+        object previousLanguage = language.GetValue(null);
+        try
+        {
+            language.SetValue(null, "English"); drawCommonUi = true;
+            while (!commonUiPainted) { if (guiError != null) throw guiError; yield return null; }
+            Check(Plain(commonLabel) == "Translate" && Plain(commonButton) == "Translate", "统一标签与按钮自动翻译，调用方传原文");
+            Check(commonLabel.Contains("<size=16>") && commonButton.Contains("<size=16>") && commonLabel == commonButton,
+                "统一标签与按钮共用菜单配色，并按实际样式字号绘制");
+            Check(commonLabelStyle.richText && commonButtonStyle.richText, "统一样式解析富文本，不显示颜色/字号标签");
+            Check(commonToggleStyle != null && commonToggleStyle.normal.background.name.EndsWith("00BE92FF"), "CreatAnNiu_AnXia 使用统一选中颜色");
+            Check(commonChoices != null && Plain(commonChoices[0].text) == "Translate" && Plain(commonChoices[1].text) == "English", "统一选择网格接入翻译与菜单配色");
+        }
+        finally
+        {
+            drawCommonUi = false; commonCapture = null; language.SetValue(null, previousLanguage);
+            harmony.UnpatchSelf();
+        }
     }
     IEnumerator Start()
     {
@@ -144,6 +235,8 @@ public sealed class EmojiMediaProbe : MonoBehaviour
         var harmony = new Harmony("EmojiMediaProbe.fixture");
         harmony.Patch(T("EmojiManager").GetMethod("OnDestroy", All), new HarmonyMethod(typeof(EmojiMediaProbe).GetMethod("Skip", All)));
         panel = new GameObject("MediaPanel").AddComponent(T("EmojiManager")); ((Behaviour)panel).enabled = false;
+        IEnumerator common = CheckCommonUi();
+        while (common.MoveNext()) yield return common.Current;
         T("EmojiManager").GetMethod("LoadMedia", All).Invoke(panel, null);
         T("EmojiManager").GetMethod("SetPreview", All).Invoke(panel, new object[] { prepared, "本地图片预览" });
         IEnumerator changes = RunMediaChanges(harmony);

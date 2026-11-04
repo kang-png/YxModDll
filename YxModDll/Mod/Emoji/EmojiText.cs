@@ -205,6 +205,7 @@ namespace YxModDll.Mod.Emoji
             int size = RasterSize(first.Style, scale);
             float baseline = top + first.Baseline - first.Style.Size + font.ascent * (float)first.Style.Size / Math.Max(1, font.fontSize);
             Rect clip = (Rect)guiVisibleRect.GetValue(null, null);
+            Matrix4x4 toPixels = GuiPixelMatrix();
             string value = text.ToString();
             if (!font.material.SetPass(0)) throw new InvalidOperationException("Cannot draw GUI font");
             GL.PushMatrix();
@@ -230,10 +231,10 @@ namespace YxModDll.Mod.Emoji
                         float t = Math.Max(y1, clip.yMin), b = Math.Min(y2, clip.yMax);
                         if (r > l && b > t)
                         {
-                            GuiVertex(l, t, (l-x1)/(x2-x1), (t-y1)/(y2-y1), ref glyph);
-                            GuiVertex(r, t, (r-x1)/(x2-x1), (t-y1)/(y2-y1), ref glyph);
-                            GuiVertex(r, b, (r-x1)/(x2-x1), (b-y1)/(y2-y1), ref glyph);
-                            GuiVertex(l, b, (l-x1)/(x2-x1), (b-y1)/(y2-y1), ref glyph);
+                            GuiVertex(l, t, (l-x1)/(x2-x1), (t-y1)/(y2-y1), ref glyph, ref toPixels);
+                            GuiVertex(r, t, (r-x1)/(x2-x1), (t-y1)/(y2-y1), ref glyph, ref toPixels);
+                            GuiVertex(r, b, (r-x1)/(x2-x1), (b-y1)/(y2-y1), ref glyph, ref toPixels);
+                            GuiVertex(l, b, (l-x1)/(x2-x1), (b-y1)/(y2-y1), ref glyph, ref toPixels);
                         }
                         if (!EmojiUnicode.Has("Extend", cp)) left += glyph.advance / scale;
                     }
@@ -242,10 +243,18 @@ namespace YxModDll.Mod.Emoji
             }
             finally { GL.PopMatrix(); }
         }
-        private static void GuiVertex(float x, float y, float tx, float ty, ref CharacterInfo glyph)
+        internal static Matrix4x4 GuiPixelMatrix()
+        {
+            Matrix4x4 matrix = GUI.matrix;
+            // Unity 2017 transforms the point, but leaves the GUI clip/group
+            // origin unscaled. Apply the matrix to both in framebuffer space.
+            Vector2 origin = GUIUtility.GUIToScreenPoint(Vector2.zero) - (Vector2)matrix.MultiplyPoint3x4(Vector3.zero);
+            return matrix * Matrix4x4.Translate(origin);
+        }
+        private static void GuiVertex(float x, float y, float tx, float ty, ref CharacterInfo glyph, ref Matrix4x4 toPixels)
         {
             Vector2 uv = Vector2.Lerp(Vector2.Lerp(glyph.uvTopLeft, glyph.uvTopRight, tx), Vector2.Lerp(glyph.uvBottomLeft, glyph.uvBottomRight, tx), ty);
-            Vector2 point = GUIUtility.GUIToScreenPoint(new Vector2(x, y));
+            Vector2 point = toPixels.MultiplyPoint3x4(new Vector3(x, y, 0));
             GL.TexCoord2(uv.x, uv.y); GL.Vertex3(Mathf.Round(point.x), Mathf.Round(point.y), 0);
         }
         internal static void Quad(VertexHelper vh, float left, float top, float right, float bottom, ref Vector2 uvBL, ref Vector2 uvTL, ref Vector2 uvTR, ref Vector2 uvBR, uint rgba)

@@ -1,10 +1,16 @@
 param([switch]$SkipUploads, [switch]$ReuseRuntime, [switch]$RebuildOnly, [switch]$GuiOnly, [string]$ProductDll,
-    [ValidateSet('default','mt','jobs')][string]$RenderMode = 'jobs')
+    [ValidateSet('default','mt','jobs')][string]$RenderMode = 'jobs', [string]$OutputDirectory = '')
 $ErrorActionPreference = 'Stop'
 $taskRoot = (Resolve-Path "$PSScriptRoot/../..").Path
 $taskOut = Join-Path $taskRoot 'artifacts/emoji-media'
+if ($OutputDirectory) { $taskOut = [IO.Path]::GetFullPath((Join-Path $taskRoot $OutputDirectory)) }
 $taskRuntime = Join-Path $taskOut 'runtime'
 $taskGame = 'E:\SteamLibrary\steamapps\common\Human Fall Flat'
+$taskPrefs = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\NoBrakesGames\Human', $true)
+$taskScreenPrefs = @{}
+foreach ($taskName in $taskPrefs.GetValueNames()) {
+    if ($taskName -like 'Screenmanager*') { $taskScreenPrefs[$taskName] = @($taskPrefs.GetValue($taskName), $taskPrefs.GetValueKind($taskName)) }
+}
 $taskVsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $taskCompiler = & $taskVsWhere -latest -products '*' -find 'MSBuild\**\Bin\Roslyn\csc.exe' | Select-Object -First 1
 if ((Test-Path -LiteralPath $taskRuntime) -and -not $ReuseRuntime) { throw 'Test runtime already exists' }
@@ -19,12 +25,15 @@ try {
     if ($SkipUploads) { New-Item -ItemType File -Path "$taskOut/skip-uploads.flag" -Force | Out-Null }
     foreach ($taskName in @('Human.exe','UnityPlayer.dll','HumanMono.dll','YXWIN64.dll')) { Copy-Item -LiteralPath "$taskGame/$taskName" -Destination $taskRuntime }
     foreach ($taskItem in Get-ChildItem -LiteralPath "$taskGame/Human_Data") {
+        if ($taskItem.Name -eq 'globalgamemanagers') { continue }
         if ($taskItem.Name -eq 'Managed') { continue }
         $taskTarget = Join-Path "$taskRuntime/Human_Data" $taskItem.Name
         if ($ReuseRuntime -and (Test-Path -LiteralPath $taskTarget)) { continue }
         if ($taskItem.PSIsContainer) { New-Item -ItemType Junction -Path $taskTarget -Target $taskItem.FullName | Out-Null }
         else { New-Item -ItemType SymbolicLink -Path $taskTarget -Target $taskItem.FullName | Out-Null }
     }
+    python "$taskRoot/tools/x64/prepare-hidden-player.py" "$taskGame/Human_Data/globalgamemanagers" "$taskRuntime/Human_Data/globalgamemanagers"
+    if ($LASTEXITCODE -ne 0) { throw 'Hidden test Player preparation failed' }
     foreach ($taskItem in Get-ChildItem -LiteralPath "$taskGame/Human_Data/Managed") {
         if ($taskItem.Name -eq 'Assembly-CSharp.dll') { continue }
         $taskTarget = Join-Path "$taskRuntime/Human_Data/Managed" $taskItem.Name
@@ -69,7 +78,7 @@ try {
     & $taskCompiler /nologo /target:library /codepage:65001 "/out:$taskOut/EmojiMediaProbe.dll" @taskRefs "$taskRoot/tests/EmojiMediaProbe.cs" "$taskRoot/tests/EmojiTextScaleChecks.cs" "$taskRoot/tests/EmojiGuiScaleChecks.cs" "$taskRoot/tests/EmojiRebuildChecks.cs"
     if ($LASTEXITCODE -ne 0) { throw 'Media probe compilation failed' }
     Copy-Item -LiteralPath "$taskOut/EmojiMediaProbe.dll" -Destination "$taskRuntime/YxModDll-x64.dll"
-    $taskArguments = @('-screen-width','800','-screen-height','640','-logFile',"$taskOut/engine.txt")
+    $taskArguments = @('-popupwindow','-screen-fullscreen','0','-screen-width','800','-screen-height','640','-logFile',"$taskOut/engine.txt")
     if ($RebuildOnly) {
         $taskArguments += '-batchmode'
         if ($RenderMode -ne 'default') { $taskArguments += "-force-gfx-$RenderMode" }
@@ -80,7 +89,12 @@ try {
     if ((Get-Content -LiteralPath "$taskOut/results.txt" -Tail 1) -notmatch '^DONE ') { throw 'Media probe failed' }
     if ($taskProcess.ExitCode -ne 0) { throw "Media probe exited abnormally: $($taskProcess.ExitCode)" }
 } finally {
-    $taskExpected = [IO.Path]::GetFullPath((Join-Path $taskRoot 'artifacts/emoji-media/runtime'))
+    foreach ($taskName in $taskPrefs.GetValueNames()) {
+        if ($taskName -like 'Screenmanager*' -and -not $taskScreenPrefs.ContainsKey($taskName)) { $taskPrefs.DeleteValue($taskName) }
+    }
+    foreach ($taskName in $taskScreenPrefs.Keys) { $taskPrefs.SetValue($taskName, $taskScreenPrefs[$taskName][0], $taskScreenPrefs[$taskName][1]) }
+    $taskPrefs.Dispose()
+    $taskExpected = [IO.Path]::GetFullPath((Join-Path $taskOut 'runtime'))
     if ([IO.Path]::GetFullPath($taskRuntime) -ne $taskExpected) { throw 'Unexpected runtime cleanup target' }
     if (-not $ReuseRuntime -and (Test-Path -LiteralPath $taskRuntime)) {
         foreach ($taskLink in Get-ChildItem -LiteralPath $taskRuntime -Recurse -Force | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }) {
