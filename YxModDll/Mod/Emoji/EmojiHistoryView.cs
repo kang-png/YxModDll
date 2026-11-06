@@ -116,8 +116,6 @@ namespace YxModDll.Mod.Emoji
                     }
                     else
                     {
-                        Color tint = EmojiFont.Color(u.Style.Color);
-                        GUI.color = new Color(original.r * tint.r, original.g * tint.g, original.b * tint.b, original.a * tint.a);
                         EmojiFont.DrawGui(font, layout.Units, ref index, cell.x, cell.y);
                         GUI.color = original;
                     }

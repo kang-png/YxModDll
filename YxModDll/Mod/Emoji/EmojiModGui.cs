@@ -23,6 +23,36 @@ namespace YxModDll.Mod.Emoji
             internal GUISkin Skin;
         }
         private static readonly Dictionary<string, bool> emojiCache = new Dictionary<string, bool>();
+        private const int MaxLayoutEntries = 256, MaxLayoutUnits = 8192;
+        private static readonly Dictionary<LayoutKey, EmojiLayout> layouts = new Dictionary<LayoutKey, EmojiLayout>();
+        private static readonly Queue<LayoutKey> layoutOrder = new Queue<LayoutKey>();
+        private static int layoutUnits;
+        private struct LayoutKey : IEquatable<LayoutKey>
+        {
+            internal string Text;
+            internal Font Font;
+            internal float Width, Scale;
+            internal int Size;
+            internal uint Color;
+            internal bool Bold, Italic, Wrap, Rich;
+            public bool Equals(LayoutKey other) => Text == other.Text && ReferenceEquals(Font, other.Font)
+                && Width == other.Width && Scale == other.Scale && Size == other.Size && Color == other.Color
+                && Bold == other.Bold && Italic == other.Italic && Wrap == other.Wrap && Rich == other.Rich;
+            public override bool Equals(object obj) => obj is LayoutKey && Equals((LayoutKey)obj);
+            public override int GetHashCode()
+            {
+                unchecked
+                {
+                    int hash = Text.GetHashCode();
+                    hash = hash * 397 ^ Font.GetHashCode(); hash = hash * 397 ^ Width.GetHashCode();
+                    hash = hash * 397 ^ Scale.GetHashCode(); hash = hash * 397 ^ Size;
+                    hash = hash * 397 ^ (int)Color;
+                    return hash * 397 ^ (Bold ? 1 : 0) ^ (Italic ? 2 : 0) ^ (Wrap ? 4 : 0) ^ (Rich ? 8 : 0);
+                }
+            }
+        }
+        internal static void ClearLayoutCache()
+        { layouts.Clear(); layoutOrder.Clear(); layoutUnits = 0; }
         internal static int DrawCount;
         internal static int WindowRepaints;
         internal sealed class DrawState
@@ -195,7 +225,27 @@ namespace YxModDll.Mod.Emoji
             var initial = Initial(style, rich, on, ref position);
             Font font = ResolveFont(style);
             float scale = EmojiFont.GuiRasterScale(font);
-            return EmojiLayout.Build(text, initial, Math.Max(1, width), wrap, rich, (value, s) => EmojiFont.Measure(font, value, s, scale), units => EmojiFont.Prime(font, units, scale));
+            var key = new LayoutKey { Text = text ?? string.Empty, Font = font, Width = wrap ? Math.Max(1, width) : float.MaxValue,
+                Scale = scale, Size = initial.Size, Color = initial.Color, Bold = initial.Bold, Italic = initial.Italic, Wrap = wrap, Rich = rich };
+            EmojiLayout layout;
+            if (layouts.TryGetValue(key, out layout))
+            {
+                // Layouts contain metrics, never atlas UVs. Keep cached glyphs alive
+                // after a dynamic font rebuild; painting still reads current UVs.
+                EmojiFont.Prime(font, layout.Units, scale);
+                return layout;
+            }
+            layout = EmojiLayout.Build(key.Text, initial, key.Width, wrap, rich, (value, s) => EmojiFont.Measure(font, value, s, scale), units => EmojiFont.Prime(font, units, scale));
+            if (key.Text.Length <= 1024 && layout.Units.Count <= MaxLayoutUnits)
+            {
+                while (layouts.Count >= MaxLayoutEntries || layoutUnits + layout.Units.Count > MaxLayoutUnits)
+                {
+                    LayoutKey oldest = layoutOrder.Dequeue();
+                    layoutUnits -= layouts[oldest].Units.Count; layouts.Remove(oldest);
+                }
+                layouts.Add(key, layout); layoutOrder.Enqueue(key); layoutUnits += layout.Units.Count;
+            }
+            return layout;
         }
         private static Font ResolveFont(GUIStyle style)
         {
@@ -278,8 +328,7 @@ namespace YxModDll.Mod.Emoji
                         }
                         else
                         {
-                            Color tint = EmojiFont.Color(unit.Style.Color);
-                            GUI.color = new Color(original.r * tint.r, original.g * tint.g, original.b * tint.b, original.a * tint.a);
+                            GUI.color = original;
                             EmojiFont.DrawGui(font, layout.Units, ref index, x, y);
                         }
                     }

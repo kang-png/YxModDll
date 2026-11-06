@@ -36,6 +36,7 @@ namespace YxModDll.Mod.Pets
         private void Awake()
         {
             if (instance != null && instance != this) { Destroy(this); return; }
+            useGUILayout = false;
             instance = this;
             PetChannel.Install();
             var harmony = new Harmony("yxmod.pet-events");
@@ -89,9 +90,14 @@ namespace YxModDll.Mod.Pets
                 pet.InitAssets(PetGrowth.Def); PetGrowth.SyncToPet(); PetChannel.Publish();
                 pendingCatalog=null; pendingAssets=pendingCache=false;
             }
-            Rect area = Area;
-            pet.fullscreenMode = PetHostUI.petDisplayMode == 1 && !ShowsPetInPanel;
-            pet.Tick(Mathf.RoundToInt(area.width), Mathf.RoundToInt(area.height));
+            // Hidden/following pets do not need the screen pet's motion simulation.
+            // Finish an in-flight hatch even if its window was closed.
+            if (PetHostUI.petDisplayMode == 1 || ShowsPetInPanel || pet.IsHatching)
+            {
+                Rect area = Area;
+                pet.fullscreenMode = PetHostUI.petDisplayMode == 1 && !ShowsPetInPanel;
+                pet.Tick(Mathf.RoundToInt(area.width), Mathf.RoundToInt(area.height));
+            }
             if (PetGrowth.SaveDirty) { saveTime += Time.unscaledDeltaTime; if (saveTime >= 3) { PetGrowth.Save(); saveTime = 0; } } else saveTime = 0;
             if (Pet2D.TuningDirty) { tuneTime += Time.unscaledDeltaTime; if (tuneTime >= 1) { Pet2D.SaveTuning(); tuneTime = 0; } } else tuneTime = 0;
             pollTime += Time.unscaledDeltaTime;

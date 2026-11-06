@@ -367,7 +367,7 @@
     <Folder Include="Mod\Features\Movement\" />
   </ItemGroup>
   <!-- Release 构建默认部署；必须在 Reactor 保护完成后复制。 -->
-  <Target Name="PostBuild" AfterTargets="RunDotNetReactor_Release" Condition="'$(Configuration)' == 'Release' AND Exists('E:\SteamLibrary\steamapps\common\Human Fall Flat')">
+  <Target Name="PostBuild" AfterTargets="RunDotNetReactor_Release" Condition="'$(Configuration)' == 'Release' AND '$(DeployToGame)' != 'false' AND Exists('E:\SteamLibrary\steamapps\common\Human Fall Flat')">
     <Copy SourceFiles="$(EmojiAssetsFile)" DestinationFiles="E:\SteamLibrary\steamapps\common\Human Fall Flat\$(EmojiAssetsDestination)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="E:\SteamLibrary\steamapps\common\Human Fall Flat" />
     <Message Text="已复制 $(TargetFileName) 到游戏目录：E:\SteamLibrary\steamapps\common\Human Fall Flat" Importance="High" />

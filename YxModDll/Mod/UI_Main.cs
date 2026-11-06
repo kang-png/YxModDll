@@ -777,6 +777,7 @@ namespace YxModDll.Mod
         {
             if (HotKeyEditor.IsOpen || YxModDll.Mod.Features.ReplayMenu.IsOpen || ItemPendantMenu.IsOpen) return;
             if (MiniMap.IsWorldMapOpen) return;
+            if (!ShowUI && !HasAnyManagedWindowOpen()) return;
             using (UI.BeginGuiScale())
             {
                 UI.EnsureStyles();

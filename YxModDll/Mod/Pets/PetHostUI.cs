@@ -41,13 +41,15 @@ namespace YxModDll.Mod.Pets
     internal static class PetHostUI
     {
         internal static bool petWindowOn;
-        internal static int petDisplayMode = 1;
+        internal static int petDisplayMode;
         private static int lastMode = 1;
         internal static bool Enabled => petDisplayMode != 0;
         internal static bool FollowUnlocked => PetGrowth.CurrentStage == PetGrowth.StageMature && PetGrowth.BondLevel >= PetGrowth.PetSyncLevel;
         internal static void LoadPreferences()
         {
             if (PetPaths.TestRoot != null) return;
+            petDisplayMode = 0;
+            lastMode = 1;
             int mode;
             if (int.TryParse(SteamScopedPrefs.GetStringForAccount("YxMod_PetMode", PetPaths.Account), out mode) && mode >= 0 && mode <= 2) petDisplayMode = mode;
             if (int.TryParse(SteamScopedPrefs.GetStringForAccount("YxMod_PetLastMode", PetPaths.Account), out mode) && mode >= 1 && mode <= 2) lastMode = mode;

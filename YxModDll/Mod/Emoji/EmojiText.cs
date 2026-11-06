@@ -88,6 +88,7 @@ namespace YxModDll.Mod.Emoji
         }
         internal static void Release()
         {
+            EmojiModGui.ClearLayoutCache();
             requests.Clear(); renderFonts.Clear(); pendingRebuilds.Clear();
             foreach (var font in ownedFonts) UnityEngine.Object.Destroy(font);
             ownedFonts.Clear();
@@ -97,6 +98,7 @@ namespace YxModDll.Mod.Emoji
             internal readonly HashSet<char> Characters = new HashSet<char>();
             internal readonly StringBuilder Text = new StringBuilder();
             internal string Cached = string.Empty;
+            internal int PrimedFrame = -1, PrimedRevision = -1;
             internal void Add(string value)
             {
                 foreach (char c in value)
@@ -158,8 +160,11 @@ namespace YxModDll.Mod.Emoji
                 foreach (var group in groups)
                 {
                     var request = group.Value;
-                    if (request.Cached == null) request.Cached = request.Text.ToString();
+                    bool changed = request.Cached == null;
+                    if (changed) request.Cached = request.Text.ToString();
+                    if (!changed && request.PrimedFrame == Time.frameCount && request.PrimedRevision == Revision) continue;
                     font.RequestCharactersInTexture(request.Cached, group.Key / 4, (FontStyle)(group.Key % 4));
+                    request.PrimedFrame = Time.frameCount; request.PrimedRevision = Revision;
                 }
             }
             finally { primeDepth--; }
@@ -193,20 +198,17 @@ namespace YxModDll.Mod.Emoji
         internal static void DrawGui(Font font, List<EmojiLayout.Unit> units, ref int index, float left, float top)
         {
             var first = units[index];
-            var text = new StringBuilder(first.Text);
-            while (index + 1 < units.Count)
+            int last = index;
+            while (last + 1 < units.Count)
             {
-                var next = units[index + 1];
-                if (next.Newline || next.Image != null || next.Line != first.Line || next.Style.Size != first.Style.Size ||
-                    next.Style.Color != first.Style.Color || next.Style.Bold != first.Style.Bold || next.Style.Italic != first.Style.Italic) break;
-                index++; text.Append(next.Text);
+                var next = units[last + 1];
+                if (next.Newline || next.Image != null || next.Line != first.Line) break;
+                last++;
             }
             float scale = GuiRasterScale(font);
-            int size = RasterSize(first.Style, scale);
-            float baseline = top + first.Baseline - first.Style.Size + font.ascent * (float)first.Style.Size / Math.Max(1, font.fontSize);
+            float ascent = font.ascent / (float)Math.Max(1, font.fontSize);
             Rect clip = (Rect)guiVisibleRect.GetValue(null, null);
             Matrix4x4 toPixels = GuiPixelMatrix();
-            string value = text.ToString();
             if (!font.material.SetPass(0)) throw new InvalidOperationException("Cannot draw GUI font");
             GL.PushMatrix();
             try
@@ -217,27 +219,39 @@ namespace YxModDll.Mod.Emoji
                 {
                     Color tint = GUI.color * GUI.contentColor;
                     if (!GUI.enabled) tint.a *= .5f;
-                    GL.Color(tint);
-                    for (int i = 0; i < value.Length; i++)
+                    // Gradient color, size and emphasis share one atlas/material.
+                    // Change vertex color inside the batch instead of submitting
+                    // a separate GL pass for every colored character.
+                    for (int n = index; n <= last; n++)
                     {
-                        int cp = EmojiUnicode.Scalar(value, i); if (cp > 0xFFFF) i++;
-                        if (cp == 0xFE0E || cp == 0xFE0F || cp == 0x200D) continue;
-                        CharacterInfo glyph;
-                        char ch = cp > 0xFFFF ? '\u25a1' : (char)cp;
-                        if (!font.GetCharacterInfo(ch, out glyph, size, Style(first.Style))) font.GetCharacterInfo('?', out glyph, size, Style(first.Style));
-                        float x1 = left + glyph.minX / scale, x2 = left + glyph.maxX / scale;
-                        float y1 = baseline - glyph.maxY / scale, y2 = baseline - glyph.minY / scale;
-                        float l = Math.Max(x1, clip.xMin), r = Math.Min(x2, clip.xMax);
-                        float t = Math.Max(y1, clip.yMin), b = Math.Min(y2, clip.yMax);
-                        if (r > l && b > t)
+                        var unit = units[n];
+                        GL.Color(tint * (UnityEngine.Color)Color(unit.Style.Color));
+                        int size = RasterSize(unit.Style, scale);
+                        FontStyle fontStyle = Style(unit.Style);
+                        float x = left + unit.X - first.X;
+                        float baseline = top + unit.Y - first.Y + unit.Baseline - unit.Style.Size + ascent * unit.Style.Size;
+                        for (int i = 0; i < unit.Text.Length; i++)
                         {
-                            GuiVertex(l, t, (l-x1)/(x2-x1), (t-y1)/(y2-y1), ref glyph, ref toPixels);
-                            GuiVertex(r, t, (r-x1)/(x2-x1), (t-y1)/(y2-y1), ref glyph, ref toPixels);
-                            GuiVertex(r, b, (r-x1)/(x2-x1), (b-y1)/(y2-y1), ref glyph, ref toPixels);
-                            GuiVertex(l, b, (l-x1)/(x2-x1), (b-y1)/(y2-y1), ref glyph, ref toPixels);
+                            int cp = EmojiUnicode.Scalar(unit.Text, i); if (cp > 0xFFFF) i++;
+                            if (cp == 0xFE0E || cp == 0xFE0F || cp == 0x200D) continue;
+                            CharacterInfo glyph;
+                            char ch = cp > 0xFFFF ? '\u25a1' : (char)cp;
+                            if (!font.GetCharacterInfo(ch, out glyph, size, fontStyle)) font.GetCharacterInfo('?', out glyph, size, fontStyle);
+                            float x1 = x + glyph.minX / scale, x2 = x + glyph.maxX / scale;
+                            float y1 = baseline - glyph.maxY / scale, y2 = baseline - glyph.minY / scale;
+                            float l = Math.Max(x1, clip.xMin), r = Math.Min(x2, clip.xMax);
+                            float t = Math.Max(y1, clip.yMin), b = Math.Min(y2, clip.yMax);
+                            if (r > l && b > t)
+                            {
+                                GuiVertex(l, t, (l-x1)/(x2-x1), (t-y1)/(y2-y1), ref glyph, ref toPixels);
+                                GuiVertex(r, t, (r-x1)/(x2-x1), (t-y1)/(y2-y1), ref glyph, ref toPixels);
+                                GuiVertex(r, b, (r-x1)/(x2-x1), (b-y1)/(y2-y1), ref glyph, ref toPixels);
+                                GuiVertex(l, b, (l-x1)/(x2-x1), (b-y1)/(y2-y1), ref glyph, ref toPixels);
+                            }
+                            if (!EmojiUnicode.Has("Extend", cp)) x += glyph.advance / scale;
                         }
-                        if (!EmojiUnicode.Has("Extend", cp)) left += glyph.advance / scale;
                     }
+                    index = last;
                 }
                 finally { GL.End(); }
             }

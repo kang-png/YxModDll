@@ -2,10 +2,7 @@
 using Multiplayer;
 using HumanAPI;
 using System;
-using UnityEngine.UI;
-using System.Collections.Generic;
 using I2.Loc;
-using Steamworks;
 
 namespace YxModDll.Mod
 {
@@ -19,9 +16,17 @@ namespace YxModDll.Mod
         public static bool showFPS;
 
         public string levelTitle = "加载中...";
-        private Text LevelTextRef;
 
         private GUIStyle style;
+        private readonly GUIContent fpsLabel = new GUIContent("帧数: 0 FPS");
+        private readonly GUIContent latencyLabel = new GUIContent("延迟: 0 ms");
+        private readonly GUIContent clockLabel = new GUIContent();
+        private readonly GUIContent levelLabel = new GUIContent();
+        private readonly GUIContent progressLabel = new GUIContent();
+        private long clockSecond = -1;
+        private int checkpoint = -1, checkpointCount = -1;
+
+        private void Awake() { useGUILayout = false; }
 
 
         private void GetlevelTitle()
@@ -77,7 +82,7 @@ namespace YxModDll.Mod
             if (!showFPS) return;
 
 
-            elapsedTime += Time.deltaTime;
+            elapsedTime += Time.unscaledDeltaTime;
             frameCount++;
 
             if (elapsedTime >= 0.5f)
@@ -89,6 +94,9 @@ namespace YxModDll.Mod
                 latency = NetGame.instance?.clientLatency?.latency ?? 0;
 
                 GetlevelTitle();
+                fpsLabel.text = $"帧数: {fps} FPS";
+                latencyLabel.text = $"延迟: {latency:F0} ms";
+                levelLabel.text = $"图名: {levelTitle}";
 
                 //if (Game.instance.workshopLevel == null)
                 //{
@@ -123,17 +131,33 @@ namespace YxModDll.Mod
                 //{
                 //    levelTitle = LevelTextRef.text;
                 //}
-
-
             }
+            DateTime now = DateTime.Now;
+            long second = now.Ticks / TimeSpan.TicksPerSecond;
+            if (clockSecond != second)
+            {
+                clockSecond = second;
+                clockLabel.text = $"时间: {now:HH:mm:ss}";
+            }
+            if (Game.instance != null && Game.currentLevel != null && Game.currentLevel.checkpoints != null)
+            {
+                int total = Game.currentLevel.checkpoints.Length;
+                int current = Mathf.Clamp(Game.instance.currentCheckpointNumber, 0, total - 1);
+                if (checkpoint != current || checkpointCount != total)
+                {
+                    checkpoint = current; checkpointCount = total;
+                    progressLabel.text = $"进度: {current + 1}/{total}";
+                }
+            }
+            else { checkpoint = checkpointCount = -1; progressLabel.text = string.Empty; }
         }
 
         private void OnGUI()
         {
-            if (MiniMap.IsWorldMapOpen) return;
+            if (!showFPS || FreeRoamCam.allowFreeRoam || MiniMap.IsWorldMapOpen) return;
+            if (Event.current.type != EventType.Layout && Event.current.type != EventType.Repaint) return;
             using (UI.BeginGuiScale())
             {
-                if (!showFPS || FreeRoamCam.allowFreeRoam) return;
                 if (style == null)
                 {
                     style = new GUIStyle
@@ -142,21 +166,12 @@ namespace YxModDll.Mod
                         normal = { textColor = Color.white }
                     };
                 }
-                GUILayout.BeginArea(new Rect(10, 10, 500, 200));
-
-                GUILayout.Label($"帧数: {fps} FPS", style);
-                GUILayout.Label($"延迟: {latency:F0} ms", style);
-                GUILayout.Label($"时间: {DateTime.Now:HH:mm:ss}", style);
-                GUILayout.Label($"图名: {levelTitle}", style);
-
-                if (Game.instance != null && Game.currentLevel != null && Game.currentLevel.checkpoints != null)
-                {
-                    int total = Game.currentLevel.checkpoints.Length;
-                    int cur = Mathf.Clamp(Game.instance.currentCheckpointNumber, 0, total - 1);
-                    GUILayout.Label($"进度: {cur + 1}/{total}", style);
-                }
-
-                GUILayout.EndArea();
+                const float lineHeight = 27.5f;
+                GUI.Label(new Rect(10, 10, 500, lineHeight), fpsLabel, style);
+                GUI.Label(new Rect(10, 10 + lineHeight, 500, lineHeight), latencyLabel, style);
+                GUI.Label(new Rect(10, 10 + lineHeight * 2, 500, lineHeight), clockLabel, style);
+                GUI.Label(new Rect(10, 10 + lineHeight * 3, 500, lineHeight), levelLabel, style);
+                if (checkpointCount >= 0) GUI.Label(new Rect(10, 10 + lineHeight * 4, 500, lineHeight), progressLabel, style);
             }
         }
     }
