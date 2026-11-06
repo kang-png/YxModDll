@@ -71,6 +71,11 @@ namespace YxModDll.Mod
             ReplayMenu.Update();
         }
 
+        private void LateUpdate()
+        {
+            useGUILayout = HotKeyEditor.IsOpen || ReplayMenu.IsOpen;
+        }
+
         private void OnGUI()
         {
             HotKeyEditor.Draw();

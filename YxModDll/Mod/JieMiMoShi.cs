@@ -35,7 +35,11 @@ namespace YxModDll.Mod
         public static bool FindDifferent;
         public static JieMi_ZhaoBuTong instance;
 
-        private void Awake() => instance = this;
+        private void Awake()
+        {
+            useGUILayout = false;
+            instance = this;
+        }
 
         private void OnEnable() => Camera.onPostRender += DrawDecryptOutlines;
 

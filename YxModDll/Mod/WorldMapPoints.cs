@@ -98,7 +98,7 @@ namespace YxModDll.Mod
         private void OpenPointContext(MapPoint point, Vector2 mouse)
         {
             contextPoint = point; groundContext = point == null; contextTarget = null;
-            contextCandidates.Clear(); pendingAction = null; contextScroll = Vector2.zero;
+            playerSubMenu = playerSubMenuLayout = UiState.Null; contextScroll = Vector2.zero;
             renamePointName = point != null && point.kind != MapPointKind.Original ? point.name : "";
             float height = Mathf.Min(510f, UI.GuiScreenHeight - 80f);
             contextRect = new Rect(Mathf.Clamp(mouse.x, 8f, UI.GuiScreenWidth - 328f),

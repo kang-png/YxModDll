@@ -13,7 +13,14 @@ namespace YxModDll.Mod
     {
         public bool q = true;
         public bool se = true;
-        public bool kaiguan = true;
+        private readonly HumanStateExt owner;
+        private bool enabled = true;
+        // 保留用户设置；蜘蛛侠和空翻任一开启时暂停，两者都关闭后自动恢复。
+        public bool kaiguan
+        {
+            get => enabled && !owner.webs && !owner.flips;
+            set => enabled = value;
+        }
         public bool huisu;
         public bool guanxing;
         public bool baoLiuDangQianSuDu;
@@ -38,8 +45,9 @@ namespace YxModDll.Mod
         private Dictionary<int, Vector3[]> now_rigi_positions = new Dictionary<int, Vector3[]>();
         private Dictionary<int, Quaternion[]> now_rigi_rotations = new Dictionary<int, Quaternion[]>();
 
-        public DingDian()
+        public DingDian(HumanStateExt owner)
         {
+            this.owner = owner;
             if (NetGame.isServer || NetGame.isLocal)
             {
                 DuQuSheZhi();
@@ -181,6 +189,10 @@ namespace YxModDll.Mod
         {
             if (!UI_GongNeng.dingdian_KaiGuan || !human.GetExt().dingdian.kaiguan)
             {
+                // 暂停期间消费 E 键，恢复后松开再按，避免沿用动作按键读点。
+                E_anxia = human.controls.shootingFirework;
+                A_anxia = false;
+                D_anxia = false;
                 return;//Chat.TiShi(human.player.host, $"定点系统已关闭");
             }
 

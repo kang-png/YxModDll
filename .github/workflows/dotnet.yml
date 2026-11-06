@@ -3,10 +3,10 @@ name: Build and publish YxMod x64
 on:
   push:
     branches: [x64]
-    paths-ignore: ['docs/**', '.github/workflows/static.yml', '.github/workflows/github-to-qq.yml', '.github/scripts/notify-qq.py']
+    paths-ignore: ['docs/**', '.github/workflows/github-to-qq.yml', '.github/scripts/notify-qq.py']
   pull_request:
     branches: [x64]
-    paths-ignore: ['docs/**', '.github/workflows/static.yml', '.github/workflows/github-to-qq.yml', '.github/scripts/notify-qq.py']
+    paths-ignore: ['docs/**', '.github/workflows/github-to-qq.yml', '.github/scripts/notify-qq.py']
   workflow_dispatch:
 
 permissions:

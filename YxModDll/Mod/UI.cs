@@ -1697,7 +1697,7 @@ namespace YxModDll.Mod
             ["头灯"] = new() { ["English"] = "Headlight", ["Korean"] = "헤드등" },
             ["存档点显示"] = new() { ["English"] = "SaveVis", ["Korean"] = "세이브표시" },
             ["找不同模式"] = new() { ["English"] = "DiffMode", ["Korean"] = "차이찾기" },
-            ["滑冰图"] = new() { ["English"] = "SkateMap", ["Korean"] = "스케이트맵" },
+            ["滑冰"] = new() { ["English"] = "IceSkate", ["Korean"] = "스케이트" },
             ["真假剔除"] = new() { ["English"] = "FakeOff", ["Korean"] = "가짜제거" },
             ["自动伸手"] = new() { ["English"] = "AutoReach", ["Korean"] = "자동손뻗기" },
             ["自动海豚跳"] = new() { ["English"] = "AutoBhop", ["Korean"] = "자동버니합" },

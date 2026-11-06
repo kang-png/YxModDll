@@ -206,6 +206,7 @@
     <Compile Include="Mod\Emoji\EmojiModGui.cs" />
     <Compile Include="Mod\NameTagDepth.cs" />
     <Compile Include="Mod\HumanCollision.cs" />
+    <Compile Include="Mod\HumanPhysicsState.cs" />
     <Compile Include="Mod\SteamOverlayFallbackScreenshot.cs" />
     <Compile Include="Mod\ChatLevel.cs" />
     <Compile Include="Mod\ChatRecordsUI.cs" />
@@ -304,6 +305,7 @@
     <Compile Include="Mod\CollisionRecovery.cs" />
     <Compile Include="Mod\PlayerBodyRebuilder.cs" />
     <Compile Include="Mod\BodyScaleVisual.cs" />
+    <Compile Include="Mod\PlayerIceSkate.cs" />
     <Compile Include="Mod\HostNetworkScheduling.cs" />
     <Compile Include="Mod\NetworkReceiveWorker.cs" />
     <Compile Include="Mod\SkinModule.cs" />

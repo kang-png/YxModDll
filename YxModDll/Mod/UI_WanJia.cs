@@ -27,6 +27,8 @@ namespace YxModDll.Mod
 
 
         private static int wanjialist_kuan = 150;
+        internal static float ControlAreaWidth => UI_Main.wanjiaUI_kuan - wanjialist_kuan - UI_Windows.biankuangsize * 3;
+        internal static float ControlAreaHeight => UI_Main.wanjiaUI_gao - UI_Windows.biaotiUiheight - UI_Windows.biankuangsize;
         public static int humanID = 99;
 
         public static bool allkejiquanxian = UI_SheZhi.morenkejiquanxian;
@@ -66,11 +68,22 @@ namespace YxModDll.Mod
         public static bool allwuxiantiao;
         public static bool allchaojishanxian;
         public static bool allwallrun;
+        public static bool allIceSkate;
         public static bool allHeatVision;
         public static bool allzidongshenshou;
         public static bool allWebs;
         public static bool allFlips;
         public static bool allControlSword;
+
+        internal static void ClearEntertainmentSelections()
+        {
+            allbengdi = allsanjitiao = allqianshui = allpangxie = allzhuanquan = alltuoluo = false;
+            allketouguai = alltouzhuan180 = alldiaosigui = alldaoli = allchaichu = allkongqipao = false;
+            alltuique = alltuiguai = alldiantun = allqiqiu = allqiqiuxifa = allshouhua = false;
+            allchaojitiao = allwuxiantiao = allchaojishanxian = allwallrun = allIceSkate = false;
+            allFlips = allControlSword = allWebs = allHeatVision = false;
+            YxMod.SuperJumpEnabled = false;
+        }
 
         public static Human human;
         private static bool allshouhua;
@@ -990,12 +1003,11 @@ namespace YxModDll.Mod
 
         public static void CreatUI()//创建菜单功能区
         {
-            float kehuquHeight = UI_Main.wanjiaUI_gao - UI_Windows.biaotiUiheight;
-            float kehuquWeith = UI_Main.wanjiaUI_kuan - UI_Windows.biankuangsize * 2;
+            float kehuquHeight = ControlAreaHeight;
             Rect wanjialist = new Rect(0, 0, wanjialist_kuan, kehuquHeight);
             UI.CreatUiBox(wanjialist, UI_Windows.gongnengquTexture2);
 
-            Rect thinglist = new Rect(wanjialist_kuan + UI_Windows.biankuangsize, 0, kehuquWeith - wanjialist_kuan - UI_Windows.biankuangsize, kehuquHeight);
+            Rect thinglist = new Rect(wanjialist_kuan + UI_Windows.biankuangsize, 0, ControlAreaWidth, kehuquHeight);
             UI.CreatUiBox(thinglist, UI_Windows.gongnengquTexture2);
 
             GUILayout.BeginArea(wanjialist);
@@ -1010,6 +1022,31 @@ namespace YxModDll.Mod
             GUILayout.BeginArea(thinglist);
             thing_scrollPosition = GUILayout.BeginScrollView(thing_scrollPosition, GUILayout.ExpandWidth(true)); //开始滚动视图区域
 
+            DrawPlayerControls();
+
+            GUILayout.EndScrollView();
+            GUILayout.EndArea();
+        }
+
+        internal static void DrawContextControls(Human target)
+        {
+            int previousId = humanID;
+            Human previousHuman = human;
+            try
+            {
+                humanID = UI.GetHumanListIndex(target, true);
+                human = target;
+                if (humanID > 0) DrawPlayerControls();
+            }
+            finally
+            {
+                humanID = previousId;
+                human = previousHuman;
+            }
+        }
+
+        private static void DrawPlayerControls()
+        {
             if (humanID > 0) ModNetwork.DrawPlayer(UI.GetHumanByListIndex(humanID)?.player);
 
             if (humanID == 0)
@@ -1102,7 +1139,8 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu_AnXia("御剑飞行", ref allControlSword, false, ControlSword);
                     UI.CreatAnNiu("重生", false, () => CollisionRecovery.Instance?.RespawnAll(),
                         "删除所有玩家的旧身体并重新生成，保留原皮肤。重生过程中会白屏一段时间。");
-                    GUILayoutUtility.GetRect(GUIContent.none, UI.styleButton(), GUILayout.ExpandWidth(true));
+                    UI.CreatAnNiu_AnXia("滑冰", ref allIceSkate, false, IceSkate,
+                        "只清除玩家球体和双脚的摩擦力，关闭后恢复原值。");
                     GUILayout.EndHorizontal();
 
                     if (NetGame.isServer || developerClient)
@@ -1347,10 +1385,15 @@ namespace YxModDll.Mod
                 GUILayout.EndHorizontal();
 
 
-                if (NetGame.isServer || NetGame.isLocal || (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))) //自己
+                bool canControl = NetGame.isServer || NetGame.isLocal || (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()));
+                if (canControl)
                 {
                     GUILayout.BeginHorizontal();
-                    UI.CreatAnNiu_AnXia("个人定点", ref human.GetExt().dingdian.kaiguan, false, GeRenDingDian);
+                    if (UI.TabButton("个人定点", human.GetExt().dingdian.kaiguan))
+                    {
+                        human.GetExt().dingdian.kaiguan = !human.GetExt().dingdian.kaiguan;
+                        GeRenDingDian();
+                    }
                     UI.CreatAnNiu_AnXia("无假死", ref human.GetExt().wujiasi, false, WuJiaSi);
                     UI.CreatAnNiu_AnXia("无碰撞", ref human.GetExt().wupengzhuang, false, WuPengZhuang);
                     GUILayout.EndHorizontal();
@@ -1360,12 +1403,19 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu_AnXia("超人", ref human.GetExt().chaoren, false, ChaoRen);
                     UI.CreatAnNiu_AnXia("闪现", ref human.GetExt().shanxian, false, ShanXian);
                     GUILayout.EndHorizontal();
+                }
 
+                // 普通房主仍沿用地图原有的 tp / ntp 聊天命令兼容。
+                if (canControl || WorldMapActions.UseChatCommands)
+                {
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu("传送至>>", false, ChuanSongZhi);
                     UI.CreatAnNiu("悬浮于>>", false, XuanFuYu);
-                    UI.CreatAnNiu("影子跟随>>", false, YinZiGenSui);
+                    if (canControl) UI.CreatAnNiu("影子跟随>>", false, YinZiGenSui);
                     GUILayout.EndHorizontal();
+                }
+                if (canControl)
+                {
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu("牵手>>", false, QianShou);
                     UI.CreatAnNiu("亲亲>>", false, QinQin);
@@ -1452,7 +1502,8 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu_AnXia("御剑飞行", ref human.GetExt().controlSword, false, ControlSword);
                     UI.CreatAnNiu("重生", false, () => CollisionRecovery.Instance?.Respawn(human),
                         "删除这个玩家的旧身体并重新生成，保留原皮肤。重生过程中会白屏一段时间。");
-                    GUILayoutUtility.GetRect(GUIContent.none, UI.styleButton(), GUILayout.ExpandWidth(true));
+                    UI.CreatAnNiu_AnXia("滑冰", ref human.GetExt().iceSkate, false, IceSkate,
+                        "只清除这个玩家球体和双脚的摩擦力，关闭后恢复原值。");
                     GUILayout.EndHorizontal();
                 }
 
@@ -1639,8 +1690,6 @@ namespace YxModDll.Mod
                         () => ScaleSync(human, ball: human.GetExt().scaleBall), 1f);
                 }
             }
-            GUILayout.EndScrollView();
-            GUILayout.EndArea();
         }
         private static bool KeJiZiJi()
         {
@@ -1662,6 +1711,8 @@ namespace YxModDll.Mod
         }
         private static void ChuanSongZhi()
         {
+            UI_ChuanSong.SetSourceHuman(human, humanID);
+            if (MiniMap.TryOpenPlayerSubMenu(UiState.ChuanSong)) return;
             UI_Main.ShowChuanSongUI = true;
             if (UI_Main.ShowChuanSongUI)
             {
@@ -1670,13 +1721,12 @@ namespace YxModDll.Mod
                 UI_Main.chuansongUiRect.yMin = UI_Main.wanjiaUiRect.yMin ;
             }
 
-            UI_ChuanSong.SetSourceHuman(human, humanID);
-        
         }
 
         private static void XuanFuYu()//悬浮于
         {
-
+            UI_XuanFu.SetSourceHuman(human, humanID);
+            if (MiniMap.TryOpenPlayerSubMenu(UiState.XuanFu)) return;
             UI_Main.ShowXuanFuUI = true;
             if (UI_Main.ShowXuanFuUI)
             {
@@ -1684,10 +1734,11 @@ namespace YxModDll.Mod
                 UI_Main.xuanfuUiRect.xMin = UI_Main.wanjiaUiRect.xMin + 150;
                 UI_Main.xuanfuUiRect.yMin = UI_Main.wanjiaUiRect.yMin;
             }
-            UI_XuanFu.SetSourceHuman(human, humanID);
         }
         private static void YinZiGenSui()//影子跟随
         {
+            UI_ShadowFollow.SetSourceHuman(human, humanID);
+            if (MiniMap.TryOpenPlayerSubMenu(UiState.ShadowFollow)) return;
             UI_Main.ShowShadowFollowUI = true;
             if (UI_Main.ShowShadowFollowUI)
             {
@@ -1695,11 +1746,11 @@ namespace YxModDll.Mod
                 UI_Main.shadowFollowUiRect.xMin = UI_Main.wanjiaUiRect.xMin + 150;
                 UI_Main.shadowFollowUiRect.yMin = UI_Main.wanjiaUiRect.yMin;
             }
-            UI_ShadowFollow.SetSourceHuman(human, humanID);
         }
         private static void QianShou()//牵手
         {
-
+            UI_QianShou.SetSourceHuman(human, humanID);
+            if (MiniMap.TryOpenPlayerSubMenu(UiState.QianShou)) return;
             UI_Main.ShowQianShouUI = true;
             if (UI_Main.ShowQianShouUI)
             {
@@ -1707,11 +1758,11 @@ namespace YxModDll.Mod
                 UI_Main.qianshouUiRect.xMin = UI_Main.wanjiaUiRect.xMin + 150;
                 UI_Main.qianshouUiRect.yMin = UI_Main.wanjiaUiRect.yMin;
             }
-            UI_QianShou.SetSourceHuman(human, humanID);
         }
         private static void QinQin()
         {
-
+            UI_QinQin.SetSourceHuman(human, humanID);
+            if (MiniMap.TryOpenPlayerSubMenu(UiState.QinQin)) return;
             UI_Main.ShowQinQinUI = true;
             if (UI_Main.ShowQinQinUI)
             {
@@ -1719,11 +1770,11 @@ namespace YxModDll.Mod
                 UI_Main.qinqinUiRect.xMin = UI_Main.wanjiaUiRect.xMin + 150;
                 UI_Main.qinqinUiRect.yMin = UI_Main.wanjiaUiRect.yMin;
             }
-            UI_QinQin.SetSourceHuman(human, humanID);
         }
         private static void Bei()//背
         {
-
+            UI_Bei.SetSourceHuman(human, humanID);
+            if (MiniMap.TryOpenPlayerSubMenu(UiState.Bei)) return;
             UI_Main.ShowBeiUI = true;
             if (UI_Main.ShowBeiUI)
             {
@@ -1731,7 +1782,6 @@ namespace YxModDll.Mod
                 UI_Main.beiUiRect.xMin = UI_Main.wanjiaUiRect.xMin + 150;
                 UI_Main.beiUiRect.yMin = UI_Main.wanjiaUiRect.yMin;
             }
-            UI_Bei.SetSourceHuman(human, humanID);
         }
         private static void GeRenZiLiao()
         {
@@ -2638,6 +2688,35 @@ namespace YxModDll.Mod
             else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("chaojishanxian"), GetSelectedTargetToken());
+            }
+        }
+
+        private static void IceSkate()
+        {
+            if (NetGame.isServer || NetGame.isLocal)
+            {
+                if (!UI_GongNeng.yulexitong_KaiGuan)
+                {
+                    UI_GongNeng.yulexitong_KaiGuan = true;
+                    UI_GongNeng.YuLeXiTong();
+                }
+                if (humanID == 0)
+                {
+                    foreach (Human target in Human.all)
+                    {
+                        PlayerIceSkate.SetEnabled(target, allIceSkate);
+                    }
+                    Chat.TiShi($"所有玩家 {(allIceSkate ? "开启了" : "关闭了")} 滑冰");
+                }
+                else
+                {
+                    PlayerIceSkate.SetEnabled(human, human.GetExt().iceSkate);
+                    Chat.TiShi($"玩家 {NetGame.instance.local.name} 为 {human.player.host.name} {(human.GetExt().iceSkate ? "开启了" : "关闭了")} 滑冰");
+                }
+            }
+            else if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || KeJiZiJi()))
+            {
+                Chat.SendYxModMsgClient(Chat.YxModMsgStr("huabing"), GetSelectedTargetToken());
             }
         }
 

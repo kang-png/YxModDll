@@ -18,7 +18,7 @@ namespace YxModDll.Mod.Pets
         private bool pendingCache, pendingAssets;
         public Pet2D Pet => pet;
         internal bool ShowsPetInPanel => PetHostUI.petWindowOn && panel.ShowsPet;
-        private Rect window = new Rect(20, 140, PetPanelUI.WinW, PetPanelUI.WinH);
+        private Rect window = new Rect(0, 0, PetPanelUI.WinW, PetPanelUI.WinH);
         private float saveTime, tuneTime, pollTime, idleTime, lastIdle = -60;
         private Human lastHuman;
         private Vector3 lastPosition;
@@ -36,7 +36,7 @@ namespace YxModDll.Mod.Pets
         private void Awake()
         {
             if (instance != null && instance != this) { Destroy(this); return; }
-            useGUILayout = false;
+            // GUI.Window needs Unity's layout pass even though its contents use fixed rectangles.
             instance = this;
             PetChannel.Install();
             var harmony = new Harmony("yxmod.pet-events");
@@ -66,9 +66,34 @@ namespace YxModDll.Mod.Pets
             pendingAssets = true;
         }
         internal void QueueCatalog(PetSnapshot snapshot, bool cache, bool assets) { pendingCatalog=snapshot; pendingCache=cache; pendingAssets |= assets; }
-        internal void OpenQuickMenu(Vector2 screenPoint) { pet.CancelInteraction(); quickMenu.Show(screenPoint / UI.GuiScale); }
+        internal void OpenQuickMenu(Vector2 screenPoint)
+        {
+            PetHostUI.petWindowOn = false;
+            pet.CancelInteraction();
+            quickMenu.Show(screenPoint / UI.GuiScale);
+        }
         internal void CloseQuickMenu() { quickMenu.Close(); }
-        internal void OpenManagement(PetPanelPage page) { PetHostUI.petWindowOn=true; panel.Navigate(page); pet.CancelInteraction(); }
+        internal void OpenManagement(PetPanelPage page)
+        {
+            Vector2 point = quickMenu.Open ? new Vector2(quickMenu.Bounds.x, quickMenu.Bounds.y) : UI.ScreenToGuiPoint(Input.mousePosition);
+            window.x = point.x; window.y = point.y;
+            FitManagementToScreen();
+            quickMenu.Close();
+            PetHostUI.petWindowOn = true;
+            panel.Navigate(page);
+            pet.CancelInteraction();
+        }
+        internal void ShowQuickMenuFromManagement()
+        {
+            PetHostUI.petWindowOn = false;
+            pet.CancelInteraction();
+            quickMenu.Show(new Vector2(window.x, window.y));
+        }
+        private void FitManagementToScreen()
+        {
+            window.x = Mathf.Clamp(window.x, 0, Mathf.Max(0, UI.GuiScreenWidth - window.width));
+            window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, UI.GuiScreenHeight - window.height));
+        }
         private void OnApplicationFocus(bool focus) { if (!focus) { pet.CancelInteraction(); quickMenu.Close(); } }
         private static void AfterFall(HumanBase __0)
         {
@@ -139,6 +164,11 @@ namespace YxModDll.Mod.Pets
         private Rect Area => PetHostUI.petDisplayMode == 1 && !ShowsPetInPanel
             ? new Rect(0, 0, UI.GuiScreenWidth, UI.GuiScreenHeight)
             : PetPanelUI.StageLocal;
+        private void LateUpdate()
+        {
+            useGUILayout = initialized && PetHostUI.petWindowOn;
+        }
+
         private void OnGUI()
         {
             if (!initialized) return;
@@ -148,7 +178,7 @@ namespace YxModDll.Mod.Pets
             using (UI.BeginGuiScale())
             {
                 UI.EnsureStyles();
-                if (quickMenu.Open) { int depth=GUI.depth; GUI.depth=-100; quickMenu.Draw(this); GUI.depth=depth; }
+                if (quickMenu.Open) { quickMenu.FitToScreen(); quickMenu.HandleInput(); }
                 else if (PetHostUI.petDisplayMode == 2 && !ShowsPetInPanel && Event.current.type == EventType.MouseDown && Event.current.button == 1
                     && RemotePetManager.HitLocal(Event.current.mousePosition))
                 {
@@ -156,23 +186,28 @@ namespace YxModDll.Mod.Pets
                 }
                     if (PetHostUI.petDisplayMode == 1 && !ShowsPetInPanel)
                     {
-                        Rect excluded = PetHostUI.petWindowOn ? window : new Rect();
+                        Rect excluded = quickMenu.Open ? quickMenu.Bounds : PetHostUI.petWindowOn ? window : new Rect();
                         pet.DrawAndInteract(Area, excluded);
                     }
                     if (PetHostUI.petWindowOn)
                     {
-                        float width = UI.GuiScreenWidth;
-                        float height = UI.GuiScreenHeight;
-                        window.x = Mathf.Clamp(window.x, 0, Mathf.Max(0, width - window.width));
-                        window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, height - window.height));
+                        FitManagementToScreen();
                         window = GUI.Window(WindowId, window, DrawWindow, GUIContent.none, GUIStyle.none);
                     }
+                if (quickMenu.Open)
+                {
+                    int depth = GUI.depth;
+                    GUI.depth = -100;
+                    try { quickMenu.Draw(this, panel); }
+                    finally { GUI.depth = depth; }
+                }
             }
         }
         private void DrawWindow(int id) => panel.DrawWindow(pet);
         private void OnDestroy()
         {
             if (instance != this) return;
+            quickMenu.Close();
             if (initialized) { PetGrowth.Save(); PetEconomy.Save(); }
             panel.ClearAssetCaches(); pet.Dispose(); PetChannel.Reset(); instance = null;
         }

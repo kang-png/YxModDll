@@ -1368,23 +1368,38 @@ namespace YxModDll.Mod
                 return;
             }
 
-            else if (nick == YxModMsgStr("huabing") && msg.Length == 0)
+            else if (nick == YxModMsgStr("huabing") && msg.Length != 0)
             {
                 if (!isDev && !UI_GongNeng.kejiquanxian_KaiGuan)
                 {
                     TiShi(netHost, $"客机权限系统已关闭");
                     return;
                 }
-                UI_CaiDan.HuaBing = !UI_CaiDan.HuaBing;
-                UI_CaiDan.HuaBingTu_Fun(UI_CaiDan.HuaBing);
-                if (UI_CaiDan.HuaBing)
+                if (!isDev && !human.GetExt().kejiquanxian)
                 {
-                    Chat.TiShi($"玩家 {netHost.name} 把地图变成了滑冰蹦迪地图");
+                    TiShi(netHost, $"你没有客机权限");
+                    return;
                 }
-                else
+                if (!isDev && !UI_GongNeng.yulexitong_KaiGuan)
                 {
-                    Chat.TiShi($"玩家 {netHost.name} 把地图恢复了原状");
+                    TiShi(netHost, $"娱乐系统已关闭");
+                    return;
                 }
+                List<Human> targets = ResolveCommandTargets(msg, netHost, human, isDev);
+                if (targets.Count == 0)
+                {
+                    return;
+                }
+                bool enabled = !targets[0].GetExt().iceSkate;
+                foreach (Human target in targets)
+                {
+                    PlayerIceSkate.SetEnabled(target, enabled);
+                }
+                if (msg == AllTargetsToken)
+                {
+                    UI_WanJia.allIceSkate = enabled;
+                }
+                Chat.TiShi($"玩家 {netHost.name} 为 {GetTargetDisplayName(msg, targets)} {(enabled ? "开启了" : "关闭了")} 滑冰");
                 return;
             }
             else if (nick == YxModMsgStr("gerendingdian") && msg.Length != 0)

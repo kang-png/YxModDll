@@ -11,6 +11,8 @@ namespace YxModDll.Mod.Emoji
         private List<EmojiData> funBoxImages;
         private bool funBoxLoading, funBoxRefreshing, funBoxLoaded;
         private string funBoxSearch = "", funBoxTitle = "";
+        private string funBoxCatalogSearch = "";
+        private Vector2 funBoxCatalogScrollPos;
 
         private void DrawFunBox(ref Rect area)
         {
@@ -26,7 +28,7 @@ namespace YxModDll.Mod.Emoji
             if (UI.ButtonAt(area.xMax - 96f, area.y, 96f, 30f, funBoxImages == null ? "刷新目录" : "返回列表", actionButtonStyle))
             {
                 if (funBoxImages == null) StartCoroutine(LoadFunBoxCatalog());
-                else { funBoxImages = null; funBoxSearch = ""; scrollPos = Vector2.zero; mediaStatus = "FunBox：按包名搜索已收录的全部目录；刷新目录会合并新增包。"; }
+                else ReturnToFunBoxCatalog();
             }
             GUI.enabled = enabled;
             area.y += 40f; area.height -= 40f;
@@ -78,6 +80,14 @@ namespace YxModDll.Mod.Emoji
         private List<EmojiData> FilterFunBoxImages() => funBoxSearch.Length == 0 ? funBoxImages
             : funBoxImages.FindAll(image => (image.emojiName ?? "").IndexOf(funBoxSearch, StringComparison.OrdinalIgnoreCase) >= 0);
 
+        private void ReturnToFunBoxCatalog()
+        {
+            funBoxImages = null;
+            funBoxSearch = funBoxCatalogSearch;
+            scrollPos = funBoxCatalogScrollPos;
+            mediaStatus = "FunBox：按包名搜索已收录的全部目录；刷新目录会合并新增包。";
+        }
+
         private void InitializeFunBoxCatalog()
         {
             if (funBoxLoaded) return;
@@ -112,6 +122,8 @@ namespace YxModDll.Mod.Emoji
                 List<EmojiData> result = null; string error = null;
                 yield return FunBoxService.Images(pack, (items, message) => { result = items; error = message; });
                 if (error != null) { mediaStatus = error; yield break; }
+                funBoxCatalogSearch = funBoxSearch;
+                funBoxCatalogScrollPos = scrollPos;
                 funBoxImages = result; funBoxSearch = ""; funBoxTitle = pack.Name + "（" + result.Count + " 张）";
                 scrollPos = Vector2.zero;
                 mediaStatus = "FunBox：点击图片发送，悬停查看原图 / GIF，☆ 收藏。";

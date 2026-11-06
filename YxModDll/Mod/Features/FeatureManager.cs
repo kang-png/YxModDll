@@ -496,6 +496,7 @@ namespace YxModDll.Mod.Features
 
         public void Start()
         {
+            useGUILayout = false;
             instance = this;
             InitializeHitboxDisplay();
             xrayPlayers = false;
@@ -952,16 +953,10 @@ namespace YxModDll.Mod.Features
 
         public void OnGUI()
         {
+            if (YxMod.IsHideAndSeek || !xrayPlayers) return;
             using (UI.BeginGuiScale())
             {
-                if (YxMod.IsHideAndSeek)
-                {
-                    return;
-                }
-                if (xrayPlayers)
-                {
-                    XrayPlayers();
-                }
+                XrayPlayers();
             }
         }
 
@@ -1299,13 +1294,7 @@ namespace YxModDll.Mod.Features
 
         public void IgnoreCollisionUpdate()
         {
-            for (int i = 0; i < Human.all.Count; i++)
-            {
-                for (int j = i + 1; j < Human.all.Count; j++)
-                {
-                    HumanCollision.Apply(Human.all[i], Human.all[j]);
-                }
-            }
+            HumanCollision.RefreshAll();
         }
 
         public void RefreshObjects()
@@ -2114,6 +2103,27 @@ namespace YxModDll.Mod.Features
         [HarmonyPrefix]
         public static bool PreFixedUpdateReplace(NetPlayer __instance, ref object ___moveLock, ref float ___walkForward, ref float ___walkRight, ref float ___cameraPitch, ref float ___cameraYaw, ref float ___leftExtend, ref float ___rightExtend, ref bool ___jump, ref bool ___playDead, ref bool ___holding, ref bool ___shooting, ref int ___moveFrames)
         {
+            if (__instance.isLocalPlayer && __instance.human.GetExt().localControlDisabled)
+            {
+                // 停控时清掉上一帧的操作；客机也必须发送零输入，避免房主继续使用旧移动数据。
+                lock (___moveLock)
+                {
+                    ___walkForward = ___walkRight = ___leftExtend = ___rightExtend = 0f;
+                    ___jump = ___playDead = ___shooting = false;
+                    ___cameraPitch = __instance.controls.cameraPitchAngle;
+                    ___cameraYaw = __instance.controls.cameraYawAngle;
+                    ___holding = __instance.human.hasGrabbed;
+                    if (NetGame.isClient)
+                    {
+                        __instance.SendMove(___walkForward, ___walkRight, ___cameraPitch, ___cameraYaw,
+                            ___leftExtend, ___rightExtend, ___jump, ___playDead, ___shooting);
+                    }
+                    __instance.controls.HandleInput(___walkForward, ___walkRight, ___cameraPitch, ___cameraYaw,
+                        ___leftExtend, ___rightExtend, ___jump, ___playDead, ___holding, ___shooting);
+                    ___moveFrames = 0;
+                }
+                return false;
+            }
             //自由视角 /////修改
             if (__instance.isLocalPlayer && !MiniMap.MapInputActive && ((UI_Main.ShowShuBiao && UI_SheZhi.noKong_xianshishubiao) || FreeRoamCam.allowFreeRoam))
             {
@@ -2387,6 +2397,12 @@ namespace YxModDll.Mod.Features
         public static void HandleInput(HumanControls __instance, ref float cameraYaw, ref float walkForward, ref float walkRight, ref bool jump, ref Human ___humanScript)
         {
             Human human = ___humanScript;
+            if (human.IsLocalPlayer && human.GetExt().localControlDisabled)
+            {
+                walkForward = walkRight = 0f;
+                jump = false;
+                return;
+            }
             if (yawOverride.HasValue)
             {
                 cameraYaw = yawOverride.Value;
@@ -3459,6 +3475,7 @@ namespace YxModDll.Mod.Features
                 HumanStateExt.RestoreGameplayDrag(human);
                 human.ragdoll?.ReleaseHeavyArms();
                 human.Reset();
+                HumanCollision.Invalidate(human);
                 UnityEngine.Debug.LogWarning("[YxMod] 安全Force保护已恢复拉丝玩家: " + GetSafeForceHumanName(human) + " (" + reason + ")");
             }
             catch (Exception ex)
@@ -3650,6 +3667,7 @@ namespace YxModDll.Mod.Features
             }
 
             human.transform.position = fallback + offset;
+            HumanCollision.Invalidate(human);
         }
 
         private static void RestoreHumanAfterSafeForceHeadRescue(Human human)
@@ -3695,6 +3713,7 @@ namespace YxModDll.Mod.Features
             HumanStateExt.RestoreGameplayDrag(human);
             human.ragdoll?.ReleaseHeavyArms();
             human.Reset();
+            HumanCollision.Invalidate(human);
         }
 
         private static Vector3 GetSafeForceDropOffset(Human hostHuman)

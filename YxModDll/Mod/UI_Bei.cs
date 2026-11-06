@@ -16,6 +16,8 @@ namespace YxModDll.Mod
         {
             yuan_humanID = fallbackIndex;
             yuan_humanToken = Chat.GetHumanTargetToken(sourceHuman);
+            humanID = -1;
+            wuti_scrollPosition = Vector2.zero;
         }
 
         public static void SetSourceHumanByListIndex(int sourceIndex)
@@ -23,10 +25,13 @@ namespace YxModDll.Mod
             SetSourceHuman(UI.GetHumanByListIndex(sourceIndex, true), sourceIndex);
         }
 
-        public static void CreatUI()//创建菜单功能区
+        public static void CreatUI()
         {
-            float kehuquHeight = UI_Main.beiUI_gao - UI_Windows.biaotiUiheight;
-            float kehuquWeith = UI_Main.beiUI_kuan;// - UI_Windows.biankuangsize * 2;
+            CreatUI(UI_Main.beiUI_kuan, UI_Main.beiUI_gao - UI_Windows.biaotiUiheight);
+        }
+
+        internal static void CreatUI(float kehuquWeith, float kehuquHeight)
+        {
 
             Rect humanlistRect = new Rect(0, 0, kehuquWeith, kehuquHeight);
             UI.CreatUiBox(humanlistRect, UI_Windows.gongnengquTexture);
@@ -64,7 +69,7 @@ namespace YxModDll.Mod
             {
                 return;
             }
-            if (NetGame.isServer)
+            if (NetGame.isServer || NetGame.isLocal)
             {
                 if (!UI_GongNeng.guajianxitong_KaiGuan)
                 {
@@ -77,6 +82,7 @@ namespace YxModDll.Mod
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("beiren"), $"{Chat.GetHumanTargetToken(sourceHuman)}|{Chat.GetHumanTargetToken(targetHuman)}");//
             }
+            if (MiniMap.TryCompletePlayerSubMenu(UiState.Bei)) return;
             UI_Main.ShowBeiUI = false;
             UI_CaiDan.JiXu();
         }
@@ -87,7 +93,7 @@ namespace YxModDll.Mod
             {
                 return;
             }
-            if (NetGame.isServer)
+            if (NetGame.isServer || NetGame.isLocal)
             {
                 c_BeiRen.QuXiaoBeiRen(sourceHuman);
             }
@@ -95,6 +101,7 @@ namespace YxModDll.Mod
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("qxbeiren"), Chat.GetHumanTargetToken(sourceHuman));//取消挂件
             }
+            if (MiniMap.TryCompletePlayerSubMenu(UiState.Bei)) return;
             UI_Main.ShowBeiUI = false;
             UI_CaiDan.JiXu();
         }

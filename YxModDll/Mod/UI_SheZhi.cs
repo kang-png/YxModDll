@@ -1972,7 +1972,7 @@ namespace YxModDll.Mod
                     Rigidbody[] rigidbodies2 = human.rigidbodies;
                     for (int j = 0; j < rigidbodies2.Length; j++)
                     {
-                        rigidbodies2[j].useGravity = true;
+                        rigidbodies2[j].useGravity = HumanPhysicsState.GravityEnabled(human, rigidbodies2[j]);
                         //igidbodies2[j].drag = 0f;
                     }
                     HumanStateExt.RestoreGameplayDrag(human);
@@ -1992,7 +1992,7 @@ namespace YxModDll.Mod
                     Rigidbody[] rigidbodies2 = human.rigidbodies;
                     for (int j = 0; j < rigidbodies2.Length; j++)
                     {
-                        rigidbodies2[j].useGravity = true;
+                        rigidbodies2[j].useGravity = HumanPhysicsState.GravityEnabled(human, rigidbodies2[j]);
                         //rigidbodies2[j].drag = 0f;
                     }
                     HumanStateExt.RestoreGameplayDrag(human);
@@ -2095,7 +2095,7 @@ namespace YxModDll.Mod
                 {
                     if (guajidongzuoID == 0 || guajidongzuoID == 1 || guajidongzuoID == 4)
                     {
-                        rigidbodies[j].useGravity = true;
+                        rigidbodies[j].useGravity = HumanPhysicsState.GravityEnabled(human, rigidbodies[j]);
                         rigidbodies[j].drag = 0f;
                     }
 

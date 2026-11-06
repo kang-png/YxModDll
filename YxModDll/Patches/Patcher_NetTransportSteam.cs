@@ -170,13 +170,6 @@ namespace YxModDll.Patches
         }
 
 
-        private void OnGUI()
-        {
-            //if (GUILayout.Button("开关"))
-            //{
-
-            //}
-        }
 
         public static void StartThread(NetTransportSteam instance)
         {

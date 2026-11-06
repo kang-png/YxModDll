@@ -137,7 +137,7 @@ namespace YxModDll.Mod.Pets
         {
             internal bool HitLocal(Vector2 point)
             {
-                Billboard bb; Camera cam=Camera.main;
+                Billboard bb; Camera cam=ViewCamera;
                 if (cam == null || !billboards.TryGetValue(PetChannel.LocalOwner,out bb) || bb.go == null || !bb.rdr.enabled || cam.WorldToScreenPoint(bb.go.transform.position).z <= 0) return false;
                 Bounds bounds=bb.rdr.bounds;
                 Vector2 min=new Vector2(float.PositiveInfinity,float.PositiveInfinity), max=new Vector2(float.NegativeInfinity,float.NegativeInfinity);
@@ -154,6 +154,17 @@ namespace YxModDll.Mod.Pets
                 foreach (var board in billboards.Values) { board.spriteKey = null; board.frame = -1; }
             }
             private Camera camCache;
+            private Camera ViewCamera
+            {
+                get
+                {
+                    // F8 disables the old camera without destroying it.
+                    if (camCache == null || !camCache.isActiveAndEnabled || !camCache.CompareTag("MainCamera")) camCache = Camera.main;
+                    return camCache;
+                }
+            }
+            private const float NameDistance = 60f, NameFadeStart = 45f;
+            private readonly RaycastHit[] nameHits = new RaycastHit[32];
             private readonly Dictionary<ulong, Human> humanCache = new Dictionary<ulong, Human>();
             private GUIStyle nameStyle, nameShadowStyle;   // 懒建（白字昵称同款：白字+黑色阴影）
             // 活动公告板（owner→网格宿主）；pets 字典移除时销毁对应项
@@ -173,6 +184,10 @@ namespace YxModDll.Mod.Pets
                 public int frame = -1;      // 当前 UV 帧号（眨眼切换才重建 UV，平时零分配）
                 public Vector3 anchorPos;   // 本帧锚点（onPreCull 渲染前重摆位置用）
                 public float wWorld;        // 本帧宠物宽（onPreCull 同上）
+                public Camera nameCamera;
+                public Vector3 namePoint;
+                public float nameDistance, nameAlpha;
+                public bool nameVisible;
             }
 
             private void OnEnable()
@@ -197,22 +212,49 @@ namespace YxModDll.Mod.Pets
             {
                 if (billboards.Count == 0) return;
                 if (cam == null || cam != Camera.main) return;   // 只跟主相机（公告板与名字投影同源，不错位）
+                camCache = cam;
                 foreach (KeyValuePair<ulong, Billboard> kv in billboards)
                 {
                     Billboard bb = kv.Value;
                     if (bb.go == null || !bb.rdr.enabled) continue;
                     bb.go.transform.position = bb.anchorPos + cam.transform.right * (bb.wWorld * RightOffsetMul)
                         + Vector3.up * (PetWorldH * 0.5f);
-                    bb.go.transform.rotation = Quaternion.LookRotation(cam.transform.forward);
+                    bb.go.transform.rotation = cam.transform.rotation;
+                    UpdateNameVisibility(bb, cam);
                 }
+            }
+
+            private void UpdateNameVisibility(Billboard bb, Camera cam)
+            {
+                bb.nameVisible = false;
+                bb.nameCamera = cam;
+                Vector3 center = bb.go.transform.position;
+                Vector3 sight = center - cam.transform.position;
+                bb.nameDistance = sight.magnitude;
+                if (bb.nameDistance > NameDistance || bb.nameDistance <= cam.nearClipPlane) return;
+                Vector3 top = center + bb.go.transform.up * (PetWorldH * 0.5f + 0.08f);
+                Vector3 point = cam.WorldToScreenPoint(top);
+                if (point.z <= cam.nearClipPlane || !cam.pixelRect.Contains(new Vector2(point.x, point.y))) return;
+
+                // Ignore player bodies and trigger volumes, but retain scenery and moving objects.
+                int count = Physics.RaycastNonAlloc(cam.transform.position, sight / bb.nameDistance, nameHits,
+                    Mathf.Max(0f, bb.nameDistance - 0.05f), cam.cullingMask & Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                if (count == nameHits.Length) return;
+                for (int i = 0; i < count; i++)
+                {
+                    Collider obstacle = nameHits[i].collider;
+                    if (obstacle != null && obstacle.GetComponentInParent<Human>() == null) return;
+                }
+                bb.namePoint = point;
+                bb.nameAlpha = 1f - Mathf.InverseLerp(NameFadeStart, NameDistance, bb.nameDistance);
+                bb.nameVisible = true;
             }
 
             private void Update()
             {
                 if (pets.Count == 0) { DespawnAll(); return; }
                 if ((!NetGame.isNetStarted && !NetGame.isLocal)) { DespawnAll(); return; }
-                if (camCache == null) camCache = Camera.main;   // 销毁后 Unity 假 null 自动重取（ChatBubbleManager 同手法）
-                Camera cam = camCache;
+                Camera cam = ViewCamera;
                 if (cam == null) { DespawnAll(); return; }
 
                 // owner→Human 每帧重建一次（Human.all 个位数扫描）
@@ -302,7 +344,7 @@ namespace YxModDll.Mod.Pets
                     board.wWorld = wWorld;
                     board.go.transform.position = board.anchorPos + cam.transform.right * (wWorld * RightOffsetMul) + Vector3.up * (PetWorldH * 0.5f);
                     // +Z 背向相机=相机看到 -Z 正面（图像正向不镜像——首版 LookRotation(-forward) 看到背面左右镜像）
-                    board.go.transform.rotation = Quaternion.LookRotation(cam.transform.forward);
+                    board.go.transform.rotation = cam.transform.rotation;
                     board.go.transform.localScale = new Vector3(wWorld, PetWorldH, 1f);
 
                     // 眨眼帧：帧 1=闭眼（条图 >=2 帧才有睁闭对——PetAnim.HasBlinkPair 同约定）；
@@ -393,31 +435,31 @@ namespace YxModDll.Mod.Pets
 
             private void OnGUI()
             {
-                if (pets.Count == 0 || (!NetGame.isNetStarted && !NetGame.isLocal)) return;
-                if (camCache == null) camCache = Camera.main;
-                Camera cam = camCache;
+                if (Event.current.type != EventType.Repaint || pets.Count == 0 || (!NetGame.isNetStarted && !NetGame.isLocal)) return;
+                Camera cam = ViewCamera;
                 if (cam == null) return;
-                   // 档0=不显示名字
-
-                ulong myId = PetChannel.LocalOwner;
-                foreach (KeyValuePair<ulong, RemotePet> kv in pets)
+                Matrix4x4 previous = GUI.matrix;
+                GUI.matrix = Matrix4x4.identity;
+                try
                 {
-                    if (kv.Key.Equals(myId) && PetHostUI.petDisplayMode != 2) continue;   // 同公告板规则：仅联机档画自己
-                    Billboard bb;
-                    if (!billboards.TryGetValue(kv.Key, out bb) || bb.go == null || !bb.rdr.enabled) continue;
-                    DrawName(kv.Value, bb, cam);
+                    ulong myId = PetChannel.LocalOwner;
+                    foreach (KeyValuePair<ulong, RemotePet> kv in pets)
+                    {
+                        if (kv.Key.Equals(myId) && PetHostUI.petDisplayMode != 2) continue;
+                        Billboard bb;
+                        if (!billboards.TryGetValue(kv.Key, out bb) || bb.go == null || !bb.rdr.enabled || bb.nameCamera != cam || !bb.nameVisible) continue;
+                        DrawName(kv.Value, bb);
+                    }
                 }
+                finally { GUI.matrix = previous; }
             }
 
-            private void DrawName(RemotePet rp, Billboard bb, Camera cam)
+            private void DrawName(RemotePet rp, Billboard bb)
             {
                 if (string.IsNullOrEmpty(rp.name)) return;
-                // 头顶世界点=公告板位置+半高再上浮一点
-                Vector3 top = bb.go.transform.position + Vector3.up * (PetWorldH * 0.5f + 0.08f);
-                Vector3 sp = cam.WorldToScreenPoint(top);
-                if (sp.z <= 0f) return;   // 背后不显示
-
-                float dist = Vector3.Distance(cam.transform.position, bb.go.transform.position);
+                // Reuse the same final camera pose that rendered the billboard this frame.
+                Vector3 sp = bb.namePoint;
+                float dist = bb.nameDistance;
                 if (nameStyle == null)
                 {
                     nameStyle = new GUIStyle(GUI.skin.label);
@@ -428,7 +470,8 @@ namespace YxModDll.Mod.Pets
                     nameShadowStyle = new GUIStyle(nameStyle);
                     nameShadowStyle.normal.textColor = new Color(0f, 0f, 0f, 0.6f);
                 }
-                nameStyle.normal.textColor = Color.white;
+                nameStyle.normal.textColor = new Color(1f, 1f, 1f, bb.nameAlpha);
+                nameShadowStyle.normal.textColor = new Color(0f, 0f, 0f, 0.6f * bb.nameAlpha);
                 // 宠物名字=白字昵称字号 ÷1.5（2026-10-30 用户调整：÷2 太小）；
                 // 下限 10 防低分辨率屏缩小后小到不可读
                 int fs = Mathf.Max(10, Mathf.RoundToInt(Mathf.Clamp(24f / (1f + dist * 0.025f), 12f, 24f) * UI.GuiScale / 1.5f));

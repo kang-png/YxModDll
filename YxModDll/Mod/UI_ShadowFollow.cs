@@ -87,7 +87,7 @@ namespace YxModDll.Mod
                 foreach (Rigidbody rb in source.rigidbodies)
                 {
                     if (rb != null)
-                        rb.isKinematic = source.GetExt().ntp || source.GetExt().bei_human != null;
+                        rb.isKinematic = HumanPhysicsState.KinematicRequired(source, rb);
                 }
             }
             // 恢复碰撞体
@@ -135,7 +135,7 @@ namespace YxModDll.Mod
 
         public static void StopFollow(Human source)
         {
-            var follow = follows.Find(f => f.source == source);
+            var follow = GetFollow(source);
             if (follow != null)
             {
                 follows.Remove(follow);
@@ -145,12 +145,14 @@ namespace YxModDll.Mod
 
         public static bool IsFollowing(Human human)
         {
-            return follows.Exists(f => f.source == human);
+            return GetFollow(human) != null;
         }
 
         public static ShadowFollow GetFollow(Human human)
         {
-            return follows.Find(f => f.source == human);
+            for (int i = 0; i < follows.Count; i++)
+                if (follows[i].source == human) return follows[i];
+            return null;
         }
 
         public static void UpdateAll()
@@ -185,6 +187,8 @@ namespace YxModDll.Mod
         {
             yuan_humanID = fallbackIndex;
             yuan_humanToken = Chat.GetHumanTargetToken(sourceHuman);
+            humanID = -1;
+            wuti_scrollPosition = Vector2.zero;
         }
 
         public static void SetSourceHumanByListIndex(int sourceIndex)
@@ -194,8 +198,11 @@ namespace YxModDll.Mod
 
         public static void CreatUI()
         {
-            float kehuquHeight = UI_Main.shadowFollowUI_gao - UI_Windows.biaotiUiheight;
-            float kehuquWeith = UI_Main.shadowFollowUI_kuan;
+            CreatUI(UI_Main.shadowFollowUI_kuan, UI_Main.shadowFollowUI_gao - UI_Windows.biaotiUiheight);
+        }
+
+        internal static void CreatUI(float kehuquWeith, float kehuquHeight)
+        {
 
             Rect humanlistRect = new Rect(0, 0, kehuquWeith, kehuquHeight);
             UI.CreatUiBox(humanlistRect, UI_Windows.gongnengquTexture);
@@ -286,6 +293,7 @@ namespace YxModDll.Mod
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("syf"), $"{Chat.GetHumanTargetToken(sourceHuman)}|{Chat.GetHumanTargetToken(targetHuman)}|{delay}");
             }
+            if (MiniMap.TryCompletePlayerSubMenu(UiState.ShadowFollow)) return;
             UI_Main.ShowShadowFollowUI = false;
             UI_CaiDan.JiXu();
         }
@@ -305,6 +313,7 @@ namespace YxModDll.Mod
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("qsyf"), Chat.GetHumanTargetToken(sourceHuman));
             }
+            if (MiniMap.TryCompletePlayerSubMenu(UiState.ShadowFollow)) return;
             UI_Main.ShowShadowFollowUI = false;
             UI_CaiDan.JiXu();
         }

@@ -91,7 +91,7 @@ namespace YxModDll.Patches
                 return;
             }
 
-            if (MiniMap.IsPointTextEditing) return;
+            if (MiniMap.IsPointTextEditing || MiniMap.IsPlayerContextOpen) return;
 
             if ((Input.GetKeyDown(KeyCode.T) || (Input.GetKeyDown(KeyCode.Return) && UI_SheZhi.huicheliaotian)) && !NetChat.typing)
             {

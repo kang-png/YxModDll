@@ -14,6 +14,8 @@ namespace YxModDll.Mod
         {
             yuan_humanID = fallbackIndex;
             yuan_humanToken = Chat.GetHumanTargetToken(sourceHuman);
+            humanID = -1;
+            wuti_scrollPosition = Vector2.zero;
         }
 
         public static void SetSourceHumanByListIndex(int sourceIndex)
@@ -23,8 +25,11 @@ namespace YxModDll.Mod
 
         public static void CreatUI()
         {
-            float kehuquHeight = UI_Main.qinqinUI_gao - UI_Windows.biaotiUiheight;
-            float kehuquWeith = UI_Main.qinqinUI_kuan;
+            CreatUI(UI_Main.qinqinUI_kuan, UI_Main.qinqinUI_gao - UI_Windows.biaotiUiheight);
+        }
+
+        internal static void CreatUI(float kehuquWeith, float kehuquHeight)
+        {
 
             Rect humanlistRect = new Rect(0, 0, kehuquWeith, kehuquHeight);
             UI.CreatUiBox(humanlistRect, UI_Windows.gongnengquTexture);
@@ -61,7 +66,7 @@ namespace YxModDll.Mod
             {
                 return;
             }
-            if (NetGame.isServer)
+            if (NetGame.isServer || NetGame.isLocal)
             {
                 if (!UI_GongNeng.qinqinxitong_KaiGuan)
                 {
@@ -74,6 +79,7 @@ namespace YxModDll.Mod
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("qq"), $"{Chat.GetHumanTargetToken(sourceHuman)}|{Chat.GetHumanTargetToken(targetHuman)}");
             }
+            if (MiniMap.TryCompletePlayerSubMenu(UiState.QinQin)) return;
             UI_Main.ShowQinQinUI = false;
             UI_CaiDan.JiXu();
         }
@@ -85,7 +91,7 @@ namespace YxModDll.Mod
             {
                 return;
             }
-            if (NetGame.isServer)
+            if (NetGame.isServer || NetGame.isLocal)
             {
                 YxMod.QuXiaoQinQin(sourceHuman);
             }
@@ -93,6 +99,7 @@ namespace YxModDll.Mod
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("qxqq"), Chat.GetHumanTargetToken(sourceHuman));
             }
+            if (MiniMap.TryCompletePlayerSubMenu(UiState.QinQin)) return;
             UI_Main.ShowQinQinUI = false;
             UI_CaiDan.JiXu();
         }

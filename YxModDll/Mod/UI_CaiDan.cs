@@ -31,7 +31,6 @@ namespace YxModDll.Mod
         public static bool JieMiMoShi;
         public static bool ZhaoBuTongMoShi;
         public static bool JieSuoChengJiu;
-        public static bool HuaBing;
         public static int chuansongzhiTop;
         public static int xuanfuyuTop;
         public static int qianshouTop;
@@ -58,7 +57,7 @@ namespace YxModDll.Mod
             scrollPosition = GUILayout.BeginScrollView(scrollPosition); //开始滚动视图区域
             bool petEnabled = Pets.PetHostUI.Enabled;
             UI.CreatAnNiu_AnXia("宠物", ref petEnabled, false, Pets.PetHostUI.Toggle,
-                "宠物系统由好人与飞鱼鱼共同开发，支持 YxMod 与好人 Mod 之间的宠物互通。");
+                "宠物系统由好人与飞鱼鱼共同开发，支持 YxMod 与好人 Mod 之间的宠物互通。\n右键宠物打开照料、伙伴与商城。");
             gaodu += UI.buttonHeight;
             //UI.CreatAnNiu("继续", false, JiXu);
             //gaodu += UI.buttonHeight;
@@ -230,12 +229,6 @@ namespace YxModDll.Mod
                 gaodu += UI.buttonHeight;
             }
 
-            if (NetGame.isServer || (NetGame.isClient && YxMod.YxModServer && YxMod.KeJiQuanXian))
-            {
-                UI.CreatAnNiu_AnXia("滑冰图", ref HuaBing, false, HuaBingTu);
-                gaodu += UI.buttonHeight;
-                //UI.CreatAnNiu_AnXia("蹦迪图", ref BengDi, false);
-            }
             GUILayout.Space(10);
             gaodu += 10;
 
@@ -1031,67 +1024,6 @@ namespace YxModDll.Mod
                 if (enumerator is IDisposable disposable)
                 {
                     disposable.Dispose();
-                }
-            }
-        }
-        private static void HuaBingTu()
-        {
-            if (NetGame.isServer || NetGame.isLocal)
-            {
-                HuaBingTu_Fun(HuaBing);
-                if(HuaBing)
-                {
-                    Chat.TiShi($"玩家 {NetGame.instance.local.name} 把地图变成了滑冰蹦迪地图");
-                }
-                else
-                {
-                    Chat.TiShi($"玩家 {NetGame.instance.local.name} 把地图恢复了原状");
-                }
-            }
-            else if (NetGame.isClient && YxMod.YxModServer && YxMod.KeJiQuanXian)
-            {
-                Chat.SendYxModMsgClient(Chat.YxModMsgStr("huabing"));//集合
-            }
-        }
-
-        public static void HuaBingTu_Fun(bool DaKai=true)
-        {
-            GameObject[] array = UnityEngine.Object.FindObjectsOfType<GameObject>();
-            foreach (GameObject gameObject in array)
-            {
-                if (!(Vector3.Distance(gameObject.transform.position, NetGame.instance.local.players[0].human.transform.position) < 1000f) || !(gameObject.GetComponentInParent<Human>() == null))
-                {
-                    continue;
-                }
-                Collider component = gameObject.GetComponent<Collider>();
-                try
-                {
-                    if (component != null)
-                    {
-                        if (!DaKai)
-                        {
-                            component.material.bounceCombine = PhysicMaterialCombine.Minimum;
-                            component.material.bounciness = 0f;
-                            component.material.frictionCombine = PhysicMaterialCombine.Average;
-                            component.material.staticFriction = 0.5f;
-                            component.material.dynamicFriction = 0.5f;
-                            component.sharedMaterial.staticFriction = 0.5f;
-                            component.sharedMaterial.dynamicFriction = 0.5f;
-                        }
-                        else
-                        {
-                            component.material.bounceCombine = PhysicMaterialCombine.Maximum;
-                            component.material.bounciness = 1f;
-                            component.material.frictionCombine = PhysicMaterialCombine.Minimum;
-                            component.material.staticFriction = 0f;
-                            component.material.dynamicFriction = 0f;
-                            component.sharedMaterial.staticFriction = 0f;
-                            component.sharedMaterial.dynamicFriction = 0f;
-                        }
-                    }
-                }
-                catch
-                {
                 }
             }
         }

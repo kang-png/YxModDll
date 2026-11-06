@@ -1001,8 +1001,7 @@ namespace YxModDll.Mod
                     {
                         Remove_Local_Player(txt);
                     }
-                    NetGame.instance.local.players[0].cameraController.gameCam.gameObject.SetActive(true);
-                    NetGame.instance.local.players[0].human.disableInput = false;
+                    Change_Local_Cam("1");
                     return;
                 }
                 string[] array = txt.Split(new char[]
@@ -1029,16 +1028,15 @@ namespace YxModDll.Mod
                 {
                     NetGame.instance.RemoveLocalPlayer(NetGame.instance.local.players[j]);
                 }
-                if (NetGame.instance.local.players.Count != 0 && NetGame.instance.local.players.Count <= fenshen_cam + 1)
+                if (NetGame.instance.local.players.Count != 0 && fenshen_cam >= NetGame.instance.local.players.Count)
                 {
-                    NetGame.instance.local.players[0].cameraController.gameCam.gameObject.SetActive(true);
-                    NetGame.instance.local.players[0].human.disableInput = false;
+                    Change_Local_Cam("1");
                 }
                 //("已经删除{0}人，当前玩家{1}人", num, NetGame.instance.local.players.Count));
                 Chat.TiShi(NetGame.instance.local, $"已经删除{num}人，当前玩家{NetGame.instance.local.players.Count}人");
             }
         }
-        public static void Change_Local_Cam(string txt)//切换分身
+        public static void Change_Local_Cam(string txt)//切换镜头并只控制所选分身
         {
             if (string.IsNullOrEmpty(txt))
             {
@@ -1064,11 +1062,14 @@ namespace YxModDll.Mod
                     if (NetGame.instance.local.players.Count >= num)
                     {
                         num--;
-                        NetGame.instance.local.players[fenshen_cam].cameraController.gameCam.gameObject.SetActive(false);
-                        //NetGame.instance.local.players[fenshen_cam].human.disableInput = true;
                         fenshen_cam = num;
-                        NetGame.instance.local.players[num].cameraController.gameCam.gameObject.SetActive(true);
-                        //NetGame.instance.local.players[num].human.disableInput = false;
+                        for (int i = 0; i < NetGame.instance.local.players.Count; i++)
+                        {
+                            NetPlayer player = NetGame.instance.local.players[i];
+                            player.cameraController.gameCam.gameObject.SetActive(i == num);
+                            player.human.GetExt().localControlDisabled = i != num;
+                            HeiZhuan_Fun(player.human);
+                        }
                         //(" 转移主体到{0}号", num + 1)));
                         Chat.TiShi(NetGame.instance.local, $"转移主体到{num + 1}号分身");
                     }
@@ -1080,76 +1081,37 @@ namespace YxModDll.Mod
         }
         public static void Local_Control(string txt)
         {
-            checked
+            var players = NetGame.instance.local.players;
+            if (!string.IsNullOrEmpty(txt))
             {
-                if (!string.IsNullOrEmpty(txt))
+                string[] args = txt.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                if (args.Length != 1 || !int.TryParse(args[0], out int number))
                 {
-                    string[] array = txt.Split(new char[]
-                    {
-                            ' '
-                    }, StringSplitOptions.RemoveEmptyEntries);
-                    if (array.Length != 1)
-                    {
-                        //NetChat.Print(ColorfulSpeek.colorshow("格式错误!"));
-                        Chat.TiShi(NetGame.instance.local, $"格式错误!");
-                        return;
-                    }
-                    int num = 0;
-                    if (!int.TryParse(array[0], out num))
-                    {
-                        //NetChat.Print(ColorfulSpeek.colorshow("格式错误!"));
-                        Chat.TiShi(NetGame.instance.local, $"格式错误!");
-                        return;
-                    }
-                    if (num < 0 || num > NetGame.instance.local.players.Count)
-                    {
-                        //NetChat.Print(ColorfulSpeek.colorshow(Host_Func.A_0加A_1("错误玩家编号!当前玩家总数", NetGame.instance.local.players.Count)));
-                        Chat.TiShi(NetGame.instance.local, $"分身编号错误!当前本地玩家总数{NetGame.instance.local.players.Count}");
-                        return;
-                    }
-                    num--;
-                    if (NetGame.instance.local.players[num].human.disableInput)
-                    {
-                        NetGame.instance.local.players[num].human.disableInput = false;
-                        //NetChat.Print(ColorfulSpeek.colorshow(("{0}号玩家已恢复控制!", num + 1)));
-                        Chat.TiShi(NetGame.instance.local, $"{num + 1}号分身已被控制!");
-                        return;
-                    }
-                    NetGame.instance.local.players[num].human.disableInput = true;
-                    //NetChat.Print(ColorfulSpeek.colorshow(("{0}号分身已取消控制!", num + 1)));
-                    Chat.TiShi(NetGame.instance.local, $"{num + 1}号分身已取消控制!");
+                    Chat.TiShi(NetGame.instance.local, "格式错误!");
                     return;
                 }
-                else
+                if (number < 1 || number > players.Count)
                 {
-                    bool flag = false;
-                    for (int i = NetGame.instance.local.players.Count - 1; i >= 0; i--)
-                    {
-                        if (NetGame.instance.local.players[i].human.disableInput)
-                        {
-                            flag = true;
-                        }
-                    }
-                    if (!flag)
-                    {
-                        for (int j = NetGame.instance.local.players.Count - 1; j >= 0; j--)
-                        {
-                            NetGame.instance.local.players[j].human.disableInput = true;
-                            //NetChat.Print(ColorfulSpeek.colorshow("已取消所有分身控制!"));
-                            Chat.TiShi(NetGame.instance.local, $"取消所有分身控制!");
-                        }
-                        return;
-                    }
-                    for (int k = NetGame.instance.local.players.Count - 1; k >= 0; k--)
-                    {
-                        NetGame.instance.local.players[k].human.disableInput = false;
-                        //NetChat.Print(ColorfulSpeek.colorshow("已还原所有分身控制!"));
-                        Chat.TiShi(NetGame.instance.local, $"控制所有分身!");
-                    }
+                    Chat.TiShi(NetGame.instance.local, $"分身编号错误!当前本地玩家总数{players.Count}");
                     return;
                 }
+                Human human = players[number - 1].human;
+                var ext = human.GetExt();
+                ext.localControlDisabled = !ext.localControlDisabled;
+                HeiZhuan_Fun(human);
+                Chat.TiShi(NetGame.instance.local, $"{number}号分身{(ext.localControlDisabled ? "已取消控制" : "已被控制")}!");
+                return;
             }
-        }//分身控制
+
+            bool enableAll = players.Any(player => player.human.GetExt().localControlDisabled);
+            foreach (NetPlayer player in players)
+            {
+                player.human.GetExt().localControlDisabled = !enableAll;
+                HeiZhuan_Fun(player.human);
+            }
+            Chat.TiShi(NetGame.instance.local, enableAll ? "控制所有分身!" : "取消所有分身控制!");
+        }
+
         public static void ShangYiGuan()
         {
             int result = Game.instance.currentCheckpointNumber - 1;
@@ -1296,10 +1258,8 @@ namespace YxModDll.Mod
                 return;
             }
 
-            for (int i = 0; i < human.rigidbodies.Length; i++)
-            {
-                human.rigidbodies[i].useGravity = !human.rigidbodies[i].useGravity;
-            }
+            human.GetExt().ifgNoGravity = !human.GetExt().ifgNoGravity;
+            HumanPhysicsState.RestoreGravity(human);
         }
         //public static void JiHe(Human human)//全体集合至
         //{
@@ -1362,23 +1322,7 @@ namespace YxModDll.Mod
 
         public static void WuPengZhuang_Fun(Human human)//无碰撞
         {
-            if (human == null)
-            {
-                return;
-            }
-            if (!UI_GongNeng.wupengzhuang_KaiGuan)
-            {
-                human.GetExt().wupengzhuang = false;
-                //return;
-            }
-
-            foreach (Human human2 in Human.all)
-            {
-                if (human2 != human)
-                {
-                    HumanCollision.Apply(human, human2);
-                }
-            }
+            HumanCollision.Update(human);
         }
         public static void ZuoXia_Fun(Human human)//坐下
         {
@@ -1408,7 +1352,7 @@ namespace YxModDll.Mod
             ext.zuoxiaTime = 0.1f;////坐下的时间  3秒
             ext.zuoxia = true;
             human.state = HumanState.Idle;
-            human.ragdoll.partBall.collider.enabled = false;
+            HumanCollision.SetColliderEnabled(human, human.ragdoll.partBall.collider, false);
             if (!ext.yizuoxia)
             {
                 ext.yizuoxia = true;
@@ -1437,7 +1381,7 @@ namespace YxModDll.Mod
             //if(human.yizima)
             //{
             human.GetExt().yizima = true;
-            human.ragdoll.partBall.collider.enabled = false;
+            HumanCollision.SetColliderEnabled(human, human.ragdoll.partBall.collider, false);
             //return;
             //}
             //HumanCollision.EnableCollider(human, human.ragdoll.partBall.collider);
@@ -1466,7 +1410,7 @@ namespace YxModDll.Mod
         public static void NinjaRunPose(Human human)
         {
             human.GetExt().ninjarun = true;
-            human.ragdoll.partBall.collider.enabled = false;
+            HumanCollision.SetColliderEnabled(human, human.ragdoll.partBall.collider, false);
         }
 
         public static void NinjaRunPose_Fun(Human human)
@@ -1666,17 +1610,17 @@ namespace YxModDll.Mod
 
             // ✅ 恢复头部状态
             var head = human.ragdoll.partHead.rigidbody;
-            head.isKinematic = false;
-            head.useGravity = true;
+            head.isKinematic = HumanPhysicsState.KinematicRequired(human, head);
+            head.useGravity = HumanPhysicsState.GravityEnabled(human, head);
 
             // ✅ 恢复手臂重力
-            human.ragdoll.partLeftArm.rigidbody.useGravity = true;
-            human.ragdoll.partLeftForearm.rigidbody.useGravity = true;
-            human.ragdoll.partLeftHand.rigidbody.useGravity = true;
+            human.ragdoll.partLeftArm.rigidbody.useGravity = HumanPhysicsState.GravityEnabled(human, human.ragdoll.partLeftArm.rigidbody);
+            human.ragdoll.partLeftForearm.rigidbody.useGravity = HumanPhysicsState.GravityEnabled(human, human.ragdoll.partLeftForearm.rigidbody);
+            human.ragdoll.partLeftHand.rigidbody.useGravity = HumanPhysicsState.GravityEnabled(human, human.ragdoll.partLeftHand.rigidbody);
 
-            human.ragdoll.partRightArm.rigidbody.useGravity = true;
-            human.ragdoll.partRightForearm.rigidbody.useGravity = true;
-            human.ragdoll.partRightHand.rigidbody.useGravity = true;
+            human.ragdoll.partRightArm.rigidbody.useGravity = HumanPhysicsState.GravityEnabled(human, human.ragdoll.partRightArm.rigidbody);
+            human.ragdoll.partRightForearm.rigidbody.useGravity = HumanPhysicsState.GravityEnabled(human, human.ragdoll.partRightForearm.rigidbody);
+            human.ragdoll.partRightHand.rigidbody.useGravity = HumanPhysicsState.GravityEnabled(human, human.ragdoll.partRightHand.rigidbody);
         }
         public static void NaoSiNi(Human human)
         {
@@ -1747,13 +1691,13 @@ namespace YxModDll.Mod
             // 重置状态（恢复重力）
             human.GetExt().naosini_zhuanquanTime = 0f;
             // 右臂
-            human.ragdoll.partRightHand.rigidbody.useGravity = true;
-            human.ragdoll.partRightForearm.rigidbody.useGravity = true;
-            human.ragdoll.partRightArm.rigidbody.useGravity = true;
+            human.ragdoll.partRightHand.rigidbody.useGravity = HumanPhysicsState.GravityEnabled(human, human.ragdoll.partRightHand.rigidbody);
+            human.ragdoll.partRightForearm.rigidbody.useGravity = HumanPhysicsState.GravityEnabled(human, human.ragdoll.partRightForearm.rigidbody);
+            human.ragdoll.partRightArm.rigidbody.useGravity = HumanPhysicsState.GravityEnabled(human, human.ragdoll.partRightArm.rigidbody);
             // 左臂
-            human.ragdoll.partLeftHand.rigidbody.useGravity = true;
-            human.ragdoll.partLeftForearm.rigidbody.useGravity = true;
-            human.ragdoll.partLeftArm.rigidbody.useGravity = true;
+            human.ragdoll.partLeftHand.rigidbody.useGravity = HumanPhysicsState.GravityEnabled(human, human.ragdoll.partLeftHand.rigidbody);
+            human.ragdoll.partLeftForearm.rigidbody.useGravity = HumanPhysicsState.GravityEnabled(human, human.ragdoll.partLeftForearm.rigidbody);
+            human.ragdoll.partLeftArm.rigidbody.useGravity = HumanPhysicsState.GravityEnabled(human, human.ragdoll.partLeftArm.rigidbody);
         }
 
 
@@ -1850,33 +1794,33 @@ namespace YxModDll.Mod
             // A feature finishing cannot restore colliders still owned by
             // head attachment, AFK, shadow follow or a flight mode.
             flag &= HumanCollision.CanEnableColliders(human);
-            human.ragdoll.partHead.collider.enabled = flag;
-            human.ragdoll.partChest.collider.enabled = flag;
-            human.ragdoll.partWaist.collider.enabled = flag;
-            human.ragdoll.partLeftArm.collider.enabled = flag;
-            human.ragdoll.partLeftForearm.collider.enabled = flag;
-            human.ragdoll.partLeftHand.collider.enabled = flag;
-            human.ragdoll.partLeftThigh.collider.enabled = flag;
-            human.ragdoll.partLeftLeg.collider.enabled = flag;
-            human.ragdoll.partLeftFoot.collider.enabled = flag;
-            human.ragdoll.partRightArm.collider.enabled = flag;
-            human.ragdoll.partRightForearm.collider.enabled = flag;
-            human.ragdoll.partRightHand.collider.enabled = flag;
-            human.ragdoll.partRightThigh.collider.enabled = flag;
-            human.ragdoll.partRightLeg.collider.enabled = flag;
-            human.ragdoll.partRightFoot.collider.enabled = flag;
-            human.ragdoll.partBall.collider.enabled = flag;
-            human.ragdoll.partHips.collider.enabled = flag;
+            HumanCollision.SetColliderEnabled(human, human.ragdoll.partHead.collider, flag);
+            HumanCollision.SetColliderEnabled(human, human.ragdoll.partChest.collider, flag);
+            HumanCollision.SetColliderEnabled(human, human.ragdoll.partWaist.collider, flag);
+            HumanCollision.SetColliderEnabled(human, human.ragdoll.partLeftArm.collider, flag);
+            HumanCollision.SetColliderEnabled(human, human.ragdoll.partLeftForearm.collider, flag);
+            HumanCollision.SetColliderEnabled(human, human.ragdoll.partLeftHand.collider, flag);
+            HumanCollision.SetColliderEnabled(human, human.ragdoll.partLeftThigh.collider, flag);
+            HumanCollision.SetColliderEnabled(human, human.ragdoll.partLeftLeg.collider, flag);
+            HumanCollision.SetColliderEnabled(human, human.ragdoll.partLeftFoot.collider, flag);
+            HumanCollision.SetColliderEnabled(human, human.ragdoll.partRightArm.collider, flag);
+            HumanCollision.SetColliderEnabled(human, human.ragdoll.partRightForearm.collider, flag);
+            HumanCollision.SetColliderEnabled(human, human.ragdoll.partRightHand.collider, flag);
+            HumanCollision.SetColliderEnabled(human, human.ragdoll.partRightThigh.collider, flag);
+            HumanCollision.SetColliderEnabled(human, human.ragdoll.partRightLeg.collider, flag);
+            HumanCollision.SetColliderEnabled(human, human.ragdoll.partRightFoot.collider, flag);
+            HumanCollision.SetColliderEnabled(human, human.ragdoll.partBall.collider, flag);
+            HumanCollision.SetColliderEnabled(human, human.ragdoll.partHips.collider, flag);
             var componentsInChildren = HumanCollision.OwnColliders(human);
             for (int i = 0; i < componentsInChildren.Count; i++)
             {
                 if (componentsInChildren[i].name.Equals("LeftHip"))
                 {
-                    componentsInChildren[i].enabled = flag;
+                    HumanCollision.SetColliderEnabled(human, componentsInChildren[i], flag);
                 }
                 if (componentsInChildren[i].name.Equals("RightHip"))
                 {
-                    componentsInChildren[i].enabled = flag;
+                    HumanCollision.SetColliderEnabled(human, componentsInChildren[i], flag);
                 }
             }
         }
@@ -2034,7 +1978,7 @@ namespace YxModDll.Mod
                 foreach (Rigidbody rigidbody in human.rigidbodies)
                 {
                     rigidbody.position += new Vector3(0f, 1f, 0f);
-                    rigidbody.isKinematic = false;
+                    rigidbody.isKinematic = HumanPhysicsState.KinematicRequired(human, rigidbody);
                 }
                 human.GetExt().ntp_Offset = Vector3.zero;
                 human.GetExt().ntp_FormationOffset = Vector3.zero;
@@ -2242,13 +2186,11 @@ namespace YxModDll.Mod
             {
                 if (human.GetExt().feitian)
                 {
-                    Rigidbody[] rigidbodies = human.rigidbodies;
-                    for (int i = 0; i < rigidbodies.Length; i++)
-                    {
-                        rigidbodies[i].useGravity = true;
-                    }
                     human.GetExt().feitian = false;
                     human.GetExt().Fly = false;
+                    human.GetExt().flowing = false;
+                    human.GetExt().rush = false;
+                    HumanPhysicsState.RestoreGravity(human);
                     HumanStateExt.RestoreGameplayDrag(human);
                     enThrowing(human, true);
                 }
@@ -2332,7 +2274,7 @@ namespace YxModDll.Mod
                         {
                             for (int k = 0; k < human.rigidbodies.Length; k++)
                             {
-                                human.rigidbodies[k].useGravity = true;
+                                human.rigidbodies[k].useGravity = HumanPhysicsState.GravityEnabled(human, human.rigidbodies[k]);
                             }
                             HumanStateExt.RestoreGameplayDrag(human);
                         }
@@ -2423,10 +2365,12 @@ namespace YxModDll.Mod
                 human.GetExt().Fly = true;
                 return;
             }
+            human.GetExt().flowing = false;
+            human.GetExt().rush = false;
             Rigidbody[] rigidbodies = human.rigidbodies;
             for (int i = 0; i < rigidbodies.Length; i++)
             {
-                rigidbodies[i].useGravity = true;
+                rigidbodies[i].useGravity = HumanPhysicsState.GravityEnabled(human, rigidbodies[i]);
             }
             human.GetExt().Fly = false;
             HumanStateExt.RestoreGameplayDrag(human);
@@ -2453,6 +2397,15 @@ namespace YxModDll.Mod
             if (!UI_GongNeng.feitianxitong_KaiGuan)
             {
                 human.GetExt().chaoren = false;
+            }
+            if (!human.GetExt().chaoren)
+            {
+                if (human.GetExt().enshan)
+                {
+                    human.GetExt().enshan = false;
+                    enShan(human, false);
+                    HumanPhysicsState.RestoreGravity(human);
+                }
                 return;
             }
             if (human.GetExt().chaoren)
@@ -2526,50 +2479,44 @@ namespace YxModDll.Mod
                     Rigidbody[] rigidbodies2 = human.rigidbodies;
                     for (int k = 0; k < rigidbodies2.Length; k++)
                     {
-                        rigidbodies2[k].useGravity = true;
+                        rigidbodies2[k].useGravity = HumanPhysicsState.GravityEnabled(human, rigidbodies2[k]);
                     }
                 }
             }
         }
         public static void BengDi(Human human)
         {
-            //human.bengdi = !human.bengdi;
-            if (human.GetExt().bengdi)
+            var ext = human.GetExt();
+            if (ext.bengdi)
             {
-                Rigidbody[] rigidbodies = human.rigidbodies;
-                for (int i = 0; i < rigidbodies.Length; i++)
+                if (ext.bounceMaterials == null)
                 {
-                    Collider component = rigidbodies[i].gameObject.GetComponent<Collider>();
-                    if (component != null)
+                    ext.bounceMaterials = new Dictionary<PhysicMaterial, HumanPhysicsState.MaterialState>();
+                    foreach (Rigidbody body in human.rigidbodies)
                     {
-                        component.material.bounceCombine = PhysicMaterialCombine.Minimum;
-                        component.material.frictionCombine = PhysicMaterialCombine.Average;
-                        component.material.staticFriction = 0f;
-                        component.material.dynamicFriction = 0f;
-                        component.material.bounceCombine = PhysicMaterialCombine.Maximum;
-                        component.material.bounciness = 1f;
-                        component.material.frictionCombine = PhysicMaterialCombine.Minimum;
-                        component.sharedMaterial.staticFriction = 0f;
-                        component.sharedMaterial.dynamicFriction = 0f;
+                        Collider collider = body.GetComponent<Collider>();
+                        if (collider == null) continue;
+                        PhysicMaterial material = collider.material;
+                        if (!ext.bounceMaterials.ContainsKey(material))
+                            ext.bounceMaterials.Add(material, new HumanPhysicsState.MaterialState(material));
                     }
                 }
-
+                PlayerIceSkate.Refresh(human);
+                foreach (PhysicMaterial material in ext.bounceMaterials.Keys)
+                {
+                    if (material == null) continue;
+                    material.staticFriction = material.dynamicFriction = 0f;
+                    material.bounciness = 1f;
+                    material.frictionCombine = PhysicMaterialCombine.Minimum;
+                    material.bounceCombine = PhysicMaterialCombine.Maximum;
+                }
                 return;
             }
-            Rigidbody[] rigidbodies2 = human.rigidbodies;
-            for (int j = 0; j < rigidbodies2.Length; j++)
-            {
-                Collider component2 = rigidbodies2[j].gameObject.GetComponent<Collider>();
-                if (component2 != null)
-                {
-                    component2.material.staticFriction = 0.5f;
-                    component2.material.dynamicFriction = 0.5f;
-                    component2.material.bounciness = 0f;
-                    component2.sharedMaterial.staticFriction = 0.5f;
-                    component2.sharedMaterial.dynamicFriction = 0.5f;
-                }
-            }
-
+            if (ext.bounceMaterials == null) return;
+            foreach (var saved in ext.bounceMaterials)
+                if (saved.Key != null) saved.Value.Restore(saved.Key);
+            ext.bounceMaterials = null;
+            PlayerIceSkate.Refresh(human, true);
         }//蹦迪
         public static void DongJie(Human human)//冻结
         {
@@ -2582,7 +2529,7 @@ namespace YxModDll.Mod
                 }
                 else
                 {
-                    rigidbody.isKinematic = false;
+                    rigidbody.isKinematic = HumanPhysicsState.KinematicRequired(human, rigidbody);
                 }
             }
         }
@@ -2621,9 +2568,9 @@ namespace YxModDll.Mod
                 Rigidbody[] rigidbodies = human.rigidbodies;
                 for (int i = 0; i < rigidbodies.Length; i++)
                 {
-                    rigidbodies[i].isKinematic = false;
+                    rigidbodies[i].isKinematic = HumanPhysicsState.KinematicRequired(human, rigidbodies[i]);
                     // 恢复物理惯性
-                    if (ext.shiting_guanxing && ext.shiting_velocities != null && i < ext.shiting_velocities.Length)
+                    if (!rigidbodies[i].isKinematic && ext.shiting_guanxing && ext.shiting_velocities != null && i < ext.shiting_velocities.Length)
                     {
                         rigidbodies[i].velocity = ext.shiting_velocities[i];
                         rigidbodies[i].angularVelocity = ext.shiting_angularVelocities[i];
@@ -2671,9 +2618,9 @@ namespace YxModDll.Mod
                     Rigidbody[] rigidbodies = human.rigidbodies;
                     for (int i = 0; i < rigidbodies.Length; i++)
                     {
-                        rigidbodies[i].isKinematic = false;
+                        rigidbodies[i].isKinematic = HumanPhysicsState.KinematicRequired(human, rigidbodies[i]);
                         // 恢复物理惯性
-                        if (ext.shiting_guanxing && ext.shiting_velocities != null && i < ext.shiting_velocities.Length)
+                        if (!rigidbodies[i].isKinematic && ext.shiting_guanxing && ext.shiting_velocities != null && i < ext.shiting_velocities.Length)
                         {
                             rigidbodies[i].velocity = ext.shiting_velocities[i];
                             rigidbodies[i].angularVelocity = ext.shiting_angularVelocities[i];
@@ -2791,7 +2738,7 @@ namespace YxModDll.Mod
             Rigidbody[] rigidbodies2 = human.rigidbodies;
             for (int j = 0; j < rigidbodies2.Length; j++)
             {
-                rigidbodies2[j].useGravity = true;
+                rigidbodies2[j].useGravity = HumanPhysicsState.GravityEnabled(human, rigidbodies2[j]);
             }
             HumanStateExt.RestoreGameplayDrag(human);
         }
@@ -2866,7 +2813,7 @@ namespace YxModDll.Mod
 
             if (ext.touzhuan180 || ext.touzhuan180_angle > 0f)
             {
-                headPart.collider.enabled = false;
+                HumanCollision.SetColliderEnabled(human, headPart.collider, false);
                 headPart.rigidbody.isKinematic = true;
                 headPart.rigidbody.velocity = Vector3.zero;
                 headPart.rigidbody.angularVelocity = Vector3.zero;
@@ -2875,7 +2822,7 @@ namespace YxModDll.Mod
             else
             {
                 HumanCollision.EnableCollider(human, headPart.collider);
-                headPart.rigidbody.isKinematic = false;
+                headPart.rigidbody.isKinematic = HumanPhysicsState.KinematicRequired(human, headPart.rigidbody);
                 if (ext.touzhuan180_headJoint != null)
                 {
                     ext.touzhuan180_headJoint.connectedBody = ext.touzhuan180_headJointConnectedBody;
@@ -2890,7 +2837,7 @@ namespace YxModDll.Mod
         }
         public static void chaojitiao(Human human)//超级跳
         {
-            if (human == null || !UI_GongNeng.yulexitong_KaiGuan)
+            if (human == null || !UI_GongNeng.yulexitong_KaiGuan || !human.GetExt().chaojitiao)
                 return;
 
             // 检查是否在地面上且按下了跳跃键
@@ -2976,79 +2923,74 @@ namespace YxModDll.Mod
 
         public static void HeiZhuan_Fun(Human human) //黑砖
         {
-            if (human.disableInput != human.GetExt().heizhuan)
-            {
-                human.disableInput = human.GetExt().heizhuan;
-            }
+            var ext = human.GetExt();
+            // 黑砖和分身停控分别记账，不能由其中一个覆盖另一个的输入禁用状态。
+            human.disableInput = ext.heizhuan || ext.localControlDisabled;
         }
 
         public static void WallRun(Human human)
         {
-            if (human.GetExt().wallrun)
+            var ext = human.GetExt();
+            if (!UI_GongNeng.yulexitong_KaiGuan || !ext.wallrun || human.ragdoll == null || !human.controls.jump || human.controls.unconscious)
             {
-                if (human.controls.jump)
+                return;
+            }
+            if (ext.dongjie || ext.shiting || ext.feitian || ext.ntp || ext.enshan)
+            {
+                return;
+            }
+
+            // 按镜头水平方向找最近的墙，侧移不改变探测方向，也不让自身手脚挡住射线。
+            Quaternion yaw = Quaternion.Euler(0f, human.controls.cameraYawAngle, 0f);
+            RaycastHit[] hits = Physics.RaycastAll(human.ragdoll.partWaist.transform.position,
+                yaw * Vector3.forward, 1f, -1, QueryTriggerInteraction.Ignore);
+            RaycastHit wall = default;
+            bool found = false;
+            foreach (RaycastHit hit in hits)
+            {
+                if (hit.rigidbody != null && hit.rigidbody.GetComponentInParent<Human>() == human)
                 {
-                    RaycastHit raycastHit2;
-                    if (Physics.Raycast(human.ragdoll.partWaist.transform.position, human.controls.walkDirection, out raycastHit2, 1f, -1, QueryTriggerInteraction.Ignore) && Vector3.Angle(raycastHit2.normal, Vector3.up) >= 45f)
-                    {
-                        if (raycastHit2.rigidbody != null)
-                        {
-                            if (raycastHit2.rigidbody.GetComponentInParent<Human>() == null)
-                            {
-                                SetHumanGravity(human, false);
-                                human.ragdoll.partBall.rigidbody.AddForce(-raycastHit2.normal * 1500f, ForceMode.Force);
-                                if (human.controls.unsmoothedWalkSpeed < 0.5f)
-                                {
-                                    human.state = HumanState.Idle;
-                                    human.ragdoll.partHead.rigidbody.AddForce(raycastHit2.normal * 500f, ForceMode.Force);
-                                    human.ragdoll.partLeftFoot.rigidbody.AddForce(-raycastHit2.normal * 1000f, ForceMode.Force);
-                                    human.ragdoll.partRightFoot.rigidbody.AddForce(-raycastHit2.normal * 1000f, ForceMode.Force);
-                                    human.ragdoll.partBall.rigidbody.velocity = Vector3.zero;
-                                }
-                                else
-                                {
-                                    human.state = HumanState.Walk;
-                                    human.ragdoll.partHead.rigidbody.AddForce(raycastHit2.normal * 500f, ForceMode.Force);
-                                    human.ragdoll.partChest.rigidbody.AddForce(raycastHit2.normal * 500f, ForceMode.Force);
-                                    human.ragdoll.partLeftFoot.rigidbody.AddForce(-raycastHit2.normal * 550f, ForceMode.Force);
-                                    human.ragdoll.partRightFoot.rigidbody.AddForce(-raycastHit2.normal * 550f, ForceMode.Force);
-                                    human.ragdoll.partBall.rigidbody.AddForce(Vector3.up * 1f, ForceMode.Force);
-                                }
-                            }
-                        }
-                        else
-                        {
-                            SetHumanGravity(human, false);
-                            human.ragdoll.partBall.rigidbody.AddForce(-raycastHit2.normal * 1500f, ForceMode.Force);
-                            if (human.controls.unsmoothedWalkSpeed < 0.5f)
-                            {
-                                human.state = HumanState.Idle;
-                                human.ragdoll.partHead.rigidbody.AddForce(raycastHit2.normal * 500f, ForceMode.Force);
-                                human.ragdoll.partLeftFoot.rigidbody.AddForce(-raycastHit2.normal * 1000f, ForceMode.Force);
-                                human.ragdoll.partRightFoot.rigidbody.AddForce(-raycastHit2.normal * 1000f, ForceMode.Force);
-                                human.ragdoll.partBall.rigidbody.velocity = Vector3.zero;
-                            }
-                            else
-                            {
-                                human.state = HumanState.Walk;
-                                human.ragdoll.partHead.rigidbody.AddForce(raycastHit2.normal * 500f, ForceMode.Force);
-                                human.ragdoll.partChest.rigidbody.AddForce(raycastHit2.normal * 500f, ForceMode.Force);
-                                human.ragdoll.partLeftFoot.rigidbody.AddForce(-raycastHit2.normal * 550f, ForceMode.Force);
-                                human.ragdoll.partRightFoot.rigidbody.AddForce(-raycastHit2.normal * 550f, ForceMode.Force);
-                                human.ragdoll.partBall.rigidbody.AddForce(Vector3.up * 1f, ForceMode.Force);
-                            }
-                        }
-                    }
-                    else if (!human.ragdoll.partHead.rigidbody.useGravity)
-                    {
-                        SetHumanGravity(human, true);
-                    }
+                    continue;
                 }
-                else if (!human.ragdoll.partHead.rigidbody.useGravity && (!human.controls.unconscious))
+                if (!found || hit.distance < wall.distance)
                 {
-                    SetHumanGravity(human, true);
+                    wall = hit;
+                    found = true;
                 }
             }
+            if (!found || Vector3.Angle(wall.normal, Vector3.up) < 45f)
+            {
+                return;
+            }
+
+            // 只施力和设置攀爬速度，不修改重力，松开跳跃或离墙后自然下落。
+            Rigidbody ball = human.ragdoll.partBall.rigidbody;
+            ball.AddForce(-wall.normal * 1500f, ForceMode.Force);
+            human.ragdoll.partHead.rigidbody.AddForce(wall.normal * 500f, ForceMode.Force);
+            if (human.controls.unsmoothedWalkSpeed < 0.5f)
+            {
+                human.state = HumanState.Idle;
+                human.ragdoll.partLeftFoot.rigidbody.AddForce(-wall.normal * 1000f, ForceMode.Force);
+                human.ragdoll.partRightFoot.rigidbody.AddForce(-wall.normal * 1000f, ForceMode.Force);
+                ball.velocity = Vector3.zero;
+                return;
+            }
+
+            human.state = HumanState.Walk;
+            human.ragdoll.partChest.rigidbody.AddForce(wall.normal * 500f, ForceMode.Force);
+            human.ragdoll.partLeftFoot.rigidbody.AddForce(-wall.normal * 550f, ForceMode.Force);
+            human.ragdoll.partRightFoot.rigidbody.AddForce(-wall.normal * 550f, ForceMode.Force);
+            Vector3 velocity = ball.velocity;
+            float side = human.controls.walkLocalDirection.x;
+            Vector3 wallRight = Vector3.ProjectOnPlane(yaw * Vector3.right, wall.normal);
+            if (Mathf.Abs(side) > 0.01f && wallRight.sqrMagnitude > 0.001f)
+            {
+                // 横移速度直接替换，不逐帧累加；只保留朝向墙内的法向速度。
+                float inward = Mathf.Max(0f, Vector3.Dot(velocity, -wall.normal));
+                velocity = -wall.normal * inward + wallRight.normalized * (side * 2f);
+            }
+            velocity.y = Mathf.Max(velocity.y, 3.5f);
+            ball.velocity = velocity;
         }
 
         public static void SetHumanGravity(Human human, bool value)
@@ -3324,13 +3266,8 @@ namespace YxModDll.Mod
 
         private static bool HasHeatVisionLines(Human human)
         {
-            if (human == null || human.ragdoll == null || human.ragdoll.partHead == null)
-            {
-                return false;
-            }
-
-            Transform headTransform = human.ragdoll.partHead.transform;
-            return headTransform.Find("LeftEye") != null || headTransform.Find("RightEye") != null;
+            HumanStateExt ext;
+            return HumanStateExtHelper.TryGetExt(human, out ext) && ext.heatVisionVisualPresent;
         }
 
         private static string GetWebsVisualHandToken(bool leftHand)
@@ -3551,9 +3488,6 @@ namespace YxModDll.Mod
                     && onlineHuman.controls.shootingFirework;
 
                 Chat.SendYxModMsgServer(client, Chat.YxModMsgStr("heatVisionVisual"), $"{token};{(isActive ? 1 : 0)}");
-                heatVisionServerVisualStates[token] = isActive;
-                heatVisionObservedVisualStates[token] = isActive;
-                heatVisionObservedVisualSince[token] = Time.unscaledTime;
             }
         }
 
@@ -3564,6 +3498,8 @@ namespace YxModDll.Mod
                 return;
             }
 
+            var ext = human.GetExt();
+            if (active) ext.heatVisionSyncPending = true;
             string token = Chat.GetHumanTargetToken(human);
             if (string.IsNullOrEmpty(token))
             {
@@ -3580,6 +3516,7 @@ namespace YxModDll.Mod
             bool lastState;
             if (heatVisionServerVisualStates.TryGetValue(token, out lastState) && lastState == active)
             {
+                if (!active) ext.heatVisionSyncPending = false;
                 return;
             }
 
@@ -3594,6 +3531,7 @@ namespace YxModDll.Mod
             }
 
             heatVisionServerVisualStates[token] = active;
+            if (!active) ext.heatVisionSyncPending = false;
 
             if (!HasModVisualReceivers())
             {
@@ -3610,7 +3548,7 @@ namespace YxModDll.Mod
                 return;
             }
 
-            if (!YxModServer || !UI_GongNeng.yulexitong_KaiGuan)
+            if (!YxModServer || !UI_GongNeng.yulexitong_KaiGuan || heatVisionActiveVisualTokens.Count == 0)
             {
                 if (HasHeatVisionLines(human))
                 {
@@ -3900,7 +3838,8 @@ namespace YxModDll.Mod
                 return;
             }
 
-            if (!YxModServer || !UI_GongNeng.yulexitong_KaiGuan)
+            if (!YxModServer || !UI_GongNeng.yulexitong_KaiGuan ||
+                (websLeftVisualAnchors.Count == 0 && websRightVisualAnchors.Count == 0))
             {
                 StopWebsVisual(human, true);
                 StopWebsVisual(human, false);
@@ -3953,27 +3892,12 @@ namespace YxModDll.Mod
                 return;
             }
 
-            bool hasHeatVisionLines = HasHeatVisionLines(human);
+            var ext = human.GetExt();
+            bool isActive = UI_GongNeng.yulexitong_KaiGuan && ext.heatVision &&
+                human.controls != null && human.controls.shootingFirework;
 
-            if (!UI_GongNeng.yulexitong_KaiGuan)
-            {
-                if (NetGame.isServer)
-                {
-                    SyncHeatVisionVisualState(human, false);
-                }
-
-                if (hasHeatVisionLines)
-                {
-                    StopHeatVision(human);
-                }
-                return;
-            }
-
-            bool heatVisionEnabled = human.GetExt().heatVision;
-            bool isShooting = human.controls != null && human.controls.shootingFirework;
-            bool isActive = heatVisionEnabled && isShooting;
-
-            if (NetGame.isServer)
+            // Only an active beam or its pending off notification needs network bookkeeping.
+            if (NetGame.isServer && (isActive || ext.heatVisionSyncPending))
             {
                 SyncHeatVisionVisualState(human, isActive);
             }
@@ -3984,7 +3908,7 @@ namespace YxModDll.Mod
                 return;
             }
 
-            if (hasHeatVisionLines)
+            if (ext.heatVisionVisualPresent)
             {
                 StopHeatVision(human);
             }
@@ -3996,6 +3920,10 @@ namespace YxModDll.Mod
             {
                 return;
             }
+
+            var ext = human.GetExt();
+            if (!ext.heatVisionVisualPresent) return;
+            ext.heatVisionVisualPresent = false;
 
             Transform headTransform = human.ragdoll.partHead.transform;
 
@@ -4100,9 +4028,11 @@ namespace YxModDll.Mod
                     lineRenderer2.endWidth = 0.05f;
                     lineRenderer2.SetPosition(0, vector2);
                     lineRenderer2.SetPosition(1, raycastHit2.point);
+                    human.GetExt().heatVisionVisualPresent = true;
                 }
                 else if (componentsInChildren.Length == 2)
                 {
+                    human.GetExt().heatVisionVisualPresent = true;
                     foreach (LineRenderer lineRenderer3 in componentsInChildren)
                     {
                         if (lineRenderer3.gameObject.name == "LeftEye")
@@ -4154,6 +4084,7 @@ namespace YxModDll.Mod
                 {
                     UnityEngine.Object.Destroy(lineRenderer.gameObject);
                 }
+                human.GetExt().heatVisionVisualPresent = false;
             }
         }
 
@@ -4164,14 +4095,21 @@ namespace YxModDll.Mod
                 return;
             }
 
-            bool featureEnabled = UI_GongNeng.yulexitong_KaiGuan && human.GetExt().webs;
+            var ext = human.GetExt();
+            bool featureEnabled = UI_GongNeng.yulexitong_KaiGuan && ext.webs;
             if (!featureEnabled)
             {
-                bool hadWebs = human.ragdoll.GetComponentInChildren<SpringJoint>() != null;
-                if (hadWebs)
+                if (ext.Webs.Count != 0)
                 {
                     ReleaseLeftWebs(human);
                     ReleaseRightWebs(human);
+                    // Broken joints or removed renderers may no longer appear in the hierarchy.
+                    foreach (var web in ext.Webs)
+                    {
+                        if (web.Value != null) UnityEngine.Object.Destroy(web.Value);
+                        if (web.Key != null) UnityEngine.Object.Destroy(web.Key.gameObject);
+                    }
+                    ext.Webs.Clear();
                 }
 
                 human.GetExt().eChanged = false;
@@ -4230,21 +4168,20 @@ namespace YxModDll.Mod
             {
                 // 待开发TODO
             }
-            if (human.controls.jump)
+            if (human.controls.jump && ext.Webs.Count != 0)
             {
-                SpringJoint[] componentsInChildren2 = human.ragdoll.GetComponentsInChildren<SpringJoint>();
-                for (int i = 0; i < componentsInChildren2.Length; i++)
+                foreach (SpringJoint joint in ext.Webs.Values)
                 {
-                    componentsInChildren2[i].maxDistance -= 0.1f;
+                    if (joint != null) joint.maxDistance -= 0.1f;
                 }
             }
-            if (!human.controls.shootingFirework && human.ragdoll.GetComponentInChildren<SpringJoint>() != null)
+            if (!human.controls.shootingFirework && ext.Webs.Count != 0)
             {
                 ReleaseLeftWebs(human);
                 ReleaseRightWebs(human);
             }
 
-            if (human.ragdoll.GetComponentInChildren<SpringJoint>() != null)
+            if (ext.Webs.Count != 0)
             {
                 if (human.controls.unsmoothedWalkSpeed < 0.5f)
                 {
@@ -4255,7 +4192,7 @@ namespace YxModDll.Mod
                     human.state = HumanState.Walk;
                 }
             }
-            UpdateWebs(human);
+            if (ext.Webs.Count != 0) UpdateWebs(human);
         }
 
         public static void CreateSimpleWeb(Human human)
@@ -5499,8 +5436,9 @@ namespace YxModDll.Mod
 
             try
             {
-                HumanSegment Hand = new HumanSegment();
-                HumanSegment Hand2 = new HumanSegment();
+                if (!human.GetExt().qianshou_zuo && !human.GetExt().qianshou_you) return;
+                HumanSegment Hand;
+                HumanSegment Hand2;
 
                 if (human.GetExt().qianshou_zuo && human.GetExt().qianshou_zuo_humanHand != null)
                 {
@@ -6255,24 +6193,32 @@ namespace YxModDll.Mod
                 Rigidbody[] rigidbodies2 = human.rigidbodies;
                 for (int j = 0; j < rigidbodies2.Length; j++)
                 {
-                    rigidbodies2[j].useGravity = true;
+                    rigidbodies2[j].useGravity = HumanPhysicsState.GravityEnabled(human, rigidbodies2[j]);
                 }
             }
         }
         public static void DaoLi(Human human)
         {
-            //human.daoli = !human.daoli;
-
-            if (human.GetExt().daoli)
+            var ext = human.GetExt();
+            var hands = human.motionControl2.hands;
+            if (ext.daoli)
             {
+                if (!ext.daoliHandStateSaved)
+                {
+                    ext.daoliMaxForce = hands.maxForce;
+                    ext.daoliMaxPushForce = hands.maxPushForce;
+                    ext.daoliHandStateSaved = true;
+                }
                 human.ReleaseGrab(1f);
-                human.motionControl2.hands.maxPushForce = 200f;
-                human.motionControl2.hands.maxForce = 1500f;
+                hands.maxPushForce = 200f;
+                hands.maxForce = 1500f;
             }
-            else
+            else if (ext.daoliHandStateSaved)
             {
-                human.motionControl2.hands.maxForce = 300f;
-                human.motionControl2.hands.maxPushForce = 500f;
+                hands.maxForce = ext.daoliMaxForce;
+                hands.maxPushForce = ext.daoliMaxPushForce;
+                ext.daoliHandStateSaved = false;
+                HumanPhysicsState.RestoreGravity(human);
             }
         }
         public static void DiaoSiGui_Fun(Human human)//吊死鬼
@@ -6309,7 +6255,7 @@ namespace YxModDll.Mod
                 human.ragdoll.partRightLeg.rigidbody.isKinematic = true;
                 return;
             }
-            human.ragdoll.partRightLeg.rigidbody.isKinematic = false;
+            human.ragdoll.partRightLeg.rigidbody.isKinematic = HumanPhysicsState.KinematicRequired(human, human.ragdoll.partRightLeg.rigidbody);
             human.GetExt().diaosiguiTime = 0f;
         }
         public static void TuiQue_Fun(Human human)
@@ -6330,8 +6276,8 @@ namespace YxModDll.Mod
             //human.GetExt().tuique = !human.GetExt().tuique;
             human.ragdoll.partLeftFoot.rigidbody.freezeRotation = human.GetExt().tuique;
             human.ragdoll.partRightFoot.rigidbody.freezeRotation = human.GetExt().tuique;
-            human.ragdoll.partRightLeg.rigidbody.freezeRotation = human.GetExt().tuique;
-            human.ragdoll.partLeftLeg.rigidbody.freezeRotation = human.GetExt().tuique;
+            human.ragdoll.partRightLeg.rigidbody.freezeRotation = human.GetExt().tuique || human.GetExt().tuiguai;
+            human.ragdoll.partLeftLeg.rigidbody.freezeRotation = human.GetExt().tuique || human.GetExt().tuiguai;
 
         }
         public static void TuiGuai(Human human)
@@ -6339,8 +6285,9 @@ namespace YxModDll.Mod
             //human.GetExt().tuiguai = !human.GetExt().tuiguai;
             human.ragdoll.partLeftFoot.rigidbody.gameObject.SetActive(!human.GetExt().tuiguai);
             human.ragdoll.partLeftLeg.rigidbody.gameObject.SetActive(!human.GetExt().tuiguai);
-            human.ragdoll.partRightLeg.rigidbody.freezeRotation = human.GetExt().tuiguai;
-            human.ragdoll.partLeftLeg.rigidbody.freezeRotation = human.GetExt().tuiguai;
+            HumanCollision.Invalidate(human);
+            human.ragdoll.partRightLeg.rigidbody.freezeRotation = human.GetExt().tuique || human.GetExt().tuiguai;
+            human.ragdoll.partLeftLeg.rigidbody.freezeRotation = human.GetExt().tuique || human.GetExt().tuiguai;
 
         }
         public static Vector3 Human_Looking_Direction(Human human)

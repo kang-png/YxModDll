@@ -38,13 +38,6 @@ namespace YxModDll.Patches
 
         }
 
-        private void OnGUI()
-        {
-            //if (GUILayout.Button("开关"))
-            //{
-
-            //}
-        }
         public static void ServerKicked(App instance)
         {
             Chat.TiShi(null, "被踢了，呜呜~");

@@ -75,7 +75,9 @@ namespace YxModDll.Mod.Pets
             PetChannel.Publish();
         }
         internal static string Private(string text) => text;
-        private static GUIStyle buttonStyle, selectedStyle, labelStyle, inputStyle;
+        private static readonly Color32 PanelBorder = new Color32(69, 77, 86, 255);
+        private static readonly Color32 PanelBackground = new Color32(28, 32, 38, 255);
+        private static GUIStyle buttonStyle, selectedStyle, labelStyle, captionStyle, inputStyle;
         private static Font panelFont;
         internal static Font TextFont { get { EnsureStyles(); return panelFont; } }
         internal static GUIStyle TextStyle { get { EnsureStyles(); return labelStyle; } }
@@ -90,19 +92,23 @@ namespace YxModDll.Mod.Pets
                 alignment = TextAnchor.MiddleLeft, wordWrap = true,
                 padding = new RectOffset(), richText = true
             };
+            captionStyle = new GUIStyle(labelStyle) { fontSize = 18 };
+            captionStyle.normal.textColor = new Color32(184, 196, 214, 255);
             buttonStyle = new GUIStyle(UI.styleButton())
             {
                 font = panelFont, fontSize = 20, fontStyle = FontStyle.Normal,
                 padding = new RectOffset(8, 8, 0, 0), fixedHeight = 0,
-                contentOffset = Vector2.zero, richText = true
+                contentOffset = Vector2.zero, richText = true,
+                border = new RectOffset(RoundedUI.Radius, RoundedUI.Radius, RoundedUI.Radius, RoundedUI.Radius)
             };
-            buttonStyle.normal.background = RoundedUI.Texture(53, 63, 79);
-            buttonStyle.hover.background = RoundedUI.Texture(67, 83, 101);
-            buttonStyle.active.background = RoundedUI.Texture(30, 126, 113);
-            buttonStyle.normal.textColor = buttonStyle.hover.textColor = buttonStyle.active.textColor = Color.white;
+            buttonStyle.normal.background = RoundedUI.Texture(57, 65, 74);
+            buttonStyle.hover.background = RoundedUI.Texture(66, 87, 91);
+            buttonStyle.active.background = RoundedUI.Texture(0, 140, 112);
+            buttonStyle.focused.background = buttonStyle.hover.background;
+            buttonStyle.normal.textColor = buttonStyle.hover.textColor = buttonStyle.active.textColor = buttonStyle.focused.textColor = Color.white;
             selectedStyle = new GUIStyle(buttonStyle);
-            selectedStyle.normal.background = RoundedUI.Texture(28, 131, 116);
-            selectedStyle.hover.background = RoundedUI.Texture(33, 150, 132);
+            selectedStyle.normal.background = RoundedUI.Texture(0, 140, 112);
+            selectedStyle.hover.background = RoundedUI.Texture(0, 165, 130);
             inputStyle = new GUIStyle(GUI.skin.textField)
             {
                 font = panelFont, fontSize = 20, alignment = TextAnchor.MiddleLeft,
@@ -131,7 +137,24 @@ namespace YxModDll.Mod.Pets
             RoundedUI.Panel(ref rect);
             GUI.color = previous;
         }
-        internal static void Card(Rect rect) => Surface(rect, new Color32(36, 44, 57, 255));
+        internal static void Frame(Rect rect)
+        {
+            Surface(rect, PanelBorder);
+            Surface(new Rect(rect.x + 1, rect.y + 1, rect.width - 2, rect.height - 2), PanelBackground);
+        }
+        internal static void Divider(Rect rect)
+        {
+            Color previous = GUI.color;
+            GUI.color = previous * PanelBorder;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = previous;
+        }
+        internal static void Caption(Rect rect, string text)
+        {
+            EnsureStyles();
+            Label(rect, text, captionStyle);
+        }
+        internal static void Card(Rect rect) => Surface(rect, new Color32(39, 46, 54, 255));
         internal static string TextField(Rect rect, string value, int maxLength)
         {
             EnsureStyles();

@@ -737,6 +737,13 @@ namespace YxModDll.Mod
                     return false;
             }
 
+            string command = trimmed.Split((char[])null, 2, StringSplitOptions.RemoveEmptyEntries)[0];
+            if (string.Equals(command, "tp", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(command, "ntp", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
             for (int i = 0; i < trimmed.Length; i++)
             {
                 if (char.IsLetter(trimmed[i])) return true;
@@ -1326,20 +1333,25 @@ namespace YxModDll.Mod
             if (instance != null) instance.SetStatus(message);
         }
 
+        private void LateUpdate()
+        {
+            useGUILayout = NetGame.isNetStarted && NetChat.visible && NetChat.typing;
+        }
+
         private void OnGUI()
         {
+            if (!UI.TryGetChatInputRect(out Rect inputRect))
+            {
+                EmojiHistoryView.ClearFocus();
+                showHistoryPanel = false;
+                showTranslatePanel = false;
+                historyPanelDragging = false;
+                translatePanelDragging = false;
+                return;
+            }
+
             using (UI.BeginGuiScale())
             {
-                if (!UI.TryGetChatInputRect(out Rect inputRect))
-                {
-                    EmojiHistoryView.ClearFocus();
-                    showHistoryPanel = false;
-                    showTranslatePanel = false;
-                    historyPanelDragging = false;
-                    translatePanelDragging = false;
-                    return;
-                }
-
                 UI.EnsureStyles();
                 if (Event.current.type == EventType.MouseDown && showHistoryPanel && !historyPanelRect.Contains(Event.current.mousePosition))
                     EmojiHistoryView.ClearFocus();

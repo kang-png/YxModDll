@@ -11,6 +11,8 @@ namespace YxModDll.Mod.Pets
     public enum PetPanelPage { Home, Pets, Shop, Settings }
 
     /// <summary>单窗口四页面板：顶部导航、独立互动舞台和可读的成长/操作区域。</summary>
+    // As with Pet2D, keep Rect/Vector2 UI calls on their original Mono ABI.
+    [System.Reflection.Obfuscation(Exclude = true, Feature = "hidemethods", ApplyToMembers = true)]
     public class PetPanelUI
     {
         // ---- 布局常量（PetSystem.PetAreaRect 屏幕换算共用 StageLocal） ----
@@ -20,10 +22,10 @@ namespace YxModDll.Mod.Pets
         private const float NavY = 84f, NavH = 38f;
         private const float CardWidth = 246f, CardHeight = 166f, CardStep = 258f, RowStep = 178f;
 
-        private static readonly string[] NavNames = { "互动", "伙伴", "商城" };
+        private static readonly string[] NavNames = { "互动", "伙伴", "商城", "设置" };
         private static readonly PetPanelPage[] NavPages =
         {
-            PetPanelPage.Home, PetPanelPage.Pets, PetPanelPage.Shop
+            PetPanelPage.Home, PetPanelPage.Pets, PetPanelPage.Shop, PetPanelPage.Settings
         };
         private static readonly string[] EggStageNames = { "", "蛋壳完好", "出现裂纹", "破壳在即" };
 
@@ -163,7 +165,8 @@ namespace YxModDll.Mod.Pets
             if (perPet.TryGetValue(action, out t)) return t;
             try
             {
-                string dir = Path.Combine(PetPaths.BepInExRoot, PetCatalog.Find(petId).SpriteDir);
+                string relative = petId == "_shared" ? "pets/_shared" : PetCatalog.Find(petId).SpriteDir;
+                string dir = Path.Combine(PetPaths.BepInExRoot, relative);
                 string[] files;
                 if (!petDirFilesCache.TryGetValue(petId, out files))
                 {
@@ -191,6 +194,11 @@ namespace YxModDll.Mod.Pets
             catch { }
             perPet[action] = t;   // 含 null（无图哨兵）
             return t;
+        }
+        internal void DrawConsumableIcon(string action, Rect rect)
+        {
+            PetThumb icon = GetThumb("_shared", action);
+            if (icon != null && icon.tex != null) GUI.DrawTexture(rect, icon.tex, ScaleMode.ScaleToFit);
         }
         /// <summary>缩略目标尺寸（宽×高，沿用原始条图的宽高比）</summary>
         private const int ThumbW = 64, ThumbH = 90;
@@ -265,9 +273,9 @@ namespace YxModDll.Mod.Pets
                 cachedPetListKey = cachedSkinKey = cachedShopKey = cachedSnackKey = -1;
                 ClearAssetCaches();
             }
-            PetHostUI.Surface(new Rect(0f, 0f, WinW, WinH), new Color32(66, 78, 96, 255));
-            PetHostUI.Surface(new Rect(1f, 1f, WinW - 2f, WinH - 2f), new Color32(24, 29, 38, 255));
+            PetHostUI.Frame(new Rect(0f, 0f, WinW, WinH));
             DrawHeader();
+            PetHostUI.Divider(new Rect(16f, 74f, WinW - 32f, 1f));
             DrawNavigation();
             switch (currentPage)
             {
@@ -276,7 +284,7 @@ namespace YxModDll.Mod.Pets
                 case PetPanelPage.Settings: DrawSettingsPage(); break;
                 default: DrawHomePage(pet); break;
             }
-            GUI.DragWindow(new Rect(0f,0f,WinW-120f,74f));
+            GUI.DragWindow(new Rect(0f,0f,WinW-144f,74f));
         }
 
         // ---- 头部 ----
@@ -289,7 +297,12 @@ namespace YxModDll.Mod.Pets
                 PetHostUI.petWindowOn = false;
                 PetSystem.instance?.Pet.CancelInteraction();
             }
-            if (PetHostUI.Button(new Rect(WinW - 108f, 16f, 46f, 36f), "设置")) Navigate(currentPage == PetPanelPage.Settings ? PetPanelPage.Home : PetPanelPage.Settings);
+            if (PetHostUI.Button(new Rect(WinW - 124f, 16f, 60f, 36f), "快捷")) PetSystem.instance?.ShowQuickMenuFromManagement();
+            DrawSummary(new Rect(16f, 8f, WinW - 160f, 62f));
+        }
+
+        internal void DrawSummary(Rect rect)
+        {
             // 标题：蛋/幼崽=阶段进度%；成熟期=亲密度 Lv.x+称号（int-key 缓存；maxed 位防 2099.5→100% 时满级称号不刷新）
             bool ready = PetGrowth.HatchReady;
             bool maxed = PetGrowth.BondMaxed;
@@ -313,7 +326,7 @@ namespace YxModDll.Mod.Pets
                 }
                 cachedHeader = "<size=24><b>" + dn + "</b></size>\n<size=18><color=#B8C4D6>" + stageName + pct + "</color></size>";
             }
-            PetHostUI.Label(new Rect(16f, 8f, WinW - 132f, 62f), cachedHeader);
+            PetHostUI.Label(rect, cachedHeader);
         }
 
         /// <summary>阶段显示名（蛋期孵化就绪时醒目提示）</summary>
@@ -656,14 +669,16 @@ namespace YxModDll.Mod.Pets
             {
                 cachedSnackKey = snackKey;
                 // 名称与库存/效果各占一行。
-                cachedConsTexts[0] = "<size=20><b>心情零食</b></size>\n<size=18><color=#FFFFFF>库存" + snacks + "·心情+20</color></size>";
+                string moodEffect = PetManifest.Current.Rules.SnackMood.ToString("0.##", CultureInfo.InvariantCulture);
+                string bondEffect = PetManifest.Current.Rules.BondSnackProgress.ToString("0.##", CultureInfo.InvariantCulture);
+                cachedConsTexts[0] = "<size=20><b>" + snack.name + "</b></size>\n<size=18><color=#B8C4D6>库存 " + snacks + " · 心情+" + moodEffect + "</color></size>";
                 // 词条随阶段：蛋=孵化进度/幼崽=成长进度/成熟=亲密度（各+200，2026-10-31 全阶段生效 1:1）
-                string bondWord = st == PetGrowth.StageEgg ? "孵化+200" : (st == PetGrowth.StageBaby ? "成长+200" : "亲密度+200");
-                cachedConsTexts[1] = "<size=20><b>亲密度零食</b></size>\n<size=18><color=#FFFFFF>库存" + bondL + "·" + bondWord + "</color></size>";
-                cachedConsTexts[2] = "<size=20><b>孵化器</b></size>\n<size=18><color=#FFFFFF>库存" + incub + "·孵化必需</color></size>";
-                cachedConsBuyTexts[0] = "<size=18>" + snack.price + "徽记</size>";
-                cachedConsBuyTexts[1] = "<size=18>" + bondLItem.price + "徽记</size>";
-                cachedConsBuyTexts[2] = "<size=18>" + incubItem.price + "徽记</size>";
+                string bondWord = (st == PetGrowth.StageEgg ? "孵化" : st == PetGrowth.StageBaby ? "成长" : "亲密度") + "+" + bondEffect;
+                cachedConsTexts[1] = "<size=20><b>" + bondLItem.name + "</b></size>\n<size=18><color=#B8C4D6>库存 " + bondL + " · " + bondWord + "</color></size>";
+                cachedConsTexts[2] = "<size=20><b>" + incubItem.name + "</b></size>\n<size=18><color=#B8C4D6>库存 " + incub + " · 孵化必需</color></size>";
+                cachedConsBuyTexts[0] = "<size=18>购买 · " + snack.price + "</size>";
+                cachedConsBuyTexts[1] = "<size=18>购买 · " + bondLItem.price + "</size>";
+                cachedConsBuyTexts[2] = "<size=18>购买 · " + incubItem.price + "</size>";
             }
             // 永久商品区（宠物/皮肤分两区）：已拥有的不列（用户决策：购买后从商城转移到宠物/皮肤列表）；非当前宠的皮肤不列
             string curPetId = PetGrowth.Def.PetId;
@@ -721,8 +736,7 @@ namespace YxModDll.Mod.Pets
                 // 双列排布：0/2 行首列、1 第二列；行间距与宠物卡行一致按卡高+间距推（78+4）
                 Rect consCard = new Rect(0f, 42f + ci * 128f, 504f, 116f);
                 PetHostUI.Card(consCard);
-                PetThumb consThumb = GetThumb("_shared", ConsThumbs[ci]);
-                if (consThumb != null) GUI.DrawTexture(new Rect(consCard.x + 12f, consCard.y + 13f, 64f, 90f), consThumb.tex);
+                DrawConsumableIcon(ConsThumbs[ci], new Rect(consCard.x + 12f, consCard.y + 13f, 64f, 90f));
                 PetHostUI.Label(new Rect(consCard.x + 90f, consCard.y + 10f, 400f, 56f), cachedConsTexts[ci]);
                 ShopItem consItem = ShopCatalog.Find(ConsIds[ci]);
                 // 购买+喂并排右下（购买 62/喂 30——2026-11-01 用户调宽：购买文案长加宽、喂单字缩窄）；
@@ -742,10 +756,10 @@ namespace YxModDll.Mod.Pets
                 // 亲密度：有库存且当前阶段进度未满（全阶段可喂，bondUsable）
                 if (ci < 2)
                 {
-                    bool usable = ci == 0 ? (snacks > 0 && PetGrowth.Mood < 100f)
+                    bool usable = ci == 0 ? (snacks > 0 && st != PetGrowth.StageEgg && PetGrowth.Mood < 100f)
                         : (bondL > 0 && bondUsable);   // ci==1 亲密度零食（原 consStock 数组已删，直接读库存变量）
                     if (!usable) GUI.enabled = false;
-                    if (PetHostUI.Button(new Rect(consCard.x + 244f, consCard.y + 76f, 110f, 32f), "<size=20>喂</size>"))
+                    if (PetHostUI.Button(new Rect(consCard.x + 244f, consCard.y + 76f, 110f, 32f), "<size=18>喂食</size>"))
                     {
                         if (ci == 0)
                         {
@@ -875,7 +889,7 @@ namespace YxModDll.Mod.Pets
             for (int i = 0; i < NavNames.Length; i++)
             {
                 bool current = currentPage == NavPages[i];
-                if (PetHostUI.Button(new Rect(16f + i * 180f, NavY, 168f, NavH), NavNames[i], current) && !current)
+                if (PetHostUI.Button(new Rect(16f + i * 134f, NavY, 126f, NavH), NavNames[i], current) && !current)
                     Navigate(NavPages[i]);
             }
         }

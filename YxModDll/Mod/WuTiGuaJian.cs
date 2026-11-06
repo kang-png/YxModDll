@@ -26,9 +26,12 @@ namespace YxModDll.Mod
             internal Quaternion rotation;
         }
         private static int nextId;
+        private static readonly List<Human> activeCarriers = new List<Human>();
+        private static readonly List<Human> updatingCarriers = new List<Human>();
 
         private void Awake()
         {
+            useGUILayout = false;
             Harmony.CreateAndPatchAll(typeof(HumanLifecyclePatch), "com.yxmod.itempendant");
         }
 
@@ -42,9 +45,16 @@ namespace YxModDll.Mod
         public void FixedUpdate()
         {
             if (!(NetGame.isServer || NetGame.isLocal)) return;
-            foreach (Human human in Human.all)
+            if (activeCarriers.Count == 0) return;
+            updatingCarriers.Clear();
+            updatingCarriers.AddRange(activeCarriers);
+            foreach (Human human in updatingCarriers)
+            {
+                if (human == null) { activeCarriers.Remove(human); continue; }
                 // A nested group is updated recursively after its carrier has moved.
                 if (human.GetExt().wutiCarrier == null) UpdateAttachments(human, true);
+            }
+            updatingCarriers.Clear();
         }
 
         private void OnDestroy()
@@ -146,6 +156,11 @@ namespace YxModDll.Mod
             var ext = human.GetExt();
             ext.wutiguajian = ext.wutiGuajian.Count > 0;
             ext.ntp_wuti = ext.wutiguajian ? ext.wutiGuajian[0].body : null;
+            if (ext.wutiguajian)
+            {
+                if (!activeCarriers.Contains(human)) activeCarriers.Add(human);
+            }
+            else activeCarriers.Remove(human);
         }
 
         internal static Vector3 FormationOffset(int index, int count)
@@ -299,11 +314,16 @@ namespace YxModDll.Mod
             }
 
             [HarmonyPostfix, HarmonyPatch(nameof(Human.SetPosition))]
-            private static void AfterTeleport(Human __instance) => SyncAttachments(__instance);
+            private static void AfterTeleport(Human __instance)
+            {
+                HumanCollision.Invalidate(__instance);
+                SyncAttachments(__instance);
+            }
 
             [HarmonyPrefix, HarmonyPatch("OnDisable")]
             private static void BeforeLeave(Human __instance)
             {
+                HumanCollision.Invalidate(__instance);
                 DetachHuman(__instance);
                 QuXiaoWuTiGuaJian(__instance, false);
             }

@@ -11,6 +11,72 @@ namespace YxModDll.Mod
     internal static class HumanCollision
     {
         private static readonly Dictionary<long, int> temporaryPairs = new Dictionary<long, int>();
+        private static bool lastGlobalIgnore;
+        private static bool lastSystemEnabled;
+
+        private static bool IgnoreRequested(Human human)
+        {
+            var ext = human.GetExt();
+            return FeatureManager.ignoreCollision ||
+                (UI_GongNeng.wupengzhuang_KaiGuan && ext.wupengzhuang) ||
+                Time.time < ext.gatherNoCollisionUntil;
+        }
+
+        private static void RememberState(Human human)
+        {
+            var ext = human.GetExt();
+            if (!UI_GongNeng.wupengzhuang_KaiGuan) ext.wupengzhuang = false;
+            ext.collisionIgnoreRequested = IgnoreRequested(human);
+            ext.collisionStateInitialized = true;
+            ext.collisionRefreshPending = false;
+            ext.collisionRagdoll = human.ragdoll;
+        }
+
+        internal static void RefreshAll()
+        {
+            lastGlobalIgnore = FeatureManager.ignoreCollision;
+            lastSystemEnabled = UI_GongNeng.wupengzhuang_KaiGuan;
+            for (int i = 0; i < Human.all.Count; i++)
+            {
+                if (Human.all[i] == null) continue;
+                RememberState(Human.all[i]);
+                for (int j = i + 1; j < Human.all.Count; j++)
+                    Apply(Human.all[i], Human.all[j]);
+            }
+        }
+
+        internal static void Update(Human human)
+        {
+            if (human == null) return;
+            if (lastGlobalIgnore != FeatureManager.ignoreCollision ||
+                lastSystemEnabled != UI_GongNeng.wupengzhuang_KaiGuan)
+            {
+                RefreshAll();
+                return;
+            }
+            var ext = human.GetExt();
+            if (!UI_GongNeng.wupengzhuang_KaiGuan) ext.wupengzhuang = false;
+            bool requested = IgnoreRequested(human);
+            if (ext.collisionStateInitialized && requested == ext.collisionIgnoreRequested &&
+                !ext.collisionRefreshPending && ext.collisionRagdoll == human.ragdoll) return;
+
+            RememberState(human);
+            foreach (var other in Human.all)
+                if (other != human) Apply(human, other);
+        }
+
+        internal static void Invalidate(Human human)
+        {
+            HumanStateExt ext;
+            if (HumanStateExtHelper.TryGetExt(human, out ext)) ext.collisionRefreshPending = true;
+        }
+
+        internal static void SetColliderEnabled(Human human, Collider collider, bool enabled)
+        {
+            if (collider == null || collider.enabled == enabled) return;
+            collider.enabled = enabled;
+            Invalidate(human);
+        }
 
         internal static bool ShouldIgnore(Human first, Human second)
         {
@@ -38,33 +104,55 @@ namespace YxModDll.Mod
         internal static bool CanEnableColliders(Human human)
         {
             var ext = human.GetExt();
+            return CanEnableColliders(ext, ShadowFollowManager.IsFollowing(human));
+        }
+
+        private static bool CanEnableColliders(HumanStateExt ext, bool following)
+        {
             bool afk = UI_SheZhi.guajitixing && ext.YiGuaJi &&
                 (UI_SheZhi.guajidongzuoID == 0 || (UI_SheZhi.guajidongzuoID == 4 &&
                 ext.guajiNtpHuman != null && ext.bei_human == null && !ext.ntp));
-            return !ext.ntp && ext.wutiCarrier == null && !afk && !ShadowFollowManager.IsFollowing(human) &&
+            return !ext.ntp && ext.wutiCarrier == null && !afk && !following &&
                 !(UI_GongNeng.feitianxitong_KaiGuan && ((ext.feitian && ext.rush) || (ext.chaoren && ext.enshan)));
         }
 
         internal static void EnableCollider(Human human, Collider collider)
         {
-            if (collider != null) collider.enabled = CanEnableColliders(human);
+            SetColliderEnabled(human, collider, CanEnableColliders(human));
         }
 
         internal static void RestoreBodyDetection(Human human)
         {
             var ext = human.GetExt();
             foreach (var rb in human.rigidbodies)
-                if (rb != null) rb.detectCollisions = ext.bei_human == null &&
+            {
+                if (rb == null) continue;
+                bool enabled = ext.bei_human == null &&
                     (!ext.dishu || (human.ragdoll != null && rb == human.ragdoll.partHead.rigidbody));
+                if (rb.detectCollisions == enabled) continue;
+                rb.detectCollisions = enabled;
+                Invalidate(human);
+            }
         }
 
         internal static void EnforceModes(Human human)
         {
-            if (!CanEnableColliders(human)) YxMod.enThrowing(human, false);
             var ext = human.GetExt();
+            bool following = ShadowFollowManager.IsFollowing(human);
+            if (!CanEnableColliders(ext, following)) YxMod.enThrowing(human, false);
             if (ext.bei_human != null || ext.dishu) RestoreBodyDetection(human);
-            if (ext.ntp || ext.wutiCarrier != null || ext.bei_human != null || ShadowFollowManager.IsFollowing(human))
-                foreach (var rb in human.rigidbodies) if (rb != null) rb.isKinematic = true;
+            if (HumanPhysicsState.AllKinematicRequired(ext, following))
+            {
+                foreach (var rb in human.rigidbodies)
+                    if (rb != null) rb.isKinematic = true;
+            }
+            else
+            {
+                if (ext.fanchibangY8 || ext.touzhuan180) human.ragdoll.partHead.rigidbody.isKinematic = true;
+                if (ext.diaosigui) human.ragdoll.partRightLeg.rigidbody.isKinematic = true;
+            }
+            HumanPhysicsState.ApplyGravityOverrides(human);
+            HumanPhysicsState.ApplyDragOverrides(human);
         }
 
         internal static List<Collider> OwnColliders(Human human)

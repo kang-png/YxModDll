@@ -21,6 +21,12 @@ namespace YxModDll.Patches
 
         public bool ZiDingYiY;//自定义Y
         public bool heizhuan;//黑砖
+        public bool localControlDisabled; // 本地分身单独停止接收操作
+        public bool ifgNoGravity; // IFG 的独立无重力状态，退出其他动作时仍需保留
+        internal Dictionary<PhysicMaterial, HumanPhysicsState.MaterialState> bounceMaterials;
+        internal bool daoliHandStateSaved;
+        internal float daoliMaxForce;
+        internal float daoliMaxPushForce;
 
         //屏蔽炸房相关
         public string lastFaYanStr;
@@ -40,6 +46,10 @@ namespace YxModDll.Patches
         public bool wujiasi;
         public bool wupengzhuang;
         public float gatherNoCollisionUntil;
+        internal bool collisionStateInitialized;
+        internal bool collisionIgnoreRequested;
+        internal bool collisionRefreshPending;
+        internal UnityEngine.Object collisionRagdoll;
         public DingDian dingdian;//个人定点
 
         public bool zuoxia;//坐下
@@ -241,7 +251,15 @@ namespace YxModDll.Patches
         //public bool BoFangDongHua;
         public float bufasudu = 1.5f;
         public bool wallrun; //轻功
+        public bool iceSkate; //滑冰
+        internal LegMuscles iceSkateLegs;
+        internal float iceSkateBallFriction;
+        internal float iceSkateFootFriction;
+        internal HumanPhysicsState.MaterialState iceSkateBallMaterialState;
+        internal HumanPhysicsState.MaterialState iceSkateFootMaterialState;
         public bool heatVision; //电眼逼人
+        internal bool heatVisionVisualPresent;
+        internal bool heatVisionSyncPending;
         public bool webs;
         public bool websManual; //是否多个蛛丝
         public Dictionary<LineRenderer, SpringJoint> Webs = new Dictionary<LineRenderer, SpringJoint>();
@@ -311,6 +329,7 @@ namespace YxModDll.Patches
             ext.serverDragValue = GameplayDefaultDrag;
             ext.accessor.overridenDrag = false;
             human.SetDrag(drag, external: false);
+            HumanPhysicsState.ApplyDragOverrides(human);
         }
 
         private void InitializeServerAttributeDefaults()
@@ -351,7 +370,7 @@ namespace YxModDll.Patches
 
         internal void YxModChuShiHua()
         {
-            dingdian = new DingDian();
+            dingdian = new DingDian(this);
             var ext = HumanStateExtHelper.GetExt(human);
             if (human == Human.all[0])
             {
@@ -450,6 +469,7 @@ namespace YxModDll.Patches
             chaichu = UI_WanJia.allchaichu;
             kongqipao = UI_WanJia.allkongqipao;
 
+            iceSkate = UI_WanJia.allIceSkate;
             autoHandEnabled = UI_WanJia.allzidongshenshou;
             if (autoHandEnabled)
             {

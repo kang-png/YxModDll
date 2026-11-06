@@ -17,20 +17,22 @@ namespace YxModDll.Mod
         }
 
         private readonly List<PlayerMarker> playerMarkers = new List<PlayerMarker>();
-        private readonly List<Human> contextCandidates = new List<Human>();
         private Human mapFollowTarget;
         private Human contextTarget;
         private bool contextOpen;
         private Rect contextRect;
         private Vector2 contextScroll;
-        private WorldMapAction? pendingAction;
-        private bool pendingReverse;
+        private UiState playerSubMenu;
+        private UiState playerSubMenuLayout;
+        private Rect playerSubMenuRect;
         private bool leftHandTakenOver;
         private bool rightHandTakenOver;
         private string mapNotice;
         private float noticeUntil;
 
-        public static bool MapInputActive => IsWorldMapOpen && instance != null && !pointTextFocused && !NetChat.typing && !Shell.visible
+        internal static bool IsPlayerContextOpen => IsWorldMapOpen && instance != null && instance.contextOpen && instance.contextTarget != null;
+
+        public static bool MapInputActive => IsWorldMapOpen && instance != null && !pointTextFocused && !IsPlayerContextOpen && !NetChat.typing && !Shell.visible
             && MenuSystem.instance != null && MenuSystem.instance.state == MenuSystemState.Inactive;
 
         private void ResetMapInteraction()
@@ -38,8 +40,8 @@ namespace YxModDll.Mod
             ResetPointInteraction();
             contextOpen = false;
             contextTarget = null;
-            pendingAction = null;
-            contextCandidates.Clear();
+            playerSubMenu = UiState.Null;
+            playerSubMenuLayout = UiState.Null;
             playerMarkers.Clear();
             mapFollowTarget = null;
             leftHandTakenOver = rightHandTakenOver = false;
@@ -51,7 +53,7 @@ namespace YxModDll.Mod
             ref float cameraPitch, ref float cameraYaw, ref float leftExtend, ref float rightExtend,
             ref bool jump, ref bool playDead, ref bool shooting)
         {
-            if (IsWorldMapOpen && pointTextFocused)
+            if (IsWorldMapOpen && (pointTextFocused || IsPlayerContextOpen))
             {
                 Human editing = GetLocalHuman();
                 if (editing != null && editing.controls == controls)
@@ -217,152 +219,174 @@ namespace YxModDll.Mod
         {
             contextPoint = null;
             groundContext = false;
-            contextCandidates.Clear();
-            pendingAction = null;
+            contextTarget = null;
+            playerSubMenu = UiState.Null;
+            playerSubMenuLayout = UiState.Null;
             contextScroll = Vector2.zero;
+            Vector2 mouse = Event.current.mousePosition;
+            float nearest = float.MaxValue;
             for (int i = 0; i < playerMarkers.Count; i++)
             {
                 PlayerMarker marker = playerMarkers[i];
                 if (marker.human == null) continue;
                 Rect nameRect = new Rect(), bodyRect = new Rect();
                 GetPlayerHitRects(ref marker, ref image, ref nameRect, ref bodyRect);
-                if (PlayerMarkerHit(ref marker, ref image, ref nameRect, ref bodyRect))
-                    contextCandidates.Add(marker.human);
+                if (!PlayerMarkerHit(ref marker, ref image, ref nameRect, ref bodyRect)) continue;
+                float x = image.x + Mathf.Clamp01(marker.viewport.x) * image.width;
+                float y = image.y + (1f - Mathf.Clamp01(marker.viewport.y)) * image.height;
+                float distance = MapViewMath.MarkerDistanceSquared(x, y, mouse.x, mouse.y);
+                // 同距离保留列表中先命中的人，重叠时也直接确定一个目标。
+                if (distance < nearest) { nearest = distance; contextTarget = marker.human; }
             }
-            if (contextCandidates.Count == 0)
-            {
-                contextOpen = false;
-                contextTarget = null;
-                return;
-            }
-            contextTarget = contextCandidates.Count == 1 ? contextCandidates[0] : null;
-            float height = Mathf.Min(WorldMapActions.UseChatCommands ? 400f : 580f, UI.GuiScreenHeight - 80f);
-            contextRect = new Rect(Mathf.Clamp(Event.current.mousePosition.x, 8f, UI.GuiScreenWidth - 328f),
-                Mathf.Clamp(Event.current.mousePosition.y, 52f, UI.GuiScreenHeight - height - 16f), 320f, height);
-            contextOpen = true;
+            contextOpen = contextTarget != null;
+            if (!contextOpen) return;
+            contextRect = new Rect(mouse.x, mouse.y, 0f, 0f);
+            SizePlayerContext();
             dragging = false;
+            GUI.FocusControl(null);
             if (GUIUtility.hotControl == dragControl) GUIUtility.hotControl = 0;
+        }
+
+        internal static bool TryOpenPlayerSubMenu(UiState state)
+        {
+            if (!IsPlayerContextOpen) return false;
+            instance.playerSubMenu = state;
+            GUI.FocusControl(null);
+            return true;
+        }
+
+        internal static bool TryCompletePlayerSubMenu(UiState state)
+        {
+            if (!IsPlayerContextOpen || instance.playerSubMenu != state) return false;
+            instance.playerSubMenu = UiState.Null;
+            instance.nextRender = 0f;
+            return true;
+        }
+
+        private bool MapContextContains(Vector2 mouse)
+        {
+            if (contextOpen && playerSubMenuLayout != UiState.Null && playerSubMenuRect.Overlaps(contextRect))
+                return playerSubMenuRect.Contains(mouse);
+            return contextOpen && (contextRect.Contains(mouse)
+                || (playerSubMenuLayout != UiState.Null && playerSubMenuRect.Contains(mouse)));
+        }
+
+        private void SizePlayerContext()
+        {
+            UI_Main.RefreshSharedLayout();
+            contextRect.width = Mathf.Min(UI_WanJia.ControlAreaWidth + UI_Windows.biankuangsize * 2, UI.GuiScreenWidth - 16f);
+            contextRect.height = Mathf.Min(UI_Main.wanjiaUI_gao, UI.GuiScreenHeight - 80f);
+            contextRect.x = Mathf.Clamp(contextRect.x, 8f, UI.GuiScreenWidth - contextRect.width - 8f);
+            contextRect.y = Mathf.Clamp(contextRect.y, 52f, UI.GuiScreenHeight - contextRect.height - 16f);
+        }
+
+        private bool PositionPlayerSubMenu()
+        {
+            float width, height;
+            switch (playerSubMenuLayout)
+            {
+                case UiState.ChuanSong: width = UI_Main.chuansongUI_kuan; height = UI_Main.chuansongUI_gao; break;
+                case UiState.XuanFu: width = UI_Main.xuanfuUI_kuan; height = UI_Main.xuanfuUI_gao; break;
+                case UiState.ShadowFollow: width = UI_Main.shadowFollowUI_kuan; height = UI_Main.shadowFollowUI_gao; break;
+                case UiState.QianShou: width = UI_Main.qianshouUI_kuan; height = UI_Main.qianshouUI_gao; break;
+                case UiState.QinQin: width = UI_Main.qinqinUI_kuan; height = UI_Main.qinqinUI_gao; break;
+                case UiState.Bei: width = UI_Main.beiUI_kuan; height = UI_Main.beiUI_gao; break;
+                default: throw new ArgumentOutOfRangeException(nameof(playerSubMenuLayout));
+            }
+            width = Mathf.Min(width, UI.GuiScreenWidth - 16f);
+            height = Mathf.Min(height, UI.GuiScreenHeight - 80f);
+            bool beside = MapViewMath.TryPlaceSubMenu(contextRect.x, contextRect.width, width, UI.GuiScreenWidth, out float x);
+            playerSubMenuRect = new Rect(Mathf.Clamp(x, 8f, UI.GuiScreenWidth - width - 8f),
+                Mathf.Clamp(contextRect.y, 52f, UI.GuiScreenHeight - height - 16f), width, height);
+            return beside;
         }
 
         private void DrawMapContextMenu()
         {
             if (!contextOpen) return;
             if (contextPoint != null || groundContext) { DrawPointContextMenu(); return; }
-            Human local = GetLocalHuman();
-            if (local == null) { contextOpen = false; return; }
-            Color previous = GUI.color;
-            GUI.color = new Color(0.09f, 0.1f, 0.12f, 0.97f);
-            RoundedUI.Panel(ref contextRect);
-            GUI.color = previous;
-            GUILayout.BeginArea(contextRect);
-            contextScroll = GUILayout.BeginScrollView(contextScroll);
-            UI.Label(contextTarget != null ? MapPlayerName(contextTarget) : "重叠玩家：请选择");
-            if (UI.Button("关闭菜单", buttonStyle)) contextOpen = false;
-            if (pendingAction.HasValue)
+            if (contextTarget == null || !Human.all.Contains(contextTarget)) { contextOpen = false; return; }
+            // 按钮点击只更新请求状态；新增/切换 GUILayout 区域等到下一次 Layout。
+            if (Event.current.type == EventType.Layout)
             {
-                UI.Label("选择另一名玩家");
-                if (UI.Button("返回", buttonStyle)) pendingAction = null;
-                else
-                {
-                    foreach (Human other in Human.all)
-                    {
-                        if (other == null || other == local || other.player == null) continue;
-                        if (UI.Button(MapPlayerName(other), buttonStyle))
-                        {
-                            ExecuteMapAction(pendingAction.Value, pendingReverse ? other : local, pendingReverse ? local : other);
-                            break;
-                        }
-                    }
-                }
+                SizePlayerContext();
+                playerSubMenuLayout = playerSubMenu;
             }
-            else if (contextTarget == null)
+            UiState subMenu = playerSubMenuLayout;
+            if (subMenu != UiState.Null && !PositionPlayerSubMenu())
             {
-                foreach (Human candidate in contextCandidates)
-                {
-                    if (candidate != null && UI.Button(MapPlayerName(candidate), buttonStyle)) contextTarget = candidate;
-                }
+                DrawPlayerSubMenu(subMenu);
+                return;
             }
-            else
+            UI.CreatUiBox(contextRect, UI_Windows.WindowsTexture);
+            float border = UI_Windows.biankuangsize;
+            Rect header = new Rect(contextRect.x + border, contextRect.y, contextRect.width - border * 2, UI_Windows.biaotiUiheight);
+            GUILayout.BeginArea(header);
+            GUILayout.BeginHorizontal();
+            UI.Label(MapPlayerName(contextTarget), UI.styleTitle(), GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
+            if (UI.Button(mapFollowTarget == contextTarget ? "停止跟随" : "地图跟随", buttonStyle, GUILayout.Width(92f)))
             {
-                if (UI.Button("地图软跟随此人", buttonStyle)) { StartMapFollow(contextTarget); contextOpen = false; }
-                if (mapFollowTarget != null && UI.Button("停止地图软跟随", buttonStyle)) { mapFollowTarget = null; contextOpen = false; }
-                string reason;
-                bool allowed = WorldMapActions.CanRequest(out reason);
-                if (!allowed) UI.Label(reason);
-                bool previousEnabled = GUI.enabled;
-                GUI.enabled = previousEnabled && allowed;
-                if (contextTarget == local)
-                {
-                    ChoosePlayerButton("传送到玩家…", WorldMapAction.Teleport, false);
-                    if (!WorldMapActions.UseChatCommands)
-                        ChoosePlayerButton("人物跟随玩家…", WorldMapAction.Follow, false);
-                    ChoosePlayerButton("挂到玩家头上…", WorldMapAction.Head, false);
-                    if (!WorldMapActions.UseChatCommands)
-                    {
-                        ChoosePlayerButton("上玩家的背…", WorldMapAction.Carry, false);
-                        ChoosePlayerButton("我来背其他玩家…", WorldMapAction.Carry, true);
-                    }
-                    ChoosePlayerButton("让玩家挂我头上…", WorldMapAction.Head, true);
-                    if (!WorldMapActions.UseChatCommands)
-                        ChoosePlayerButton("让玩家跟随我…", WorldMapAction.Follow, true);
-                    ChoosePlayerButton("把玩家传送过来…", WorldMapAction.Teleport, true);
-                }
-                else
-                {
-                    MapActionButton("我传送到他身边", WorldMapAction.Teleport, local, contextTarget);
-                    if (!WorldMapActions.UseChatCommands)
-                        MapActionButton("人物跟随他", WorldMapAction.Follow, local, contextTarget);
-                    MapActionButton("挂到他头上", WorldMapAction.Head, local, contextTarget);
-                    if (!WorldMapActions.UseChatCommands)
-                    {
-                        MapActionButton("上他的背", WorldMapAction.Carry, local, contextTarget);
-                        MapActionButton("我来背他", WorldMapAction.Carry, contextTarget, local);
-                    }
-                    MapActionButton("让他挂我头上", WorldMapAction.Head, contextTarget, local);
-                    if (!WorldMapActions.UseChatCommands)
-                        MapActionButton("让他跟随我", WorldMapAction.Follow, contextTarget, local);
-                    MapActionButton("把他传送过来", WorldMapAction.Teleport, contextTarget, local);
-                    if (!WorldMapActions.UseChatCommands)
-                    {
-                        MapActionButton("让他从背上下来", WorldMapAction.StopCarry, contextTarget, null);
-                        MapActionButton("取消他的挂头", WorldMapAction.StopHead, contextTarget, null);
-                        MapActionButton("取消他的人物跟随", WorldMapAction.StopFollow, contextTarget, null);
-                    }
-                }
-                if (!WorldMapActions.UseChatCommands)
-                {
-                    MapActionButton("取消我的人物跟随", WorldMapAction.StopFollow, local, null);
-                    MapActionButton("取消我的挂头", WorldMapAction.StopHead, local, null);
-                    MapActionButton("从别人背上下来", WorldMapAction.StopCarry, local, null);
-                }
-                else UI.Label("发送 ntp / tp 聊天命令，需房主支持。");
-                GUI.enabled = previousEnabled;
+                if (mapFollowTarget == contextTarget) mapFollowTarget = null;
+                else StartMapFollow(contextTarget);
             }
+            if (UI.Button("━", buttonStyle, GUILayout.Width(25f))) { contextOpen = false; playerSubMenu = UiState.Null; GUI.FocusControl(null); }
+            GUILayout.EndHorizontal();
+            GUILayout.EndArea();
+            Rect body = new Rect(contextRect.x + border, header.yMax, contextRect.width - border * 2,
+                contextRect.height - UI_Windows.biaotiUiheight - border);
+            UI.CreatUiBox(body, UI_Windows.gongnengquTexture2);
+            GUILayout.BeginArea(body);
+            contextScroll = GUILayout.BeginScrollView(contextScroll, GUILayout.ExpandWidth(true));
+            UI_WanJia.DrawContextControls(contextTarget);
             GUILayout.EndScrollView();
             GUILayout.EndArea();
+            if (contextOpen && subMenu != UiState.Null)
+            {
+                PositionPlayerSubMenu();
+                DrawPlayerSubMenu(subMenu);
+            }
         }
 
-        private void ChoosePlayerButton(string text, WorldMapAction action, bool reverse)
+        private string PlayerSubMenuTitle(UiState state)
         {
-            if (!UI.Button(text, buttonStyle)) return;
-            pendingAction = action;
-            pendingReverse = reverse;
-            contextScroll = Vector2.zero;
+            switch (state)
+            {
+                case UiState.ChuanSong: return "传送至";
+                case UiState.XuanFu: return "悬浮于";
+                case UiState.ShadowFollow: return "影子跟随";
+                case UiState.QianShou: return "牵手";
+                case UiState.QinQin: return "亲亲";
+                case UiState.Bei: return "被..背";
+                default: throw new ArgumentOutOfRangeException(nameof(state));
+            }
         }
 
-        private void MapActionButton(string text, WorldMapAction action, Human source, Human target)
+        private void DrawPlayerSubMenu(UiState state)
         {
-            if (UI.Button(text, buttonStyle)) ExecuteMapAction(action, source, target);
-        }
-
-        private void ExecuteMapAction(WorldMapAction action, Human source, Human target)
-        {
-            string result;
-            bool success = WorldMapActions.TryExecute(action, source, target, out result);
-            mapNotice = result;
-            noticeUntil = Time.unscaledTime + 5f;
-            if (success) contextOpen = false;
-            nextRender = 0f;
+            UI.CreatUiBox(playerSubMenuRect, UI_Windows.WindowsTexture);
+            float border = UI_Windows.biankuangsize;
+            Rect header = new Rect(playerSubMenuRect.x + border, playerSubMenuRect.y,
+                playerSubMenuRect.width - border * 2, UI_Windows.biaotiUiheight);
+            GUILayout.BeginArea(header);
+            GUILayout.BeginHorizontal();
+            UI.Label(PlayerSubMenuTitle(state), UI.styleTitle(), GUILayout.ExpandWidth(true));
+            bool back = UI.Button("返回", buttonStyle, GUILayout.Width(54f));
+            GUILayout.EndHorizontal();
+            GUILayout.EndArea();
+            Rect body = new Rect(playerSubMenuRect.x + border, header.yMax, playerSubMenuRect.width - border * 2,
+                Mathf.Max(1f, playerSubMenuRect.yMax - header.yMax - border));
+            GUILayout.BeginArea(body);
+            switch (state)
+            {
+                case UiState.ChuanSong: UI_ChuanSong.CreatUI(body.width, body.height); break;
+                case UiState.XuanFu: UI_XuanFu.CreatUI(body.width, body.height); break;
+                case UiState.ShadowFollow: UI_ShadowFollow.CreatUI(body.width, body.height); break;
+                case UiState.QianShou: UI_QianShou.CreatUI(body.width, body.height); break;
+                case UiState.QinQin: UI_QinQin.CreatUI(body.width, body.height); break;
+                case UiState.Bei: UI_Bei.CreatUI(body.width, body.height); break;
+            }
+            GUILayout.EndArea();
+            if (back) { playerSubMenu = UiState.Null; GUI.FocusControl(null); }
         }
     }
 
@@ -450,7 +474,7 @@ namespace YxModDll.Mod
                     return false;
                 }
                 string command = BuildChatCommand(action, sourceIndex, targetIndex);
-                Chat.SendPlainChatMessage(command);
+                Chat.Send(command, false);
                 result = "已发送聊天命令：" + command + "，由房主处理。";
                 return true;
             }

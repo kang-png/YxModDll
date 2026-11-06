@@ -319,6 +319,7 @@ namespace YxModDll.Mod
 
         private void LateUpdate()
         {
+            useGUILayout = IsWorldMapOpen && levelObject != null;
             if ((!SetMiniMap && !IsWorldMapOpen) || !HasLevel() || Time.unscaledTime < nextRender) return;
             Human human = GetLocalHuman();
             if (human == null) return;
@@ -386,7 +387,13 @@ namespace YxModDll.Mod
                         labelStyle = UI.styleLabel();
                         buttonStyle = UI.styleButton();
                     }
-                    if (IsWorldMapOpen) { GUI.depth = -100; DrawWorldMap(); }
+                    if (IsWorldMapOpen)
+                    {
+                        GUI.depth = -100;
+                        UI.currentTooltip = null;
+                        DrawWorldMap();
+                        UI.DrawTooltip();
+                    }
                     else DrawMiniMap();
                 }
                 finally
@@ -525,7 +532,7 @@ namespace YxModDll.Mod
             Event current = Event.current;
             dragControl = GUIUtility.GetControlID(FocusType.Passive);
             if (NetChat.typing || Shell.visible) return;
-            if (contextOpen && contextRect.Contains(current.mousePosition)) return;
+            if (MapContextContains(current.mousePosition)) return;
             if (pointPanelOpen && PointPanelRect().Contains(current.mousePosition)) return;
             if (current.type == EventType.MouseDown && current.button == 1 && image.Contains(current.mousePosition))
             {
@@ -540,6 +547,8 @@ namespace YxModDll.Mod
             if (contextOpen && current.type == EventType.MouseDown)
             {
                 contextOpen = false;
+                playerSubMenu = UiState.Null;
+                GUI.FocusControl(null);
                 current.Use();
                 return;
             }
@@ -614,9 +623,24 @@ namespace YxModDll.Mod
 
         public static bool MarkerHit(float x, float y, float mouseX, float mouseY, float radius)
         {
+            return MarkerDistanceSquared(x, y, mouseX, mouseY) <= radius * radius;
+        }
+
+        public static float MarkerDistanceSquared(float x, float y, float mouseX, float mouseY)
+        {
             float dx = x - mouseX;
             float dy = y - mouseY;
-            return dx * dx + dy * dy <= radius * radius;
+            return dx * dx + dy * dy;
+        }
+
+        public static bool TryPlaceSubMenu(float parentX, float parentWidth, float menuWidth, float screenWidth, out float x)
+        {
+            x = parentX + parentWidth + 8f;
+            if (x + menuWidth <= screenWidth - 8f) return true;
+            x = parentX - menuWidth - 8f;
+            if (x >= 8f) return true;
+            x = parentX;
+            return false;
         }
 
         public static float FollowBlend(float deltaTime)

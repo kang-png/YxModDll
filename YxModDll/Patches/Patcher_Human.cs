@@ -73,13 +73,6 @@ namespace YxModDll.Patches
 
         }
 
-        private void OnGUI()
-        {
-            //if (GUILayout.Button("开关"))
-            //{
-
-            //}
-        }
         public static void Initialize(Human __instance)
         {
             __instance.ragdoll = __instance.GetComponentInChildren<Ragdoll>();
@@ -319,7 +312,6 @@ namespace YxModDll.Patches
             YxMod.FanChiBangY8_Fun(instance);
             YxMod.NaoSiNi_Fun(instance);
             instance.GetExt().dingdian.DingDian_Fun(instance);
-            YxMod.WuPengZhuang_Fun(instance);
             YxMod.GuaJian_Fun(instance);
             YxMod.WuJiaSi_Fun(instance);
 
@@ -327,23 +319,33 @@ namespace YxModDll.Patches
             {
                 var ext = instance.GetExt();
 
+                if (ext.iceSkate) { PlayerIceSkate.SetEnabled(instance, false); }
                 if (ext.sanjitiao) { ext.sanjitiao = false; }
-                if (ext.bengdi) { YxMod.BengDi(instance); }
+                if (ext.bengdi) { ext.bengdi = false; YxMod.BengDi(instance); }
                 if (ext.qianshui) { ext.qianshui = false; }
                 if (ext.pangxie) { ext.pangxie = false; }
                 if (ext.zhuanquan) { ext.zhuanquan = false; }
                 if (ext.tuoluo) { ext.tuoluo = false; }
                 if (ext.ketouguai) { ext.ketouguai = false; }
-                if (ext.touzhuan180) { ext.touzhuan180 = false; ext.touzhuan180_angle = 0f; HumanCollision.EnableCollider(instance, instance.ragdoll.partHead.collider); instance.ragdoll.partHead.rigidbody.isKinematic = false; if (ext.touzhuan180_headJoint != null) { ext.touzhuan180_headJoint.connectedBody = ext.touzhuan180_headJointConnectedBody; ext.touzhuan180_headJoint = null; } }
-                if (ext.diaosigui) { YxMod.DiaoSiGui(instance); }
-                if (ext.daoli) { YxMod.DaoLi(instance); }
+                if (ext.touzhuan180) { ext.touzhuan180 = false; ext.touzhuan180_angle = 0f; HumanCollision.EnableCollider(instance, instance.ragdoll.partHead.collider); instance.ragdoll.partHead.rigidbody.isKinematic = HumanPhysicsState.KinematicRequired(instance, instance.ragdoll.partHead.rigidbody); if (ext.touzhuan180_headJoint != null) { ext.touzhuan180_headJoint.connectedBody = ext.touzhuan180_headJointConnectedBody; ext.touzhuan180_headJoint = null; } }
+                if (ext.diaosigui) { ext.diaosigui = false; YxMod.DiaoSiGui(instance); }
+                if (ext.daoli) { ext.daoli = false; YxMod.DaoLi(instance); }
                 if (ext.chaichu) { ext.chaichu = false; }
                 if (ext.kongqipao) { ext.kongqipao = false; }
-                if (ext.tuique) { YxMod.TuiQue(instance); }
-                if (ext.tuiguai) { YxMod.TuiGuai(instance); }
-                if (ext.diantun) { YxMod.DianTun(instance); }
-                if (ext.qiqiu) { YxMod.QiQiu(instance); }
-                if (ext.chaojitiao) { YxMod.chaojitiao(instance); }
+                if (ext.tuique) { ext.tuique = false; YxMod.TuiQue(instance); }
+                if (ext.tuiguai) { ext.tuiguai = false; YxMod.TuiGuai(instance); }
+                if (ext.diantun) { ext.diantun = false; YxMod.DianTun(instance); }
+                if (ext.qiqiu) { ext.qiqiu = false; YxMod.QiQiu(instance); }
+                ext.chaojitiao = false;
+                ext.chaojishanxian = false;
+                ext.wuxiantiao = false;
+                ext.wallrun = false;
+                ext.flips = false;
+                ext.canFlip = false;
+                ext.controlSword = false;
+                ext.qiqiuxifa = false;
+                ext.heatVision = false;
+                ext.webs = false;
                 if (ext.shouhua) { ext.shouhua = false; }
             }
             YxMod.QianShou_Fun(instance);
@@ -370,6 +372,7 @@ namespace YxModDll.Patches
             YxMod.ShanXian_Fun(instance);
             YxMod.ChaoRen_Fun(instance);
             YxMod.HeiZhuan_Fun(instance);
+            PlayerIceSkate.Refresh(instance);
             YxMod.WallRun(instance);
             YxMod.HeatVisionFun(instance);
             YxMod.WebsFun(instance);
@@ -384,6 +387,7 @@ namespace YxModDll.Patches
             // Apply attachment/AFK collision restrictions after Y and other
             // actions have restored individual body parts this tick.
             HumanCollision.EnforceModes(instance);
+            YxMod.WuPengZhuang_Fun(instance);
         }
         private static void LimitFallSpeed(Human instance)
         {

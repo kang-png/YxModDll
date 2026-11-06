@@ -405,6 +405,7 @@ namespace YxModDll.Mod
                 case "yulexitong_KaiGuan":
                     yulexitong_KaiGuan = enabled;
                     PlayerPrefs.SetInt("yulexitong_KaiGuan", enabled ? 1 : 0);
+                    if (!enabled) UI_WanJia.ClearEntertainmentSelections();
                     if (NetGame.isServer)
                     {
                         foreach (Human human in Human.all)

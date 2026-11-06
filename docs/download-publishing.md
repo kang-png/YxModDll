@@ -11,8 +11,6 @@
 
 只需沿用 x64 手动发布工作流。构建任务继续发布 Static / OSS / GitHub；新增 `publish-download` 任务从构建工件调用 `tools/x64/publish-download.py`，最后 QQ 任务从轻量服务器取包。CDN 按请求自动回源，无需对象存储上传 API。
 
-手动发布的 `publish_qq` 输入控制 QQ 群文件与发布通知，默认开启；设为 `false` 可只发布下载渠道。
-
 仓库 Secrets 为 `DOWNLOAD_SSH_KEY` 和 `DOWNLOAD_SSH_KNOWN_HOSTS`。私钥仅用于专用 `yxmod-publish` 账户，SSH 强制执行 `/usr/local/lib/yxmod-download/download-receiver.py`，禁用交互和端口转发；不使用 root 发布密钥。
 
 服务器内容在 `/srv/yxmod-download`。接收端在非公开目录解包和核验所有文件，保留按版本/哈希命名的历史对象，最后原子切换 `public/x64`。校验失败不会切换已发布清单。

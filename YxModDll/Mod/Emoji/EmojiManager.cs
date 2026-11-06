@@ -106,8 +106,19 @@ namespace YxModDll.Mod.Emoji
             EmojiConfig.instance.SaveNow();
         }
 
+        private void LateUpdate()
+        {
+            useGUILayout = NetChat.typing;
+        }
+
         private void OnGUI()
         {
+            if (!NetChat.typing)
+            {
+                showPanel = false;
+                hoveredUrl = null; hoveredTexture = null; hoveredName = null;
+                return;
+            }
             using (UI.BeginGuiScale())
             {
                 EnsureStyles();

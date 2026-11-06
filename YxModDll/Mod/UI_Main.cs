@@ -401,6 +401,13 @@ namespace YxModDll.Mod
             HideMouseWhenNoWindowOpen();
         }
 
+        internal static void RefreshSharedLayout()
+        {
+            GameObject host = YxMod.GetHostObject();
+            UI_Main main = host != null ? host.GetComponent<UI_Main>() : null;
+            if (main != null) main.RefreshDynamicLayout();
+        }
+
         private void RefreshDynamicLayout()
         {
             RefreshHuanTuLayout();
@@ -772,6 +779,13 @@ namespace YxModDll.Mod
 
         private void OnApplicationQuit() => RoundedUI.Release();
 
+
+        void LateUpdate()
+        {
+            // Unity allocates layout groups before OnGUI, including when its body returns early.
+            useGUILayout = (ShowUI || HasAnyManagedWindowOpen()) && !MiniMap.IsWorldMapOpen
+                && !HotKeyEditor.IsOpen && !YxModDll.Mod.Features.ReplayMenu.IsOpen && !ItemPendantMenu.IsOpen;
+        }
 
         void OnGUI()
         {

@@ -16,6 +16,8 @@ namespace YxModDll.Mod
         {
             yuan_humanID = fallbackIndex;
             yuan_humanToken = Chat.GetHumanTargetToken(sourceHuman);
+            humanID = -1;
+            wuti_scrollPosition = Vector2.zero;
         }
 
         public static void SetSourceHumanByListIndex(int sourceIndex)
@@ -23,16 +25,19 @@ namespace YxModDll.Mod
             SetSourceHuman(UI.GetHumanByListIndex(sourceIndex, true), sourceIndex);
         }
 
-        public static void CreatUI()//创建菜单功能区
+        public static void CreatUI()
         {
-            float kehuquHeight = UI_Main.chuansongUI_gao - UI_Windows.biaotiUiheight;
-            float kehuquWeith = UI_Main.chuansongUI_kuan;// - UI_Windows.biankuangsize * 2;
+            CreatUI(UI_Main.chuansongUI_kuan, UI_Main.chuansongUI_gao - UI_Windows.biaotiUiheight);
+        }
+
+        internal static void CreatUI(float kehuquWeith, float kehuquHeight)
+        {
 
             Rect humanlistRect = new Rect(0, 0, kehuquWeith, kehuquHeight);
             UI.CreatUiBox(humanlistRect, UI_Windows.gongnengquTexture);
             GUILayout.BeginArea(humanlistRect);
             wuti_scrollPosition = GUILayout.BeginScrollView(wuti_scrollPosition, GUILayout.ExpandWidth(true)); //开始滚动视图区域
-            if (NetGame.isServer || NetGame.isClient)
+            if (NetGame.isServer || NetGame.isClient || NetGame.isLocal)
             {
                 int i = humanID;
                 string targetToken;
@@ -60,7 +65,15 @@ namespace YxModDll.Mod
             {
                 return;
             }
-            if (NetGame.isServer)
+            if (WorldMapActions.UseChatCommands)
+            {
+                if (!WorldMapActions.TryExecute(WorldMapAction.Teleport, sourceHuman, targetHuman, out string result))
+                {
+                    Chat.TiShi(NetGame.instance.local, result);
+                    return;
+                }
+            }
+            else if (NetGame.isServer || NetGame.isLocal)
             {
                 if (!UI_GongNeng.chuansongxitong_KaiGuan)
                 {
@@ -73,6 +86,7 @@ namespace YxModDll.Mod
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("csz"), $"{Chat.GetHumanTargetToken(sourceHuman)}|{Chat.GetHumanTargetToken(targetHuman)}");//传送至
             }
+            if (MiniMap.TryCompletePlayerSubMenu(UiState.ChuanSong)) return;
             UI_Main.ShowChuanSongUI = false;
             UI_CaiDan.JiXu();
         }

@@ -10,34 +10,27 @@ namespace YxModDll.Mod
 {
     public class c_BeiRen : MonoBehaviour
     {
-        //public static Human bei_human;
+        private static readonly List<Human> carriedHumans = new List<Human>();
         private void FixedUpdate()
         {
             if (NetGame.isClient)
             {
                 return;
             }
-            foreach (Human human in Human.all)
+            for (int i = carriedHumans.Count - 1; i >= 0; i--)
             {
-
-                if (!UI_GongNeng.guajianxitong_KaiGuan)
+                Human human = carriedHumans[i];
+                if (human == null)
                 {
-                    if (human.GetExt().bei_human != null)
-                    {
-                        QuXiaoBeiRen(human);
-                    }
+                    carriedHumans.RemoveAt(i);
+                    continue;
                 }
-                else
+                if (!UI_GongNeng.guajianxitong_KaiGuan || human.GetExt().bei_human == null)
                 {
-                    if (human.GetExt().bei_human != null)
-                    {
-                        human.transform.localPosition = new Vector3(0, -0.3f, -0.3f);
-                        //human.transform.localRotation = Quaternion.Euler(0, 0, 0);
-
-                    }
+                    QuXiaoBeiRen(human);
+                    continue;
                 }
-                //QingChuWuXiaoHuman(human);
-
+                human.transform.localPosition = new Vector3(0, -0.3f, -0.3f);
             }
         }
         private void QingChuWuXiaoHuman(Human human)
@@ -103,6 +96,7 @@ namespace YxModDll.Mod
         //}
         public static void QuXiaoBeiRen(Human human)
         {
+            carriedHumans.Remove(human);
             if(human==null)
             { return; }
             human.GetExt().bei_human = null;
@@ -112,8 +106,8 @@ namespace YxModDll.Mod
             }
             foreach (var rb in human.rigidbodies)
             {
-                rb.isKinematic = false;
-                rb.useGravity = true;
+                rb.isKinematic = HumanPhysicsState.KinematicRequired(human, rb);
+                rb.useGravity = HumanPhysicsState.GravityEnabled(human, rb);
             }
             HumanCollision.RestoreBodyDetection(human);
             HumanCollision.EnforceModes(human);
@@ -145,6 +139,7 @@ namespace YxModDll.Mod
                 }
 
                 human1.GetExt().bei_human = human2;
+                if (!carriedHumans.Contains(human1)) carriedHumans.Add(human1);
 
                 
                 for (int i = 0; i < human1.rigidbodies.Length; i++)
@@ -164,6 +159,7 @@ namespace YxModDll.Mod
 
                 human1.transform.SetParent(human2.ragdoll.partChest.transform);
                 human1.transform.localPosition = new Vector3(0, -0.3f, -0.3f);
+                HumanCollision.Invalidate(human1);
 
                 BeCarriedPose(human1);
 
