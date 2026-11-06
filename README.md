@@ -9,7 +9,7 @@
 网站以本分支 `docs/` 为维护入口，同步到 Static 仓库的 `docs/`（Pages 实际部署目录）及根目录；保留 Static 独立维护的全景页面。
 
 64位构建入口：`./tools/x64/build.ps1`（Release，包含 Reactor、两个原生加载入口及安装器）。
-日常构建执行 `python tools/x64/verify-release.py` 校验产物。功能和原生回归脚本 `./tools/x64/test.ps1`、`./tools/x64/test-native.ps1` 按需手动运行。
+日常构建执行 `python tools/x64/verify-release.py` 校验产物。功能改动按本次需要做一次性验证，临时测试代码和脚本用后清理，不随每个功能长期累积。
 VS 和命令行构建 Release 时，Reactor 保护完成后默认复制托管 DLL 到本机游戏目录，并在生成输出中提示。游戏运行中也直接替换。
 
 `x64` 分支 push 只构建、校验并保存 Actions 产物，不更新线上下载、更新清单或 QQ 群文件。

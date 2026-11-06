@@ -105,7 +105,6 @@ def main():
     # correcting recognition doesn't invalidate an unchanged 8 MB image cache.
     (OUT / "variation-sources.json").write_text(json.dumps(dict(unicode="17.0", source=variation_url,
         sha256=sources.pop(variation_url)), indent=2) + "\n", encoding="utf-8")
-    (ROOT / "tests/data/emoji-variation-sequences-17.0.txt").write_text(data["emoji-variation-sequences.txt"], encoding="utf-8")
     (OUT / "emoji-test.txt").write_text(data["emoji-test.txt"], encoding="utf-8")
     (OUT / "LICENSE-UNICODE.txt").write_text(data["unicode-license.txt"], encoding="utf-8")
     (OUT / "LICENSE-GRAPHICS.txt").write_bytes(archive.read(files["LICENSE-GRAPHICS"]))
