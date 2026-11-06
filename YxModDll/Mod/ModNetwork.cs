@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Reflection;
 using HffMod.Interop;
 using Multiplayer;
-using Steamworks;
 using UnityEngine;
 using YxModDll.Patches;
 
@@ -14,8 +13,6 @@ namespace YxModDll.Mod
     internal sealed class ModNetwork : MonoBehaviour
     {
         private static readonly HashSet<ulong> registered = new HashSet<ulong>();
-        private static readonly Dictionary<ulong, string[]> quality = new Dictionary<ulong, string[]>();
-        private static float qualityAt;
         private void Awake()
         {
             ModChannel.Initialize("YxMod", YxMod.BanBenHao.ToString("0.0", CultureInfo.InvariantCulture) + "+p2p1",
@@ -34,7 +31,6 @@ namespace YxModDll.Mod
                     if (!peer.Negotiated || host == null || !host.isReady || host.players.Count == 0 || host.players[0].human == null || !registered.Add(peer.Id)) continue;
                     Deliver(host, host.hostId, "[YxMod]", "");
                 }
-            if (Time.realtimeSinceStartup >= qualityAt) { qualityAt = Time.realtimeSinceStartup + 1; quality.Clear(); }
         }
         private static void Connected(ModPeer peer)
         {
@@ -46,7 +42,7 @@ namespace YxModDll.Mod
                 SkinSync.SetModCapability(peer.Mod == "YxMod", peer.Supports(ModCaps.SkinRelay));
             }
         }
-        private static void Disconnected(ulong id) { registered.Remove(id); quality.Remove(id); }
+        private static void Disconnected(ulong id) { registered.Remove(id); }
         private void OnDestroy()
         {
             ModChannel.Message -= Receive; ModChannel.Connected -= Connected; ModChannel.Disconnected -= Disconnected; ModChannel.Reset();
@@ -187,21 +183,6 @@ namespace YxModDll.Mod
             UI.Label("Mod：" + Label(player), UI.SetLabelStyle_JuZhong());
             ulong id = ModChannel.Owner(player.host); ModPeer peer = ModChannel.Get(id);
             if (peer == null) return;
-            string[] lines;
-            if (!quality.TryGetValue(id, out lines))
-            {
-                string latency = peer.Rtt < 0 ? "未协商探测" : string.Format(CultureInfo.InvariantCulture, "往返 {0:0} ms · 波动 {1:0} ms · 探测超时 {2}", peer.Rtt, peer.Jitter, peer.ProbeTimeouts);
-                P2PSessionState_t state; string route = "连接未就绪";
-                if (SteamNetworking.GetP2PSessionState(new CSteamID(id), out state))
-                    route = (state.m_bConnectionActive != 0 ? (state.m_bUsingRelay != 0 ? "Steam 中继" : "P2P 直连")
-                        : state.m_bConnecting != 0 ? "P2P 连接中" : "P2P 未连接")
-                        + " · 待发 " + state.m_nBytesQueuedForSend + " B / " + state.m_nPacketsQueuedForSend + " 包";
-                lines = new[] { peer.Negotiated ? "专用通道 2 · 协议 v1" : "兼容模式", latency, route,
-                    "Mod 收/发 " + peer.ReceivedBytes + "/" + peer.SentBytes + " B · 发送失败 " + peer.SendFailures };
-                quality[id] = lines;
-            }
-            foreach (string line in lines)
-                UI.Label(line, UI.SetLabelStyle_JuZhong(), GUILayout.ExpandWidth(true));
             ModPeer host = ModChannel.Get(ModChannel.ServerId);
             if (NetGame.isClient && host != null && host.Mod == "HumanMod")
             {

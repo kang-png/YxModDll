@@ -63,7 +63,10 @@
     <Reference Include="System.Security" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
-    <Reference Include="System.Numerics" />
+    <Reference Include="System.Numerics">
+      <HintPath>$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319\System.Numerics.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
     <!-- Unity 相关dll引用 -->
     <Reference Include="ProBuilderCore-Unity5">
       <HintPath>libs\ProBuilderCore-Unity5.dll</HintPath>
@@ -179,6 +182,11 @@
     <Compile Include="Mod\AiBot.cs" />
     <Compile Include="Mod\Emoji\EmojiConfig.cs" />
     <Compile Include="Mod\Emoji\EmojiManager.cs" />
+    <Compile Include="Mod\Emoji\EmojiFunBoxPanel.cs" />
+    <Compile Include="Mod\Emoji\FunBoxProtocol.cs" />
+    <Compile Include="Mod\Emoji\FunBoxCatalog.cs" />
+    <Compile Include="Mod\Emoji\FunBoxService.cs" />
+    <Compile Include="Mod\Emoji\WebpDecoder.cs" />
     <Compile Include="Mod\Emoji\EmojiMediaProtocol.cs" />
     <Compile Include="Mod\Emoji\EmojiUpload.cs" />
     <Compile Include="Mod\Emoji\GifDecoder.cs" />
@@ -295,6 +303,7 @@
     <Compile Include="Mod\EngineScheduling.cs" />
     <Compile Include="Mod\CollisionRecovery.cs" />
     <Compile Include="Mod\PlayerBodyRebuilder.cs" />
+    <Compile Include="Mod\BodyScaleVisual.cs" />
     <Compile Include="Mod\HostNetworkScheduling.cs" />
     <Compile Include="Mod\NetworkReceiveWorker.cs" />
     <Compile Include="Mod\SkinModule.cs" />
@@ -347,6 +356,8 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Mod\Pets\Assets\catalog.json"><LogicalName>YxModDll.Pets.catalog.json</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Mod\Emoji\FunBoxAssets\catalog.json"><LogicalName>YxModDll.FunBox.catalog.json</LogicalName></EmbeddedResource>
+    <None Include="Mod\Emoji\FunBoxAssets\sources.json" />
     <EmbeddedResource Include="Mod\Emoji\UnicodeAssets\sequences.tsv;Mod\Emoji\UnicodeAssets\properties.tsv;Mod\Emoji\UnicodeAssets\NOTICE.txt;Mod\Emoji\UnicodeAssets\LICENSE-*.txt;Mod\Emoji\UnicodeAssets\sources.json;Mod\Emoji\UnicodeAssets\variation-sources.json">
       <LogicalName>YxModDll.EmojiAssets.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>

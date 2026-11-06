@@ -1932,6 +1932,7 @@ namespace YxModDll.Mod
             ["大头萌"] = new() { ["English"] = "Big Head", ["Korean"] = "큰머리" },
             ["脑袋尖尖"] = new() { ["English"] = "Pointy", ["Korean"] = "뾰족" },
             ["小头高达"] = new() { ["English"] = "Gundam", ["Korean"] = "건담" },
+            ["肥嘟嘟"] = new() { ["English"] = "Chubby", ["Korean"] = "통통이" },
             ["头部缩放"] = new() { ["English"] = "Head", ["Korean"] = "머리" },
             ["躯干缩放"] = new() { ["English"] = "Torso", ["Korean"] = "몸통" },
             ["左手缩放"] = new() { ["English"] = "L Arm", ["Korean"] = "왼팔" },

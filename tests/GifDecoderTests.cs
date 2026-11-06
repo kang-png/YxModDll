@@ -37,9 +37,12 @@ internal static class GifDecoderTests
             bool rejected = false;
             using (var gif = new GifDecoder(File.ReadAllBytes(Path.Combine(args[0], "once.gif"))))
                 Check(gif.LoopCount == -1, "没有循环扩展时保持单次播放");
-            try { using (var invalid = new GifDecoder(File.ReadAllBytes(Path.Combine(args[0], "too-many.gif")))) { } }
-            catch (ArgumentException) { rejected = true; }
-            Check(rejected, "拒绝超过 300 帧的 GIF");
+            using (var longer = new GifDecoder(File.ReadAllBytes(Path.Combine(args[0], "too-many.gif"))))
+                Check(longer.FrameCount == 301, "在线 GIF 接受超过原 300 帧限制的完整动画");
+            using (var wider = new GifDecoder(File.ReadAllBytes(Path.Combine(args[0], "loose-wide.gif"))))
+                Check(wider.Width == 512 && wider.Height == 16, "在线 GIF 接受 4096 像素源图并在解码阶段缩至预览大小");
+            using (var larger = new GifDecoder(File.ReadAllBytes(Path.Combine(args[0], "loose-bytes.gif"))))
+                Check(larger.FrameCount == 2, "在线 GIF 接受超过原 8 MiB 限制的文件");
             rejected = false;
             try { using (var invalid = new GifDecoder(new byte[20])) { } }
             catch (ArgumentException) { rejected = true; }

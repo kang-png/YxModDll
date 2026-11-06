@@ -124,7 +124,6 @@ public sealed class PlayerNetworkInfoProbe : MonoBehaviour
         address = (string)args[2]; return result;
     }
     void Refresh() { Call(panel, "RefreshSelectedPlayerNetworkInfo", guest.player.skinUserId, guest.player.host); }
-    void ClearQuality() { ((IDictionary)Get(bridge, "quality")).Clear(); }
     IEnumerator Frames()
     {
         int start = repaints;
@@ -214,9 +213,9 @@ public sealed class PlayerNetworkInfoProbe : MonoBehaviour
         {
             panelWidth = width; Call(ui, "ApplyCustomGuiScale", scale);
             var frames = Frames(); while (frames.MoveNext()) yield return frames.Current;
-            if (paints.Count < 6 || paints.Any(p => p.Required > p.Rect.height + 1))
+            if (paints.Count != 2 || paints.Any(p => p.Required > p.Rect.height + 1))
                 foreach (Paint paint in paints) Log("LAYOUT " + paint.Text.Replace('\n', '|') + " rect=" + paint.Rect + " required=" + paint.Required);
-            Check(paints.Count >= 6 && paints.All(p => p.Required <= p.Rect.height + 1), "all diagnostic/location text fits: width=" + width + " scale=" + scale);
+            Check(paints.Count == 2 && paints.Any(p => p.Text.StartsWith("Mod：")) && paints.All(p => p.Required <= p.Rect.height + 1), "only Mod and network info remain and fit: width=" + width + " scale=" + scale);
             Paint info = paints.Single(p => p.Text.StartsWith("P2P:"));
             Check(info.Text.Contains("\nIP: 203.0.113.42") && info.Text.Contains("\n归属地: Shanghai"), "IP and location use separate rows at width=" + width + " scale=" + scale);
         }
@@ -232,9 +231,9 @@ public sealed class PlayerNetworkInfoProbe : MonoBehaviour
         var ordinary = Frames(); while (ordinary.MoveNext()) yield return ordinary.Current;
         Check(paints.Single(p => p.Text.StartsWith("P2P:")).Text.Contains("Shanghai") && !paints.Any(p => p.Text.Contains("IP:")), "ordinary user retains location without raw IP");
         developer = true;
-        session.m_bConnectionActive = 0; session.m_bConnecting = 1; ClearQuality();
+        session.m_bConnectionActive = 0; session.m_bConnecting = 1; Refresh();
         var connecting = Frames(); while (connecting.MoveNext()) yield return connecting.Current;
-        Check(paints.Any(p => p.Text.Contains("P2P 连接中")) && !paints.Any(p => p.Text.Contains("P2P 直连")), "diagnostics distinguish connecting from active direct");
+        Check(paints.Single(p => p.Text.StartsWith("P2P:")).Text == "P2P: 连接中", "network info shows connecting without stale address or diagnostics");
         Seed(local);
         var own = Frames(); while (own.MoveNext()) yield return own.Current;
         Check(!paints.Any(p => p.Text.StartsWith("P2P:")), "selected local player has no remote address section");

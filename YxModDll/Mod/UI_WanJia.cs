@@ -1236,13 +1236,22 @@ namespace YxModDll.Mod
                     });
                     GUILayout.EndHorizontal();
 
-                        UI.CreatAnNiu("重置", false, () =>
+                    GUILayout.BeginHorizontal();
+                    UI.CreatAnNiu("肥嘟嘟", false, () =>
+                    {
+                        foreach (Human human in Human.all)
                         {
-                            foreach (Human human in Human.all)
-                            {
-                                ScaleSync(human, head: 1.0f, torso: 1.0f, leftArm: 1.0f, rightArm: 1.0f, leftLeg: 1.0f, rightLeg: 1.0f, ball: 1.0f);
-                            }
-                        });
+                            ScaleSync(human, head: 1.3f, torso: 1.0f, leftArm: 0.7f, rightArm: 0.7f, leftLeg: 0.7f, rightLeg: 0.7f, ball: 1.3f);
+                        }
+                    }, "由泡总提供");
+                    UI.CreatAnNiu("重置", false, () =>
+                    {
+                        foreach (Human human in Human.all)
+                        {
+                            ScaleSync(human, head: 1.0f, torso: 1.0f, leftArm: 1.0f, rightArm: 1.0f, leftLeg: 1.0f, rightLeg: 1.0f, ball: 1.0f);
+                        }
+                    });
+                    GUILayout.EndHorizontal();
                     }
 
                 }
@@ -1590,6 +1599,10 @@ namespace YxModDll.Mod
                     GUILayout.EndHorizontal();
 
                     GUILayout.BeginHorizontal();
+                    UI.CreatAnNiu("肥嘟嘟", false, () =>
+                    {
+                        ScaleSync(human, head: 1.3f, torso: 1.0f, leftArm: 0.7f, rightArm: 0.7f, leftLeg: 0.7f, rightLeg: 0.7f, ball: 1.3f);
+                    }, "由泡总提供");
                     UI.CreatAnNiu("重置", false, () =>
                     {
                         human.GetExt().scaleHead = 1.0f;
@@ -3474,6 +3487,8 @@ namespace YxModDll.Mod
                 ext.scaleBall = ball.Value;
                 human.ragdoll.partBall.transform.localScale = Vector3.one * ball.Value;
             }
+
+            BodyScaleVisual.Sync(human);
         }
 
         private static string BuildHumanScaleMessage(Human human)

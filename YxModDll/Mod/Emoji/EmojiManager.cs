@@ -14,7 +14,8 @@ namespace YxModDll.Mod.Emoji
             History,
             Favorites,
             All,
-            Upload
+            Upload,
+            FunBox
         }
 
         private const int ThumbnailSize = 128;
@@ -162,6 +163,10 @@ namespace YxModDll.Mod.Emoji
             {
                 DrawMedia(ref contentRect);
             }
+            else if (selectedTab == EmojiTab.FunBox)
+            {
+                DrawFunBox(ref contentRect);
+            }
             else
             {
                 float clearWidth = selectedTab == EmojiTab.History ? 116f : 0f;
@@ -194,7 +199,7 @@ namespace YxModDll.Mod.Emoji
 
         private void DrawTabs(ref Rect navigation)
         {
-            string[] labels = { "历史记录", "我的收藏", "全部表情", "上传图片" };
+            string[] labels = { "历史记录", "我的收藏", "全部表情", "上传图片", "FunBox" };
             float tabWidth = (navigation.width - 8f - 4f * (labels.Length - 1)) / labels.Length;
             for (int i = 0; i < labels.Length; i++)
             {
@@ -211,6 +216,7 @@ namespace YxModDll.Mod.Emoji
             {
                 selectedTab = tab;
                 scrollPos = Vector2.zero;
+                if (tab == EmojiTab.FunBox && !funBoxLoaded && !funBoxLoading) StartCoroutine(LoadFunBoxCatalog());
             }
         }
 
@@ -260,11 +266,12 @@ namespace YxModDll.Mod.Emoji
             }
 
             string url = emoji.emojiUrl.Trim();
-            EnsureThumbnail(url);
+            string thumbnailUrl = string.IsNullOrEmpty(emoji.thumbnailUrl) ? url : emoji.thumbnailUrl;
+            EnsureThumbnail(thumbnailUrl);
 
             Rect imageRect = new Rect(tileRect.x + (TileWidth - CellSize) * 0.5f, tileRect.y + 4f, CellSize, CellSize);
             Texture2D texture;
-            bool loaded = thumbnailCache.TryGetValue(url, out texture) && texture != null;
+            bool loaded = thumbnailCache.TryGetValue(thumbnailUrl, out texture) && texture != null;
             // 点击区域保持不变，图片单独绘制，避免 GUI.Button 的贴图颜色转换和灰色染色。
             bool clicked = UI.ButtonAt(ref imageRect, loaded ? "" : "...", emojiButtonStyle);
             if (loaded)

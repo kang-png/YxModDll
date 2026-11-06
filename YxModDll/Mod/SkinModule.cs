@@ -1,6 +1,7 @@
 using HumanAPI;
 using Multiplayer;
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using YxModDll.Mod.Features;
 
@@ -18,7 +19,25 @@ namespace YxModDll.Mod
         private Vector2 _skinListScrollPos;
         private bool _skinListExpanded;
         private const float SkinItemThumbSize = 90f;
+        private const float SkinItemHeight = 102f;
         private const float SkinListHeight = 420f;
+        private const int MaxCachedSkinPreviews = 16;
+        private readonly List<RagdollPresetMetadata> _visibleSkins = new List<RagdollPresetMetadata>();
+        private readonly List<SkinPreview> _skinPreviews = new List<SkinPreview>();
+        private int _skinListDrawFrame = -2;
+        private GUIStyle _skinItemLabelStyle;
+
+        private sealed class SkinPreview
+        {
+            public RagdollPresetMetadata Preset;
+            public Texture Texture;
+            public bool HasReference;
+
+            public void Release()
+            {
+                if (HasReference) Preset.ReleaseThumbnailReference();
+            }
+        }
 
         private void Awake()
         {
@@ -26,7 +45,78 @@ namespace YxModDll.Mod
             _skinListScrollPos = Vector2.zero;
         }
 
-        private void Update() => SkinSync.Tick();
+        private void Update()
+        {
+            SkinSync.Tick();
+            if (!_skinListExpanded || Time.frameCount - _skinListDrawFrame > 1)
+            {
+                ReleaseSkinPreviews();
+                return;
+            }
+
+            LoadNextSkinPreview();
+        }
+
+        private void OnDisable() => ReleaseSkinPreviews();
+
+        private void OnDestroy()
+        {
+            ReleaseSkinPreviews();
+            if (_instance == this) _instance = null;
+        }
+
+        private void ReleaseSkinPreviews()
+        {
+            foreach (SkinPreview preview in _skinPreviews) preview.Release();
+            _skinPreviews.Clear();
+            _visibleSkins.Clear();
+            _skinListDrawFrame = -2;
+        }
+
+        private SkinPreview FindSkinPreview(RagdollPresetMetadata preset)
+        {
+            for (int i = 0; i < _skinPreviews.Count; i++)
+            {
+                SkinPreview preview = _skinPreviews[i];
+                if (!ReferenceEquals(preview.Preset, preset)) continue;
+                if (i != _skinPreviews.Count - 1)
+                {
+                    _skinPreviews.RemoveAt(i);
+                    _skinPreviews.Add(preview);
+                }
+                return preview;
+            }
+            return null;
+        }
+
+        // Unity 纹理解码留在主线程，每帧只处理当前可见条目中的一张。
+        private void LoadNextSkinPreview()
+        {
+            foreach (RagdollPresetMetadata preset in _visibleSkins)
+            {
+                if (FindSkinPreview(preset) != null) continue;
+                SkinPreview preview = new SkinPreview { Preset = preset };
+                if (!string.IsNullOrEmpty(preset.folder))
+                {
+                    try
+                    {
+                        preview.Texture = preset.thumbnailTexture;
+                        preview.HasReference = true;
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.LogWarning("[YxMod SkinModule] 预览加载失败: " + preset.folder + ": " + ex.Message);
+                    }
+                }
+                _skinPreviews.Add(preview);
+                if (_skinPreviews.Count > MaxCachedSkinPreviews)
+                {
+                    _skinPreviews[0].Release();
+                    _skinPreviews.RemoveAt(0);
+                }
+                return;
+            }
+        }
 
         private static void LocalTip(string message)
         {
@@ -60,6 +150,8 @@ namespace YxModDll.Mod
                     return;
                 }
 
+                ReleaseSkinPreviews();
+                _skinListScrollPos = Vector2.zero;
                 WorkshopRepository.instance.ReloadLocalModels();
                 WorkshopRepository.instance.ReloadLocalPresets();
                 WorkshopRepository.instance.presetRepo.ResetPresets();
@@ -79,11 +171,13 @@ namespace YxModDll.Mod
             UI.CreatAnNiu_AnXia("皮肤列表", ref _skinListExpanded, false);
             if (!_skinListExpanded)
             {
+                ReleaseSkinPreviews();
                 return;
             }
 
             if (WorkshopRepository.instance == null || WorkshopRepository.instance.presetRepo == null)
             {
+                ReleaseSkinPreviews();
                 UI.Label("皮肤仓库未加载", UI.SetLabelStyle_JuZhong());
                 return;
             }
@@ -91,86 +185,93 @@ namespace YxModDll.Mod
             int skinCount = WorkshopRepository.instance.presetRepo.Count;
             UI.Label($"已读取皮肤：{skinCount} 个", UI.SetLabelStyle_JuZhong());
 
-            using (UI.ScrollView(ref _skinListScrollPos, GUILayout.Height(SkinListHeight), GUILayout.ExpandWidth(true)))
+            if (skinCount <= 0)
             {
-                if (skinCount <= 0)
+                ReleaseSkinPreviews();
+                UI.Label("当前没有可用皮肤，先点上面的“刷新皮肤”试试。", UI.SetLabelStyle_JuZhong());
+                return;
+            }
+
+            Rect viewport = GUILayoutUtility.GetRect(0f, SkinListHeight, GUILayout.Height(SkinListHeight), GUILayout.ExpandWidth(true));
+            float contentWidth = Mathf.Max(1f, viewport.width - Mathf.Max(16f, GUI.skin.verticalScrollbar.fixedWidth) - 4f);
+            Rect content = new Rect(0f, 0f, contentWidth, skinCount * SkinItemHeight);
+            _skinListScrollPos.y = Mathf.Clamp(_skinListScrollPos.y, 0f, Mathf.Max(0f, content.height - viewport.height));
+            _skinListScrollPos = GUI.BeginScrollView(viewport, _skinListScrollPos, content, false, true);
+            try
+            {
+                if (Event.current.type == EventType.Repaint)
                 {
-                    UI.Label("当前没有可用皮肤，先点上面的“刷新皮肤”试试。", UI.SetLabelStyle_JuZhong());
-                    return;
+                    _visibleSkins.Clear();
+                    _skinListDrawFrame = Time.frameCount;
                 }
 
-                for (int i = 0; i < skinCount; i++)
+                GetVisibleSkinRange(skinCount, _skinListScrollPos.y, viewport.height, out int first, out int end);
+                for (int i = first; i < end; i++)
                 {
                     RagdollPresetMetadata preset = WorkshopRepository.instance.presetRepo[i];
-                    if (preset == null)
-                    {
-                        continue;
-                    }
+                    if (preset == null) continue;
+                    if (Event.current.type == EventType.Repaint) _visibleSkins.Add(preset);
 
-                    DrawSkinItem(human, preset, i);
+                    Rect row = new Rect(0f, i * SkinItemHeight, contentWidth, SkinItemThumbSize);
+                    DrawSkinItem(human, preset, i, ref row);
                 }
             }
+            finally { GUI.EndScrollView(); }
         }
 
-        private void DrawSkinItem(Human human, RagdollPresetMetadata preset, int index)
+        internal static void GetVisibleSkinRange(int count, float scrollY, float viewportHeight, out int first, out int end)
+        {
+            first = Math.Min(count, Math.Max(0, (int)Math.Floor(scrollY / SkinItemHeight)));
+            end = Math.Min(count, Math.Max(first, (int)Math.Ceiling((scrollY + viewportHeight) / SkinItemHeight)));
+        }
+
+        private void DrawSkinItem(Human human, RagdollPresetMetadata preset, int index, ref Rect row)
         {
             string title = string.IsNullOrEmpty(preset.title) ? $"皮肤 {index + 1}" : preset.title;
-            using (UI.Horizontal())
+            SkinPreview preview = FindSkinPreview(preset);
+            Rect previewRect = new Rect(row.x, row.y, SkinItemThumbSize, SkinItemThumbSize);
+            GUI.Box(previewRect, preview == null ? "加载中…" : preview.Texture == null ? "无预览" : "");
+            if (preview != null && preview.Texture != null)
             {
-                Texture previewTexture = preset.thumbnailTexture;
-                if (previewTexture != null)
-                {
-                    Rect previewRect = GUILayoutUtility.GetRect(SkinItemThumbSize, SkinItemThumbSize,
-                        GUILayout.Width(SkinItemThumbSize), GUILayout.Height(SkinItemThumbSize));
-                    GUI.Box(previewRect, GUIContent.none);
-                    previewRect = new Rect(previewRect.x + 4f, previewRect.y + 4f, previewRect.width - 8f, previewRect.height - 8f);
-                    UI.DrawImage(ref previewRect, previewTexture, ScaleMode.ScaleToFit);
-                }
-                else
-                {
-                    GUILayout.Box("无预览", GUILayout.Width(SkinItemThumbSize), GUILayout.Height(SkinItemThumbSize));
-                }
-
-                using (UI.Vertical(GUILayout.ExpandWidth(true), GUILayout.MinHeight(SkinItemThumbSize)))
-                {
-                    UI.Label($"{index + 1}. {title}", UI.SetLabelStyle_JuZhong(), GUILayout.ExpandWidth(true));
-                    GUILayout.Space(4);
-
-                    using (UI.Horizontal())
-                    {
-                        if (CanChangeSkinForTarget(human, preset))
-                        {
-                            UI.CreatAnNiu("换肤", false, () => ChangeSkin(human, preset), GetSkinButtonTip(human));
-                        }
-                        else
-                        {
-                            GUI.enabled = false;
-                            UI.CreatAnNiu("换肤", false, null, GetDisabledSkinTip(human, preset));
-                            GUI.enabled = true;
-                        }
-
-                        if (CanCreateCloneFromSkin(preset))
-                        {
-                            UI.CreatAnNiu("创建分身", false, () => CreateCloneFromSkin(preset), "以这个皮肤新增一个本地分身");
-                        }
-                        else
-                        {
-                            GUI.enabled = false;
-                            UI.CreatAnNiu("创建分身", false, null, GetDisabledCloneTip(preset));
-                            GUI.enabled = true;
-                        }
-                    }
-
-                    if (!string.IsNullOrEmpty(preset.folder))
-                    {
-                        UI.Label($"路径: {preset.folder}", UI.SetLabelStyle_JuZhong(), GUILayout.ExpandWidth(true));
-                    }
-                }
+                previewRect = new Rect(previewRect.x + 4f, previewRect.y + 4f, previewRect.width - 8f, previewRect.height - 8f);
+                UI.DrawImage(ref previewRect, preview.Texture, ScaleMode.ScaleToFit);
             }
 
-            GUILayout.Space(4);
-            UI.CreatFenGeXian();
-            GUILayout.Space(4);
+            float textX = row.x + SkinItemThumbSize + 8f;
+            float textWidth = Mathf.Max(1f, row.width - SkinItemThumbSize - 8f);
+            if (_skinItemLabelStyle == null)
+                _skinItemLabelStyle = new GUIStyle(UI.SetLabelStyle_JuZhong()) { wordWrap = false, clipping = TextClipping.Clip };
+            Rect titleRect = new Rect(textX, row.y, textWidth, 26f);
+            UI.LabelAt(ref titleRect, $"{index + 1}. {title}", _skinItemLabelStyle);
+            if (titleRect.Contains(Event.current.mousePosition)) UI.currentTooltip = title;
+            float buttonWidth = Mathf.Max(1f, (textWidth - 4f) / 2f);
+            Rect changeRect = new Rect(textX, row.y + 30f, buttonWidth, 30f);
+            Rect cloneRect = new Rect(textX + buttonWidth + 4f, row.y + 30f, buttonWidth, 30f);
+            bool wasEnabled = GUI.enabled;
+            try
+            {
+                bool canChange = CanChangeSkinForTarget(human, preset);
+                GUI.enabled = wasEnabled && canChange;
+                if (UI.ButtonAt(ref changeRect, "换肤")) ChangeSkin(human, preset);
+                if (changeRect.Contains(Event.current.mousePosition))
+                    UI.currentTooltip = canChange ? GetSkinButtonTip(human) : GetDisabledSkinTip(human, preset);
+
+                bool canClone = CanCreateCloneFromSkin(preset);
+                GUI.enabled = wasEnabled && canClone;
+                if (UI.ButtonAt(ref cloneRect, "创建分身")) CreateCloneFromSkin(preset);
+                if (cloneRect.Contains(Event.current.mousePosition))
+                    UI.currentTooltip = canClone ? "以这个皮肤新增一个本地分身" : GetDisabledCloneTip(preset);
+            }
+            finally { GUI.enabled = wasEnabled; }
+
+            if (!string.IsNullOrEmpty(preset.folder))
+            {
+                Rect pathRect = new Rect(textX, row.y + 64f, textWidth, 26f);
+                UI.LabelAt(ref pathRect, $"路径: {preset.folder}", _skinItemLabelStyle);
+                if (pathRect.Contains(Event.current.mousePosition)) UI.currentTooltip = preset.folder;
+            }
+            Rect separator = new Rect(row.x, row.y + SkinItemThumbSize + 4f, row.width, 2f);
+            GUI.Box(separator, GUIContent.none);
         }
 
         public void ChangeSkin(Human human, RagdollPresetMetadata preset)

@@ -1,4 +1,4 @@
-param([switch]$SkipUploads, [switch]$ReuseRuntime, [switch]$RebuildOnly, [switch]$GuiOnly, [string]$ProductDll,
+param([switch]$SkipUploads, [switch]$ReuseRuntime, [switch]$RebuildOnly, [switch]$GuiOnly, [switch]$FunBoxOnly, [string]$ProductDll,
     [ValidateSet('default','mt','jobs')][string]$RenderMode = 'jobs', [string]$OutputDirectory = '')
 $ErrorActionPreference = 'Stop'
 $taskRoot = (Resolve-Path "$PSScriptRoot/../..").Path
@@ -16,12 +16,13 @@ $taskCompiler = & $taskVsWhere -latest -products '*' -find 'MSBuild\**\Bin\Rosly
 if ((Test-Path -LiteralPath $taskRuntime) -and -not $ReuseRuntime) { throw 'Test runtime already exists' }
 New-Item -ItemType Directory -Path "$taskRuntime/Human_Data/Managed" -Force | Out-Null
 try {
-    if (-not $RebuildOnly -and -not $GuiOnly) {
+    if (-not $RebuildOnly -and -not $GuiOnly -and -not $FunBoxOnly) {
         py -B "$taskRoot/tests/create_emoji_media_fixtures.py" "$taskRuntime/fixtures"
         if ($LASTEXITCODE -ne 0) { throw 'Media fixture generation failed' }
     }
     if ($RebuildOnly) { New-Item -ItemType File -Path "$taskOut/rebuild-only.flag" -Force | Out-Null }
     if ($GuiOnly) { New-Item -ItemType File -Path "$taskOut/gui-only.flag" -Force | Out-Null }
+    if ($FunBoxOnly) { New-Item -ItemType File -Path "$taskOut/funbox-only.flag" -Force | Out-Null }
     if ($SkipUploads) { New-Item -ItemType File -Path "$taskOut/skip-uploads.flag" -Force | Out-Null }
     foreach ($taskName in @('Human.exe','UnityPlayer.dll','HumanMono.dll','YXWIN64.dll')) { Copy-Item -LiteralPath "$taskGame/$taskName" -Destination $taskRuntime }
     foreach ($taskItem in Get-ChildItem -LiteralPath "$taskGame/Human_Data") {
@@ -67,6 +68,7 @@ try {
     Copy-Item -LiteralPath $taskAssetSource -Destination "$taskAssetFolder/YxModAssets-x64.dll"
     foreach ($taskDependency in Get-ChildItem "$taskRoot/YxModDll/bin/Release" -Filter '*.dll') {
         if ($taskDependency.Name -like 'YxMod*') { continue }
+        if ($FunBoxOnly -and $taskDependency.Name -eq 'System.Numerics.dll') { continue }
         Copy-Item -LiteralPath $taskDependency.FullName -Destination $taskRuntime
     }
     Set-Content -LiteralPath "$taskOut/UpdaterStub.cs" -Value 'class UpdaterStub { static int Main() { return 0; } }' -Encoding ascii
@@ -75,7 +77,7 @@ try {
     $taskRefs = @('/r:' + (Join-Path $taskRoot 'packages/HarmonyX.2.9.0/lib/net45/0Harmony.dll'))
     $taskRefs += Get-ChildItem "$taskRuntime/Human_Data/Managed/UnityEngine*.dll" | ForEach-Object { '/r:' + $_.FullName }
     foreach ($taskName in @('Assembly-CSharp.dll','Assembly-CSharp-firstpass.dll','HumanAPI.dll')) { $taskRefs += '/r:' + (Join-Path "$taskRuntime/Human_Data/Managed" $taskName) }
-    & $taskCompiler /nologo /target:library /codepage:65001 "/out:$taskOut/EmojiMediaProbe.dll" @taskRefs "$taskRoot/tests/EmojiMediaProbe.cs" "$taskRoot/tests/EmojiTextScaleChecks.cs" "$taskRoot/tests/EmojiGuiScaleChecks.cs" "$taskRoot/tests/EmojiRebuildChecks.cs"
+    & $taskCompiler /nologo /target:library /codepage:65001 "/out:$taskOut/EmojiMediaProbe.dll" @taskRefs "$taskRoot/tests/EmojiMediaProbe.cs" "$taskRoot/tests/EmojiTextScaleChecks.cs" "$taskRoot/tests/EmojiGuiScaleChecks.cs" "$taskRoot/tests/EmojiRebuildChecks.cs" "$taskRoot/tests/EmojiImageColorChecks.cs"
     if ($LASTEXITCODE -ne 0) { throw 'Media probe compilation failed' }
     Copy-Item -LiteralPath "$taskOut/EmojiMediaProbe.dll" -Destination "$taskRuntime/YxModDll-x64.dll"
     $taskArguments = @('-popupwindow','-screen-fullscreen','0','-screen-width','800','-screen-height','640','-logFile',"$taskOut/engine.txt")
@@ -110,4 +112,5 @@ try {
     }
     if (Test-Path -LiteralPath "$taskOut/rebuild-only.flag") { Remove-Item -LiteralPath "$taskOut/rebuild-only.flag" }
     if (Test-Path -LiteralPath "$taskOut/gui-only.flag") { Remove-Item -LiteralPath "$taskOut/gui-only.flag" }
+    if (Test-Path -LiteralPath "$taskOut/funbox-only.flag") { Remove-Item -LiteralPath "$taskOut/funbox-only.flag" }
 }

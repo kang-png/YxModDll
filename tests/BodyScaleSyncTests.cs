@@ -160,6 +160,7 @@ namespace YxModDll.Patches
 }
 namespace YxModDll.Mod
 {
+    static class BodyScaleVisual { internal static void Sync(Human human) { } }
     static partial class UI_WanJia
     {
         static bool KeJiZiJi() => true;

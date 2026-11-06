@@ -27,6 +27,9 @@ def create(directory):
     Image.new('RGB', (48, 32), (210, 95, 55)).save(root / 'clipboard.bmp')
     frames = [Image.new('RGB', (1, 1), (index % 256, index // 256, 0)) for index in range(301)]
     frames[0].save(root / 'too-many.gif', save_all=True, append_images=frames[1:], duration=20)
+    Image.new('RGB', (4096, 128), (210, 95, 55)).save(root / 'loose-wide.gif')
+    small = (root / 'once.gif').read_bytes()
+    (root / 'loose-bytes.gif').write_bytes(small + bytes(8 * 1024 * 1024 + 1024 - len(small)))
 
 
 if __name__ == '__main__':

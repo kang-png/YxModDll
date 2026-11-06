@@ -8,6 +8,7 @@ namespace YxModDll.Mod.Emoji
     internal sealed class EmojiAnimation : IDisposable
     {
         private readonly GifDecoder decoder;
+        private readonly byte[] rgba;
         internal readonly Texture2D Texture;
         private int frame, loops;
         private float nextFrame;
@@ -17,7 +18,8 @@ namespace YxModDll.Mod.Emoji
             decoder = new GifDecoder(data);
             try
             {
-                Texture = new Texture2D(decoder.Width, decoder.Height, TextureFormat.BGRA32, false);
+                rgba = new byte[decoder.Pixels.Length];
+                Texture = new Texture2D(decoder.Width, decoder.Height, TextureFormat.RGBA32, false, false);
                 Texture.filterMode = FilterMode.Bilinear;
                 UploadFrame(); nextFrame = Time.unscaledTime + decoder.Delays[0];
             }
@@ -43,7 +45,8 @@ namespace YxModDll.Mod.Emoji
             if (now >= nextFrame) nextFrame = now + decoder.Delays[frame];
             UploadFrame();
         }
-        private void UploadFrame() { Texture.LoadRawTextureData(decoder.Pixels); Texture.Apply(false, false); }
+        private void UploadFrame()
+        { UrlImage.CopyBgraToRgba(decoder.Pixels, rgba); Texture.LoadRawTextureData(rgba); Texture.Apply(false, false); }
         public void Dispose() { if (Texture != null) UnityEngine.Object.Destroy(Texture); if (decoder != null) decoder.Dispose(); }
     }
 }

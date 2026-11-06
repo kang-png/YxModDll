@@ -8,6 +8,12 @@ on:
     branches: [x64]
     paths-ignore: ['docs/**', '.github/workflows/static.yml', '.github/workflows/github-to-qq.yml', '.github/scripts/notify-qq.py']
   workflow_dispatch:
+    inputs:
+      publish_qq:
+        description: '同步上传 QQ 群文件并发送发布通知'
+        type: boolean
+        required: false
+        default: true
 
 permissions:
   contents: write
@@ -115,7 +121,7 @@ jobs:
   publish-qq:
     name: Publish x64 EXE and ZIP to QQ
     needs: [build, publish-download]
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/x64'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/x64' && inputs.publish_qq
     runs-on: windows-latest
     timeout-minutes: 15
     permissions:

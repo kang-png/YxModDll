@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -12,11 +13,14 @@ namespace YxModDll.Mod.Emoji
     [System.Reflection.Obfuscation(Exclude = true, Feature = "renaming,hidemethods", ApplyToMembers = true)]
     public class UrlImage : MonoBehaviour
     {
-        private const long MaxPreviewSourceBytes = 16L * 1024L * 1024L;
+        private const long MaxPreviewSourceBytes = EmojiMediaProtocol.MaxDownloadBytes;
         private const long MaxThumbnailBytes = 1024L * 1024L;
-        private const int MaxPreviewPixelCount = 4 * 1024 * 1024;
+        private const int MaxPreviewPixelCount = EmojiMediaProtocol.MaxImagePixels;
         private const float PreviewFailureRetryDelay = 5f;
         private const int MaxPreviewFailureEntries = 128;
+        private const int MaxConcurrentDownloads = 4;
+        private static readonly HashSet<string> pendingDownloads = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private static int activeDownloads;
 
         private static readonly string picPath = Path.Combine(Path.GetDirectoryName(Application.dataPath), "YxMod", "Pic");
         private static readonly System.Collections.Generic.Dictionary<string, float> previewFailureRetryAt =
@@ -94,19 +98,26 @@ namespace YxModDll.Mod.Emoji
         {
             if (string.IsNullOrEmpty(url) || IsPreviewFailureCoolingDown(url)) { callback(null, null); yield break; }
             string path = Path.Combine(picPath, GetSafePicFileName(url));
-            if (!File.Exists(path)) yield return DownloadFile(url, path);
+            bool mayRetryCache = File.Exists(path);
             EmojiAnimation animation = null;
-            bool failed = false;
-            try
+            while (true)
             {
-                if (File.Exists(path) && new FileInfo(path).Length <= MaxPreviewSourceBytes)
+                if (!File.Exists(path)) yield return DownloadFile(url, path);
+                if (!File.Exists(path)) { MarkPreviewFailure(url); callback(null, null); yield break; }
+                string error = null;
+                try
                 {
+                    if (new FileInfo(path).Length > MaxPreviewSourceBytes) throw new InvalidDataException("图片超过 256 MiB");
                     byte[] data = File.ReadAllBytes(path);
                     if (EmojiMediaProtocol.IsGif(data)) animation = new EmojiAnimation(data);
                 }
+                catch (Exception e) { error = e.Message; }
+                if (error == null) break;
+                TryDeleteFile(path);
+                if (!mayRetryCache)
+                { MarkPreviewFailure(url); Debug.LogWarning("[YxMod Emoji] " + error); callback(null, null); yield break; }
+                mayRetryCache = false;
             }
-            catch (Exception e) { failed = true; MarkPreviewFailure(url); Debug.LogWarning("[YxMod Emoji] " + e.Message); }
-            if (failed) { callback(null, null); yield break; }
             if (animation != null) { previewFailureRetryAt.Remove(url); callback(animation.Texture, animation); yield break; }
             Texture2D texture = null;
             if (maxSize <= 256) yield return LoadThumbnail(url, maxSize, value => texture = value);
@@ -221,38 +232,60 @@ namespace YxModDll.Mod.Emoji
 
         public static IEnumerator DownloadFile(string url, string savePath)
         {
-            try
+            savePath = Path.GetFullPath(savePath);
+            if (!pendingDownloads.Add(savePath))
             {
-                string directory = Path.GetDirectoryName(savePath);
-                if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
-                {
-                    Directory.CreateDirectory(directory);
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug.LogError("[YxMod Emoji] 创建图片缓存目录失败: " + ex.Message);
+                while (pendingDownloads.Contains(savePath)) yield return null;
                 yield break;
             }
-
-            using (UnityWebRequest webRequest = new UnityWebRequest(url, "GET"))
+            string temporary = savePath + ".download";
+            bool acquiredSlot = false;
+            try
             {
-                webRequest.downloadHandler = new DownloadHandlerFile(savePath);
-                webRequest.timeout = 30;
-                var download = webRequest.SendWebRequest();
-                while (!download.isDone)
+                List<string> candidates = null;
+                yield return FunBoxService.ObjectUrls(url, values => candidates = values);
+                while (activeDownloads >= MaxConcurrentDownloads) yield return null;
+                activeDownloads++; acquiredSlot = true;
+                string error = null;
+                try { Directory.CreateDirectory(Path.GetDirectoryName(savePath)); }
+                catch (Exception e) { error = e.Message; }
+                if (error != null) { Debug.LogWarning("[YxMod Emoji] 创建图片缓存目录失败：" + error); yield break; }
+                foreach (string candidate in candidates)
                 {
-                    if (webRequest.downloadedBytes > (ulong)MaxPreviewSourceBytes) { webRequest.Abort(); break; }
-                    yield return null;
-                }
-
-                bool isError = webRequest.isNetworkError || webRequest.isHttpError;
-                if (isError)
-                {
-                    TryDeleteFile(savePath);
-                    Debug.LogError("[YxMod Emoji] 下载失败: " + webRequest.error + " URL=" + url);
+                    TryDeleteFile(temporary);
+                    string key = null; bool success;
+                    using (var request = new UnityWebRequest(candidate, "GET"))
+                    {
+                        request.downloadHandler = new DownloadHandlerFile(temporary);
+                        request.timeout = candidate.Contains("/vfile/thumb/") ? 30 : 90;
+                        var operation = request.SendWebRequest();
+                        while (!operation.isDone)
+                        {
+                            if (request.downloadedBytes > (ulong)MaxPreviewSourceBytes) { request.Abort(); break; }
+                            yield return null;
+                        }
+                        success = !request.isNetworkError && !request.isHttpError && request.downloadedBytes <= (ulong)MaxPreviewSourceBytes;
+                        error = request.downloadedBytes > (ulong)MaxPreviewSourceBytes ? "图片超过 256 MiB" : request.error;
+                        if (success && FunBoxService.IsObjectUrl(candidate)) key = request.GetResponseHeader("Sec");
+                    } // Close DownloadHandlerFile before opening or replacing its output.
+                    if (!success) continue;
+                    try
+                    {
+                        if (!File.Exists(temporary) || new FileInfo(temporary).Length == 0) throw new InvalidDataException("服务器返回空图片");
+                        if (!string.IsNullOrEmpty(key)) File.WriteAllBytes(temporary, FunBoxProtocol.DecryptObject(File.ReadAllBytes(temporary), key));
+                        if (File.Exists(savePath)) File.Replace(temporary, savePath, null); else File.Move(temporary, savePath);
+                        FunBoxService.PreferObjectUrl(candidate);
+                    }
+                    catch (Exception e) { error = e.Message; continue; }
                     yield break;
                 }
+                Debug.LogWarning("[YxMod Emoji] 下载失败：" + error + " URL=" + url);
+            }
+            finally
+            {
+                TryDeleteFile(temporary);
+                if (acquiredSlot) activeDownloads--;
+                pendingDownloads.Remove(savePath);
             }
         }
 
@@ -285,14 +318,19 @@ namespace YxModDll.Mod.Emoji
                 }
 
                 loaded = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                if (EmojiMediaProtocol.IsGif(imageData))
+                if (EmojiMediaProtocol.IsGif(imageData) || encodedWidth > 512 || encodedHeight > 512)
                 {
                     Destroy(loaded); loaded = null;
-                    using (var gif = new GifDecoder(imageData))
+                    using (var gif = new GifDecoder(imageData, EmojiMediaProtocol.IsGif(imageData)))
                     {
-                        loaded = new Texture2D(gif.Width, gif.Height, TextureFormat.BGRA32, false);
-                        loaded.LoadRawTextureData(gif.Pixels); loaded.Apply();
+                        loaded = CreateBgraTexture(gif.Width, gif.Height, gif.Pixels);
                     }
+                }
+                else if (WebpDecoder.IsWebp(imageData))
+                {
+                    Destroy(loaded); loaded = null;
+                    int width, height; byte[] pixels = WebpDecoder.Decode(imageData, out width, out height, 512);
+                    loaded = CreateBgraTexture(width, height, pixels);
                 }
                 else if (!loaded.LoadImage(imageData))
                 {
@@ -321,6 +359,20 @@ namespace YxModDll.Mod.Emoji
 
                 return false;
             }
+        }
+
+        internal static void CopyBgraToRgba(byte[] bgra, byte[] rgba)
+        {
+            for (int i = 0; i < bgra.Length; i += 4)
+            { rgba[i] = bgra[i + 2]; rgba[i + 1] = bgra[i + 1]; rgba[i + 2] = bgra[i]; rgba[i + 3] = bgra[i + 3]; }
+        }
+
+        private static Texture2D CreateBgraTexture(int width, int height, byte[] pixels)
+        {
+            // Unity 2017's BGRA32 textures are sampled as linear on D3D; use an explicit sRGB RGBA texture.
+            var rgba = new byte[pixels.Length]; CopyBgraToRgba(pixels, rgba);
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false, false);
+            texture.LoadRawTextureData(rgba); texture.Apply(); return texture;
         }
 
         internal static Texture2D ResizeToMaxSize(Texture2D source, int maxSize)
@@ -399,7 +451,7 @@ namespace YxModDll.Mod.Emoji
         private static string GetThumbnailPath(string url, int maxSize)
         {
             string thumbnailDirectory = Path.Combine(picPath, "thumbnails");
-            return Path.Combine(thumbnailDirectory, GetUrlHash(url) + "_" + maxSize + ".png");
+            return Path.Combine(thumbnailDirectory, GetUrlHash(url) + "_rgba2_" + maxSize + ".png");
         }
 
         public static string GetSafePicFileName(string url)

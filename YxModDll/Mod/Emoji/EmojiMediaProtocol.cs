@@ -8,6 +8,11 @@ namespace YxModDll.Mod.Emoji
     {
         internal const int MaxBytes = 256 * 1024;
         internal const int MaxGifBytes = 8 * 1024 * 1024;
+        // Online viewing is independent of the upload service's smaller limits.
+        internal const int MaxDownloadBytes = 256 * 1024 * 1024;
+        internal const int MaxImagePixels = 64 * 1024 * 1024;
+        internal const int MaxImageSide = 32768;
+        internal const int MaxGifFrames = 10000;
 
         internal static bool IsGif(byte[] bytes)
         {
@@ -19,6 +24,12 @@ namespace YxModDll.Mod.Emoji
             if (!IsGif(bytes) || bytes.Length > MaxGifBytes) return false;
             int w = bytes[6] | bytes[7] << 8, h = bytes[8] | bytes[9] << 8;
             return w > 0 && h > 0 && w <= 2048 && h <= 2048;
+        }
+        internal static bool ValidGifSource(byte[] bytes)
+        {
+            if (!IsGif(bytes) || bytes.Length > MaxDownloadBytes) return false;
+            int w = bytes[6] | bytes[7] << 8, h = bytes[8] | bytes[9] << 8;
+            return w > 0 && h > 0 && w <= MaxImageSide && h <= MaxImageSide && (long)w * h <= MaxImagePixels;
         }
 
         internal static bool TryImageUrl(string value, out string url)

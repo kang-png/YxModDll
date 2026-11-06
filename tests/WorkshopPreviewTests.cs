@@ -93,23 +93,28 @@ public static class WorkshopPreviewTests
         Type objects = assembly.GetType("YxModDll.Mod.UI_WuTi", true);
         Check(Calls(objects.GetMethod("DisplayObjectsList", Static), imageUi.GetMethod("DrawImage", Static)),
             "Object thumbnails must use the same color-corrected image renderer as workshop previews");
-        Check(Calls(objects.GetMethod("DisplayObjectsList", Static), imageUi.GetMethod("Label", Static)),
+        MethodInfo defaultLabel = Array.Find(imageUi.GetMethods(Static), m => m.Name == "Label" && m.GetParameters().Length == 2);
+        MethodInfo styledLabel = Array.Find(imageUi.GetMethods(Static), m => m.Name == "Label" && m.GetParameters().Length == 3);
+        Check(Calls(objects.GetMethod("DisplayObjectsList", Static), defaultLabel),
             "Object text must use the shared menu label system");
         MethodInfo generateThumbnail = objects.GetMethod("GenerateThumbnail", Static);
         Check(!Calls(objects.GetMethod("RefreshMovableObjects", Static), generateThumbnail)
             && Calls(objects.GetMethod("Update", Static), generateThumbnail),
             "Object thumbnails must be generated lazily during updates, without rendering every row on refresh");
-        Check(Calls(imageUi.GetMethod("Label", Static), assembly.GetType("YxModDll.Mod.ColorfulSpeek", true).GetMethod("colorshows", Static)),
+        Check(Calls(styledLabel, assembly.GetType("YxModDll.Mod.ColorfulSpeek", true).GetMethod("colorshows", Static)),
             "Shared labels must follow the current menu color settings");
         Type replay = assembly.GetType("YxModDll.Mod.Features.ReplayMenu", true);
-        MethodInfo fixedLabel = imageUi.GetMethod("LabelAt", Static), fixedButton = imageUi.GetMethod("ButtonAt", Static);
+        MethodInfo fixedLabel = Array.Find(imageUi.GetMethods(Static), m => m.Name == "LabelAt" && m.GetParameters()[0].ParameterType.IsByRef);
+        MethodInfo fixedButton = Array.Find(imageUi.GetMethods(Static), m => m.Name == "ButtonAt" && m.GetParameters()[0].ParameterType.IsByRef && m.GetParameters()[2].ParameterType == typeof(bool));
+        MethodInfo styledButton = Array.Find(imageUi.GetMethods(Static), m => m.Name == "ButtonAt" && m.GetParameters()[0].ParameterType.IsByRef && m.GetParameters()[2].ParameterType.FullName == "UnityEngine.GUIStyle");
         Check(fixedLabel.GetParameters()[0].ParameterType.FullName == "UnityEngine.Rect&"
             && fixedButton.GetParameters()[0].ParameterType.FullName == "UnityEngine.Rect&", "Fixed menu controls retain x64 ref Rect ABI");
         Check(Calls(replay.GetMethod("Label", Static), fixedLabel)
             && Calls(fixedLabel, assembly.GetType("YxModDll.Mod.ColorfulSpeek", true).GetMethod("colorshows", Static)),
             "Wheel and editor labels follow live menu colors through the shared UI");
         Check(Calls(replay.GetMethod("Button", Static), fixedButton)
-            && Calls(fixedButton, imageUi.GetMethod("TranslateColoredText", Static))
+            && Calls(fixedButton, styledButton)
+            && Calls(styledButton, imageUi.GetMethod("TranslateColoredText", Static))
             && Calls(fixedButton, imageUi.GetMethod("styleButton", Static))
             && Calls(fixedButton, imageUi.GetMethod("styleButton_Tab", Static)), "Replay buttons reuse menu colors and normal/selected styles");
         Check(Calls(replay.GetMethod("DrawEditorWindow", Static), imageUi.GetMethod("TabButton", Static))
@@ -117,6 +122,12 @@ public static class WorkshopPreviewTests
             && Calls(replay.GetMethod("DrawEditorWindow", Static), imageUi.GetMethod("CreatUiBox", Static)),
             "Replay file picker, search and panels reuse the existing UI");
         Console.WriteLine("PASS: lazy object thumbnails and shared menu text/color integration");
+        Type skin = assembly.GetType("YxModDll.Mod.SkinModule", true);
+        MethodInfo skinRow = skin.GetMethod("DrawSkinItem", BindingFlags.Instance | BindingFlags.NonPublic);
+        Check(skinRow.GetParameters()[3].ParameterType.FullName == "UnityEngine.Rect&", "Skin rows retain x64 ref Rect ABI");
+        Check(Calls(skinRow, fixedLabel) && Calls(skinRow, fixedButton) && Calls(skinRow, drawImage),
+            "Skin rows reuse shared text, buttons and color-corrected previews");
+        Console.WriteLine("PASS: virtual skin-list shared controls and ref Rect ABI");
         return 0;
     }
 

@@ -12,6 +12,7 @@ namespace YxModDll.Mod.Emoji
     {
         public string emojiName;    //悬浮提示名称
         public string emojiUrl;     //表情图片url
+        internal string thumbnailUrl; // Online previews may use a different object; always send the original URL.
     }
     public class EmojiConfig
     {

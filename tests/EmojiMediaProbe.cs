@@ -47,7 +47,7 @@ public sealed class EmojiMediaProbe : MonoBehaviour
     string commonLabel, commonButton;
     GUIStyle commonLabelStyle, commonButtonStyle, commonToggleStyle;
     GUIContent[] commonChoices;
-    readonly bool[] painted = new bool[4];
+    readonly bool[] painted = new bool[5];
     static byte[] clipboardFixture;
     static bool ClipboardFixture(ref byte[] bytes, ref string error, ref bool __result)
     { bytes = clipboardFixture; error = null; __result = true; return false; }
@@ -58,6 +58,7 @@ public sealed class EmojiMediaProbe : MonoBehaviour
     static bool Skip() { return false; }
     void OnGUI()
     {
+        if (EmojiImageColorChecks.Active) { EmojiImageColorChecks.OnGUI(); return; }
         if (EmojiGuiScaleChecks.Active) { EmojiGuiScaleChecks.OnGUI(); return; }
         if (drawCommonUi)
         {
@@ -191,6 +192,96 @@ public sealed class EmojiMediaProbe : MonoBehaviour
         }
         Log("DONE " + checks + " Unity checks"); Application.Quit();
     }
+    static Texture2D funBoxMediaTexture;
+    static object funBoxMediaAnimation;
+    static string funBoxSentTag;
+    static void CaptureFunBoxMedia(Texture2D texture, object animation) { funBoxMediaTexture = texture; funBoxMediaAnimation = animation; }
+    static bool CaptureFunBoxChat(string __0) { funBoxSentTag = __0; return false; }
+    static Delegate FunBoxImageCallback(Action<Texture2D> action)
+        => Delegate.CreateDelegate(T("UrlImage").GetMethod("LoadThumbnail", All).GetParameters()[2].ParameterType, action.Target, action.Method);
+    IEnumerator RunFunBox()
+    {
+        // Match normal Doorstop startup, including Reactor's embedded-dependency resolver.
+        Doorstop.Entrypoint.Product.GetType("Doorstop.Entrypoint", true).GetMethod("Start", All).Invoke(null, null);
+        IEnumerator imageColors = EmojiImageColorChecks.Run(Doorstop.Entrypoint.Product, Check, Log);
+        while (imageColors.MoveNext()) yield return imageColors.Current;
+        var harmony = new Harmony("EmojiMediaProbe.funbox");
+        harmony.Patch(T("EmojiManager").GetMethod("OnDestroy", All), new HarmonyMethod(typeof(EmojiMediaProbe).GetMethod("Skip", All)));
+        panel = new GameObject("FunBoxPanel").AddComponent(T("EmojiManager")); ((Behaviour)panel).enabled = false;
+        T("EmojiManager").GetMethod("LoadMedia", All).Invoke(panel, null);
+        yield return (IEnumerator)T("EmojiManager").GetMethod("LoadFunBoxCatalog", All).Invoke(panel, null);
+        Check((bool)T("EmojiManager").GetField("funBoxLoaded", All).GetValue(panel),
+            "受保护 DLL 动态解析地址、SM2/TEA 请求并匿名读取 FunBox 目录：" + T("EmojiManager").GetField("mediaStatus", All).GetValue(panel));
+        var packs = (IList)T("EmojiManager").GetField("funBoxPacks", All).GetValue(panel);
+        Check(packs.Count >= 1946, "FunBox 全部已收录目录包含表情包：" + packs.Count);
+        object pack = packs.Cast<object>().First(value => (string)value.GetType().GetField("Name", All).GetValue(value) == "草地牛");
+        string coverUrl = (string)pack.GetType().GetField("Cover", All).GetValue(pack);
+        Texture2D cover = null, duplicateCover = null;
+        FieldInfo objectHost = T("FunBoxService").GetField("objectHost", All);
+        string unavailable = "https://opt.dtproj.top/obj/__yxmod_not_found__";
+        objectHost.SetValue(null, unavailable);
+        Coroutine firstCover = StartCoroutine((IEnumerator)Call("UrlImage", "LoadThumbnail", coverUrl, 128, FunBoxImageCallback(value => cover = value)));
+        Coroutine secondCover = StartCoroutine((IEnumerator)Call("UrlImage", "LoadThumbnail", coverUrl, 128, FunBoxImageCallback(value => duplicateCover = value)));
+        yield return firstCover; yield return secondCover;
+        Check(cover != null && cover.width <= 128 && cover.height <= 128, "加密 WebP 封面通过实际下载、解密、WIC 解码和缩放");
+        Check(duplicateCover != null && (string)objectHost.GetValue(null) != unavailable, "并发读取同一图片成功，并从失败对象线路切换到可用线路");
+        Destroy(duplicateCover);
+        IList reloadedCatalog = (IList)Call("FunBoxCatalog", "Load");
+        Check(reloadedCatalog.Count >= packs.Count, "全目录刷新按包 ID 合并并在重读后保留");
+        ((IDictionary)T("EmojiManager").GetField("thumbnailCache", All).GetValue(panel))[coverUrl] = cover;
+        yield return (IEnumerator)T("EmojiManager").GetMethod("LoadFunBoxImages", All).Invoke(panel, new object[] { pack });
+        var images = (IList)T("EmojiManager").GetField("funBoxImages", All).GetValue(panel);
+        Check(images != null && images.Count > 0, "实际 FunBox 表情包内容成功加载");
+        object image = images[0];
+        string imageUrl = (string)T("EmojiData").GetField("emojiUrl", All).GetValue(image);
+        string thumbUrl = (string)T("EmojiData").GetField("thumbnailUrl", All).GetValue(image);
+        Check(imageUrl != thumbUrl && imageUrl.Contains("/vfile/image/") && thumbUrl.Contains("/vfile/thumb/"), "缩略图与发送原图使用各自的对象地址");
+        var callbackType = typeof(Action<,>).MakeGenericType(typeof(Texture2D), T("EmojiAnimation"));
+        Delegate callback = Delegate.CreateDelegate(callbackType, typeof(EmojiMediaProbe).GetMethod("CaptureFunBoxMedia", All));
+        string poisonedCache = Path.Combine(Path.GetDirectoryName(Application.dataPath), "YxMod/Pic", (string)Call("UrlImage", "GetSafePicFileName", imageUrl));
+        File.WriteAllBytes(poisonedCache, new byte[] { 71, 73, 70, 56, 57, 97, 1, 0, 1, 0, 0, 0, 0 });
+        yield return (IEnumerator)Call("UrlImage", "LoadMedia", imageUrl, 512, callback);
+        Check(funBoxMediaTexture != null, "损坏的旧 GIF 缓存自动重取，FunBox 原图在接收/悬停共用路径解密并显示");
+        if (funBoxMediaAnimation != null)
+        {
+            T("EmojiAnimation").GetMethod("Update", All).Invoke(funBoxMediaAnimation, null);
+            Check(true, "FunBox GIF 使用现有动画播放路径");
+        }
+        T("EmojiManager").GetMethod("ToggleFavorite", All).Invoke(panel, new[] { image });
+        Check((bool)T("EmojiManager").GetMethod("IsFavorite", All).Invoke(panel, new object[] { imageUrl }), "FunBox 收藏保存原图地址");
+        T("EmojiManager").GetMethod("LoadMedia", All).Invoke(panel, null);
+        Check((bool)T("EmojiManager").GetMethod("IsFavorite", All).Invoke(panel, new object[] { imageUrl }), "受保护程序集重读 FunBox 收藏成功");
+        MethodInfo send = PatchProcessor.GetCurrentInstructions(T("EmojiManager").GetMethod("SelectEmoji", All))
+            .Select(instruction => instruction.operand).OfType<MethodInfo>().Single(method => {
+                var parameters = method.GetParameters();
+                return method.ReturnType == typeof(void) && parameters.Length == 4 && parameters[0].ParameterType == typeof(string)
+                    && parameters[1].ParameterType == typeof(bool) && parameters[2].ParameterType.IsEnum && parameters[3].ParameterType == typeof(bool);
+            });
+        harmony.Patch(send, new HarmonyMethod(typeof(EmojiMediaProbe).GetMethod("CaptureFunBoxChat", All)));
+        T("EmojiManager").GetMethod("SelectEmoji", All).Invoke(panel, new[] { image });
+        Check(funBoxSentTag == "[pic]" + imageUrl + "[/pic]", "发送沿用原有 pic 聊天格式且使用原图，测试拦截发送");
+        // One actual item is sufficient to render the online panel; avoid downloading the entire pack in this probe.
+        var oneImage = (IList)Activator.CreateInstance(images.GetType()); oneImage.Add(image);
+        T("EmojiManager").GetField("funBoxImages", All).SetValue(panel, oneImage);
+        Texture2D thumbnail = null;
+        yield return (IEnumerator)Call("UrlImage", "LoadThumbnail", thumbUrl, 128, FunBoxImageCallback(value => thumbnail = value));
+        Check(thumbnail != null, "实际 FunBox 表情 WebP 缩略图可读");
+        ((IDictionary)T("EmojiManager").GetField("thumbnailCache", All).GetValue(panel))[thumbUrl] = thumbnail;
+        var camera = new GameObject("FunBoxUiClear").AddComponent<Camera>(); camera.cullingMask = 0;
+        camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = Color.black; camera.depth = 10000;
+        tab = 4; draw = true;
+        yield return null; yield return new WaitForEndOfFrame();
+        if (guiError != null) throw guiError;
+        Check(painted[4], "FunBox 页在受保护 IMGUI 中完成实际 Repaint");
+        Destroy(Snapshot("funbox.png")); draw = false;
+        T("EmojiManager").GetField("funBoxSearch", All).SetValue(panel, (string)T("EmojiData").GetField("emojiName", All).GetValue(image));
+        Check(((IList)T("EmojiManager").GetMethod("FilterFunBoxImages", All).Invoke(panel, null)).Count == 1, "包内按表情文字筛选，保留匹配的原图");
+        T("EmojiManager").GetField("funBoxSearch", All).SetValue(panel, (string)pack.GetType().GetField("Name", All).GetValue(pack));
+        Check(((IList)T("EmojiManager").GetMethod("FilterFunBoxPacks", All).Invoke(panel, null)).Count > 0, "当前在线目录按包名筛选");
+        if (funBoxMediaAnimation != null) ((IDisposable)funBoxMediaAnimation).Dispose(); else Destroy(funBoxMediaTexture);
+        harmony.UnpatchSelf();
+    }
+
     IEnumerator Run()
     {
         foreach (var behaviour in FindObjectsOfType<MonoBehaviour>()) if (behaviour != this) behaviour.enabled = false;
@@ -198,6 +289,12 @@ public sealed class EmojiMediaProbe : MonoBehaviour
         NetGame.isLocal = true; NetGame.isServer = NetGame.isClient = false;
         typeof(I2.Loc.LocalizationManager).GetField("_CurrentLanguage", All).SetValue(null, "Chinese Simplified");
         Check(IntPtr.Size == 8, "真实 Unity x64 运行受保护 DLL");
+        if (File.Exists(Path.Combine(Doorstop.Entrypoint.Output, "funbox-only.flag")))
+        {
+            IEnumerator funbox = RunFunBox();
+            while (funbox.MoveNext()) yield return funbox.Current;
+            yield break;
+        }
         if (File.Exists(Path.Combine(Doorstop.Entrypoint.Output, "rebuild-only.flag")))
         {
             IEnumerator rebuild = EmojiRebuildChecks.Run(Doorstop.Entrypoint.Product, Check, Log);
@@ -214,7 +311,7 @@ public sealed class EmojiMediaProbe : MonoBehaviour
         if (File.Exists(Path.Combine(Doorstop.Entrypoint.Output, "gui-only.flag"))) yield break;
         EmojiTextScaleChecks.RunNativeRenderers(Doorstop.Entrypoint.Product, Check);
         Check(Doorstop.Entrypoint.Product.GetType("YxModDll.Mod.Emoji.EmojiUploadSettings", false) == null, "客户端已移除自定义图床与令牌类型");
-        Check(Enum.GetNames(T("EmojiManager").GetNestedType("EmojiTab", All)).Length == 4, "表情面板仅保留四个页签");
+        Check(Enum.GetNames(T("EmojiManager").GetNestedType("EmojiTab", All)).Length == 5, "表情面板保留四个原页签并新增 FunBox");
         var source = new Texture2D(1024, 512, TextureFormat.RGBA32, false);
         var colors = new Color32[source.width * source.height];
         for (int i = 0; i < colors.Length; i++) colors[i] = new Color32(210, 95, 55, 255);
@@ -269,7 +366,7 @@ public sealed class EmojiMediaProbe : MonoBehaviour
         tab = 1;
         yield return null; yield return new WaitForEndOfFrame();
         if (guiError != null) throw guiError;
-        Check(painted[tab], "受保护 IMGUI 收藏页与顶部四页导航完成 Repaint");
+        Check(painted[tab], "受保护 IMGUI 收藏页与顶部导航完成 Repaint");
         var favoritesShot = Snapshot("favorites.png");
         Color selectedTabPixel = favoritesShot.GetPixel(204, favoritesShot.height - 1 - 76);
         Check(selectedTabPixel.g > selectedTabPixel.r + 0.15f && selectedTabPixel.g > selectedTabPixel.b,

@@ -19,9 +19,9 @@ namespace YxModDll.Mod.Emoji
 
         internal GifDecoder(byte[] data, bool animated = true)
         {
-            if (data == null || data.Length > (animated ? EmojiMediaProtocol.MaxGifBytes : 80 * 1024 * 1024)
-                || animated && !EmojiMediaProtocol.ValidGif(data))
-                throw new ArgumentException("GIF 无效或超过限制（8 MiB、2048×2048）");
+            if (data == null || data.Length > EmojiMediaProtocol.MaxDownloadBytes
+                || animated && !EmojiMediaProtocol.ValidGifSource(data))
+                throw new ArgumentException("图片无效或超过 256 MiB / 6400 万源像素");
             try
             {
                 if (token == IntPtr.Zero) throw new InvalidOperationException("Windows 图片解码器不可用");
@@ -30,12 +30,12 @@ namespace YxModDll.Mod.Emoji
                 Check(GdipLoadImageFromStream(stream, out image));
                 uint w, h;
                 Check(GdipGetImageWidth(image, out w)); Check(GdipGetImageHeight(image, out h));
-                if (w == 0 || h == 0 || w > 8192 || h > 8192 || (long)w * h > 16 * 1024 * 1024)
+                if (w == 0 || h == 0 || w > EmojiMediaProtocol.MaxImageSide || h > EmojiMediaProtocol.MaxImageSide || (long)w * h > EmojiMediaProtocol.MaxImagePixels)
                     throw new ArgumentException("图片像素超过限制");
                 uint count = 1;
                 if (animated) { Guid dimension = TimeDimension; Check(GdipImageGetFrameCount(image, ref dimension, out count)); }
-                if (count == 0 || count > 300 || (long)w * h * count > 64 * 1024 * 1024)
-                    throw new ArgumentException("GIF 过长或像素过多（最多 300 帧、累计 6400 万像素）");
+                if (count == 0 || count > EmojiMediaProtocol.MaxGifFrames)
+                    throw new ArgumentException("GIF 帧数超过 10000 帧");
                 FrameCount = (int)count;
                 float scale = Math.Min(1f, 512f / Math.Max(w, h));
                 Width = Math.Max(1, (int)Math.Round(w * scale)); Height = Math.Max(1, (int)Math.Round(h * scale));
