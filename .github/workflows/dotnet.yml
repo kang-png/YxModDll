@@ -8,12 +8,6 @@ on:
     branches: [x64]
     paths-ignore: ['docs/**', '.github/workflows/static.yml', '.github/workflows/github-to-qq.yml', '.github/scripts/notify-qq.py']
   workflow_dispatch:
-    inputs:
-      publish_qq:
-        description: '同步上传 QQ 群文件并发送发布通知'
-        type: boolean
-        required: false
-        default: true
 
 permissions:
   contents: write
@@ -52,7 +46,6 @@ jobs:
             artifacts/x64/YxMod-x64-Setup.exe
             artifacts/x64/YxModRelease-x64.zip
 
-            artifacts/x64/*-tests.json
             artifacts/x64/build-receipt.json
             artifacts/x64/component-files.json
             artifacts/x64/components/**
@@ -121,7 +114,7 @@ jobs:
   publish-qq:
     name: Publish x64 EXE and ZIP to QQ
     needs: [build, publish-download]
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/x64' && inputs.publish_qq
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/x64'
     runs-on: windows-latest
     timeout-minutes: 15
     permissions:
@@ -138,7 +131,7 @@ jobs:
             ./.github/scripts/upload-qq-group-file.ps1 `
               -Token $env:ONEBOT_TOKEN -BaseUrl $env:NAPCAT_BASE_URL `
               -GroupId '385272989' -FileName $name `
-              -FileSource "https://download.mc1.top/x64/${name}?version=$env:GITHUB_SHA" -SkipNotification
+              -FileSource "https://download.mc1.top/x64/${name}?version=$env:GITHUB_SHA"
           }
       - name: Announce completed x64 release
         run: python .github/scripts/notify-qq.py --kind release

@@ -8,11 +8,9 @@ param(
   [string]$BaseUrl = "http://a.mc1.top:8083",
   [string]$GroupId = "385272989",
   [string]$FileName = "YxModRelease.zip",
-  [string]$PublicPageUrl = "https://yxmod.cc/",
   [int]$RootFileCount = 500,
   [int]$SourceReadyRetries = 5,
-  [int]$SourceReadyDelaySeconds = 3,
-  [switch]$SkipNotification
+  [int]$SourceReadyDelaySeconds = 3
 )
 
 Set-StrictMode -Version Latest
@@ -195,23 +193,6 @@ function Get-GroupRootFiles {
   }
 }
 
-function Send-GroupText {
-  param(
-    [Parameter(Mandatory = $true)]
-    [string]$Text
-  )
-
-  if ($SkipNotification) { return }
-  try {
-    Invoke-NapCatApi -Action "send_group_msg" -Body @{
-      group_id = [int64]$GroupId
-      message  = @(@{ type = 'text'; data = @{ text = $Text } })
-    } | Out-Null
-  } catch {
-    Write-Warning "Failed to send QQ group message: $($_.Exception.Message)"
-  }
-}
-
 function Wait-ForRemoteFile {
   param(
     [Parameter(Mandatory = $true)]
@@ -349,5 +330,4 @@ foreach ($oldFile in $oldFiles) {
     busid = [int]$busId
   } | Out-Null
 }
-Send-GroupText -Text "上传完成：$FileName`n发布页面：$PublicPageUrl"
 Write-Host "Confirmed group file: $FileName (file_id=$uploadedFileId)"
