@@ -17,7 +17,7 @@ namespace YxModDll.Mod.Emoji
         internal readonly float[] Delays;
         internal readonly byte[] Pixels; // BGRA, bottom row first, ready for Unity.
 
-        internal GifDecoder(byte[] data, bool animated = true)
+        internal GifDecoder(byte[] data, bool animated = true, int maxSize = 512)
         {
             if (data == null || data.Length > EmojiMediaProtocol.MaxDownloadBytes
                 || animated && !EmojiMediaProtocol.ValidGifSource(data))
@@ -37,7 +37,7 @@ namespace YxModDll.Mod.Emoji
                 if (count == 0 || count > EmojiMediaProtocol.MaxGifFrames)
                     throw new ArgumentException("GIF 帧数超过 10000 帧");
                 FrameCount = (int)count;
-                float scale = Math.Min(1f, 512f / Math.Max(w, h));
+                float scale = Math.Min(1f, Math.Max(1, maxSize) / (float)Math.Max(w, h));
                 Width = Math.Max(1, (int)Math.Round(w * scale)); Height = Math.Max(1, (int)Math.Round(h * scale));
                 Pixels = new byte[Width * Height * 4]; Delays = new float[FrameCount];
                 byte[] delays = animated ? Property(0x5100) : null;

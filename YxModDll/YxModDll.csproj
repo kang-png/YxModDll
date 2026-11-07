@@ -176,6 +176,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="EntryPoint.cs" />
+    <Compile Include="Mod\CrashLogStore.cs" />
+    <Compile Include="Mod\CrashReportClient.cs" />
     <Compile Include="Mod\Pets\*.cs" />
     <Compile Include="..\shared\ModChannel.cs"><Link>Mod\Network\ModChannel.cs</Link></Compile>
     <Compile Include="Mod\ModNetwork.cs" />
@@ -298,10 +300,15 @@
     <Compile Include="Patches\SafePatch.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Mod\Chat.cs" />
+    <Compile Include="Mod\ChatInputHistory.cs" />
+    <Compile Include="Mod\RichChatMessage.cs" />
+    <Compile Include="Mod\RichChatService.cs" />
+    <Compile Include="Mod\ChatMessageView.cs" />
     <Compile Include="Mod\ColorfulSpeek.cs" />
     <Compile Include="Mod\DingDian.cs" />
     <Compile Include="Mod\FPSCounter.cs" />
     <Compile Include="Mod\EngineScheduling.cs" />
+    <Compile Include="Mod\WorldCameraFrameClear.cs" />
     <Compile Include="Mod\CollisionRecovery.cs" />
     <Compile Include="Mod\PlayerBodyRebuilder.cs" />
     <Compile Include="Mod\BodyScaleVisual.cs" />

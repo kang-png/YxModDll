@@ -19,6 +19,7 @@ namespace YxModDll.Mod.Emoji
         private static readonly FieldInfo nativeCaret = AccessTools.Field(typeof(InputField), "m_CachedInputRenderer");
         private static readonly MethodInfo valueChanged = AccessTools.Method(typeof(InputField), "SendOnValueChanged");
         private static bool patched;
+        private static readonly ChatInputHistory history = new ChatInputHistory();
         private InputField input;
         internal EmojiText Display;
         private EmojiInputSelection selection;
@@ -29,6 +30,22 @@ namespace YxModDll.Mod.Emoji
         private int shownAnchor = -1, shownFocus = -1;
         private bool wasFocused;
         private bool nativeEditor;
+
+        internal static void BeginChat() { history.Reset(); }
+        internal static void RememberChat(string text) { history.Remember(text); }
+        internal static void SetChatText(string text)
+        {
+            if (NetChat.instance == null || NetChat.instance.input == null) return;
+            InputField field = NetChat.instance.input;
+            field.text = text ?? string.Empty;
+            if (attached.TryGetValue(field, out EmojiChatInput bridge))
+            {
+                bridge.anchor = bridge.focus = field.text.Length;
+                if (!field.isFocused) bridge.pendingClick = field.text.Length;
+                bridge.pendingHigh = '\0'; bridge.SyncSelection(); bridge.Refresh();
+            }
+            field.ActivateInputField();
+        }
 
         internal static void AttachNative(InputField field)
         {
@@ -159,7 +176,7 @@ namespace YxModDll.Mod.Emoji
 
         private void ProcessKeys(BaseEventData data)
         {
-            if (!input.isFocused || EmojiHistoryView.HasFocus || (!nativeEditor && EmojiManager.IsOpen)) return;
+            if (!input.isFocused || EmojiHistoryView.HasFocus || (!nativeEditor && (EmojiManager.IsOpen || ChatMessageView.HasPopup))) return;
             while (Event.PopEvent(processing))
                 if (processing.rawType == EventType.KeyDown) ProcessKey(processing);
             data.Use();
@@ -175,7 +192,14 @@ namespace YxModDll.Mod.Emoji
             {
                 // Composition is drawn but never copied into committed text.
                 // Commit character events still need to pass through.
-                if (key == KeyCode.Return || key == KeyCode.KeypadEnter || key == KeyCode.Escape || key == KeyCode.Backspace || key == KeyCode.Delete || key == KeyCode.LeftArrow || key == KeyCode.RightArrow) return;
+                if (key == KeyCode.Return || key == KeyCode.KeypadEnter || key == KeyCode.Escape || key == KeyCode.Backspace || key == KeyCode.Delete || key == KeyCode.LeftArrow || key == KeyCode.RightArrow || key == KeyCode.UpArrow || key == KeyCode.DownArrow || key == KeyCode.PageUp || key == KeyCode.PageDown || key == KeyCode.Home || key == KeyCode.End) return;
+            }
+            if (!nativeEditor && HookNetChat.instance != null && HookNetChat.instance.HandleScrollKey(key, ctrl))
+            { keyEvent.Use(); return; }
+            if (!nativeEditor && !ctrl && !shift && (key == KeyCode.UpArrow || key == KeyCode.DownArrow))
+            {
+                SetChatText(history.Move(input.text, key == KeyCode.UpArrow));
+                keyEvent.Use(); return;
             }
             if (ctrl && key == KeyCode.A) { anchor = 0; focus = input.text.Length; }
             else if (ctrl && (key == KeyCode.C || key == KeyCode.X))

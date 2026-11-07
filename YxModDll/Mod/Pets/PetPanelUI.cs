@@ -20,7 +20,7 @@ namespace YxModDll.Mod.Pets
         /// <summary>管理首页互动舞台（窗口局部坐标）。</summary>
         public static readonly Rect StageLocal = new Rect(16f, 136f, 528f, 264f);
         private const float NavY = 84f, NavH = 38f;
-        private const float CardWidth = 246f, CardHeight = 166f, CardStep = 258f, RowStep = 178f;
+        private const float CardWidth = 246f, CardHeight = 154f, CardStep = 258f, RowStep = 166f;
 
         private static readonly string[] NavNames = { "互动", "伙伴", "商城", "设置" };
         private static readonly PetPanelPage[] NavPages =
@@ -151,7 +151,7 @@ namespace YxModDll.Mod.Pets
             petDirFilesCache.Clear();
         }
         /// <summary>列表缩略图懒加载（2026-10-29 用户拍板：条图帧 0 当头像，不做独立缩略素材）。
-        /// 加载后降采样成 64×90 小纹理，再销毁整张动画条图；
+        /// 加载后等比降采样成不超过 90×90 的小纹理，再销毁整张动画条图；
         /// 目录文件列表每宠只扫一次；找不到条图返回 null 哨兵（缓存住，防 OnGUI 每帧重复 IO）</summary>
         private PetThumb GetThumb(string petId, string action)
         {
@@ -200,26 +200,29 @@ namespace YxModDll.Mod.Pets
             PetThumb icon = GetThumb("_shared", action);
             if (icon != null && icon.tex != null) GUI.DrawTexture(rect, icon.tex, ScaleMode.ScaleToFit);
         }
-        /// <summary>缩略目标尺寸（宽×高，沿用原始条图的宽高比）</summary>
-        private const int ThumbW = 64, ThumbH = 90;
+        /// <summary>缩略图最大尺寸；实际尺寸由原始单帧宽高比决定。</summary>
+        private const int ThumbW = 90, ThumbH = 90;
         /// <summary>取条图帧 0 区域双线性降采样成小纹理（src 加载后必须销毁，调用方负责）。
-        /// Unity 2017 无 Graphics.Blit 到非 RT 纹理的便捷路径，用 GetPixels32+手写双线性（一次 CPU 成本换常驻内存 180 倍降）</summary>
+        /// Unity 2017 无 Graphics.Blit 到非 RT 纹理的便捷路径，用 GetPixels32+手写双线性避免常驻整张条图。</summary>
         private static Texture2D DownscaleFrame0(Texture2D src, int frames)
         {
             int cellW = src.width / frames;
             if (cellW <= 0 || src.height <= 0) return null;
+            float scale = Mathf.Min(1f, Mathf.Min((float)ThumbW / cellW, (float)ThumbH / src.height));
+            int width = Mathf.Max(1, Mathf.RoundToInt(cellW * scale));
+            int height = Mathf.Max(1, Mathf.RoundToInt(src.height * scale));
             Color32[] srcPix = src.GetPixels32();   // 全图一次读回（RGBA32 直拷，加载即该格式）
-            Color32[] dstPix = new Color32[ThumbW * ThumbH];
-            for (int y = 0; y < ThumbH; y++)
+            Color32[] dstPix = new Color32[width * height];
+            for (int y = 0; y < height; y++)
             {
                 // 源坐标（帧 0 区域内）：dst 整数坐标 → src 浮点中心（+0.5 防整体偏移半像素）
-                float sy = (y + 0.5f) * src.height / ThumbH - 0.5f;
+                float sy = (y + 0.5f) * src.height / height - 0.5f;
                 int y0 = Mathf.Clamp((int)sy, 0, src.height - 1);
                 int y1 = Mathf.Min(y0 + 1, src.height - 1);
                 float fy = Mathf.Clamp01(sy - y0);
-                for (int x = 0; x < ThumbW; x++)
+                for (int x = 0; x < width; x++)
                 {
-                    float sx = (x + 0.5f) * cellW / ThumbW - 0.5f;
+                    float sx = (x + 0.5f) * cellW / width - 0.5f;
                     int x0 = Mathf.Clamp((int)sx, 0, cellW - 1);
                     int x1 = Mathf.Min(x0 + 1, cellW - 1);
                     float fx = Mathf.Clamp01(sx - x0);
@@ -227,14 +230,14 @@ namespace YxModDll.Mod.Pets
                     Color32 b = srcPix[y0 * src.width + x1];
                     Color32 c = srcPix[y1 * src.width + x0];
                     Color32 d = srcPix[y1 * src.width + x1];
-                    dstPix[y * ThumbW + x] = Color32.Lerp(
+                    dstPix[y * width + x] = Color32.Lerp(
                         Color32.Lerp(a, b, fx), Color32.Lerp(c, d, fx), fy);
                 }
             }
             // linear 纹理：IMGUI 绘制防偏黑（同 PetAnim.LoadDir / EmojiImageCache 结论）
-            Texture2D dst = new Texture2D(ThumbW, ThumbH, TextureFormat.ARGB32, false, true);
+            Texture2D dst = new Texture2D(width, height, TextureFormat.ARGB32, false, true);
             dst.SetPixels32(dstPix);
-            dst.Apply(false, false);   // 固定尺寸缩略图无需 mipmap
+            dst.Apply(false, false);   // 缩略图无需 mipmap
             return dst;
         }
         /// <summary>卡片式画缩略图（2026-10-30 用户改定：一行两卡，图上文下）。
@@ -242,8 +245,8 @@ namespace YxModDll.Mod.Pets
         private static void DrawThumb(PetThumb t, Rect card)
         {
             if (t == null || t.tex == null) return;
-            Rect r = new Rect(card.x + (card.width - 64f) * 0.5f, card.y + 8f, 64f, 90f);
-            GUI.DrawTexture(r, t.tex);
+            Rect r = new Rect(card.x + (card.width - 90f) * 0.5f, card.y + 8f, 90f, 84f);
+            GUI.DrawTexture(r, t.tex, ScaleMode.ScaleToFit);
         }
         /// <summary>亲密度等级奖励文案（下标=到达该级解锁；Lv.2/3/5/10 真节点——
         /// Lv.5「老朋友」=换装功能大奖励：自由换皮肤+幼崽装，用户决策 2026-10-29）</summary>
@@ -564,7 +567,7 @@ namespace YxModDll.Mod.Pets
                     return;
                 }
                 DrawThumb(GetThumb(PetCatalog.All[p].PetId, "mature"), card);   // 头像=mature 帧 0
-                PetHostUI.Label(new Rect(card.x + 8f, card.y + 104f, card.width - 16f, 54f), cachedPetRows[p], CenterStyle());   // 两行卡文居中
+                PetHostUI.Label(new Rect(card.x + 8f, card.y + 94f, card.width - 16f, 54f), cachedPetRows[p], CenterStyle());   // 两行卡文居中
                 GUI.enabled = wasEnabled;
                 visRow++;
             }
@@ -619,7 +622,7 @@ namespace YxModDll.Mod.Pets
                     }
                 }
                 DrawThumb(GetThumb(curPetId, skins[s].action), card);   // 皮肤条图帧 0
-                PetHostUI.Label(new Rect(card.x + 8f, card.y + 104f, card.width - 16f, 54f), cachedSkinRows[s], CenterStyle());   // 两行卡文居中
+                PetHostUI.Label(new Rect(card.x + 8f, card.y + 94f, card.width - 16f, 54f), cachedSkinRows[s], CenterStyle());   // 两行卡文居中
                 GUI.enabled = wasEnabled;
                 visSkinRow++;
             }
@@ -794,17 +797,13 @@ namespace YxModDll.Mod.Pets
                     DrawThumb(it.type == ShopItemType.Pet
                         ? GetThumb(it.targetId, "mature")
                         : (it.type == ShopItemType.Skin ? GetThumb(it.targetId, it.skinAction) : null), card);
-                    // 名字行（卡文上半，居中）；价格行+购买按钮同行（2026-11-01 用户改定：按钮放价格右边
-                    // 不加行高——价格左半 + 购买按钮右半，y 对齐价格行；两行取自拆分缓存零分配。
-                    // 同日微调：整行下移 5px（价格 91/按钮 87）——原 86/82 按钮顶压到名字行底部；
-                    // 同日三修裁字：两行 Label 高 14→18（y 各 -2 保持视觉中心）——11 号中文行高 ~15.4
-                    // 超 14 高，MiddleCenter 下底部笔画被切）
-                    PetHostUI.Label(new Rect(card.x + 8f, card.y + 102f, card.width - 16f, 28f), cachedShopRows[r], CenterStyle());
-                    PetHostUI.Label(new Rect(card.x + 12f, card.y + 134f, 136f, 26f), cachedShopRowPrices[r], CenterStyle());
+                    // 名称在预览下方；价格与购买按钮同排，保留完整中文字高。
+                    PetHostUI.Label(new Rect(card.x + 8f, card.y + 94f, card.width - 16f, 26f), cachedShopRows[r], CenterStyle());
+                    PetHostUI.Label(new Rect(card.x + 12f, card.y + 122f, 136f, 28f), cachedShopRowPrices[r], CenterStyle());
                     // 购买按钮（2026-11-01 用户改定：整卡点击→显式按钮防误触——原整卡是按钮，
                     // 滚动浏览点到卡片任何位置都扣钱）；买不起置灰
                     if (PetEconomy.Coins < it.price) GUI.enabled = false;
-                    if (PetHostUI.Button(new Rect(card.x + 156f, card.y + 130f, 78f, 32f), "<size=20>购买</size>"))
+                    if (PetHostUI.Button(new Rect(card.x + 156f, card.y + 120f, 78f, 30f), "<size=20>购买</size>"))
                     {
                         // 皮肤素材预检（2026-10-30 GPT 审查 P2 6.1）：商城只列当前宠皮肤=预检天然合法；
                         // PetHasAction 早已声明"购买预检"用途但未接线——素材未部署不收钱，防"买了穿不上"

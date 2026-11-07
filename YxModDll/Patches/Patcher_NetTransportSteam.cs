@@ -174,7 +174,7 @@ namespace YxModDll.Patches
         public static void StartThread(NetTransportSteam instance)
         {
             StopThread(instance);
-            if (PlayerPrefs.GetInt("yxmodUseCustomSteamReceive", 0) == 0)
+            if (PlayerPrefs.GetInt("yxmodUseCustomSteamReceive", 1) == 0)
             {
                 OriginalSteamReceive.Start(instance);
                 return;

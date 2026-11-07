@@ -1,0 +1,16 @@
+[Unit]
+Description=Remove expired YxMod crash reports
+
+[Service]
+Type=oneshot
+User=yxmod-crash
+Group=yxmod-crash
+Environment=YXMOD_CRASH_DB=/var/lib/yxmod-crash/reports.sqlite3
+Environment=YXMOD_CRASH_RETENTION_DAYS=30
+ExecStart=/usr/bin/python3 /usr/local/lib/yxmod-crash/server.py --cleanup
+StateDirectory=yxmod-crash
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

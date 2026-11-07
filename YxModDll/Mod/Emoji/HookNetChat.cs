@@ -1,6 +1,7 @@
-﻿using Multiplayer;
+using Multiplayer;
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
 using UnityEngine.UI;
@@ -19,21 +20,30 @@ namespace YxModDll.Mod.Emoji
         private GameObject chatRoot;
         private GameObject content;
         private GameObject viewport;
+        internal const int MaxMessages = 200;
+        internal const int MaxCachedMedia = 12;
+        private readonly Queue<ImageMsgTag> previewQueue = new Queue<ImageMsgTag>();
+        private readonly LinkedList<ImageMsgTag> mediaCache = new LinkedList<ImageMsgTag>();
+        private ScrollRect scroll;
+        private CanvasGroup interaction;
+        private Text latestLabel;
+        private Text nativeText;
+        private RectTransform rootRect;
+        private GameObject latest;
+        private bool layoutDirty, followLatest = true, wasTyping;
+        private Vector2 viewportSize;
+        private int unread;
+        private int displayedUnread = -2;
+        private NetHost sessionLocal, sessionServer;
         public static HookNetChat instance;
         private static FieldInfo muteField = typeof(NetHost).GetField("mute", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
         private static FieldInfo dismissInField = typeof(NetChat).GetField("dismissIn", 
                                                                            BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-        public static MethodInfo showMethod = typeof(NetChat).GetMethod("Show",
-                                                                         BindingFlags.Instance | BindingFlags.NonPublic,
-                                                                         Type.DefaultBinder,
-                                                                         new Type[] { typeof(bool), typeof(bool) },  
-                                                                         null);
-
-
         private void Start()
         {
             instance = this;
-            oldParent = NetChat.instance.text.transform.parent;
+            nativeText = NetChat.instance.text;
+            oldParent = nativeText.transform.parent;
             if (oldParent == null)
             {
                 return;
@@ -48,22 +58,108 @@ namespace YxModDll.Mod.Emoji
             {
                 NetChat.instance.text.gameObject.SetActive(false);
             }
+            // Keep the native MessageArea, its Image and its CanvasGroup fade.
+            // Only replace the cropped Text with scrollable message content.
             删除旧的();//测试的时候用
             InitUI();
+            NetChat.instance.input.characterLimit = RichChatMessage.MaxJsonLength + 16;
             EmojiChatInput.Attach(NetChat.instance.input);
 
         }
         private void OnApplicationQuit() { EmojiAtlas.Release(); EmojiFont.Release(); }
         void Update()
         {
-            if(NetGame.isLocal && content !=null)
+            RichChatService.TickSession();
+            ObserveSession();
+            if (chatRoot == null) return;
+            bool typing = NetChat.typing;
+            interaction.blocksRaycasts = interaction.interactable = typing;
+            scroll.enabled = typing;
+            Vector2 size = viewport.GetComponent<RectTransform>().rect.size;
+            if (size != viewportSize) { viewportSize = size; layoutDirty = true; }
+            if (typing != wasTyping)
             {
-                foreach (Transform child in content.transform)
-                {
-                    Destroy(child.gameObject);
-                }
-
+                if (!typing) { followLatest = true; unread = 0; }
+                wasTyping = typing;
+                layoutDirty = true;
             }
+            UpdateGuide();
+            LoadNextPreview();
+        }
+
+        internal void RequestPreview(ImageMsgTag tag)
+        {
+            if (tag == null || tag.isDestroyed) return;
+            if (tag.loadedTex != null)
+            {
+                RememberPreview(tag);
+                if (tag.animation != null) tag.animation.Resume();
+                return;
+            }
+            if (tag.previewQueued) return;
+            tag.previewQueued = true; previewQueue.Enqueue(tag);
+        }
+
+        private void LoadNextPreview()
+        {
+            // Cull callbacks run during Canvas rebuilding. Decode later in
+            // Update, one preview per frame, instead of stalling that rebuild.
+            while (previewQueue.Count > 0)
+            {
+                ImageMsgTag tag = previewQueue.Dequeue();
+                if (tag == null) continue;
+                tag.previewQueued = false;
+                if (tag.isDestroyed || tag.rawImage == null || !tag.rawImage.isActiveAndEnabled || tag.rawImage.canvasRenderer.cull) continue;
+                if (tag.loadedTex == null && tag.loadPreview != null) { tag.loadPreview(); break; }
+            }
+        }
+
+        private void RememberPreview(ImageMsgTag tag)
+        {
+            if (tag.cacheNode == null) tag.cacheNode = mediaCache.AddLast(tag);
+            else { mediaCache.Remove(tag.cacheNode); mediaCache.AddLast(tag.cacheNode); }
+            while (mediaCache.Count > MaxCachedMedia)
+            {
+                LinkedListNode<ImageMsgTag> oldest = mediaCache.First;
+                while (oldest != null && oldest.Value != null && oldest.Value.rawImage != null
+                    && oldest.Value.rawImage.isActiveAndEnabled && !oldest.Value.rawImage.canvasRenderer.cull) oldest = oldest.Next;
+                if (oldest == null) break;
+                ImageMsgTag evicted = oldest.Value;
+                mediaCache.Remove(oldest);
+                if (evicted != null) { evicted.cacheNode = null; evicted.ReleasePreview(); }
+            }
+        }
+
+        internal void ForgetPreview(ImageMsgTag tag)
+        {
+            if (tag.cacheNode != null) { mediaCache.Remove(tag.cacheNode); tag.cacheNode = null; }
+        }
+
+        private void OnGUI() { ChatMessageView.DrawOverlay(); }
+        private void LateUpdate()
+        {
+            FlushLayout();
+            if (NetChat.typing && Input.GetMouseButtonUp(0) && !ChatMessageView.HasPopup && !EmojiManager.IsOpen && ContainsPointer(Input.mousePosition))
+                ChatMessageView.Refocus();
+        }
+        private void OnDestroy()
+        {
+            if (instance == this) instance = null;
+        }
+
+        private void ObserveSession()
+        {
+            NetHost current = NetGame.isNetStarted && NetGame.instance != null ? NetGame.instance.local : null;
+            NetHost currentServer = NetGame.isNetStarted && NetGame.instance != null ? NetGame.instance.server : null;
+            if (ReferenceEquals(current, sessionLocal) && ReferenceEquals(currentServer, sessionServer)) return;
+            sessionLocal = current; sessionServer = currentServer;
+            if (content != null)
+                while (content.transform.childCount > 0)
+                {
+                    Transform child = content.transform.GetChild(0);
+                    child.gameObject.SetActive(false); child.SetParent(null, false); Destroy(child.gameObject);
+                }
+            unread = 0; followLatest = true; layoutDirty = true;
         }
 
         private void InitUI()
@@ -74,25 +170,27 @@ namespace YxModDll.Mod.Emoji
             //根节点
             chatRoot = new GameObject("CustomChatRoot");
             chatRoot.transform.SetParent(oldParent, false);
-            RectTransform rootRt = chatRoot.AddComponent<RectTransform>();
-            rootRt.anchorMin = Vector2.zero;
-            rootRt.anchorMax = Vector2.one;
-            rootRt.offsetMin = Vector2.zero;
-            rootRt.offsetMax = Vector2.zero;
+            rootRect = chatRoot.AddComponent<RectTransform>();
+            rootRect.anchorMin = Vector2.zero; rootRect.anchorMax = Vector2.one;
+            rootRect.offsetMin = rootRect.offsetMax = Vector2.zero;
+            interaction = chatRoot.AddComponent<CanvasGroup>();
+            interaction.blocksRaycasts = interaction.interactable = false;
 
             // 2. 视口容器（核心：裁剪超出内容，限制显示区域）
             viewport = new GameObject("ChatViewport");
             viewport.transform.SetParent(chatRoot.transform, false);
             RectTransform vpRt = viewport.AddComponent<RectTransform>();
-            vpRt.anchorMin = Vector2.zero;
-            vpRt.anchorMax = Vector2.one;
-            vpRt.offsetMin = Vector2.zero;
-            vpRt.offsetMax = Vector2.zero;
+            RectTransform original = nativeText.rectTransform;
+            vpRt.anchorMin = original.anchorMin; vpRt.anchorMax = original.anchorMax;
+            vpRt.pivot = original.pivot;
+            vpRt.offsetMin = original.offsetMin; vpRt.offsetMax = original.offsetMax;
+            // An invisible hit surface lets the native-sized blank space scroll.
+            viewport.AddComponent<Image>().color = Color.clear;
             // 矩形裁剪：超出视口的内容直接隐藏，彻底解决溢出
             viewport.AddComponent<RectMask2D>();
 
 
-            // 内容容器（直接挂在根节点，无需滚动组件、视口、遮罩）
+            // 滚动内容；只在超过历史容量时淘汰最旧的消息。
             content = new GameObject("Content");
             content.transform.SetParent(viewport.transform, false);
             RectTransform contentRt = content.AddComponent<RectTransform>();
@@ -109,13 +207,46 @@ namespace YxModDll.Mod.Emoji
             layout.childControlWidth = true;
             layout.childForceExpandHeight = false;
             layout.childForceExpandWidth = true;
-            layout.spacing = 2f;
-            layout.padding = new RectOffset(6, 6, 6, 6);
+            layout.spacing = 0;
+            layout.padding = new RectOffset();
 
             ContentSizeFitter fitter = content.AddComponent<ContentSizeFitter>();
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
+            scroll = chatRoot.AddComponent<ScrollRect>();
+            scroll.viewport = vpRt; scroll.content = contentRt;
+            scroll.horizontal = false; scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.inertia = false; scroll.scrollSensitivity = 45;
+            scroll.onValueChanged.AddListener(value =>
+            {
+                if (layoutDirty) return;
+                followLatest = contentRt.rect.height <= vpRt.rect.height || contentRt.rect.height - vpRt.rect.height - contentRt.anchoredPosition.y <= 3;
+                if (followLatest) unread = 0;
+                UpdateGuide();
+            });
+            latest = new GameObject("LatestMessages", typeof(RectTransform), typeof(Image), typeof(Button));
+            latest.transform.SetParent(chatRoot.transform, false);
+            RectTransform latestRt = (RectTransform)latest.transform;
+            latestRt.anchorMin = latestRt.anchorMax = latestRt.pivot = new Vector2(1, 0);
+            latestRt.sizeDelta = new Vector2(165, 26); latestRt.anchoredPosition = new Vector2(-8, 6);
+            Image nativeBackground = oldParent.GetComponent<Image>();
+            latest.GetComponent<Image>().color = nativeBackground != null ? nativeBackground.color : new Color(0, 0, 0, .9f);
+            latest.GetComponent<Button>().onClick.AddListener(() => { GoToLatest(); ChatMessageView.Refocus(); });
+            latestLabel = MakeLabel(latest.transform, "Label", 13);
+            latestLabel.alignment = TextAnchor.MiddleCenter;
+            latestLabel.rectTransform.anchorMin = Vector2.zero; latestLabel.rectTransform.anchorMax = Vector2.one;
+            latestLabel.rectTransform.offsetMin = latestLabel.rectTransform.offsetMax = Vector2.zero;
+            latest.SetActive(false);
+
             Debug.Log("[Chat] 自定义聊天UI初始化完成");
+        }
+
+        private static Text MakeLabel(Transform parent, string name, int size)
+        {
+            var go = new GameObject(name, typeof(RectTransform)); go.transform.SetParent(parent, false);
+            Text label = go.AddComponent<EmojiText>(); label.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            label.fontSize = size; label.color = Color.white; label.raycastTarget = false; return label;
         }
 
         public static void OnReceive(uint clientId, string nick, string msg)
@@ -140,7 +271,7 @@ namespace YxModDll.Mod.Emoji
         {
             if (!NetChat.visible)
             {
-                showMethod.Invoke(NetChat.instance, new object[] { true, NetChat.typing });
+                Patches.Patcher_NetChat.Show(NetChat.instance, true, NetChat.typing);
             }
             dismissInField.SetValue(NetChat.instance, 3f);
 
@@ -149,13 +280,42 @@ namespace YxModDll.Mod.Emoji
             {
                 EmojiConfig.instance.RecordEmoji(picUrl, "收到的表情");
                 imageNick = $"<color=#{HexConverter.ColorToHex(NetChat.instance.colors[clientId % NetChat.instance.colors.Length])}>{imageNick}</color>";
-                AddImageMessage(imageNick, picUrl);
+                AddImageMessage(imageNick, picUrl, NetGame.instance.FindAnyHost(clientId));
                 return;
             }
 
-            // 普通文字
-            nick = $"<color=#{HexConverter.ColorToHex(NetChat.instance.colors[clientId % NetChat.instance.colors.Length])}>{nick}</color>";
-            NetChat.Print(nick + " " + msg);
+            // Keep the sender as a separate span instead of flattening identity
+            // and body into a Print call (which also recorded chat twice).
+            RichChatMessage message = RichChatMessage.FromText(msg);
+            AddPlayerMessage(clientId, nick, message);
+        }
+
+        internal static void ReceiveRich(uint clientId, string name, RichChatMessage message, bool notice)
+        {
+            if (instance == null || message == null || NetChat.instance == null) return;
+            NetHost host = NetGame.instance.FindAnyHost(clientId);
+            if (!notice && host != null && muteField != null && (bool)muteField.GetValue(host)) return;
+            if (!NetChat.visible) Patches.Patcher_NetChat.Show(NetChat.instance, true, NetChat.typing);
+            dismissInField.SetValue(NetChat.instance, 3f);
+            string plain = message.PlainText;
+            if (notice) instance.AddRichMessage(message, null);
+            else
+            {
+                instance.AddPlayerMessage(clientId, name, message);
+                ChatRecordContext.MarkNextChatLine(ChatRecordEntryKind.PlayerChat);
+                ChatRecordManager.RecordChatLine(clientId, name, plain);
+                ChatTranslationService.QueueIncomingTranslation(name, plain);
+            }
+        }
+
+        private void AddPlayerMessage(uint clientId, string name, RichChatMessage message)
+        {
+            NetHost host = NetGame.instance.FindAnyHost(clientId);
+            string prefix = $"<color=#{HexConverter.ColorToHex(NetChat.instance.colors[clientId % NetChat.instance.colors.Length])}>{name}</color> ";
+            string plain = message.PlainText;
+            message.Prefix(prefix, ChatMessageView.PlayerHover(host));
+            message.PlainText = Chat.QuDiaoDaiMa(name, "") + " " + plain;
+            AddRichMessage(message, host);
         }
 
         private const string ChatNameMarkerStart = "<b></b><i></i>";
@@ -247,49 +407,53 @@ namespace YxModDll.Mod.Emoji
         {
             if (!NetChat.visible)
             {
-                showMethod.Invoke(NetChat.instance, new object[] { true, NetChat.typing });
+                Patches.Patcher_NetChat.Show(NetChat.instance, true, NetChat.typing);
             }
             dismissInField.SetValue(NetChat.instance, 3f);
             str = str.Replace("<#", "<color=#");
 
             instance.AddTextMessage("", str);
-            instance.ScrollToBottom();
             ChatRecordManager.RecordPrintedLine(str);
         }
 
         public void AddTextMessage(string sender, string msg)
         {
+            AddRichMessage(RichChatMessage.FromText(string.IsNullOrEmpty(sender) ? msg : sender + " " + msg), null);
+        }
+
+        private void AddRichMessage(RichChatMessage message, NetHost sender)
+        {
             if (content == null) return;
+            BeforeMessage();
 
             GameObject item = new GameObject("YxTextMsg");
             item.transform.SetParent(content.transform, false);
 
             LayoutElement le = item.AddComponent<LayoutElement>();
-            le.minHeight = 16;
+            le.minHeight = nativeText.fontSize;
             le.preferredHeight = -1;
 
-            Text txt = item.AddComponent<EmojiText>();
-            txt.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-            txt.fontSize = 16;
-            txt.color = Color.white;
+            EmojiText txt = item.AddComponent<EmojiText>();
+            txt.font = nativeText.font;
+            txt.fontSize = nativeText.fontSize;
+            txt.fontStyle = nativeText.fontStyle;
+            txt.lineSpacing = nativeText.lineSpacing;
+            txt.color = nativeText.color;
             txt.alignment = TextAnchor.UpperLeft;
             txt.horizontalOverflow = HorizontalWrapMode.Wrap;
             txt.verticalOverflow = VerticalWrapMode.Overflow;
             txt.supportRichText = true;
-            txt.text = string.IsNullOrEmpty(sender) ? msg : $"{sender} {msg}";
-
-            ContentSizeFitter fitter = item.AddComponent<ContentSizeFitter>();
-            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
-
-            LayoutRebuilder.ForceRebuildLayoutImmediate(item.GetComponent<RectTransform>());
+            txt.text = message.Text;
+            ChatMessageView view = item.AddComponent<ChatMessageView>();
+            view.Label = txt; view.Message = message; view.Sender = sender;
 
         }
 
-        private void AddImageMessage(string sender, string picUrl)
+        private void AddImageMessage(string sender, string picUrl, NetHost senderHost)
         {
             if (content == null || string.IsNullOrEmpty(picUrl))
                 return;
+            BeforeMessage();
 
             GameObject item = new GameObject("ImageMsg");
             item.transform.SetParent(content.transform, false);
@@ -305,16 +469,22 @@ namespace YxModDll.Mod.Emoji
             // 昵称
             GameObject nameObj = new GameObject("Sender");
             nameObj.transform.SetParent(item.transform, false);
-            Text nameText = nameObj.AddComponent<EmojiText>();
-            nameText.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-            nameText.fontSize = 16;
-            nameText.color = Color.white;
+            EmojiText nameText = nameObj.AddComponent<EmojiText>();
+            nameText.font = nativeText.font;
+            nameText.fontSize = nativeText.fontSize;
+            nameText.fontStyle = nativeText.fontStyle;
+            nameText.lineSpacing = nativeText.lineSpacing;
+            nameText.color = nativeText.color;
             nameText.text = sender;
+            RichChatMessage nameMessage = RichChatMessage.FromText(sender);
+            nameMessage.Spans.Add(new RichChatSpan { Start = 0, End = sender.Length, Action = "player", Hover = ChatMessageView.PlayerHover(senderHost) });
+            ChatMessageView nameView = nameObj.AddComponent<ChatMessageView>();
+            nameView.Label = nameText; nameView.Message = nameMessage; nameView.Sender = senderHost;
             nameText.horizontalOverflow = HorizontalWrapMode.Overflow;
             nameText.verticalOverflow = VerticalWrapMode.Overflow;
             LayoutElement nameLE = nameObj.AddComponent<LayoutElement>();
-            nameLE.minHeight = 22f;
-            nameLE.preferredHeight = Mathf.Max(32f, Mathf.Ceil(nameText.preferredHeight));
+            nameLE.minHeight = nativeText.fontSize;
+            nameLE.preferredHeight = -1;
 
             // 图片容器
             GameObject picObj = new GameObject("Pic");
@@ -352,51 +522,63 @@ namespace YxModDll.Mod.Emoji
 
             // 绑定标记：记录这条消息的URL和RawImage，用于后续替换
             ImageMsgTag tag = item.AddComponent<ImageMsgTag>();
+            tag.owner = this;
             tag.picUrl = picUrl;
             tag.rawImage = img;
 
-            LayoutRebuilder.ForceRebuildLayoutImmediate(item.GetComponent<RectTransform>());
+            layoutDirty = true;
 
-            ScrollToBottom();
-
-            // 2. 异步后台下载缩略图，完成后替换贴图。发送端仍然使用原始 URL。
-            StartCoroutine(LoadMedia(picUrl, ChatThumbnailSize, (loadedTex, animation) =>
+            // A small LRU keeps nearby previews warm while history stays bounded.
+            bool loading = false;
+            tag.loadPreview = () =>
             {
-                if (tag == null || tag.isDestroyed || tag.rawImage == null)
+                if (loading || tag == null || tag.isDestroyed || tag.loadedTex != null) return;
+                loading = true;
+                tipText.text = "加载中..";
+                StartCoroutine(LoadMedia(picUrl, ChatThumbnailSize, (loadedTex, animation) =>
                 {
-                    if (animation != null) animation.Dispose();
-                    else if (loadedTex != null)
+                    loading = false;
+                    if (tag == null || tag.isDestroyed || tag.rawImage == null)
                     {
-                        Destroy(loadedTex);
+                        if (animation != null) animation.Dispose();
+                        else if (loadedTex != null)
+                        {
+                            Destroy(loadedTex);
+                        }
+                        return;
                     }
-                    return;
-                }
-
-                if (loadedTex != null)
-                {
-                    // 缩略图已经限制了最大尺寸，这里只负责适配聊天窗口。
-                    int originW = loadedTex.width;
-                    int originH = loadedTex.height;
-                    float finalH = ChatImageHeight;
-                    float finalW = ChatImageHeight * originW / Mathf.Max(1f, originH);
-                    tag.animation = animation;
-                    tag.loadedTex = loadedTex;
-                    tag.rawImage.texture = loadedTex;
-                    tag.rawImage.rectTransform.sizeDelta = new Vector2(finalW, finalH);
-                    LayoutElement le = tag.rawImage.GetComponent<LayoutElement>();
-                    le.minWidth = finalW;
-                    le.preferredWidth = finalW;
-                    le.preferredHeight = finalH;
-                    LayoutRebuilder.ForceRebuildLayoutImmediate(tag.transform.parent.GetComponent<RectTransform>());
-                    tipText.text = "";
-                    ScrollToBottom();
-                }
-                else
-                {
-                    tag.rawImage.texture = GetFailTex();
-                    tipText.text = "加载失败";
-                }
-            }));
+                    if (loadedTex != null)
+                    {
+                        // 缩略图已经限制了最大尺寸，这里只负责适配聊天窗口。
+                        int originW = loadedTex.width;
+                        int originH = loadedTex.height;
+                        float finalH = ChatImageHeight;
+                        float finalW = ChatImageHeight * originW / Mathf.Max(1f, originH);
+                        tag.animation = animation;
+                        tag.loadedTex = loadedTex;
+                        tag.rawImage.texture = loadedTex;
+                        tag.rawImage.rectTransform.sizeDelta = new Vector2(finalW, finalH);
+                        LayoutElement le = tag.rawImage.GetComponent<LayoutElement>();
+                        le.minWidth = finalW;
+                        le.preferredWidth = finalW;
+                        le.preferredHeight = finalH;
+                        RememberPreview(tag);
+                        tipText.text = "";
+                        layoutDirty = true;
+                    }
+                    else
+                    {
+                        tag.rawImage.texture = GetFailTex();
+                        tipText.text = "加载失败";
+                    }
+                }));
+            };
+            img.onCullStateChanged.AddListener(culled =>
+            {
+                if (tag == null || tag.isDestroyed) return;
+                if (!culled) RequestPreview(tag);
+            });
+            RequestPreview(tag);
         }
 
         internal ImageMsgTag HoveredImage()
@@ -416,80 +598,69 @@ namespace YxModDll.Mod.Emoji
         }
 
 
-        private void ScrollToBottom()
+        internal bool ContainsPointer(Vector2 pointer)
         {
-            if (content == null || viewport == null) return;
-            RectTransform contentRt = content.GetComponent<RectTransform>();
-            RectTransform viewRt = viewport.GetComponent<RectTransform>();
-            LayoutRebuilder.ForceRebuildLayoutImmediate(contentRt);
-            StartCoroutine(DoScrollBottom(contentRt, viewRt));
+            if (viewport == null || !NetChat.visible || !NetChat.typing) return false;
+            Canvas canvas = viewport.GetComponentInParent<Canvas>();
+            Camera camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            return RectTransformUtility.RectangleContainsScreenPoint(viewport.GetComponent<RectTransform>(), pointer, camera);
         }
 
-        private IEnumerator DoScrollBottom(RectTransform contentRt, RectTransform viewRt)
+        private void BeforeMessage()
         {
-            yield return null; // 等待当前帧布局计算完成
-
-            LayoutRebuilder.ForceRebuildLayoutImmediate(contentRt);
-            float contentH = contentRt.sizeDelta.y;
-            float viewH = viewRt.rect.height;
-            Vector2 pos = contentRt.anchoredPosition;
-            if (contentH > viewH)
-            {
-                // 轴心在顶部，向上偏移 contentH-viewH，让底部对齐视口底部
-                pos.y = contentH - viewH;
-            }
-            else
-            {
-                pos.y = 0;
-            }
-            contentRt.anchoredPosition = pos;
-            // 滚动完成后再清理超出顶部的旧消息
-            ClearOutOfViewportMessages();
-
-
-            // 清理后布局又会变化，再修正一次位置
-            yield return null;
-            LayoutRebuilder.ForceRebuildLayoutImmediate(contentRt);
-            contentH = contentRt.sizeDelta.y;
-            if (contentH > viewH)
-                contentRt.anchoredPosition = new Vector2(0, contentH - viewH);
+            ObserveSession();
+            if (!followLatest) unread++;
+            layoutDirty = true;
         }
 
-        /// <summary>
-        /// 销毁完全超出视口上方的旧聊天消息
-        /// </summary>
-        private void ClearOutOfViewportMessages()
+        private void FlushLayout()
         {
-            if (content == null || viewport == null) return;
-
-            RectTransform viewRt = viewport.GetComponent<RectTransform>();
-            Rect viewRect = viewRt.rect;
-            float viewTop = viewRect.yMax;
-
-            int childCount = content.transform.childCount;
-            // 正序遍历所有旧消息
-            for (int i = 0; i < childCount; i++)
+            if (!layoutDirty || content == null || viewport == null) return;
+            RectTransform rt = content.GetComponent<RectTransform>();
+            float position = rt.anchoredPosition.y;
+            float removed = 0;
+            while (content.transform.childCount > MaxMessages)
             {
-                Transform childTrans = content.transform.GetChild(i);
-                RectTransform childRt = childTrans.GetComponent<RectTransform>();
-                if (childRt == null) continue;
-
-                Vector3 bl = viewRt.InverseTransformPoint(childRt.TransformPoint(childRt.rect.min));
-                Vector3 tl = viewRt.InverseTransformPoint(childRt.TransformPoint(new Vector2(childRt.rect.min.x, childRt.rect.max.y)));
-                float childMaxY = Mathf.Max(bl.y, tl.y);
-
-                // 只要超出缓冲阈值就直接删除，不限制保留条数
-                if (childMaxY > viewTop + 150)
-                {
-                    //Debug.Log("[Chat] 删除超出视口旧消息：" + childTrans.name);
-                    MonoBehaviour mono = childTrans.GetComponent<MonoBehaviour>();
-                    if (mono != null)
-                    {
-                        mono.StopAllCoroutines();
-                    }
-                    Destroy(childTrans.gameObject);
-                }
+                RectTransform first = (RectTransform)content.transform.GetChild(0);
+                removed += first.rect.height;
+                first.gameObject.SetActive(false); first.SetParent(null, false); Destroy(first.gameObject);
             }
+            LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
+            float max = Mathf.Max(0, rt.rect.height - viewport.GetComponent<RectTransform>().rect.height);
+            scroll.StopMovement();
+            rt.anchoredPosition = new Vector2(0, followLatest ? max : Mathf.Clamp(position - removed, 0, max));
+            layoutDirty = false;
+            UpdateGuide();
+        }
+
+        private void UpdateGuide()
+        {
+            if (latest == null) return;
+            int count = NetChat.typing && !followLatest ? unread : -1;
+            latest.SetActive(count >= 0);
+            if (count == displayedUnread) return;
+            displayedUnread = count;
+            if (count < 0) return;
+            latestLabel.text = unread > 0 ? unread + " 条新消息 · 回到底部" : "回到最新消息";
+        }
+
+        internal void GoToLatest()
+        {
+            followLatest = true; unread = 0; layoutDirty = true; FlushLayout();
+        }
+
+        internal bool HandleScrollKey(KeyCode key, bool control)
+        {
+            if (key != KeyCode.PageUp && key != KeyCode.PageDown && !(control && (key == KeyCode.Home || key == KeyCode.End))) return false;
+            FlushLayout();
+            RectTransform rt = content.GetComponent<RectTransform>();
+            float height = viewport.GetComponent<RectTransform>().rect.height;
+            float max = Mathf.Max(0, rt.rect.height - height);
+            float y = control ? (key == KeyCode.End ? max : 0) : Mathf.Clamp(rt.anchoredPosition.y + (key == KeyCode.PageUp ? -.8f : .8f) * height, 0, max);
+            rt.anchoredPosition = new Vector2(0, y);
+            followLatest = max - y <= 3;
+            if (followLatest) unread = 0;
+            UpdateGuide(); return true;
         }
 
 

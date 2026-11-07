@@ -156,6 +156,7 @@ namespace YxModDll.Mod
             ModNetwork.ObserveLegacy(null, nick, msg);
             SkinSync.ObserveServerChat(clientId, nick, msg);
             if (nick == SkinSync.CapabilityNick) return;
+            if (RichChatService.ReceiveClient(nick, msg)) return;
 
             if (nick == YxModMsgStr("mappointcaps"))
             {
@@ -703,6 +704,8 @@ namespace YxModDll.Mod
             Human human = player.human;
             bool isDev = IsDeveloper(player.skinUserId);
 
+            if (RichChatService.ReceiveServer(client, nick, msg)) return;
+
             if (!IsYxModProtocolNick(nick) && nick != "[YxMod]")
             {
                 HandleNormalServerChat(clientId, nick, msg, client, netHost, human, isDev, stream);
@@ -723,6 +726,7 @@ namespace YxModDll.Mod
                 string value = human.GetExt().kejiquanxian ? "1" : "0";
                 SendYxModMsgServer(client, YxModMsgStr("kejiquanxian"), value);
                 SendYxModMsgServer(client, YxModMsgStr("itempendantcaps"), "1");
+                RichChatService.Advertise(client);
                 SessionMapPoints.SendSnapshot(client);
                 UI_WanJia.SyncCurrentScaleStatesToClient(client);
                 YxMod.SyncCurrentHeatVisionVisualStatesToClient(client);
@@ -2855,6 +2859,7 @@ namespace YxModDll.Mod
         private static void HandleNormalServerChat(uint clientId, string nick, string msg, NetHost client, NetHost netHost, Human human, bool isDev, NetStream stream)
         {
             string commandText = GetServerChatCommandText(nick, msg, netHost.name);
+            if (RichChatService.TryServerCommand(netHost, commandText)) return;
             bool isZhaFang = false;
             if (!isDev && UI_SheZhi.pingbizhafang)
             {
@@ -3001,6 +3006,20 @@ namespace YxModDll.Mod
 
             human.GetExt().lastFaYanTimer = Time.time;
             return false;
+        }
+
+        internal static bool AllowRichPlayerChat(NetHost host, string text)
+        {
+            if (host == NetGame.instance.local) return true;
+            NetPlayer player = host.players.FirstOrDefault(p => p != null && p.human != null);
+            if (player == null) return false;
+            if (!IsDeveloper(player.skinUserId) && UI_SheZhi.pingbizhafang && PanDuanZhaFang(text, player.human))
+            {
+                TiShi(NetGame.instance.local, "玩家 " + host.name + " 发言触发房间过滤，已断开连接。");
+                NetGame.instance.OnDisconnect(host.connection, false);
+                return false;
+            }
+            return true;
         }
 
 
@@ -3161,6 +3180,7 @@ namespace YxModDll.Mod
             TiShi("定点设置/定点/回溯/惯性/q定点/se定点/all定点/定点高度1/定点个数/定点提示 已存点", TiShiMsgId.Null);
             TiShi("up/ifg/顺序请求/随机请求/无假死/无碰撞/自动伸手/飞天/闪现/超人/挂件/传送/牵手/亲亲/三级跳/空气炮/拆除/潜水/超级跳", TiShiMsgId.Null);
             TiShi("ntp 来源序号 目标序号：挂头；tp 来源序号 目标序号：传送（序号见玩家列表）", TiShiMsgId.Null);
+            TiShi("交互聊天：/chathelp；tpa 序号 / tpahere 序号 发送传送邀请，tpaccept / tpdeny 接受或拒绝；/json {...} 发送富文本。", TiShiMsgId.Null);
             TiShi("冻结/转圈圈/陀螺/蹦迪/电臀/气球/气球戏法/倒立/磕头怪/头转180/吊死鬼/螃蟹/腿瘸/腿拐", TiShiMsgId.Null);
         }
         private static void MsgSetGongNeng(string msg, NetHost netHost, Human human)
@@ -4931,6 +4951,7 @@ namespace YxModDll.Mod
 
         public static void Send(string msg, bool formatMsg = true)
         {
+            if (RichChatService.TrySendCommand(msg)) return;
             if (IsMapPointCommand(msg))
             {
                 RequestMapPointCommand(msg, out string notice);
@@ -5063,7 +5084,7 @@ namespace YxModDll.Mod
                 {
                     msg = SetTxtXieTi(msg);
                 }
-                SendChatMessage(MarkChatNameBoundary(name) + " " + msg, "", true, recordKind);
+                SendChatMessage(MarkChatNameBoundary(name), msg, true, recordKind);
 
             }
             else

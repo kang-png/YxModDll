@@ -546,6 +546,7 @@ namespace YxModDll.Mod.Features
             Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_FreeRoamCam), "com.plcc.hff.humanmod");
             //第三人称正面视角补丁
             Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_CameraController3), "com.plcc.hff.humanmod");
+            Harmony.CreateAndPatchAll(typeof(WorldCameraFrameClearPatches), "com.plcc.hff.humanmod");
             Harmony.CreateAndPatchAll(typeof(ObjectCameraFollowPatches), "com.plcc.hff.humanmod");
             //碰撞补丁
             Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_CollisionSensor), "com.plcc.hff.humanmod");

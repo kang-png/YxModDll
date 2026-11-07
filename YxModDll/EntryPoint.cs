@@ -24,6 +24,7 @@ namespace Doorstop
                 var host = new GameObject("YxModHost");
                 host.hideFlags = HideFlags.HideAndDontSave;
                 UnityEngine.Object.DontDestroyOnLoad(host);
+                host.AddComponent<YxModDll.Mod.CrashReportClient>();
                 host.AddComponent<YxModDll.Mod.RuntimeComponents>();
                 host.AddComponent<YxModDll.Mod.YxMod>();
                 host.AddComponent<YxModDll.Mod.Emoji.EmojiGameUi>();

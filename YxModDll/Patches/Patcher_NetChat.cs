@@ -48,11 +48,9 @@ namespace YxModDll.Patches
             if (canvasGroup != null && canvasGroup.alpha != phase)
             {
                 canvasGroup.alpha = phase;
-                if (chat.receivedUI != null && phase > 0f != chat.receivedUI.activeSelf)
-                {
-                    chat.receivedUI.SetActive(phase > 0f);
-                }
             }
+            if (chat.receivedUI != null && (phase > 0f) != chat.receivedUI.activeSelf)
+                chat.receivedUI.SetActive(phase > 0f);
 
             NetChat.allowChat = MenuSystem.instance == null || MenuSystem.instance.activeMenu == null || MenuSystem.instance.activeMenu is MultiplayerLobbyMenu;
             if (!NetGame.isNetStarted && !string.IsNullOrEmpty(contents))
@@ -93,6 +91,12 @@ namespace YxModDll.Patches
 
             if (MiniMap.IsPointTextEditing || MiniMap.IsPlayerContextOpen) return;
 
+            if (ChatMessageView.HasPopup)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape)) ChatMessageView.ClosePopup();
+                return;
+            }
+
             if ((Input.GetKeyDown(KeyCode.T) || (Input.GetKeyDown(KeyCode.Return) && UI_SheZhi.huicheliaotian)) && !NetChat.typing)
             {
                 if (Options.parental == 0 && chat.input != null && chat.typeUI != null)
@@ -112,7 +116,8 @@ namespace YxModDll.Patches
                     return;
                 }
 
-                if (Chat.IsMapPointCommand(text))
+                EmojiChatInput.RememberChat(text);
+                if (Chat.IsMapPointCommand(text) || RichChatService.IsCommand(text))
                 {
                     Chat.Send(text);
                 }
@@ -189,12 +194,13 @@ namespace YxModDll.Patches
             return _phase != null && _speed != null && _contents != null && _dismissIn != null && _serverCommands != null && _clientCommands != null;
         }
 
-        private static void Show(NetChat chat, bool showMessages, bool showType)
+        internal static void Show(NetChat chat, bool showMessages, bool showType)
         {
             if (chat == null)
             {
                 return;
             }
+            EnsureReflection();
 
             _speed.SetValue(chat, (showMessages || showType) ? 10f : -2f);
             if (showType)
@@ -202,6 +208,7 @@ namespace YxModDll.Patches
                 showMessages = true;
             }
 
+            if (showType && !NetChat.typing) EmojiChatInput.BeginChat();
             NetChat.visible = showMessages;
             NetChat.typing = showType;
             if (chat.typeUI != null)
@@ -235,7 +242,8 @@ namespace YxModDll.Patches
         private static IEnumerator UnblockMenu()
         {
             yield return new WaitForSeconds(0.1f);
-            MenuSystem.keyboardState = KeyboardState.None;
+            if (!NetChat.typing && MenuSystem.keyboardState == KeyboardState.NetChat)
+                MenuSystem.keyboardState = KeyboardState.None;
         }
 
         private static void SafeCropContents()

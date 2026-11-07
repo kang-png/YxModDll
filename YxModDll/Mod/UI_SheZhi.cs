@@ -579,6 +579,10 @@ namespace YxModDll.Mod
                     HotKey.Draw();
                     break;
                 case "YxMod设置":
+                    bool uploadCrashLogs = CrashReportClient.Enabled;
+                    UI.CreatAnNiu_AnXia("崩溃日志自动上传", ref uploadCrashLogs, false, () => CrashReportClient.Enabled = uploadCrashLogs);
+                    UI.Label("下次启动时上传崩溃日志，服务端保留30天。", UI.SetLabelStyle_JuZhong());
+                    DrawSettingsDivider();
                     UI.Label("信息显示", UI.SetLabelStyle_JuZhong());
                     UI.CreatAnNiu_AnXia("一直显示名字", ref xianshimingzi, false, XianShiMingZi);
                     UI.CreatAnNiu_AnXia("显示FPS", ref FPSCounter.showFPS, false, XianShiFPS);
@@ -620,7 +624,7 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu_AnXia("渲染调度优化（重启生效）", ref EngineScheduling.Enabled, false, EngineScheduling.ApplySetting,
                         "改善多核 CPU 上的渲染任务调度开销，适用于本64位版本。关闭并重启游戏可恢复原线程配置，不减少画面物体或物理计算。");
                     UI.CreatAnNiu_AnXia("使用自定义收包", ref useCustomSteamReceive, false, SetUseCustomSteamReceive,
-                        "默认关闭，使用游戏原版收包。开启后使用自定义收包和接收队列，超大包保护仅在自定义模式下有效。切换后重新建房或进房生效。");
+                        "默认开启，使用自定义收包和接收队列。关闭后使用游戏原版收包，超大包保护仅在自定义模式下有效。切换后重新建房或进房生效。");
                     UI.CreatAnNiu_AnXia("超大包保护", ref bigPacketGuardEnabled, false, SetBigPacketGuardEnabled,
                         "默认关闭，仅房主使用自定义收包时有效。检测玩家发来的超大不可靠包，提示玩家名；10秒内达到20次后强踢，但允许重新加入。不会修改或分片数据包。");
 
@@ -1559,7 +1563,7 @@ namespace YxModDll.Mod
             jinzhijiaru = PlayerPrefs.GetInt("jinzhijiaru", 0) > 0;
             pingbizhafang = PlayerPrefs.GetInt("pingbizhafang", 0) > 0;
             bigPacketGuardEnabled = PlayerPrefs.GetInt("bigPacketGuardEnabled", 0) > 0;
-            useCustomSteamReceive = PlayerPrefs.GetInt("yxmodUseCustomSteamReceive", 0) > 0;
+            useCustomSteamReceive = PlayerPrefs.GetInt("yxmodUseCustomSteamReceive", 1) > 0;
             pingbici = PlayerPrefs.GetString("pingbici", "大佬炸房|闲人速退|■");
             pingbizishu = PlayerPrefs.GetInt("pingbizishu", 150);
             pingbicishu = PlayerPrefs.GetInt("pingbicishu", 5);

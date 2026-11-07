@@ -330,9 +330,9 @@ namespace YxModDll.Mod.Emoji
 
             showPanel = false;
             guiActionTriggered = true;
-            if (HookNetChat.showMethod != null && NetChat.instance != null)
+            if (NetChat.instance != null)
             {
-                HookNetChat.showMethod.Invoke(NetChat.instance, new object[] { true, false });
+                Patches.Patcher_NetChat.Show(NetChat.instance, true, false);
             }
         }
 

@@ -13,9 +13,9 @@ namespace YxModDll.Mod.Emoji
         private int frame, loops;
         private float nextFrame;
         private bool stopped;
-        internal EmojiAnimation(byte[] data)
+        internal EmojiAnimation(byte[] data, int maxSize = 512)
         {
-            decoder = new GifDecoder(data);
+            decoder = new GifDecoder(data, true, maxSize);
             try
             {
                 rgba = new byte[decoder.Pixels.Length];
@@ -45,6 +45,7 @@ namespace YxModDll.Mod.Emoji
             if (now >= nextFrame) nextFrame = now + decoder.Delays[frame];
             UploadFrame();
         }
+        internal void Resume() { if (!stopped) nextFrame = Time.unscaledTime + decoder.Delays[frame]; }
         private void UploadFrame()
         { UrlImage.CopyBgraToRgba(decoder.Pixels, rgba); Texture.LoadRawTextureData(rgba); Texture.Apply(false, false); }
         public void Dispose() { if (Texture != null) UnityEngine.Object.Destroy(Texture); if (decoder != null) decoder.Dispose(); }

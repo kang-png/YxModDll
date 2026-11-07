@@ -1,0 +1,26 @@
+[Unit]
+Description=YxMod crash intake and private viewer
+After=network.target
+
+[Service]
+User=yxmod-crash
+Group=yxmod-crash
+WorkingDirectory=/usr/local/lib/yxmod-crash
+Environment=YXMOD_CRASH_DB=/var/lib/yxmod-crash/reports.sqlite3
+Environment=YXMOD_CRASH_RETENTION_DAYS=30
+Environment=YXMOD_CRASH_QUOTA_BYTES=536870912
+ExecStart=/usr/local/lib/yxmod-crash/venv/bin/gunicorn --bind 127.0.0.1:18277 --workers 1 --threads 4 --timeout 30 --limit-request-line 4094 "server:create_app()"
+Restart=on-failure
+RestartSec=3
+StateDirectory=yxmod-crash
+StateDirectoryMode=0750
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+MemoryMax=384M
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target

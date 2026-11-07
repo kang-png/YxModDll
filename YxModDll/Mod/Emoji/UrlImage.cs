@@ -79,18 +79,32 @@ namespace YxModDll.Mod.Emoji
             public Texture2D loadedTex;
             public bool isDestroyed;
             internal EmojiAnimation animation;
+            internal HookNetChat owner;
+            internal System.Collections.Generic.LinkedListNode<ImageMsgTag> cacheNode;
+            internal Action loadPreview;
+            internal bool previewQueued;
+
+            private void OnEnable() { if (owner != null) owner.RequestPreview(this); }
 
             private void Update() { if (animation != null && rawImage != null && !rawImage.canvasRenderer.cull) animation.Update(); }
 
             private void OnDestroy()
             {
                 isDestroyed = true;
+                if (owner != null) owner.ForgetPreview(this);
+                ReleasePreview();
+                loadPreview = null;
+            }
+
+            internal void ReleasePreview()
+            {
                 if (animation != null) { animation.Dispose(); animation = null; loadedTex = null; }
                 else if (loadedTex != null)
                 {
                     Destroy(loadedTex);
                     loadedTex = null;
                 }
+                if (rawImage != null) rawImage.texture = GetPlaceholderTex();
             }
         }
 
@@ -109,7 +123,7 @@ namespace YxModDll.Mod.Emoji
                 {
                     if (new FileInfo(path).Length > MaxPreviewSourceBytes) throw new InvalidDataException("图片超过 256 MiB");
                     byte[] data = File.ReadAllBytes(path);
-                    if (EmojiMediaProtocol.IsGif(data)) animation = new EmojiAnimation(data);
+                    if (EmojiMediaProtocol.IsGif(data)) animation = new EmojiAnimation(data, Math.Min(512, maxSize));
                 }
                 catch (Exception e) { error = e.Message; }
                 if (error == null) break;

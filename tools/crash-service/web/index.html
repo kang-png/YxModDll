@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>崩溃报告 · YxMod</title>
+  <link rel="stylesheet" href="/crashes/style.css">
+  <script src="/crashes/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="/crashes/"><span class="brand-icon">Yx</span><strong>YxMod</strong><span class="brand-divider">/</span><span>崩溃报告</span></a><span class="private-label">私有工作台</span></header>
+  <main>
+    <div class="heading"><div><div class="eyebrow">CRASH REPORTS</div><h1>玩家崩溃报告</h1><p>玩家重新启动游戏后，崩溃日志会自动汇总到这里。</p></div><button id="refresh" class="button">↻ 刷新报告</button></div>
+    <div id="error" class="error" role="alert" hidden></div>
+    <section class="metrics" aria-label="报告概览">
+      <article><span>保留中的报告</span><strong id="total">—</strong><small>最近 <span data-retention>30</span> 天</small></article>
+      <article><span>过去 24 小时</span><strong id="recent">—</strong><small>新收到的报告</small></article>
+      <article><span>不同崩溃堆栈</span><strong id="signatures">—</strong><small>按原生调用栈归类</small></article>
+      <article><span>日志占用空间</span><strong id="storage">—</strong><small id="quota">正在读取容量</small></article>
+    </section>
+    <section class="report-panel" aria-labelledby="list-title">
+      <div class="panel-heading"><div><h2 id="list-title">全部报告 <span id="result-count" class="count">0</span></h2><span class="subtle">按接收时间倒序</span></div><form id="search-form" class="search"><label class="sr-only" for="query">搜索报告</label><input id="query" type="search" maxlength="160" placeholder="搜索函数、版本或报告 ID"><button class="button" type="submit">搜索</button></form></div>
+      <div class="table-wrap"><table><thead><tr><th>接收时间</th><th>崩溃位置</th><th>Mod 构建</th><th>日志大小</th><th><span class="sr-only">操作</span></th></tr></thead><tbody id="reports"></tbody></table></div>
+      <div id="empty" class="empty" hidden><span class="empty-symbol">↳</span><h3>暂时没有崩溃报告</h3><p>检测到上次运行的崩溃后，报告会在这里出现。</p></div>
+      <div class="pagination"><span id="page-info">正在加载…</span><div><button class="button small" id="previous" disabled>上一页</button><button class="button small" id="next" disabled>下一页</button></div></div>
+    </section>
+    <footer><span><i class="status-dot"></i>仅采集上次运行中含明确崩溃标记的日志</span><span>自动脱敏 · 保留 <span data-retention>30</span> 天 · 每天清理</span></footer>
+  </main>
+  <dialog id="detail"><div class="detail-header"><div><div class="eyebrow">CRASH DETAIL</div><h2>崩溃现场</h2></div><button class="icon-button" id="close-detail" aria-label="关闭详情">×</button></div><div id="detail-meta" class="detail-meta"></div><div class="log-toolbar"><label for="log-query">日志</label><input id="log-query" type="search" placeholder="在日志中查找"><button class="button small" id="find">查找</button><span id="log-status" class="subtle"></span><a id="download" class="button small" href="#">下载日志</a></div><div class="log-pane" id="log-pane"><pre id="line-numbers" aria-hidden="true"></pre><pre id="log-text" tabindex="0"></pre></div></dialog>
+</body>
+</html>
