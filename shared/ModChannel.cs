@@ -17,6 +17,7 @@ namespace HffMod.Interop
     public static class ModWire
     {
         public const int Channel = 2, MaxPacket = 65536;
+        public const string DiscoveryKey = "hff_mod_p2p", DiscoveryValue = "1";
         public const byte Version = 1, Hello = 0x80, HelloAck = 0x81, Ping = 0x82, Pong = 0x83, YxMessage = 0x90;
         // 对齐 Gitee haoren-1/testdify e9f31f9：0x01~0x0F 共用=宠物族；0x11~0x1F 共用=TP/NTP/QD；
         // 0x20~0x2F HumanMod 独占（MOUNT/SHIFT/HS；0x21 原 Y9 已退役并保留）；0x80~0x83 共用握手；
@@ -104,6 +105,7 @@ namespace HffMod.Interop
         public float Rtt = -1, Jitter;
         internal float PingAt, PendingAt;
         internal bool HelloSent;
+        internal bool Declared;
         internal int MissCount;
         internal uint Sequence, Pending;
         internal ModPeer(ulong id) { Id = id; }
@@ -173,7 +175,11 @@ namespace HffMod.Interop
             if (!NetGame.isNetStarted || steam == null || owner == 0 || steam.lobbyID.m_SteamID == 0)
             { if (game != null) ResetState(true); return; }
             if (game != current || lobby != steam.lobbyID.m_SteamID || local != owner)
-            { ResetState(false); game = current; lobby = steam.lobbyID.m_SteamID; local = owner; session = unchecked((uint)Guid.NewGuid().GetHashCode()) | 1u; }
+            {
+                ResetState(false); game = current; lobby = steam.lobbyID.m_SteamID; local = owner;
+                session = unchecked((uint)Guid.NewGuid().GetHashCode()) | 1u;
+                SteamMatchmaking.SetLobbyMemberData(steam.lobbyID, ModWire.DiscoveryKey, ModWire.DiscoveryValue);
+            }
             float now = Time.realtimeSinceStartup;
             if (now >= membersAt)
             {
@@ -183,7 +189,11 @@ namespace HffMod.Interop
                 {
                     ulong id = SteamMatchmaking.GetLobbyMemberByIndex(steam.lobbyID, i).m_SteamID;
                     if (id == 0 || id == local) continue;
-                    members.Add(id); if (!peers.ContainsKey(id)) peers.Add(id, new ModPeer(id));
+                    members.Add(id);
+                    ModPeer peer;
+                    if (!peers.TryGetValue(id, out peer)) peers.Add(id, peer = new ModPeer(id));
+                    if (!peer.Negotiated && !peer.HelloSent)
+                        peer.Declared = SteamMatchmaking.GetLobbyMemberData(steam.lobbyID, new CSteamID(id), ModWire.DiscoveryKey) == ModWire.DiscoveryValue;
                 }
                 departed.Clear();
                 foreach (ModPeer peer in peers.Values)
@@ -215,8 +225,9 @@ namespace HffMod.Interop
             foreach (ModPeer peer in peers.Values)
             {
                 if (!members.Contains(peer.Id)) continue;
-                // Reliable HELLO once on entry; the result lives until the peer or room changes.
-                if (!peer.Negotiated && !peer.HelloSent)
+                // Discover without opening a Steam P2P session to ordinary players.
+                // Older active implementations can still send a validated HELLO to us.
+                if (!peer.Negotiated && !peer.HelloSent && peer.Declared)
                 { peer.HelloSent = true; Send(peer, ModWire.Hello, Description()); }
                 if (!peer.Supports(ModCaps.Ping)) continue;
                 if (peer.Pending != 0 && now - peer.PendingAt >= 5) { peer.ProbeTimeouts++; peer.Pending = 0; }

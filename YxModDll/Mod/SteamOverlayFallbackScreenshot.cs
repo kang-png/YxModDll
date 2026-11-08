@@ -26,6 +26,7 @@ namespace YxModDll.Mod
         private bool capturing;
         private bool steamHookAttempted;
         private bool steamHooked;
+        private bool quitting;
         private Callback<ScreenshotRequested_t> screenshotRequested;
 
         private void Awake()
@@ -72,11 +73,13 @@ namespace YxModDll.Mod
             CaptureNow();
         }
 
+        private void OnApplicationQuit() { quitting = true; }
+
         private void OnDestroy()
         {
             try
             {
-                if (steamHooked && SteamManager.Initialized)
+                if (steamHooked && !quitting && SteamManager.Initialized)
                 {
                     SteamScreenshots.HookScreenshots(false);
                 }

@@ -5084,7 +5084,8 @@ namespace YxModDll.Mod
                 {
                     msg = SetTxtXieTi(msg);
                 }
-                SendChatMessage(MarkChatNameBoundary(name), msg, true, recordKind);
+                // 原版和其他 Mod 会转义 msg 的尖括号；沿用旧协议，把富文本正文一起放进 nick。
+                SendChatMessage(MarkChatNameBoundary(name) + " " + msg, "", true, recordKind);
 
             }
             else

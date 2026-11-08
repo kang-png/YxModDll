@@ -214,6 +214,7 @@ namespace YxModDll.Patches
                 { StopThread(instance); return; }
                 OriginalSteamReceive.Update(instance);
                 HostNetworkScheduling.ReportFailures();
+                NetworkSyncDiagnostics.Tick(instance);
                 return;
             }
             NetworkReceiveWorker worker;
@@ -222,16 +223,22 @@ namespace YxModDll.Patches
                 if (!NetGame.isNetStarting && !NetGame.isNetStarted)
                 { StopThread(instance); return; }
                 worker.Pump();
-                if (worker.Failure != null)
+                // A packet can leave the room while Pump is dispatching it.
+                if (!NetGame.isNetStarting && !NetGame.isNetStarted)
+                { StopThread(instance); return; }
+                if (worker.Failure != null || !worker.IsAlive)
                 {
-                    Debug.LogError("[YxMod] 后台收包失败，恢复主线程收包：" + worker.Failure);
+                    if (worker.Failure != null) Debug.LogError("[YxMod] 后台收包失败，恢复主线程收包：" + worker.Failure);
+                    else Debug.LogWarning("[YxMod] 后台收包线程已结束，恢复主线程收包");
                     StopThread(instance);
                     NetGame.instance.multithreading = false;
+                    ReadPackets(instance, false);
                 }
-                NetGame.instance.Flush();
+                else NetGame.instance.Flush();
             }
             else ReadPackets(instance, false);
             HostNetworkScheduling.ReportFailures();
+            NetworkSyncDiagnostics.Tick(instance);
         }
 
         public static void ListLobbies(NetTransportSteam instance, Action<List<ILobbyEntry>> onListLobbies)
