@@ -85,10 +85,12 @@ namespace YxModDll.Mod
         internal static string PlayerHover(NetHost host)
         {
             if (host == null) return null;
-            NetPlayer player = host.players.FirstOrDefault(p => p != null && p.human != null);
-            string index = player != null ? UI.GetHumanListIndex(player.human, true).ToString() : "-";
-            return "玩家：" + Chat.QuDiaoDaiMa(host.name, "") + "\n序号：" + index
-                + (player != null ? "\nSteam ID：" + player.skinUserId : "") + "\n点击打开玩家操作";
+            NetPlayer player = host.players.FirstOrDefault(p => p != null && p.human != null)
+                ?? host.players.FirstOrDefault(p => p != null);
+            string index = player != null && player.human != null ? UI.GetHumanListIndex(player.human, true).ToString() : "-";
+            string steamId = ChatRecordManager.ResolvePlayerSteamId(host, player);
+            return Chat.QuDiaoDaiMa(ChatRecordManager.ResolvePlayerName(host, player), "") + "/" + index
+                + (!string.IsNullOrEmpty(steamId) ? "\nSteam ID：" + steamId : "") + "\n点击打开玩家操作";
         }
 
         private static void PlacePopup(Vector2 pointer)
@@ -145,7 +147,7 @@ namespace YxModDll.Mod
                 if (GUILayout.Button("复制名字", GUILayout.Height(30))) { GUIUtility.systemCopyBuffer = Chat.QuDiaoDaiMa(pendingPlayer.name, ""); ClosePopup(); }
                 if (GUILayout.Button("复制 Steam ID", GUILayout.Height(30)))
                 {
-                    GUIUtility.systemCopyBuffer = pendingPlayer.players.FirstOrDefault(p => p != null)?.skinUserId ?? "";
+                    GUIUtility.systemCopyBuffer = ChatRecordManager.ResolvePlayerSteamId(pendingPlayer, pendingPlayer.players.FirstOrDefault(p => p != null));
                     ClosePopup();
                 }
             }

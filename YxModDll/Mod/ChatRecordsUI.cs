@@ -248,122 +248,36 @@ namespace YxModDll.Mod
             // NetChat.OnReceive 的 clientId 是 hostId。必须先锁定 NetHost；
             // 若先和 player.netId 比较，编号碰巧相同时会关联到别的玩家。
             NetHost host = FindHostByClientId(clientId);
-            NetPlayer player = FindFirstPlayer(host);
-            if (player == null)
-            {
-                player = FindPlayerByClientId(clientId);
-                host = player != null ? player.host : host;
-            }
-
-            if (player == null)
+            if (host == null)
             {
                 return ChatRecordPlayerInfo.Empty;
             }
 
-            int playerIndex = player.human != null ? UI.GetHumanListIndex(player.human, true) : -1;
+            NetPlayer player = FindFirstPlayer(host);
+            int playerIndex = player != null && player.human != null ? UI.GetHumanListIndex(player.human, true) : -1;
             string playerName = ResolvePlayerName(host, player);
             return new ChatRecordPlayerInfo(playerName, playerIndex);
         }
 
-        private static NetPlayer FindPlayerByClientId(uint clientId)
+        internal static string ResolvePlayerName(NetHost host, NetPlayer player)
         {
-            if (NetGame.instance == null)
-            {
-                return null;
-            }
-
-            NetPlayer player = FindPlayerByClientId(NetGame.instance.players, clientId);
-            if (player != null)
-            {
-                return player;
-            }
-
-            if (Human.all != null)
-            {
-                for (int i = 0; i < Human.all.Count; i++)
-                {
-                    Human human = Human.all[i];
-                    if (human == null || human.player == null || !PlayerMatchesClientId(human.player, clientId))
-                    {
-                        continue;
-                    }
-
-                    return human.player;
-                }
-            }
-
-            return null;
-        }
-
-        private static NetPlayer FindPlayerByClientId(IList<NetPlayer> players, uint clientId)
-        {
-            if (players == null)
-            {
-                return null;
-            }
-
-            NetPlayer fallback = null;
-            for (int i = 0; i < players.Count; i++)
-            {
-                NetPlayer player = players[i];
-                if (player == null || !PlayerMatchesClientId(player, clientId))
-                {
-                    continue;
-                }
-
-                if (player.human != null)
-                {
-                    return player;
-                }
-
-                if (fallback == null)
-                {
-                    fallback = player;
-                }
-            }
-
-            return fallback;
-        }
-
-        private static bool PlayerMatchesClientId(NetPlayer player, uint clientId)
-        {
-            if (player == null)
-            {
-                return false;
-            }
-
-            if (player.netId == clientId)
-            {
-                return true;
-            }
-
-            return player.host != null && player.host.hostId == clientId;
-        }
-
-        private static string ResolvePlayerName(NetHost host, NetPlayer player)
-        {
-            if (player == null)
-            {
-                return string.Empty;
-            }
-
-            // 聊天记录中的“真实名字”统一按 SteamID 查询；host.name 只作为 Steam 暂未返回时的兜底。
+            // 聊天记录和悬浮窗共用连接身份；host.name 仅在 Steam 暂未返回名字时使用。
             return NormalizePlayerName(UI_SheZhi.GetPlayerName(
                 ResolvePlayerSteamId(host, player),
                 host != null ? host.name : null));
         }
 
-        private static string ResolvePlayerSteamId(NetHost host, NetPlayer player)
+        internal static string ResolvePlayerSteamId(NetHost host, NetPlayer player)
         {
             if (NetGame.instance != null && host != null && host == NetGame.instance.local)
             {
                 return SteamUser.GetSteamID().m_SteamID.ToString();
             }
 
-            string steamId = player != null ? player.skinUserId : string.Empty;
-            if (!string.IsNullOrWhiteSpace(steamId))
+            // 房主持有 Steam 传输层的真实连接，优先于玩家资料中声明的皮肤账号。
+            if (host != null && host.connection is CSteamID connectionId && connectionId.IsValid())
             {
-                return steamId.Trim();
+                return connectionId.m_SteamID.ToString();
             }
 
             // 客机侧房主的 player.skinUserId 偶尔尚未同步，直接从当前 Steam 大厅取房主 ID。
@@ -385,7 +299,7 @@ namespace YxModDll.Mod
                 }
             }
 
-            return string.Empty;
+            return player != null ? (player.skinUserId ?? string.Empty).Trim() : string.Empty;
         }
 
         private static string NormalizePlayerName(string playerName)

@@ -252,7 +252,8 @@ namespace YxModDll.Mod.Pets
 
             private void Update()
             {
-                if (pets.Count == 0) { DespawnAll(); return; }
+                // The pet toggle hides all pets; keep received state for re-enabling.
+                if (!PetHostUI.Enabled || pets.Count == 0) { DespawnAll(); return; }
                 if ((!NetGame.isNetStarted && !NetGame.isLocal)) { DespawnAll(); return; }
                 Camera cam = ViewCamera;
                 if (cam == null) { DespawnAll(); return; }
@@ -435,7 +436,7 @@ namespace YxModDll.Mod.Pets
 
             private void OnGUI()
             {
-                if (Event.current.type != EventType.Repaint || pets.Count == 0 || (!NetGame.isNetStarted && !NetGame.isLocal)) return;
+                if (!PetHostUI.Enabled || Event.current.type != EventType.Repaint || pets.Count == 0 || (!NetGame.isNetStarted && !NetGame.isLocal)) return;
                 Camera cam = ViewCamera;
                 if (cam == null) return;
                 Matrix4x4 previous = GUI.matrix;

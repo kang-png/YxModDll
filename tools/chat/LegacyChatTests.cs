@@ -108,6 +108,24 @@ internal static class LegacyChatTests
         Check(Chat.LastCommand == "rich:tpa 2" && NetGame.Wires.Count == 0, "invitation command is extracted before rich-chat routing");
     }
 
+    static void SenderIdentity()
+    {
+        foreach (uint claimedId in new uint[] { 0, 1, 2, 999 })
+        foreach (string body in new[] { new string('Z', 800), "[pic]https://example.com/image.gif[/pic]", "" })
+        {
+            Room(true);
+            NetHost sender = NetGame.instance.readyclients[1];
+            Human human = new Human { player = new NetPlayer { host = sender } }; Human.all.Add(human);
+            string nick = body.Length == 0 ? "<color=red>冒用名字 格式化正文</color>" : "HFF";
+            Chat.Relay(sender, human, nick, body, claimedId);
+            Wire forwarded = NetGame.Wires.Single();
+            Check(forwarded.Sender == sender.hostId, "relay binds claimed sender ID to actual connection");
+            Check(NetChat.Echoes.Single().Sender == sender.hostId, "host display/log/hover receive actual connection ID");
+            Check(forwarded.Nick.Contains(nick) && forwarded.Msg == body, "display nickname and plain/formatted/media payload remain intact");
+            Check(forwarded.Target != sender, "sender exclusion uses actual connection");
+        }
+    }
+
     public static int Main()
     {
         try
@@ -115,7 +133,7 @@ internal static class LegacyChatTests
             Check(NativeLine(new Wire { Nick = "名字", Msg = "<size=24>正文</size>" }).Contains("〈size=24〉"), "receiver model reproduces the reported regression");
             foreach (bool server in new[] { false, true })
                 foreach (string body in new[] { "随机大小和颜色😀", "多行\n中文和 Emoji 👨‍👩‍👧‍👦", "[pic]https://example.com/image.gif[/pic]" }) Formatted(server, body);
-            Relay(); PlainAndSettings(); Commands();
+            Relay(); PlainAndSettings(); Commands(); SenderIdentity();
             Console.WriteLine("PASS: " + checks + " legacy chat checks (production sender/relay fields, native escaping, settings and commands).");
             return 0;
         }
@@ -124,13 +142,13 @@ internal static class LegacyChatTests
 }
 
 internal sealed class Wire { internal NetHost Target; internal uint Sender; internal string Nick, Msg; }
-internal sealed class Echo { internal string Nick, Msg; }
+internal sealed class Echo { internal uint Sender; internal string Nick, Msg; }
 public class Human { public static readonly List<Human> all = new List<Human>(); public NetPlayer player; }
 public class NetPlayer { public NetHost host; }
 public static class NetChat
 {
     internal static readonly List<Echo> Echoes = new List<Echo>();
-    public static void OnReceive(uint id, string nick, string msg) { Echoes.Add(new Echo { Nick = nick, Msg = msg }); }
+    public static void OnReceive(uint id, string nick, string msg) { Echoes.Add(new Echo { Sender = id, Nick = nick, Msg = msg }); }
 }
 namespace Multiplayer
 {
@@ -188,8 +206,8 @@ namespace YxModDll.Mod
     {
         internal static string LastCommand;
         internal static void FormatSend(string text, bool format) { FaYan(text, format, ChatRecordEntryKind.PlayerChat); }
-        internal static void Relay(NetHost sender, Human human, string nick, string msg)
-        { HandleNormalServerChat(sender.hostId, nick, msg, sender, sender, human, false, null); }
+        internal static void Relay(NetHost sender, Human human, string nick, string msg, uint? claimedId = null)
+        { HandleNormalServerChat(claimedId ?? sender.hostId, nick, msg, sender, sender, human, false, null); }
         private static string SetDaXiaoYanSe(string text, int size, int color, bool mingzi)
         { return "<size=24><color=#E1FD47>" + text + "</color></size>"; }
         private static string SetTxtCuTi(string text) { return "<b>" + text + "</b>"; }

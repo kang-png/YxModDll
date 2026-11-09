@@ -2858,6 +2858,8 @@ namespace YxModDll.Mod
 
         private static void HandleNormalServerChat(uint clientId, string nick, string msg, NetHost client, NetHost netHost, Human human, bool isDev, NetStream stream)
         {
+            // 消息包中的编号由客机填写，不能用来认定发送者；本地显示和转发都绑定实际连接。
+            clientId = client.hostId;
             string commandText = GetServerChatCommandText(nick, msg, netHost.name);
             if (RichChatService.TryServerCommand(netHost, commandText)) return;
             bool isZhaFang = false;

@@ -41,6 +41,29 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Legacy chat regression tests did not compile.' }
     & $taskLegacyExe
     if ($LASTEXITCODE -ne 0) { throw 'Legacy chat regression tests failed.' }
+
+    # Exercise the same host lookup, Steam identity and labels used by records/hover.
+    $taskRecordSource = Get-Content -LiteralPath "$taskRoot/YxModDll/Mod/ChatRecordsUI.cs" -Raw
+    $taskIdentityMethods = foreach ($taskMethodName in @('BuildChatLine','Sanitize','ResolvePlayerInfo','ResolvePlayerName','ResolvePlayerSteamId','NormalizePlayerName','FindHostByClientId','FindFirstPlayer')) {
+        $taskPattern = '(?ms)^        (?:public|private|internal) static [^\r\n]*\b' + $taskMethodName + '\([^\r\n]*\)\r?\n        \{.*?^        \}'
+        $taskMatches = [regex]::Matches($taskRecordSource, $taskPattern)
+        if ($taskMatches.Count -ne 1) { throw "Expected one record method: $taskMethodName" }
+        $taskMatches[0].Value
+    }
+    $taskIdentityStruct = [regex]::Match($taskRecordSource, '(?ms)^        private readonly struct ChatRecordPlayerInfo\r?\n        \{.*?^        \}').Value
+    $taskIdentityRegex = [regex]::Match($taskRecordSource, '(?m)^        private static readonly Regex RichTextRegex = [^\r\n]+').Value
+    $taskHoverSource = Get-Content -LiteralPath "$taskRoot/YxModDll/Mod/ChatMessageView.cs" -Raw
+    $taskHoverMethod = [regex]::Match($taskHoverSource, '(?ms)^        internal static string PlayerHover\([^\r\n]*\)\r?\n        \{.*?^        \}').Value
+    if (-not $taskIdentityStruct -or -not $taskIdentityRegex -or -not $taskHoverMethod) { throw 'Sender identity extraction failed.' }
+    $taskIdentitySource = Join-Path $taskTestDir 'ChatIdentityProduction.cs'
+    $taskIdentityHeader = 'using System; using System.Text; using System.Text.RegularExpressions; using System.Linq; using Multiplayer; using Steamworks; namespace YxModDll.Mod { public static class ChatRecordManager {'
+    $taskIdentityAccess = 'internal static string Describe(uint id, string nick, string msg) { return BuildChatLine(nick, msg, ResolvePlayerInfo(id)); }'
+    Set-Content -LiteralPath $taskIdentitySource -Value ($taskIdentityHeader + "`n" + $taskIdentityRegex + "`n" + ($taskIdentityMethods -join "`n") + "`n" + $taskIdentityStruct + "`n" + $taskIdentityAccess + "`n} internal static class ChatMessageView {`n" + $taskHoverMethod + "`n} }") -Encoding utf8
+    $taskIdentityExe = Join-Path $taskTestDir 'ChatIdentityTests.exe'
+    & $taskCompiler /nologo /target:exe /optimize+ "/out:$taskIdentityExe" $taskIdentitySource "$PSScriptRoot/ChatIdentityTests.cs"
+    if ($LASTEXITCODE -ne 0) { throw 'Sender identity regression tests did not compile.' }
+    & $taskIdentityExe
+    if ($LASTEXITCODE -ne 0) { throw 'Sender identity regression tests failed.' }
 } finally {
     $taskResolvedDir = [IO.Path]::GetFullPath($taskTestDir)
     if (-not $taskResolvedDir.StartsWith([IO.Path]::GetFullPath($taskTempRoot) + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Unexpected test directory.' }
