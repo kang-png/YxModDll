@@ -31,6 +31,7 @@ namespace YxModDll.Patches
             _queueAfterLevelLoad = typeof(App).GetField("queueAfterLevelLoad", BindingFlags.NonPublic | BindingFlags.Instance);
 
             Harmony.CreateAndPatchAll(typeof(Patcher_WorkshopLevelVersion), "yxmod.workshop-level-version");
+            Harmony.CreateAndPatchAll(typeof(Patcher_PresetMenu), "yxmod.preset-menu");
             Patcher2.MethodPatch(typeof(App), "ServerKicked", null, typeof(Patcher_App), "ServerKicked", new Type[] { typeof(App) });
 
             //Patcher2.MethodPatch(typeof(App), "ExitLobby", new[] { typeof(ulong) }, typeof(Patcher_App), "ExitLobby", new[] { typeof(ulong) });

@@ -234,7 +234,7 @@ namespace YxModDll.Mod
             if (preview != null && preview.Texture != null)
             {
                 previewRect = new Rect(previewRect.x + 4f, previewRect.y + 4f, previewRect.width - 8f, previewRect.height - 8f);
-                UI.DrawImage(ref previewRect, preview.Texture, ScaleMode.ScaleToFit);
+                UI.DrawImage(ref previewRect, preview.Texture, ScaleMode.ScaleAndCrop);
             }
 
             float textX = row.x + SkinItemThumbSize + 8f;

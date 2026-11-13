@@ -317,6 +317,8 @@
     <Compile Include="Mod\NetworkReceiveWorker.cs" />
     <Compile Include="Mod\NetworkSyncDiagnostics.cs" />
     <Compile Include="Mod\SkinModule.cs" />
+    <Compile Include="Mod\PresetMenuList.cs" />
+    <Compile Include="Patches\Patcher_PresetMenu.cs" />
     <Compile Include="Mod\SkinSync.cs" />
     <Compile Include="Mod\SpeedometerUI.cs" />
     <Compile Include="Mod\FreeRoamSpectator.cs" />
