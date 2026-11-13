@@ -392,14 +392,15 @@ namespace YxModDll.Mod
 
     internal enum WorldMapAction { Teleport, Head, Carry, Follow, StopFollow, StopHead, StopCarry }
 
-    // YxMod 房主沿用玩家菜单协议；其他房主通过普通聊天接收 ntp / tp 命令。
+    // YxMod 和已握手的兼容房主沿用功能协议；其他房主通过普通聊天接收 ntp / tp 命令。
     internal static class WorldMapActions
     {
-        public static bool UseChatCommands => NetGame.isClient && !NetGame.isServer && !NetGame.isLocal && !YxMod.YxModServer;
+        public static bool UseChatCommands => NetGame.isClient && !NetGame.isServer && !NetGame.isLocal && !YxMod.YxModServer && !ModNetwork.HumanHostControls;
 
         public static bool CanRequest(out string reason)
         {
             if (NetGame.isServer || NetGame.isLocal) { reason = ""; return true; }
+            if (ModNetwork.HumanHostControls) { reason = ""; return true; }
             if (UseChatCommands) { reason = ""; return true; }
             if (NetGame.isClient && YxMod.YxModServer && (YxMod.KeJiQuanXian || (Chat.IsLocalDeveloper() && !UI_SheZhi.developerNormalPlayerUi)))
             {

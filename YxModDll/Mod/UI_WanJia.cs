@@ -1406,7 +1406,7 @@ namespace YxModDll.Mod
                 }
 
                 // 普通房主仍沿用地图原有的 tp / ntp 聊天命令兼容。
-                if (canControl || WorldMapActions.UseChatCommands)
+                if (canControl || ModNetwork.HumanHostControls || WorldMapActions.UseChatCommands)
                 {
                     GUILayout.BeginHorizontal();
                     UI.CreatAnNiu("传送至>>", false, ChuanSongZhi);
