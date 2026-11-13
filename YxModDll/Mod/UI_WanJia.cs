@@ -3615,6 +3615,8 @@ namespace YxModDll.Mod
                 rightLeg ?? human.GetExt().scaleRightLeg,
                 ball ?? human.GetExt().scaleBall);
 
+            BodyScaleSync.Publish(human);
+
             // 主机 → 广播
             if (NetGame.isServer)
             {

@@ -24,6 +24,7 @@ namespace YxModDll.Mod
         private void Update()
         {
             ModChannel.Tick();
+            BodyScaleSync.Tick();
             if (NetGame.isServer)
                 foreach (ModPeer peer in ModChannel.Peers)
                 {
@@ -34,6 +35,7 @@ namespace YxModDll.Mod
         }
         private static void Connected(ModPeer peer)
         {
+            if (peer.Mod == "YxMod") BodyScaleSync.Reset();
             registered.Remove(peer.Id);
             if (NetGame.isClient && peer.Id == ModChannel.ServerId)
             {
@@ -46,6 +48,7 @@ namespace YxModDll.Mod
         private void OnDestroy()
         {
             ModChannel.Message -= Receive; ModChannel.Connected -= Connected; ModChannel.Disconnected -= Disconnected; ModChannel.Reset();
+            BodyScaleSync.Reset();
         }
         internal static bool HumanHostControls
         {
@@ -119,6 +122,7 @@ namespace YxModDll.Mod
                     if (sender != null && sender.isReady) Deliver(sender, sender.hostId, nick, text);
                 }
                 else if (NetGame.isClient && peer.Id == ModChannel.ServerId) Deliver(null, from, nick, text);
+                else if (nick == BodyScaleSync.Nick) BodyScaleSync.Receive(peer, from, text);
                 return;
             }
             if (command == ModWire.HeadScale)

@@ -312,6 +312,7 @@
     <Compile Include="Mod\CollisionRecovery.cs" />
     <Compile Include="Mod\PlayerBodyRebuilder.cs" />
     <Compile Include="Mod\BodyScaleVisual.cs" />
+    <Compile Include="Mod\BodyScaleSync.cs" />
     <Compile Include="Mod\PlayerIceSkate.cs" />
     <Compile Include="Mod\HostNetworkScheduling.cs" />
     <Compile Include="Mod\NetworkReceiveWorker.cs" />
