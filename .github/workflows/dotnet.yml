@@ -35,10 +35,12 @@ jobs:
       - name: Verify release namespace isolation
         run: python tools/x64/verify-release.py
       - name: Upload x64 artifacts
+        if: github.event_name != 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: YxMod-x64
           if-no-files-found: error
+          retention-days: 1
           path: |
             artifacts/x64/YxModDll-x64.dll
             artifacts/x64/YxModDll-x64.manifest
@@ -71,6 +73,12 @@ jobs:
           OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
           RELEASE_SHA: ${{ github.sha }}
         run: ./tools/x64/publish-oss.ps1 -Version $env:RELEASE_SHA
+      - name: Publish verified files to dedicated download server
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/x64'
+        env:
+          DOWNLOAD_SSH_KEY: ${{ secrets.DOWNLOAD_SSH_KEY }}
+          DOWNLOAD_SSH_KNOWN_HOSTS: ${{ secrets.DOWNLOAD_SSH_KNOWN_HOSTS }}
+        run: python -B tools/x64/publish-download.py --version '${{ github.sha }}'
       - name: Publish separate x64 GitHub Release
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/x64'
         uses: softprops/action-gh-release@v2
@@ -90,30 +98,9 @@ jobs:
             artifacts/x64/YxMod-x64-Setup.exe
             artifacts/x64/YxModRelease-x64.zip
 
-  publish-download:
-    name: Publish dedicated download server
-    needs: build
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/x64'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - name: Download built x64 channel
-        uses: actions/download-artifact@v4
-        with:
-          name: YxMod-x64
-          path: artifacts/x64
-      - name: Publish verified files to download.mc1.top
-        env:
-          DOWNLOAD_SSH_KEY: ${{ secrets.DOWNLOAD_SSH_KEY }}
-          DOWNLOAD_SSH_KNOWN_HOSTS: ${{ secrets.DOWNLOAD_SSH_KNOWN_HOSTS }}
-        run: python3 -B tools/x64/publish-download.py --version '${{ github.sha }}'
-
   publish-qq:
     name: Publish x64 EXE and ZIP to QQ
-    needs: [build, publish-download]
+    needs: build
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/x64'
     runs-on: windows-latest
     timeout-minutes: 15

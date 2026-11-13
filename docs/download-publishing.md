@@ -9,7 +9,7 @@
 - 七牛云：`http://cdn2.mc1.top/x64`，保持 HTTP 免费线路，回源到主源 HTTP，Host 为 `download.mc1.top`。
 - 阿里 OSS 和 GitHub 路径继续保留，供旧更新器使用和失败回退；x32/master 发布命名空间不变。
 
-只需沿用 x64 手动发布工作流。构建任务继续发布 Static / OSS / GitHub；新增 `publish-download` 任务从构建工件调用 `tools/x64/publish-download.py`，最后 QQ 任务从轻量服务器取包。CDN 按请求自动回源，无需对象存储上传 API。
+只需沿用 x64 手动发布工作流。构建任务发布 Static / OSS，直接在同一构建机调用 `tools/x64/publish-download.py` 上传下载服务器，然后更新 GitHub Release；最后 QQ 任务从轻量服务器取包。手动发布不依赖 Actions 制品存储额度，普通构建的制品保留一天。CDN 按请求自动回源，无需对象存储上传 API。
 
 仓库 Secrets 为 `DOWNLOAD_SSH_KEY` 和 `DOWNLOAD_SSH_KNOWN_HOSTS`。私钥仅用于专用 `yxmod-publish` 账户，SSH 强制执行 `/usr/local/lib/yxmod-download/download-receiver.py`，禁用交互和端口转发；不使用 root 发布密钥。
 
