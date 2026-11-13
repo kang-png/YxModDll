@@ -58,7 +58,8 @@ namespace YxModDll.Mod
         internal static void SetModCapability(bool yx, bool relay)
         {
             ServerMod = yx ? HostMod.YxMod : HostMod.HumanMod;
-            ServerSupportsRelay = relay;
+            // 已握手的兼容房主内置原版 SendSkin 转发，但未声明 SkinRelay 能力位。
+            ServerSupportsRelay = relay || !yx;
         }
 
         internal static RagdollPresetMetadata GetLocalSkin(uint index)
