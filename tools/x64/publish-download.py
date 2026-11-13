@@ -68,7 +68,10 @@ def main():
         key.chmod(0o600)
         if os.name == 'nt':
             account = os.environ['USERDOMAIN'] + '\\' + os.environ['USERNAME']
-            subprocess.run(['icacls', str(key), '/inheritance:r', '/grant:r', account + ':(R)'],
+            # Hosted Windows runners can add an explicit OWNER RIGHTS entry;
+            # removing inheritance alone leaves it behind and OpenSSH rejects the key.
+            subprocess.run(['icacls', str(key), '/inheritance:r', '/remove:g', '*S-1-3-4',
+                            '/grant:r', account + ':(R)'],
                            stdout=subprocess.DEVNULL, check=True)
         known = Path(directory) / 'known_hosts'
         known.write_text(os.environ['DOWNLOAD_SSH_KNOWN_HOSTS'].strip() + '\n')
