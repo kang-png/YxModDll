@@ -95,14 +95,24 @@ namespace YxModDll.Mod.Emoji
         }
         private sealed class Request
         {
-            internal readonly HashSet<char> Characters = new HashSet<char>();
+            internal readonly HashSet<int> Characters = new HashSet<int>();
             internal readonly StringBuilder Text = new StringBuilder();
             internal string Cached = string.Empty;
             internal int PrimedFrame = -1, PrimedRevision = -1;
             internal void Add(string value)
             {
-                foreach (char c in value)
-                    if (Characters.Add(c)) { Text.Append(c); Cached = null; }
+                // A glyph can span two UTF-16 code units. Deduplicate whole
+                // scalars and keep malformed input out of Unity's UTF-8 bridge.
+                for (int i = 0; i < value.Length; i++)
+                {
+                    int cp = EmojiUnicode.Scalar(value, i);
+                    if (cp > 0xFFFF) i++;
+                    else if (char.IsSurrogate((char)cp)) cp = 0xFFFD;
+                    if (!Characters.Add(cp)) continue;
+                    if (cp > 0xFFFF) Text.Append(char.ConvertFromUtf32(cp));
+                    else Text.Append((char)cp);
+                    Cached = null;
+                }
             }
         }
         private static readonly Dictionary<Font, Dictionary<int, Request>> requests = new Dictionary<Font, Dictionary<int, Request>>();
