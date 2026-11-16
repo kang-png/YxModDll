@@ -41,7 +41,7 @@ void yx_configure_engine_workers(const WCHAR *directory) {
     if (workers > 128) return;
     if (!probe) {
         wsprintfW(path, L"%s\\YxModEngine.ini", directory);
-        if (!GetPrivateProfileIntW(L"Performance", L"OptimizeJobQueue", 1, path)) return;
+        if (!GetPrivateProfileIntW(L"Performance", L"OptimizeJobQueue", 0, path)) return;
         SYSTEM_INFO system;
         GetSystemInfo(&system);
         // Preserve the original count on smaller systems. On large systems,

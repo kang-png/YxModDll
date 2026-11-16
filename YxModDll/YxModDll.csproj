@@ -298,6 +298,7 @@
     <Compile Include="Patches\Patcher_YanHua.cs" />
     <Compile Include="Patches\Patcher_LegMuscles.cs" />
     <Compile Include="Patches\SafePatch.cs" />
+    <Compile Include="Patches\Patcher_Localization.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Mod\Chat.cs" />
     <Compile Include="Mod\ChatInputHistory.cs" />
@@ -310,6 +311,7 @@
     <Compile Include="Mod\EngineScheduling.cs" />
     <Compile Include="Mod\WorldCameraFrameClear.cs" />
     <Compile Include="Mod\CollisionRecovery.cs" />
+    <Compile Include="Mod\ConnectedBodyRescue.cs" />
     <Compile Include="Mod\PlayerBodyRebuilder.cs" />
     <Compile Include="Mod\BodyScaleVisual.cs" />
     <Compile Include="Mod\BodyScaleSync.cs" />

@@ -12,6 +12,16 @@ namespace Doorstop
         {
             // 注册监听场景切换事件
             SceneManager.activeSceneChanged += OnActiveSceneChanged;
+            try
+            {
+                // Keep Harmony references out of this native entry point's JIT compilation:
+                // the embedded dependency resolver must initialize before Harmony is resolved.
+                YxModDll.Patches.Patcher_Localization.Install();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError("[YxMod] Failed to patch localization: " + ex);
+            }
         }
 
         private static void OnActiveSceneChanged(Scene oldScene, Scene newScene)

@@ -679,7 +679,7 @@ namespace YxModDll.Mod
                     //     PlayerPrefs.SetInt("collisionRecoveryEnabled", CollisionRecovery.Enabled ? 1 : 0);
                     // }, "默认关闭，仅房主/单机有效。检测异常后销毁旧身体并重新生成，两次恢复至少间隔15秒。");
                     UI.CreatAnNiu_AnXia("拉丝自动救援", ref FeatureManager.safeForceHeadRescueEnabled, false, SetSafeForceHeadRescueEnabled,
-                        "默认关闭。仅房主有效。开启后会自动检测拉丝/坏力玩家，短暂挂到房主头上再放下。");
+                        "默认开启，仅房主/单机有效。救援拉丝玩家，连接物品掉出地图时连同隐藏部件整组复活；恢复后仍持续异常时整组隔离，重载地图恢复。开启个人提示可看到处理结果。");
                     GUILayout.Space(5);
                     UI.CreatFenGeXian();
                     GUILayout.Space(5);
@@ -1595,7 +1595,7 @@ namespace YxModDll.Mod
             danyexianshi = PlayerPrefs.GetInt("danyexianshi", 1) > 0;
             haoyoufangjian = PlayerPrefs.GetInt("haoyoufangjian", 1) > 0;
             FeatureManager.safeForceGuardEnabled = PlayerPrefs.GetInt("safeForceGuardEnabled", 0) > 0;
-            FeatureManager.safeForceHeadRescueEnabled = PlayerPrefs.GetInt("safeForceHeadRescueEnabled", 0) > 0;
+            FeatureManager.safeForceHeadRescueEnabled = PlayerPrefs.GetInt("safeForceHeadRescueEnabled", 1) > 0;
             splitScreenEnabled = PlayerPrefs.GetInt("splitScreenEnabled", 1) > 0;
             freeRoamCamDistance = PlayerPrefs.GetFloat("freeRoamCamDistance", 300f);
 
