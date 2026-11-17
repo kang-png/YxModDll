@@ -233,6 +233,7 @@ namespace YxModDll.Mod
             // System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
             //var go = NetGame.instance.gameObject;
             gameObject.AddComponent<UI_Main>();
+            gameObject.AddComponent<MapAudioRouter>();
             gameObject.AddComponent<KeyDisplayUI>();//键盘UI
             gameObject.AddComponent<ChatRecordsUI>();//聊天记录与表情扩展
             gameObject.AddComponent<ModNetwork>();

@@ -724,6 +724,15 @@ namespace YxMod64
             }
             catch (Exception error)
             {
+                if ((mode == "--update" || mode == "--self-update") && target != null)
+                {
+                    // Let the native gate take over without blocking startup
+                    // behind an error dialog from the failed helper.
+                    try { Core.Log(target, "EXE 启动前更新失败，交由加载器继续处理：" + error.Message); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                    return 1;
+                }
                 if (mode == "--bridge-upgrade" && target != null)
                 { Core.Log(target, "Mod 桥接升级失败：" + error.Message); return 1; }
                 MessageBox.Show(error.Message, "YxMod x64 未完成", MessageBoxButtons.OK, MessageBoxIcon.Error);

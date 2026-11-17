@@ -1345,11 +1345,27 @@ namespace YxModDll.Mod
             string translatedBaseText = TranslateTextInternal(baseText, targetLang);
             string hotkeyText = HotKey.GetKeyName(keycodes, shuzi);
 
+            if (dynamicHotkeyLabels.TryGetValue(originalText, out DynamicHotkeyLabel cached) &&
+                cached.BaseText == translatedBaseText && cached.HotkeyText == hotkeyText)
+            {
+                translatedText = cached.Text;
+                return true;
+            }
             translatedText = hotkeyText == NoHotkeyText
                 ? translatedBaseText
                 : $"{translatedBaseText}({hotkeyText})";
-
+            if (cached == null) dynamicHotkeyLabels.Add(originalText, cached = new DynamicHotkeyLabel());
+            cached.BaseText = translatedBaseText;
+            cached.HotkeyText = hotkeyText;
+            cached.Text = translatedText;
             return true;
+        }
+
+        // Only the fixed set recognized by TryGetDynamicHotkeyLabelInfo enters here.
+        private static readonly Dictionary<string, DynamicHotkeyLabel> dynamicHotkeyLabels = new Dictionary<string, DynamicHotkeyLabel>();
+        private sealed class DynamicHotkeyLabel
+        {
+            internal string BaseText, HotkeyText, Text;
         }
 
         private static string TranslateTextInternal(string originalText, string targetLang)
@@ -1816,6 +1832,7 @@ namespace YxModDll.Mod
             ["显示鼠标时人物不可控"] = new() { ["English"] = "LockCharWMouse", ["Korean"] = "마우스시캐릭잠금" },
             ["清除Bug玩家"] = new() { ["English"] = "ClearBugPlayer", ["Korean"] = "버그플레이어제거" },
             ["拉丝自动救援"] = new() { ["English"] = "AutoStretchFix", ["Korean"] = "늘어남자동복구" },
+            ["物体自动救援"] = new() { ["English"] = "Auto Object Rescue", ["Korean"] = "물체 자동 복구" },
             ["游戏中禁止加入"] = new() { ["English"] = "NoJoinInGame", ["Korean"] = "게임중참여금지" },
             ["粗体"] = new() { ["English"] = "Bold", ["Korean"] = "굵게" },
             ["自定义代码"] = new() { ["English"] = "CustomCode", ["Korean"] = "커스텀코드" },

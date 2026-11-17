@@ -679,7 +679,9 @@ namespace YxModDll.Mod
                     //     PlayerPrefs.SetInt("collisionRecoveryEnabled", CollisionRecovery.Enabled ? 1 : 0);
                     // }, "默认关闭，仅房主/单机有效。检测异常后销毁旧身体并重新生成，两次恢复至少间隔15秒。");
                     UI.CreatAnNiu_AnXia("拉丝自动救援", ref FeatureManager.safeForceHeadRescueEnabled, false, SetSafeForceHeadRescueEnabled,
-                        "默认开启，仅房主/单机有效。救援拉丝玩家，连接物品掉出地图时连同隐藏部件整组复活；恢复后仍持续异常时整组隔离，重载地图恢复。开启个人提示可看到处理结果。");
+                        "默认关闭，仅房主/单机有效。救援拉丝玩家。开启个人提示可看到处理结果。");
+                    UI.CreatAnNiu_AnXia("物体自动救援", ref FeatureManager.connectedBodyRescueEnabled, false, SetConnectedBodyRescueEnabled,
+                        "默认关闭，物体救援尚不完善，开车时可临时开启。仅房主/单机有效。连接物品掉出地图时连同隐藏部件整组复活；恢复后仍持续异常时整组隔离，重载地图恢复。开启个人提示可看到处理结果。");
                     GUILayout.Space(5);
                     UI.CreatFenGeXian();
                     GUILayout.Space(5);
@@ -1595,7 +1597,8 @@ namespace YxModDll.Mod
             danyexianshi = PlayerPrefs.GetInt("danyexianshi", 1) > 0;
             haoyoufangjian = PlayerPrefs.GetInt("haoyoufangjian", 1) > 0;
             FeatureManager.safeForceGuardEnabled = PlayerPrefs.GetInt("safeForceGuardEnabled", 0) > 0;
-            FeatureManager.safeForceHeadRescueEnabled = PlayerPrefs.GetInt("safeForceHeadRescueEnabled", 1) > 0;
+            FeatureManager.safeForceHeadRescueEnabled = PlayerPrefs.GetInt("safeForceHeadRescueEnabled", 0) > 0;
+            FeatureManager.connectedBodyRescueEnabled = PlayerPrefs.GetInt("connectedBodyRescueEnabled", 0) > 0;
             splitScreenEnabled = PlayerPrefs.GetInt("splitScreenEnabled", 1) > 0;
             freeRoamCamDistance = PlayerPrefs.GetFloat("freeRoamCamDistance", 300f);
 
@@ -1882,6 +1885,17 @@ namespace YxModDll.Mod
             if (NetGame.instance != null && NetGame.instance.local != null)
             {
                 Chat.TiShi(NetGame.instance.local, $"拉丝自动救援已 {(FeatureManager.safeForceHeadRescueEnabled ? "打开" : "关闭")}，仅房主有效");
+            }
+        }
+
+        private static void SetConnectedBodyRescueEnabled()
+        {
+            PlayerPrefs.SetInt("connectedBodyRescueEnabled", FeatureManager.connectedBodyRescueEnabled ? 1 : 0);
+            PlayerPrefs.Save();
+
+            if (NetGame.instance != null && NetGame.instance.local != null)
+            {
+                Chat.TiShi(NetGame.instance.local, $"物体自动救援已 {(FeatureManager.connectedBodyRescueEnabled ? "打开" : "关闭")}，仅房主有效");
             }
         }
 

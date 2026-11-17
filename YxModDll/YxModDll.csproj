@@ -317,6 +317,7 @@
     <Compile Include="Mod\BodyScaleSync.cs" />
     <Compile Include="Mod\PlayerIceSkate.cs" />
     <Compile Include="Mod\HostNetworkScheduling.cs" />
+    <Compile Include="Mod\CheckpointResetSync.cs" />
     <Compile Include="Mod\NetworkReceiveWorker.cs" />
     <Compile Include="Mod\NetworkSyncDiagnostics.cs" />
     <Compile Include="Mod\SkinModule.cs" />
@@ -343,6 +344,7 @@
     <Compile Include="Mod\UI_CaiDan.cs" />
     <Compile Include="Mod\ItemRayControl.cs" />
     <Compile Include="Mod\FullscreenMediaBlocker.cs" />
+    <Compile Include="Mod\MapAudioRouter.cs" />
     <Compile Include="Mod\UI_ChuanSong.cs" />
     <Compile Include="Mod\UI_GongNeng.cs" />
     <Compile Include="Mod\UI_Main.cs" />
@@ -382,7 +384,7 @@
     <Folder Include="Mod\Features\Movement\" />
   </ItemGroup>
   <!-- Release 构建默认部署；必须在 Reactor 保护完成后复制。 -->
-  <Target Name="PostBuild" AfterTargets="RunDotNetReactor_Release" Condition="'$(Configuration)' == 'Release' AND Exists('E:\SteamLibrary\steamapps\common\Human Fall Flat')">
+  <Target Name="PostBuild" AfterTargets="RunDotNetReactor_Release" Condition="'$(Configuration)' == 'Release' AND '$(SkipGameDeploy)' != 'true' AND Exists('E:\SteamLibrary\steamapps\common\Human Fall Flat')">
     <Copy SourceFiles="$(EmojiAssetsFile)" DestinationFiles="E:\SteamLibrary\steamapps\common\Human Fall Flat\$(EmojiAssetsDestination)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="E:\SteamLibrary\steamapps\common\Human Fall Flat" />
     <Message Text="已复制 $(TargetFileName) 到游戏目录：E:\SteamLibrary\steamapps\common\Human Fall Flat" Importance="High" />

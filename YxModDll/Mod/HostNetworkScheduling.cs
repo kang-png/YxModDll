@@ -120,6 +120,7 @@ namespace YxModDll.Mod
             Patcher2.MethodPatch(typeof(NetNotificationQueue), "StopNotifyThreadPhase1", null, typeof(HostNetworkScheduling), "StopQueue", null);
             Patcher2.MethodPatch(typeof(NetScope), "Find", new[] { typeof(uint) }, typeof(HostNetworkScheduling), "FindScope", null);
             var harmony = new Harmony("yxmod.host-network-scheduling");
+            CheckpointResetSync.Install(harmony);
             var invalidate = new HarmonyMethod(typeof(HostNetworkScheduling).GetMethod("InvalidateScopes"));
             foreach (string name in new[] { "OnEnable", "OnDisable", "AssignNetId" })
                 harmony.Patch(AccessTools.DeclaredMethod(typeof(NetScope), name), postfix: invalidate);

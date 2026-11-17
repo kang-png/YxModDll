@@ -110,6 +110,7 @@ def main():
                            'YxMod-x64.exe': exe.read_bytes(), 'YxMod-x64-安装说明.txt': readme}.items():
             z.writestr(name, blob)
         z.writestr(f'.yxmod-x64/assets/{assets_hash}/YxModAssets-x64.dll', assets)
+        z.writestr('.yxmod-x64/YxModDll-x64.manifest', (out / 'YxModDll-x64.manifest').read_bytes())
         for item in file_entries:
             if item['path'] != f'.yxmod-x64/assets/{assets_hash}/YxModAssets-x64.dll':
                 z.writestr(item['path'], (ROOT / item['source']).read_bytes())

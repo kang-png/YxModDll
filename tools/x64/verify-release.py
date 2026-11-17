@@ -27,6 +27,7 @@ with zipfile.ZipFile(OUT / 'YxModRelease-x64.zip') as archive:
     engine = archive.read('UnityPlayer.dll')
     assert b'YXWIN64.dll\0' in engine and b'WINHTTP.dll\0' not in engine
     assert 'YxMod-x64.exe' in names and 'YxModDll-x64.dll' in names
+    assert archive.read('.yxmod-x64/YxModDll-x64.manifest') == (OUT / 'YxModDll-x64.manifest').read_bytes()
     icon = (ROOT / 'distribution/x64/Human.ico').read_bytes()
     assert hashlib.sha256(icon).hexdigest() == '7f0b097b1868a9e1a094be4f7a9f1fa276b9f2371d6ee2f4b11f7f8f8d868394'
     assert_original_icon(archive.read('Human.exe'), icon)
@@ -37,6 +38,8 @@ assert manifest['channel'] == 'x64' and manifest['file'] == 'YxModDll-x64.dll'
 assert hashlib.sha256((OUT / manifest['file']).read_bytes()).hexdigest() == manifest['sha256']
 assert int(manifest['size']) == (OUT / manifest['file']).stat().st_size
 assert manifest['components'] == component_version(ROOT)
+native = (OUT / 'native/YXWIN64.dll').read_bytes()
+assert manifest['components'].encode() in native
 assert manifest['updater'] == updater_version(ROOT)
 assert int(manifest['installer_size']) == (OUT / 'YxMod-x64-Setup.exe').stat().st_size
 assert manifest['installer_sha256'] == hashlib.sha256((OUT / 'YxMod-x64-Setup.exe').read_bytes()).hexdigest()

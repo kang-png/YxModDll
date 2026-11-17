@@ -106,6 +106,7 @@ namespace YxModDll.Mod.Features
         public static bool removeBugHuman;
         public static bool safeForceGuardEnabled;
         public static bool safeForceHeadRescueEnabled;
+        public static bool connectedBodyRescueEnabled;
 
         private const float SafeForceJointBreakThreshold = 20000f;
         private const float SafeForceIncidentWindowSeconds = 2f;
@@ -134,9 +135,9 @@ namespace YxModDll.Mod.Features
             public float lastNormalizeTime;
         }
 
-        private static bool IsSafeForceIncidentDetectionEnabled()
+        private static bool IsSafeForceIncidentDetectionEnabled(bool includeObjectRescue = false)
         {
-            return safeForceGuardEnabled || (safeForceHeadRescueEnabled && (NetGame.isServer || NetGame.isLocal));
+            return safeForceGuardEnabled || ((safeForceHeadRescueEnabled || (includeObjectRescue && connectedBodyRescueEnabled)) && (NetGame.isServer || NetGame.isLocal));
         }
 
 
@@ -502,7 +503,8 @@ namespace YxModDll.Mod.Features
             xrayPlayers = false;
             removeBugHuman = PlayerPrefs.GetInt("removeBugHuman", 0) > 0;
             safeForceGuardEnabled = PlayerPrefs.GetInt("safeForceGuardEnabled", 0) > 0;
-            safeForceHeadRescueEnabled = PlayerPrefs.GetInt("safeForceHeadRescueEnabled", 1) > 0;
+            safeForceHeadRescueEnabled = PlayerPrefs.GetInt("safeForceHeadRescueEnabled", 0) > 0;
+            connectedBodyRescueEnabled = PlayerPrefs.GetInt("connectedBodyRescueEnabled", 0) > 0;
             previewOnly = true;
             noWorkshopReload = false;
             noDelay = true;
@@ -921,7 +923,7 @@ namespace YxModDll.Mod.Features
 
         public void FixedUpdate()
         {
-            ConnectedBodyRescue.Tick(safeForceHeadRescueEnabled);
+            ConnectedBodyRescue.Tick(connectedBodyRescueEnabled);
             if (Game.instance == null || Human.Localplayer == null)
             {
                 return;
@@ -3068,7 +3070,7 @@ namespace YxModDll.Mod.Features
             if (ConnectedBodyRescue.BlocksForce(body)) return false;
             if (body == null)
             {
-                return !IsSafeForceIncidentDetectionEnabled();
+                return !IsSafeForceIncidentDetectionEnabled(true);
             }
 
             Human componentInParent = body.GetComponentInParent<Human>();
@@ -3077,7 +3079,7 @@ namespace YxModDll.Mod.Features
                 force *= Mathf.Pow(value.scale, 1f);
             }
 
-            if (!IsSafeForceIncidentDetectionEnabled())
+            if (!IsSafeForceIncidentDetectionEnabled(true))
             {
                 return true;
             }
@@ -3086,7 +3088,7 @@ namespace YxModDll.Mod.Features
             {
                 StabilizeInvalidBody(body);
                 RegisterSafeForceIncident(componentInParent, "bad force");
-                ConnectedBodyRescue.Report(body, "bad force", safeForceHeadRescueEnabled);
+                ConnectedBodyRescue.Report(body, "bad force", connectedBodyRescueEnabled);
                 return false;
             }
 
@@ -3098,7 +3100,7 @@ namespace YxModDll.Mod.Features
         public static bool SafeAddForceAtPosition(Rigidbody body, ref Vector3 force, ref Vector3 position)
         {
             if (ConnectedBodyRescue.BlocksForce(body)) return false;
-            if (!IsSafeForceIncidentDetectionEnabled())
+            if (!IsSafeForceIncidentDetectionEnabled(true))
             {
                 return true;
             }
@@ -3113,7 +3115,7 @@ namespace YxModDll.Mod.Features
             {
                 StabilizeInvalidBody(body);
                 RegisterSafeForceIncident(componentInParent, "bad force at position");
-                ConnectedBodyRescue.Report(body, "bad force at position", safeForceHeadRescueEnabled);
+                ConnectedBodyRescue.Report(body, "bad force at position", connectedBodyRescueEnabled);
                 return false;
             }
 
@@ -3125,7 +3127,7 @@ namespace YxModDll.Mod.Features
         public static bool SafeAddTorque(Rigidbody body, ref Vector3 torque)
         {
             if (ConnectedBodyRescue.BlocksForce(body)) return false;
-            if (!IsSafeForceIncidentDetectionEnabled())
+            if (!IsSafeForceIncidentDetectionEnabled(true))
             {
                 return true;
             }
@@ -3140,7 +3142,7 @@ namespace YxModDll.Mod.Features
             {
                 StabilizeInvalidBody(body);
                 RegisterSafeForceIncident(componentInParent, "bad torque");
-                ConnectedBodyRescue.Report(body, "bad torque", safeForceHeadRescueEnabled);
+                ConnectedBodyRescue.Report(body, "bad torque", connectedBodyRescueEnabled);
                 return false;
             }
 
@@ -3151,14 +3153,14 @@ namespace YxModDll.Mod.Features
         [HarmonyPrefix]
         private static bool AllowConnectedBodyRespawn(NetBody __instance, Vector3 __0)
         {
-            return ConnectedBodyRescue.AllowRespawn(__instance, __0, safeForceHeadRescueEnabled);
+            return ConnectedBodyRescue.AllowRespawn(__instance, __0, connectedBodyRescueEnabled);
         }
 
         [HarmonyPatch(typeof(NetBody), "HandleRespawn")]
         [HarmonyPrefix]
         private static bool AllowConnectedBodyAutomaticRespawn(NetBody __instance)
         {
-            return ConnectedBodyRescue.AllowAutomaticRespawn(__instance, safeForceHeadRescueEnabled);
+            return ConnectedBodyRescue.AllowAutomaticRespawn(__instance, connectedBodyRescueEnabled);
         }
 
         [HarmonyPatch(typeof(ConstantAccelerationControl), "Solve")]

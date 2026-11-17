@@ -13,6 +13,25 @@ namespace YxModDll.Mod
         private static bool initialized;
         internal static readonly List<HotKeyBinding> Bindings = new List<HotKeyBinding>();
         private static readonly Dictionary<KuaiJieJian_Type, int> pendingNumber1 = new Dictionary<KuaiJieJian_Type, int>();
+        private static readonly Dictionary<List<KuaiJieJian_Type>, KeyNameCache> keyNameCache = new Dictionary<List<KuaiJieJian_Type>, KeyNameCache>();
+
+        private sealed class KeyNameCache
+        {
+            private KeyCode[] codes;
+            internal readonly string[] Names = new string[3];
+
+            internal void Refresh(List<KuaiJieJian_Type> keys)
+            {
+                bool same = codes != null && codes.Length == keys.Count * 2;
+                if (same)
+                    for (int i = 0; i < keys.Count; i++)
+                        if (codes[i * 2] != keys[i].keyCode1 || codes[i * 2 + 1] != keys[i].keyCode2) { same = false; break; }
+                if (same) return;
+                if (codes == null || codes.Length != keys.Count * 2) codes = new KeyCode[keys.Count * 2];
+                for (int i = 0; i < keys.Count; i++) { codes[i * 2] = keys[i].keyCode1; codes[i * 2 + 1] = keys[i].keyCode2; }
+                Array.Clear(Names, 0, Names.Length);
+            }
+        }
 
         public static List<KuaiJieJian_Type> CaiDan;
         public static List<KuaiJieJian_Type> WanJiaKongZhi;
@@ -95,6 +114,8 @@ namespace YxModDll.Mod
         {
             var keys = INI.GetKuaiJieJianList(configKey, new List<KuaiJieJian_Type>(defaults));
             Bindings.Add(new HotKeyBinding(configKey, name, group, numbers, keys, defaults));
+            // Only registered bindings are retained, sharing their existing lifetime.
+            keyNameCache[keys] = new KeyNameCache();
             return keys;
         }
 
@@ -361,6 +382,15 @@ namespace YxModDll.Mod
             if (keycodes == null || keycodes.Count == 0)
                 return "无快捷键";
 
+            int mode = shuzi == 1 ? 1 : shuzi == 2 ? 2 : 0;
+            if (!keyNameCache.TryGetValue(keycodes, out KeyNameCache cached)) return FormatKeyName(keycodes, mode);
+            // The editor mutates lists in place, including individual key fields.
+            cached.Refresh(keycodes);
+            return cached.Names[mode] ?? (cached.Names[mode] = FormatKeyName(keycodes, mode));
+        }
+
+        private static string FormatKeyName(List<KuaiJieJian_Type> keycodes, int shuzi)
+        {
             List<string> keyStrings = new List<string>();
 
             foreach (var keycode in keycodes)

@@ -1,4 +1,7 @@
 #include "startup_gate.h"
+#ifdef _WIN64
+#include "native_update.h"
+#endif
 
 typedef int (WINAPI *UnityMainFn)(HINSTANCE, HINSTANCE, LPWSTR, int);
 static UnityMainFn original_unity_main;
@@ -25,12 +28,14 @@ static int WINAPI startup_gate(HINSTANCE instance, HINSTANCE previous,
     startup.cb = sizeof(startup);
     PROCESS_INFORMATION child;
     DWORD length = GetModuleFileNameW(NULL, directory, 32768);
-    if (!length || length >= 32000) return 1;
+    if (!length || length >= 32000) return original_unity_main(instance, previous, arguments, show);
     while (length && directory[length - 1] != L'\\') --length;
-    if (!length) return 1;
+    if (!length) return original_unity_main(instance, previous, arguments, show);
     directory[length - 1] = 0;
     wsprintfW(helper, L"%s\\YxMod-x64.exe", directory);
 #ifdef _WIN64
+    // The managed bridge must not launch a third updater later in this session.
+    SetEnvironmentVariableW(L"YXMOD_STARTUP_UPDATER", L"exe");
     wsprintfW(command, L"\"%s\" --update \"%s\"", helper, directory);
 #else
     wsprintfW(command, L"\"%s\" --repair \"%s\" %lu", helper, directory,
@@ -38,8 +43,13 @@ static int WINAPI startup_gate(HINSTANCE instance, HINSTANCE previous,
 #endif
     if (!CreateProcessW(helper, command, NULL, NULL, FALSE, CREATE_NO_WINDOW,
                         NULL, directory, &startup, &child)) {
-        startup_error(L"YxMod 64位修复程序缺失或无法启动，请重新运行64位安装器。");
-        return 1;
+#ifdef _WIN64
+        yx_update_log(directory, L"EXE 缺失或无法启动，改用 DLL 备用更新。", GetLastError());
+        goto native_fallback;
+#else
+        startup_error(L"YxMod 64位修复程序无法启动，本次继续启动现有游戏。请退出后手动安装64位完整包。");
+        return original_unity_main(instance, previous, arguments, show);
+#endif
     }
     CloseHandle(child.hThread);
 #ifdef _WIN64
@@ -53,18 +63,23 @@ wait_for_updater:;
     else {
         // Stop the updater before Unity can load a DLL it might still replace.
         TerminateProcess(child.hProcess, 124);
-        WaitForSingleObject(child.hProcess, 5000);
+        if (WaitForSingleObject(child.hProcess, 5000) != WAIT_OBJECT_0) {
+            // Cannot load game DLLs while another process may still replace them.
+            CloseHandle(child.hProcess);
+            startup_error(L"无法确认更新进程已停止，请关闭更新程序后重新启动游戏。");
+            return 1;
+        }
     }
     CloseHandle(child.hProcess);
     if (code == 11) {
-        if (self_updated) return 1;
+        if (self_updated) goto native_fallback;
         self_updated = TRUE;
         wsprintfW(helper, L"%s\\.yxmod-x64\\pending\\updater\\YxMod-x64-Setup.exe", directory);
         wsprintfW(command, L"\"%s\" --self-update \"%s\"", helper, directory);
         if (!CreateProcessW(helper, command, NULL, NULL, FALSE, CREATE_NO_WINDOW,
                             NULL, directory, &startup, &child)) {
-            startup_error(L"新版更新器无法启动，请重新运行新版安装器。");
-            return 1;
+            yx_update_log(directory, L"新版 EXE 无法启动，改用 DLL 备用更新。", GetLastError());
+            goto native_fallback;
         }
         CloseHandle(child.hThread);
         goto wait_for_updater;
@@ -75,13 +90,21 @@ wait_for_updater:;
         wsprintfW(command, L"\"%s\" --upgrade \"%s\" %lu", helper, directory, GetCurrentProcessId());
         if (!CreateProcessW(helper, command, NULL, NULL, FALSE, CREATE_NO_WINDOW,
                             NULL, directory, &startup, &child)) {
-            startup_error(L"组件安装器无法启动，请重新运行新版安装器。");
-            return 1;
+            yx_update_log(directory, L"组件 EXE 无法启动，保留现有组件并改用 DLL 备用更新。", GetLastError());
+            goto native_fallback;
         }
         CloseHandle(child.hThread); CloseHandle(child.hProcess);
         return 0;
     }
-    if (code != 0) return 1;
+    if (code != 0) {
+        yx_update_log(directory, L"EXE 更新异常退出，改用 DLL 备用更新。", code);
+        goto native_fallback;
+    }
+    goto start_game;
+native_fallback:
+    SetEnvironmentVariableW(L"YXMOD_STARTUP_UPDATER", L"native");
+    yx_native_update(directory);
+start_game:
     yx_configure_engine_workers(directory);
     return original_unity_main(instance, previous, arguments, show);
 #else

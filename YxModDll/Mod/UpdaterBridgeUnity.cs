@@ -28,7 +28,8 @@ namespace YxModDll.Mod
         }
         internal static IEnumerator Run(string target)
         {
-            if (started || IntPtr.Size != 8 || UpdaterBridge.Skipped(target)) yield break;
+            if (started || IntPtr.Size != 8 || UpdaterBridge.Skipped(target) ||
+                !String.IsNullOrEmpty(Environment.GetEnvironmentVariable("YXMOD_STARTUP_UPDATER"))) yield break;
             started = true;
             // Leave the initial menu load alone; network I/O is asynchronous.
             yield return new WaitForSeconds(8f);

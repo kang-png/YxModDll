@@ -5,9 +5,9 @@ from pathlib import Path
 
 
 def component_version(root: Path) -> str:
-    paths = [root / 'distribution/x64/runtime.zip']
+    paths = [root / 'distribution/x64' / name for name in ('runtime.zip', 'native.manifest', 'Human.ico')]
     paths += [root / 'tools/x64' / name for name in ('build-native.ps1', 'compiler-env.ps1')]
-    paths += sorted(path for path in (root / 'native').rglob('*') if path.suffix in ('.c', '.h', '.def'))
+    paths += sorted(path for path in (root / 'native').rglob('*') if path.suffix in ('.c', '.h', '.def', '.rc'))
     return identity(root, paths)
 
 
