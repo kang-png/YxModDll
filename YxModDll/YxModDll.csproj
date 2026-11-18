@@ -295,6 +295,7 @@
     <Compile Include="Patches\Patcher_NameTag.cs" />
     <Compile Include="Patches\Patcher_NetChat.cs" />
     <Compile Include="Patches\Patcher_NetTransportSteam.cs" />
+    <Compile Include="Patches\Patcher_SteamRichPresence.cs" />
     <Compile Include="Patches\Patcher_YanHua.cs" />
     <Compile Include="Patches\Patcher_LegMuscles.cs" />
     <Compile Include="Patches\SafePatch.cs" />

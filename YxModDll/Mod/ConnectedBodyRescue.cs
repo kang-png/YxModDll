@@ -55,6 +55,7 @@ namespace YxModDll.Mod
             internal float IncidentStart, LastRecovery = -100f, LastFaultRecovery = -100f, VerifyUntil;
             internal Vector3 RespawnOffset;
             internal int Incidents, Recoveries, HoldFrames;
+            internal bool HasInternalJoint;
             internal bool Pending, PendingRespawn, Recovering, Verifying, Removed;
             internal string Reason;
         }
@@ -95,7 +96,7 @@ namespace YxModDll.Mod
                 Discover();
                 if (!owners.TryGetValue(rigid, out assembly)) return true;
             }
-            if (assembly.Recovering || assembly.Bodies.Count < 2) return true;
+            if (!assembly.HasInternalJoint || assembly.Recovering) return true;
             Vector3 offset = Vector3.up * body.respawnHeight;
             if (!Finite(offset)) { Incident(assembly, "无效复活偏移"); return false; }
             if (!assembly.Pending)
@@ -124,7 +125,7 @@ namespace YxModDll.Mod
 
         private static void Incident(AssemblyState assembly, string reason)
         {
-            if (assembly.Removed || assembly.Recovering || assembly.Pending) return;
+            if (!assembly.HasInternalJoint || assembly.Removed || assembly.Recovering || assembly.Pending) return;
             float now = Time.unscaledTime;
             if (now - assembly.IncidentStart > IncidentWindow)
             {
@@ -213,7 +214,7 @@ namespace YxModDll.Mod
             nextCheck = Time.unscaledTime + CheckInterval;
             foreach (AssemblyState assembly in assemblies)
             {
-                if (assembly.Removed || assembly.Recovering || assembly.Verifying || assembly.Pending) continue;
+                if (!assembly.HasInternalJoint || assembly.Removed || assembly.Recovering || assembly.Verifying || assembly.Pending) continue;
                 string reason = FindProblem(assembly, Time.unscaledTime - assembly.LastRecovery <= RetryWindow);
                 if (reason != null) Incident(assembly, reason);
             }
@@ -315,22 +316,27 @@ namespace YxModDll.Mod
             var temporaryLimits = TemporaryLimits();
             allJoints.RemoveAll(joint => temporaryLimits.Contains(joint));
             joints = allJoints.ToArray();
+            // Hierarchy and RespawnRoot preserve reset membership. Rescue also
+            // requires a physical joint between two bodies in the group.
+            var jointOwners = new HashSet<Rigidbody>();
             foreach (Joint joint in joints)
             {
                 if (joint == null || joint.connectedBody == null) continue;
                 Rigidbody first = joint.GetComponent<Rigidbody>(), second = joint.connectedBody;
-                if (first == null || !adjacent.ContainsKey(first) || !adjacent.ContainsKey(second)) continue;
+                if (first == null || first == second || !adjacent.ContainsKey(first) || !adjacent.ContainsKey(second)) continue;
                 adjacent[first].Add(second);
                 adjacent[second].Add(first);
+                jointOwners.Add(first);
             }
             // A broken joint must not turn one faulty mechanism into several
             // new objects with fresh retry budgets. Retain its original members.
             foreach (Link link in knownLinks)
             {
-                if (link.Owner == null || link.Other == null || !adjacent.ContainsKey(link.Owner) || !adjacent.ContainsKey(link.Other)) continue;
+                if (link.Owner == null || link.Other == null || link.Owner == link.Other || !adjacent.ContainsKey(link.Owner) || !adjacent.ContainsKey(link.Other)) continue;
                 if (link.Joint != null && link.Joint.connectedBody != null && link.Joint.connectedBody != link.Other) continue;
                 adjacent[link.Owner].Add(link.Other);
                 adjacent[link.Other].Add(link.Owner);
+                jointOwners.Add(link.Owner);
             }
             // RespawnRoot is the game's own reset boundary, not an arbitrary
             // transform ancestor that could contain an entire workshop map.
@@ -356,30 +362,32 @@ namespace YxModDll.Mod
             {
                 if (!visited.Add(seed)) continue;
                 var members = new List<Rigidbody>();
+                bool hasInternalJoint = false;
                 var queue = new Queue<Rigidbody>(); queue.Enqueue(seed);
                 while (queue.Count > 0)
                 {
                     Rigidbody body = queue.Dequeue(); members.Add(body);
+                    if (!hasInternalJoint) hasInternalJoint = jointOwners.Contains(body);
                     foreach (Rigidbody neighbor in adjacent[body])
                         if (visited.Add(neighbor)) queue.Enqueue(neighbor);
                 }
                 AssemblyState old;
                 oldOwners.TryGetValue(seed, out old);
-                bool same = old != null && old.Bodies.Count == members.Count;
+                bool same = old != null && old.HasInternalJoint == hasInternalJoint && old.Bodies.Count == members.Count;
                 if (same)
                     foreach (Rigidbody body in members)
                     {
                         AssemblyState other;
                         if (!oldOwners.TryGetValue(body, out other) || other != old) { same = false; break; }
                     }
-                AssemblyState assembly = same ? old : new AssemblyState();
+                AssemblyState assembly = same ? old : new AssemblyState { HasInternalJoint = hasInternalJoint };
                 if (!same)
                 {
                     foreach (Rigidbody body in members)
                     {
                         assembly.Bodies.Add(bodies[body]);
                         AssemblyState previous;
-                        if (oldOwners.TryGetValue(body, out previous))
+                        if (hasInternalJoint && oldOwners.TryGetValue(body, out previous) && previous.HasInternalJoint)
                         {
                             assembly.Incidents = Math.Max(assembly.Incidents, previous.Incidents);
                             assembly.IncidentStart = Math.Max(assembly.IncidentStart, previous.IncidentStart);

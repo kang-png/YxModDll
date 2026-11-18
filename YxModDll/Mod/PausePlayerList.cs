@@ -21,7 +21,8 @@ namespace YxModDll.Mod
         private UpdatePlayerStatus[] slots = Array.Empty<UpdatePlayerStatus>();
         private RectTransform content;
         private ScrollRect scroll;
-        private Text template, heading, emptyLabel;
+        private Text template, heading, emptyLabel, recentPlayersLabel;
+        private List<SteamRecentlyPlayedWith.RecentPlayer> recentPlayers;
         private float nextRefresh;
         private string notice;
         private float noticeUntil;
@@ -85,8 +86,25 @@ namespace YxModDll.Mod
             RectTransform panel = CreateRect("YxModPlayerList", transform);
             Stretch(panel, 0f, 0f, 0f, 0f);
             AddImage(panel, new Color(1f, 1f, 1f, 0.16f));
+            const float recentPlayersWidth = 104f;
+            const float recentPlayersRight = 16f;
             heading = CreateText("Heading", panel, 20, Color.black);
-            Top(heading.rectTransform, 12f, 8f, 12f, 28f);
+            Top(heading.rectTransform, 12f, 8f, recentPlayersRight + recentPlayersWidth + 8f, 28f);
+
+            RectTransform recentPlayersRect = CreateRect("RecentPlayers", panel);
+            recentPlayersRect.anchorMin = recentPlayersRect.anchorMax = Vector2.one;
+            recentPlayersRect.pivot = Vector2.one;
+            recentPlayersRect.anchoredPosition = new Vector2(-recentPlayersRight, -6f);
+            recentPlayersRect.sizeDelta = new Vector2(recentPlayersWidth, 30f);
+            Image recentPlayersBackground = AddImage(recentPlayersRect, new Color(1f, 1f, 1f, 0.62f));
+            Button recentPlayersButton = recentPlayersRect.gameObject.AddComponent<Button>();
+            recentPlayersButton.targetGraphic = recentPlayersBackground;
+            recentPlayersButton.navigation = new Navigation { mode = Navigation.Mode.None };
+            recentPlayersButton.onClick.AddListener(ToggleRecentPlayers);
+            recentPlayersLabel = CreateText("Label", recentPlayersRect, 15, Color.black);
+            recentPlayersLabel.alignment = TextAnchor.MiddleCenter;
+            recentPlayersLabel.text = "最近一起玩过";
+            Stretch(recentPlayersLabel.rectTransform, 4f, 0f, 4f, 0f);
 
             RectTransform scrollRoot = CreateRect("Scroll", panel);
             Stretch(scrollRoot, 8f, 44f, 8f, 28f);
@@ -131,7 +149,6 @@ namespace YxModDll.Mod
             emptyLabel = CreateText("Empty", viewport, detailFontSize, Color.black);
             Stretch(emptyLabel.rectTransform, 12f, 8f, 12f, 8f);
             emptyLabel.alignment = TextAnchor.UpperLeft;
-            emptyLabel.text = "等待玩家加入…";
             Text hint = CreateText("Hint", panel, 13, new Color(0f, 0f, 0f, 0.72f));
             hint.text = "滚轮浏览玩家列表";
             hint.rectTransform.anchorMin = Vector2.zero;
@@ -189,51 +206,74 @@ namespace YxModDll.Mod
             row.addFriend = CreateActionButton("AddFriend", 0, row, false);
             row.profile = CreateActionButton("Profile", 1, row, false);
             row.kick = CreateActionButton("Kick", 2, row, true);
-            row.addFriend.onClick.AddListener(() => OpenProfile(row.userId, true));
-            row.profile.onClick.AddListener(() => OpenProfile(row.userId, false));
+            row.addFriend.onClick.AddListener(() => OpenProfile(row, true));
+            row.profile.onClick.AddListener(() => OpenProfile(row, false));
             row.kick.onClick.AddListener(() => KickPlayer(row.userId));
             return row;
         }
 
         private void Refresh()
         {
-            nextRefresh = Time.unscaledTime + 0.25f;
-            if (content == null || ChatManager.Instance == null) return;
-            var users = ChatManager.Instance.GetChatUserList();
+            bool showRecent = recentPlayers != null;
+            nextRefresh = Time.unscaledTime + (showRecent ? 1f : 0.25f);
+            if (content == null || (!showRecent && ChatManager.Instance == null)) return;
+            var users = showRecent ? null : ChatManager.Instance.GetChatUserList();
+            int count = showRecent ? recentPlayers.Count : users.Count;
+            bool steamReady = SteamManager.Initialized;
+            long now = showRecent ? DateTimeOffset.UtcNow.ToUnixTimeSeconds() : 0;
             var activeAvatars = new HashSet<string>();
-            while (rows.Count < users.Count) rows.Add(CreateRow());
+            while (rows.Count < count) rows.Add(CreateRow());
             for (int i = 0; i < rows.Count; i++)
             {
                 PausePlayerRow row = rows[i];
-                row.gameObject.SetActive(i < users.Count);
-                if (i >= users.Count) continue;
-                ChatUser user = users[i];
-                row.userId = user.XboxUserId;
-                Human human = FindHuman(user.XboxUserId);
-                string name = string.IsNullOrEmpty(user.GamerTag) ? "加入中" : user.GamerTag;
-                int number = human != null ? UI.GetHumanListIndex(human, true) : i + 1;
+                row.gameObject.SetActive(i < count);
+                if (i >= count) continue;
+
+                string name;
+                int number = i + 1;
+                bool local = false;
+                bool canKick = false;
+                if (showRecent)
+                {
+                    var player = recentPlayers[i];
+                    row.userId = null;
+                    row.avatarId = player.steamId.m_SteamID.ToString();
+                    name = steamReady ? SteamFriends.GetFriendPersonaName(player.steamId) : null;
+                    if (string.IsNullOrEmpty(name) || name == "[unknown]") name = row.avatarId;
+                    row.detail.text = FormatLastPlayed(player.lastPlayedAt, now);
+                }
+                else
+                {
+                    ChatUser user = users[i];
+                    row.userId = user.XboxUserId;
+                    Human human = FindHuman(row.userId);
+                    name = string.IsNullOrEmpty(user.GamerTag) ? "加入中" : user.GamerTag;
+                    if (human != null) number = UI.GetHumanListIndex(human, true);
+                    local = human != null && human.player != null && human.player.host != null && human.player.host.isLocal;
+                    bool host = human != null && human.player != null && NetGame.instance != null &&
+                        human.player.host == (NetGame.isServer ? NetGame.instance.local : NetGame.instance.server);
+                    row.detail.text = host ? "房主" : "玩家";
+                    row.avatarId = ResolveSteamId(human, row.userId);
+                    canKick = CanKick(human);
+                }
+
                 row.fullName = number + ". " + name;
                 row.initial.text = StringInfo.GetNextTextElement(name);
-                bool local = human != null && human.player != null && human.player.host != null && human.player.host.isLocal;
-                bool host = human != null && human.player != null && NetGame.instance != null &&
-                    human.player.host == (NetGame.isServer ? NetGame.instance.local : NetGame.instance.server);
-                row.detail.text = host ? "房主" : "玩家";
-                row.avatarId = ResolveSteamId(human, user.XboxUserId);
                 if (row.avatarId.Length > 0) activeAvatars.Add(row.avatarId);
                 row.avatar.texture = GetAvatar(row.avatarId);
-                bool hasProfile = SteamManager.Initialized && row.avatarId.Length > 0;
+                bool hasProfile = steamReady && row.avatarId.Length > 0;
                 row.profile.interactable = hasProfile;
                 row.addFriend.interactable = hasProfile && !local && SteamFriends.GetFriendRelationship(new CSteamID(ulong.Parse(row.avatarId))) != EFriendRelationship.k_EFriendRelationshipFriend;
-                row.kick.gameObject.SetActive(CanKick(human));
-                LayoutActions(row);
+                row.kick.gameObject.SetActive(canKick);
                 row.avatar.enabled = row.avatar.texture != null;
                 row.initial.enabled = !row.avatar.enabled;
             }
-            playerCount = users.Count;
+            playerCount = count;
             LayoutRows();
-            heading.text = "玩家  ·  " + users.Count;
-            emptyLabel.gameObject.SetActive(users.Count == 0);
-            // 玩家离开就释放头像，不在长会话中累积所有来访者。
+            heading.text = (showRecent ? "最近一起玩过" : "玩家") + "  ·  " + count;
+            emptyLabel.text = showRecent ? "暂无本游戏的同玩记录" : "等待玩家加入…";
+            emptyLabel.gameObject.SetActive(count == 0);
+            // 释放当前名单中已移除的头像。
             var removed = new List<string>();
             foreach (var pair in avatars)
             {
@@ -334,11 +374,45 @@ namespace YxModDll.Mod
             return host != null && !host.isLocal && host != NetGame.instance.local && host != NetGame.instance.server;
         }
 
-        private void OpenProfile(string userId, bool addFriend)
+        private void ToggleRecentPlayers()
         {
-            Human human = FindHuman(userId);
-            if (human == null) { ShowNotice("玩家已离开，请重新选择。"); return; }
-            string id = ResolveSteamId(human, userId);
+            if (recentPlayers != null)
+                recentPlayers = null;
+            else
+            {
+                if (!SteamManager.Initialized)
+                {
+                    ShowNotice("Steam 尚未就绪。");
+                    return;
+                }
+                recentPlayers = SteamRecentlyPlayedWith.GetRecentPlayers();
+            }
+
+            recentPlayersLabel.text = recentPlayers != null ? "返回玩家列表" : "最近一起玩过";
+            Refresh();
+            scroll.StopMovement();
+            scroll.verticalNormalizedPosition = 1f;
+        }
+
+        private static string FormatLastPlayed(int lastPlayedAt, long now)
+        {
+            if (lastPlayedAt <= 0) return "时间未知";
+            long seconds = now - lastPlayedAt;
+            if (seconds < 60) return "刚刚";
+            if (seconds < 3600) return seconds / 60 + " 分钟前";
+            if (seconds < 86400) return seconds / 3600 + " 小时前";
+            return seconds / 86400 + " 天前";
+        }
+
+        private void OpenProfile(PausePlayerRow row, bool addFriend)
+        {
+            string id = row.avatarId;
+            if (recentPlayers == null)
+            {
+                Human human = FindHuman(row.userId);
+                if (human == null) { ShowNotice("玩家已离开，请重新选择。"); return; }
+                id = ResolveSteamId(human, row.userId);
+            }
             if (!SteamManager.Initialized || !ulong.TryParse(id, out ulong steamId)) { ShowNotice("Steam 资料暂未就绪。"); return; }
             if (addFriend)
             {

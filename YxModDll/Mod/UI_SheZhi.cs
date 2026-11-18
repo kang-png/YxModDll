@@ -681,7 +681,7 @@ namespace YxModDll.Mod
                     UI.CreatAnNiu_AnXia("拉丝自动救援", ref FeatureManager.safeForceHeadRescueEnabled, false, SetSafeForceHeadRescueEnabled,
                         "默认关闭，仅房主/单机有效。救援拉丝玩家。开启个人提示可看到处理结果。");
                     UI.CreatAnNiu_AnXia("物体自动救援", ref FeatureManager.connectedBodyRescueEnabled, false, SetConnectedBodyRescueEnabled,
-                        "默认关闭，物体救援尚不完善，开车时可临时开启。仅房主/单机有效。连接物品掉出地图时连同隐藏部件整组复活；恢复后仍持续异常时整组隔离，重载地图恢复。开启个人提示可看到处理结果。");
+                        "默认关闭，物体救援尚不完善，开车时可临时开启。仅房主/单机有效。适用于车等部件之间有物理关节的多刚体物体，掉出地图时连同隐藏部件整组复活；恢复后仍持续异常时整组隔离，重载地图恢复。开启个人提示可看到处理结果。");
                     GUILayout.Space(5);
                     UI.CreatFenGeXian();
                     GUILayout.Space(5);

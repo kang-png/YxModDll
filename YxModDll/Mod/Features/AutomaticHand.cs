@@ -476,7 +476,8 @@ namespace YxModDll.Mod.Features
                 {
                     worldPos = FindTarget(mem, worldPos, out hand.sensor.grabFilter, human.motionControl2);
                 }
-                PlaceHand(arm, hand, worldPos, true, hand.sensor.grabJoint != null, hand.sensor.grabBody, human);
+                // Unity Mono x64 下，混淆生成的调用代理会传错按值传递的坐标。
+                PlaceHand(arm, hand, in worldPos, true, hand.sensor.grabJoint != null, hand.sensor.grabBody, human);
                 if (hand.sensor.grabBody != null)
                 {
                     LiftBody(human, hand, hand.sensor.grabBody);
@@ -610,7 +611,7 @@ namespace YxModDll.Mod.Features
             HumanMotion2.AlignToVector(body, val6, val4, aimSpring, num6);
         }
 
-        private void PlaceHand(HumanSegment arm, HumanSegment hand, Vector3 worldPos, bool active, bool grabbed, Rigidbody grabbedBody, Human human)
+        private void PlaceHand(HumanSegment arm, HumanSegment hand, in Vector3 worldPos, bool active, bool grabbed, Rigidbody grabbedBody, Human human)
         {
             if (!active)
             {

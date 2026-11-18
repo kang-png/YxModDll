@@ -13,6 +13,29 @@ namespace YxModDll.Mod
         private ulong currentLobbyId;
         private float nextRefreshTime;
 
+        internal struct RecentPlayer
+        {
+            public CSteamID steamId;
+            public int lastPlayedAt;
+        }
+
+        internal static List<RecentPlayer> GetRecentPlayers()
+        {
+            var players = new List<RecentPlayer>();
+            AppId_t appId = SteamUtils.GetAppID();
+            int count = SteamFriends.GetCoplayFriendCount();
+            for (int index = 0; index < count; index++)
+            {
+                CSteamID steamId = SteamFriends.GetCoplayFriend(index);
+                if (steamId.IsValid() && SteamFriends.GetFriendCoplayGame(steamId) == appId)
+                {
+                    players.Add(new RecentPlayer { steamId = steamId, lastPlayedAt = SteamFriends.GetFriendCoplayTime(steamId) });
+                }
+            }
+            players.Sort((left, right) => right.lastPlayedAt.CompareTo(left.lastPlayedAt));
+            return players;
+        }
+
         private void Update()
         {
             if (Time.unscaledTime < nextRefreshTime)
