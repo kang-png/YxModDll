@@ -9,6 +9,7 @@ using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -439,9 +440,7 @@ namespace YxModDll.Mod.Features
             }
         };
 
-        public const string version = "1.5.20.3";
-
-        public const string guid = "com.plcc.hff.humanmod";
+        private const string HarmonyOwnerId = "yxmod.feature-manager";
 
         public const int windowIdBase = 536705900;
 
@@ -533,29 +532,29 @@ namespace YxModDll.Mod.Features
             //stackTrace = new StackTrace();
             //pc = new PerformanceCounter("Process", "Working Set - Private", Process.GetCurrentProcess().ProcessName);
             HarmonyFileLog.Enabled = false;
-            harmony = Harmony.CreateAndPatchAll(typeof(FeatureManager), "com.plcc.hff.humanmod");
+            harmony = Harmony.CreateAndPatchAll(typeof(FeatureManager), HarmonyOwnerId);
             // 确保外部补丁类也被注册（如黑名单入房拦截）
-            Harmony.CreateAndPatchAll(typeof(YxModDll.Mod.BlacklistJoinPatch), "com.plcc.hff.humanmod");
-            Harmony.CreateAndPatchAll(typeof(YxModDll.Mod.KeJiQuanXianJoinPatch), "com.plcc.hff.humanmod");
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Mod.BlacklistJoinPatch), HarmonyOwnerId);
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Mod.KeJiQuanXianJoinPatch), HarmonyOwnerId);
             //存档点开关注册
-            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_Checkpoint), "com.plcc.hff.humanmod");
-            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_CheckpointSave), "com.plcc.hff.humanmod");
-            Harmony.CreateAndPatchAll(typeof(SessionMapPointPatches), "com.plcc.hff.humanmod");
-            Harmony.CreateAndPatchAll(typeof(SkinSyncPatches), "com.plcc.hff.humanmod");
-            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_SteamRichPresence), "com.plcc.hff.humanmod");
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_Checkpoint), HarmonyOwnerId);
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_CheckpointSave), HarmonyOwnerId);
+            Harmony.CreateAndPatchAll(typeof(SessionMapPointPatches), HarmonyOwnerId);
+            Harmony.CreateAndPatchAll(typeof(SkinSyncPatches), HarmonyOwnerId);
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_SteamRichPresence), HarmonyOwnerId);
             //物体列表补丁注册
-            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_Level), "com.plcc.hff.humanmod");
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_Level), HarmonyOwnerId);
             //躲猫猫补丁
-            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_FreeRoamCam), "com.plcc.hff.humanmod");
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_FreeRoamCam), HarmonyOwnerId);
             //第三人称正面视角补丁
-            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_CameraController3), "com.plcc.hff.humanmod");
-            Harmony.CreateAndPatchAll(typeof(WorldCameraFrameClearPatches), "com.plcc.hff.humanmod");
-            Harmony.CreateAndPatchAll(typeof(ObjectCameraFollowPatches), "com.plcc.hff.humanmod");
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_CameraController3), HarmonyOwnerId);
+            Harmony.CreateAndPatchAll(typeof(WorldCameraFrameClearPatches), HarmonyOwnerId);
+            Harmony.CreateAndPatchAll(typeof(ObjectCameraFollowPatches), HarmonyOwnerId);
             //碰撞补丁
-            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_CollisionSensor), "com.plcc.hff.humanmod");
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_CollisionSensor), HarmonyOwnerId);
             //聊天等级补丁
-            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_NetGameOnHelo), "com.plcc.hff.humanmod");
-            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_NetGameSendChatMessage), "com.plcc.hff.humanmod");
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_NetGameOnHelo), HarmonyOwnerId);
+            Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_NetGameSendChatMessage), HarmonyOwnerId);
         }
 
         private static void CleanupHumanCache()
@@ -2070,7 +2069,7 @@ namespace YxModDll.Mod.Features
         public void OnDestroy()
         {
             DisposeHitboxDisplay();
-            Harmony.UnpatchID("com.plcc.hff.humanmod");
+            Harmony.UnpatchID(HarmonyOwnerId);
             ((MonoBehaviour)this).StopAllCoroutines();
             deleteFakeObjects = false;
             RenderFakeObjects();
@@ -2485,6 +2484,45 @@ namespace YxModDll.Mod.Features
             {
                 yield return null;
             }
+        }
+
+        [HarmonyPatch(typeof(NetGame), "OnAddPlayerClient")]
+        [HarmonyTranspiler]
+        private static IEnumerable<CodeInstruction> ValidateIncomingPlayerId(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        {
+            var code = instructions.ToList();
+            var readString = AccessTools.Method(typeof(NetStream), nameof(NetStream.ReadString));
+            var findHost = AccessTools.Method(typeof(NetGame), nameof(NetGame.FindAnyHost), new[] { typeof(uint) });
+            int readId = code.FindIndex(instruction => instruction.Calls(readString));
+            int hostLookup = code.FindIndex(instruction => instruction.Calls(findHost));
+            if (readId < 0 || hostLookup <= readId)
+            {
+                UnityEngine.Debug.LogError("[YxMod] 无法定位客户端玩家加入的 Steam ID 校验位置。");
+                return code;
+            }
+
+            // The native loop skips a record when its host lookup returns null.
+            var id = generator.DeclareLocal(typeof(string));
+            var lookup = code[hostLookup];
+            var loadId = new CodeInstruction(OpCodes.Ldloc, id).MoveLabelsFrom(lookup).MoveBlocksFrom(lookup);
+            lookup.opcode = OpCodes.Call;
+            lookup.operand = new Func<NetGame, uint, string, NetHost>(FindHostForIncomingPlayer).Method;
+            code.Insert(hostLookup, loadId);
+            code.InsertRange(readId + 1, new[] { new CodeInstruction(OpCodes.Dup), new CodeInstruction(OpCodes.Stloc, id) });
+            return code;
+        }
+
+        private static NetHost FindHostForIncomingPlayer(NetGame game, uint hostId, string steamId)
+            => HasValidIncomingPlayerId(steamId) ? game.FindAnyHost(hostId) : null;
+
+        private static bool HasValidIncomingPlayerId(string steamId)
+        {
+            // The number parser can accept trailing NULs, which are invalid in a wire ID.
+            if (ulong.TryParse(steamId, NumberStyles.None, CultureInfo.InvariantCulture, out _) && steamId.IndexOf('\0') < 0)
+                return true;
+
+            UnityEngine.Debug.LogWarning("[YxMod] 已跳过 Steam ID 格式无效的玩家加入记录。");
+            return false;
         }
 
         [HarmonyPatch(typeof(NetPlayer), "SpawnPlayer")]
@@ -2963,8 +3001,20 @@ namespace YxModDll.Mod.Features
 
                 // 只读取消息ID用于判定，不破坏原始流
                 NetStream clone = NetStream.AllocStream(stream);
-                NetMsgId netMsgId = clone.ReadMsgId();
-                clone.Release();
+                NetMsgId netMsgId;
+                try
+                {
+                    netMsgId = clone.ReadMsgId();
+                    if (netMsgId == NetMsgId.AddPlayer)
+                    {
+                        clone.ReadNetId(); // Local co-op index.
+                        if (!HasValidIncomingPlayerId(clone.ReadString())) return false;
+                    }
+                }
+                finally
+                {
+                    clone.Release();
+                }
 
                 if (HeiMingDan.Enabled && netMsgId == NetMsgId.AddPlayer)
                 {

@@ -20,6 +20,7 @@ namespace YxModDll.Mod
         private readonly List<DecryptTarget> nearbyTriggers = new List<DecryptTarget>();
         private readonly List<DecryptTarget> capturedTriggers = new List<DecryptTarget>();
         private readonly List<PasswordDigit> passwordDigits = new List<PasswordDigit>();
+        private readonly List<PasswordDial> passwordDials = new List<PasswordDial>();
         private readonly HashSet<TriggerVolume> passwordTriggers = new HashSet<TriggerVolume>();
         private static readonly Regex PasswordSocket = new Regex(@"^(?:密码|password|code)\s*(\d+)\s*[-_:]\s*([0-9])$", RegexOptions.IgnoreCase);
         private readonly Dictionary<Collider, bool> outlineColliders = new Dictionary<Collider, bool>();
@@ -43,6 +44,20 @@ namespace YxModDll.Mod
             public NodeGraphOutput expectedOutput;
             public Transform control;
             public Collider[] colliders;
+        }
+
+        private sealed class PasswordDial
+        {
+            public Transform panel;
+            public DialRing letters;
+            public DialRing digits;
+        }
+
+        private sealed class DialRing
+        {
+            public Collider target;
+            public NetSignal expected;
+            public readonly List<NetSignal> options = new List<NetSignal>();
         }
 
         // 读取 AND 门实际要求的拨码输出；物体名中的旧密码不能作为答案。
@@ -113,13 +128,83 @@ namespace YxModDll.Mod
             return $"第{digit.index}位\n{current} → {digit.required}";
         }
 
-        private void ScanPasswords(Vector3 position)
+        private static bool IsDialCharacter(string name, char first, char last)
+            => name.Length == 1 && name[0] >= first && name[0] <= last;
+
+        private static bool IsDialTrigger(TriggerVolume trigger)
+            => trigger != null && trigger.colliderToCheckFor != null &&
+                (trigger.additionalColliders == null || trigger.additionalColliders.Length == 0) &&
+                trigger.outputValueInside == 1f && trigger.outputValueOutside == 0f;
+
+        private static DialRing ReadDialRing(Collider target, Collider sensor, char first, char last)
         {
+            Transform slots = target.transform.parent;
+            if (slots == null || !IsDialCharacter(target.name, first, last)) return null;
+            var ring = new DialRing { target = target };
+            foreach (TriggerVolume trigger in slots.GetComponentsInChildren<TriggerVolume>())
+            {
+                if (!IsDialTrigger(trigger) || trigger.colliderToCheckFor != sensor || !IsDialCharacter(trigger.name, first, last)) continue;
+                NetSignal signal = trigger.GetComponent<NetSignal>();
+                if (signal == null || signal.input?.connectedNode != trigger || signal.input.connectedSocket != "output") continue;
+                ring.options.Add(signal);
+                if (signal.gameObject == target.gameObject) ring.expected = signal;
+            }
+            return ring.expected != null && ring.options.Count > 1 ? ring : null;
+        }
+
+        private void ScanPasswordDial(HumanAPI.SignalCombine combine)
+        {
+            if (combine.invert || combine.operation != SignalBoolOperation.And || combine.inputs?.Length != 2) return;
+            // 固定感应区用两条接线指定目标，两个转盘上的各个槽位也检测同一个感应区。
+            TriggerVolume first = GetPasswordTrigger(combine.inputs[0]);
+            TriggerVolume second = GetPasswordTrigger(combine.inputs[1]);
+            if (!IsDialTrigger(first) || !IsDialTrigger(second) || first.gameObject != second.gameObject ||
+                !first.transform.IsChildOf(combine.transform)) return;
+            Collider sensor = first.GetComponent<Collider>();
+            if (sensor == null || !sensor.isTrigger) return;
+            Collider letter = first.colliderToCheckFor;
+            Collider digit = second.colliderToCheckFor;
+            if (!letter.transform.IsChildOf(combine.transform) || !digit.transform.IsChildOf(combine.transform)) return;
+            if (IsDialCharacter(digit.name, 'A', 'Z')) (letter, digit) = (digit, letter);
+            DialRing letters = ReadDialRing(letter, sensor, 'A', 'Z');
+            DialRing digits = ReadDialRing(digit, sensor, '0', '9');
+            if (letters == null || digits == null) return;
+
+            passwordDials.Add(new PasswordDial { panel = combine.transform, letters = letters, digits = digits });
+            passwordTriggers.Add(first);
+            passwordTriggers.Add(second);
+            foreach (NetSignal signal in letters.options) passwordTriggers.Add((TriggerVolume)signal.input.connectedNode);
+            foreach (NetSignal signal in digits.options) passwordTriggers.Add((TriggerVolume)signal.input.connectedNode);
+        }
+
+        private static NetSignal GetSelectedDialSignal(DialRing ring)
+        {
+            NetSignal selected = null;
+            foreach (NetSignal signal in ring.options)
+            {
+                if (signal == null || signal.output == null || Mathf.Abs(signal.output.value) < 0.5f) continue;
+                // 转动时可能同时碰到两个槽位，也可能暂时没有信号。
+                if (selected != null) return null;
+                selected = signal;
+            }
+            return selected;
+        }
+
+        private void ScanPasswords(Human human)
+        {
+            // 在方法内取坐标，避免保护版在旧 Mono 中代理传递 Vector3。
+            Vector3 position = human.transform.position;
             passwordDigits.Clear();
+            passwordDials.Clear();
             passwordTriggers.Clear();
             foreach (HumanAPI.SignalCombine combine in level.GetComponentsInChildren<HumanAPI.SignalCombine>())
             {
-                if (!IsInRange(position, combine.transform.position, DecryptRange + 3f) || !TryReadPassword(combine, out List<PasswordDigit> digits)) continue;
+                if (!IsInRange(position, combine.transform.position, DecryptRange + 3f)) continue;
+                if (!TryReadPassword(combine, out List<PasswordDigit> digits))
+                {
+                    ScanPasswordDial(combine);
+                    continue;
+                }
                 passwordDigits.AddRange(digits);
                 foreach (PasswordDigit digit in digits)
                     foreach (NodeGraphOutput output in digit.graph.outputs)
@@ -226,6 +311,15 @@ namespace YxModDll.Mod
                     if (digit.graph != null && digit.control != null && IsInRange(position, digit.control.position, DecryptRange) && IsInView(digit.control.position))
                         DrawLabel(digit.control, PasswordHint(digit), Vector3.Distance(position, digit.control.position),
                             digit.expectedOutput.output != null && Mathf.Abs(digit.expectedOutput.output.value) >= 0.5f, false, false);
+                foreach (PasswordDial dial in passwordDials)
+                {
+                    if (dial.panel == null || !IsInRange(position, dial.panel.position, DecryptRange) || !IsInView(dial.panel.position)) continue;
+                    NetSignal letter = GetSelectedDialSignal(dial.letters);
+                    NetSignal digit = GetSelectedDialSignal(dial.digits);
+                    string hint = $"字母 {letter?.name ?? "?"} → {dial.letters.target.name}\n数字 {digit?.name ?? "?"} → {dial.digits.target.name}";
+                    DrawLabel(dial.panel, hint, Vector3.Distance(position, dial.panel.position),
+                        letter == dial.letters.expected && digit == dial.digits.expected, false, false);
+                }
                 foreach (DecryptTarget target in nearbyTriggers)
                 {
                     TriggerVolume trigger = target.trigger;
@@ -262,6 +356,12 @@ namespace YxModDll.Mod
                 if (digit.graph != null && digit.control != null && IsInRange(position, digit.control.position, DecryptRange))
                     foreach (Collider collider in digit.colliders)
                         AddOutline(collider, digit.expectedOutput.output != null && Mathf.Abs(digit.expectedOutput.output.value) >= 0.5f);
+            foreach (PasswordDial dial in passwordDials)
+                if (dial.panel != null && IsInRange(position, dial.panel.position, DecryptRange))
+                {
+                    AddOutline(dial.letters.target, GetSelectedDialSignal(dial.letters) == dial.letters.expected);
+                    AddOutline(dial.digits.target, GetSelectedDialSignal(dial.digits) == dial.digits.expected);
+                }
             foreach (DecryptTarget target in nearbyTriggers)
             {
                 TriggerVolume trigger = target.trigger;
@@ -374,6 +474,7 @@ namespace YxModDll.Mod
                 nearbyTriggers.Clear();
                 capturedTriggers.Clear();
                 passwordDigits.Clear();
+                passwordDials.Clear();
                 passwordTriggers.Clear();
                 outlineColliders.Clear();
                 nextScanTime = 0f;
@@ -386,10 +487,11 @@ namespace YxModDll.Mod
                 nearbyTriggers.Clear();
                 capturedTriggers.Clear();
                 passwordDigits.Clear();
+                passwordDials.Clear();
                 passwordTriggers.Clear();
                 nextScanTime = 0f;
             }
-            if (!IsDecrypt) { nearbyTriggers.Clear(); capturedTriggers.Clear(); passwordDigits.Clear(); passwordTriggers.Clear(); }
+            if (!IsDecrypt) { nearbyTriggers.Clear(); capturedTriggers.Clear(); passwordDigits.Clear(); passwordDials.Clear(); passwordTriggers.Clear(); }
             if (!FindDifferent) differences.Clear();
             if (!IsDecrypt && !FindDifferent) { nextScanTime = 0f; return; }
             Human human = GetLocalHuman();
@@ -404,7 +506,7 @@ namespace YxModDll.Mod
             }
             if (IsDecrypt)
             {
-                ScanPasswords(position);
+                ScanPasswords(human);
                 nearbyTriggers.Clear();
                 foreach (TriggerVolume trigger in level.GetComponentsInChildren<TriggerVolume>())
                     // 多缓存显示范围外 3 米，移动进入范围时不必等待下一轮扫描。

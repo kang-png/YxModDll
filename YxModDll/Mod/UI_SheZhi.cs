@@ -17,6 +17,16 @@ namespace YxModDll.Mod
 {
     internal class UI_SheZhi : MonoBehaviour
     {
+        private const string AboutPageName = "关于 YxMod";
+        private static readonly string[] supportPaymentNames = { "微信支付", "支付宝" };
+        // 取自官网 support-qr.jpg 的收款内容。首字节为点阵边长，其余是逐行排列的黑色模块位，高位在前。
+        private static readonly string[] supportQrModules =
+        {
+            "Jf5XRHv8ElNG0G6lIWa7ddsN5durHdCuwX0gHQf6qqqv4BidgQC+bpMz5EKZTWCM/HSP56DiekMcYnEqrFo+XM6ra0yqa3S5M5YKZ1I3Ujdg3htrmocCtubxEWplJu5n63/2guedPU99OUvsrWzzKX4ZgHbuxyv4WaaF6pcXS6Icfoxu+PP6AEHbJF/4jJsq8Fox4Ru6lzb/5dTMfvduooEU1wRdSw8f7s96G4A=",
+            "If6qNT/BXSGQbomOq7dfJrXboopK7BAfFQf6qqr+AcfmALdLZSWGpi2b/asJ52EBGcaGsynlxIkSQLt+oOrhsWZK7LKirmouTNXWZ/BrNt8jT1kspdkxd6eMexQ51GbegtZQAPPu0v2AR5vGP6OdahBQLxHrpe8/vdSWtK7r/rPRBFSVcf6CVwoA"
+        };
+        private static readonly Texture2D[] supportQrTextures = new Texture2D[supportPaymentNames.Length];
+        private static int supportPaymentIndex;
         private static Vector2 xiang_scrollPosition;
         private static Vector2 neirong_scrollPosition;
 
@@ -34,7 +44,7 @@ namespace YxModDll.Mod
         public static string shezhiIdName = "定点设置";
 
 
-        private static string[] shezhiNames = { "定点设置", "开房设置", "聊天设置", "快捷键设置", "YxMod设置", "游戏设置", "全景图管理", "权限记忆", "黑名单设置", "踢出列表", "娱乐模式", "扩展功能" };
+        private static string[] shezhiNames = { "定点设置", "开房设置", "聊天设置", "快捷键设置", "YxMod设置", "游戏设置", "全景图管理", "权限记忆", "黑名单设置", "踢出列表", "娱乐模式", "扩展功能", AboutPageName };
         private static string[] daxiaoNames = { "固定", "渐变", "跳跃", "随机" };
         private static string[] yanseNames = { "固定", "渐变", "跳跃", "随机" };
 
@@ -229,6 +239,11 @@ namespace YxModDll.Mod
 
         private void OnDestroy()
         {
+            foreach (Texture2D texture in supportQrTextures)
+            {
+                if (texture != null) Destroy(texture);
+            }
+            Array.Clear(supportQrTextures, 0, supportQrTextures.Length);
             personaStateChangeCallback?.Dispose();
             personaStateChangeCallback = null;
         }
@@ -267,6 +282,7 @@ namespace YxModDll.Mod
             {
                 shezhiID = i;
                 shezhiIdName = shezhiNames[shezhiID];
+                if (shezhiIdName == AboutPageName) neirong_scrollPosition = Vector2.zero;
                 RefreshCurrentPlayerListPage();
             }
 
@@ -709,6 +725,9 @@ namespace YxModDll.Mod
                 case "扩展功能":
                     DrawExtensionFeatureSettings();
                     break;
+                case AboutPageName:
+                    DrawAboutPage();
+                    break;
                 case "权限记忆":
                     UI.Label("权限记忆", UI.SetLabelStyle_JuZhong());
 
@@ -935,6 +954,72 @@ namespace YxModDll.Mod
             GUILayout.Space(8);
             UI.CreatFenGeXian();
             GUILayout.Space(8);
+        }
+
+        private static void DrawAboutPage()
+        {
+            GUILayout.Space(8);
+            GUILayout.BeginHorizontal();
+            UI.Label("YxMod x64", UI.styleTitle());
+            GUILayout.FlexibleSpace();
+            if (UI.Button("官网", GUILayout.ExpandWidth(false))) Application.OpenURL("https://yxmod.cc/#community");
+            GUILayout.EndHorizontal();
+            UI.Label("《人类一败涂地》娱乐模组，提供定点、传送、挂件等玩法。");
+
+            DrawSettingsDivider();
+            UI.Label("支持 YxMod", UI.styleTitle());
+            UI.Label("欢迎随手赞助，帮我分担 AI 编程工具和更新服务器的费用。");
+            UI.Label("模组免费使用，赞助完全自愿。");
+            GUILayout.Space(8);
+            supportPaymentIndex = UI.SelectionGrid(supportPaymentIndex, supportPaymentNames, 2);
+            UI.Label("用手机扫码，金额随意。");
+
+            Texture2D qr = supportQrTextures[supportPaymentIndex];
+            if (qr == null)
+            {
+                qr = CreateSupportQr(supportQrModules[supportPaymentIndex]);
+                supportQrTextures[supportPaymentIndex] = qr;
+            }
+
+            // 每个模块占整数个屏幕像素，缩放菜单后仍保持边缘清晰。
+            const float qrDisplaySize = 296f;
+            float scale = UI.GuiScale;
+            float pixelsPerModule = Mathf.Max(1f, Mathf.Floor(qrDisplaySize * scale / qr.width));
+            float size = qr.width * pixelsPerModule / scale;
+            GUILayout.BeginHorizontal();
+            GUILayout.FlexibleSpace();
+            Rect qrRect = GUILayoutUtility.GetRect(size, size, GUILayout.ExpandWidth(false));
+            UI.DrawImage(ref qrRect, qr, ScaleMode.ScaleToFit, false);
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+            GUILayout.Space(8);
+        }
+
+        private static Texture2D CreateSupportQr(string packedModules)
+        {
+            const int quietZone = 4;
+            byte[] modules = Convert.FromBase64String(packedModules);
+            int moduleCount = modules[0];
+            int textureSize = moduleCount + quietZone * 2;
+            var pixels = new Color32[textureSize * textureSize];
+            Color32 white = Color.white;
+            Color32 black = Color.black;
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = white;
+
+            for (int y = 0; y < moduleCount; y++)
+            {
+                int rowStart = (textureSize - quietZone - 1 - y) * textureSize + quietZone;
+                for (int x = 0; x < moduleCount; x++)
+                {
+                    int bit = y * moduleCount + x;
+                    if ((modules[1 + bit / 8] & (128 >> (bit % 8))) != 0) pixels[rowStart + x] = black;
+                }
+            }
+
+            var texture = new Texture2D(textureSize, textureSize, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
         }
 
         private static void DrawEntertainmentModeSettings()

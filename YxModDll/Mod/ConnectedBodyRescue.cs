@@ -26,6 +26,7 @@ namespace YxModDll.Mod
         private static Joint[] joints = new Joint[0];
         private static readonly FieldInfo angularLimitJoint = typeof(HumanAPI.AngularJoint).GetField("limitJoint", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo controlledJoint = typeof(HumanAPI.JointImplementation).GetField("joint", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static HumanAPI.Level capturedLevel;
         private static float nextDiscovery, nextCheck;
         private static bool wasEnabled, subscribed;
 
@@ -144,7 +145,11 @@ namespace YxModDll.Mod
                 SceneManager.sceneUnloaded += SceneUnloaded;
                 subscribed = true;
             }
-            enabled = enabled && Authority;
+            bool authority = Authority;
+            HumanAPI.Level level = Game.currentLevel;
+            bool firstTickInLevel = authority && level != null && level != capturedLevel;
+            if (firstTickInLevel) capturedLevel = level;
+            enabled = enabled && authority;
             if (!enabled)
             {
                 if (wasEnabled)
@@ -156,12 +161,15 @@ namespace YxModDll.Mod
                         assembly.PendingRespawn = false;
                         assembly.Incidents = 0;
                     }
+                // Some joint-driven parts have no NetBody spawn pose. Record them
+                // at level entry even when the player plans to enable rescue later.
+                if (firstTickInLevel) Discover();
                 wasEnabled = false;
                 return;
             }
             if (!wasEnabled) nextDiscovery = nextCheck = 0f;
             wasEnabled = true;
-            if (Time.unscaledTime >= nextDiscovery || assemblies.Exists(assembly => assembly.Pending)) Discover();
+            if (firstTickInLevel || Time.unscaledTime >= nextDiscovery || assemblies.Exists(assembly => assembly.Pending)) Discover();
 
             // Run from the main FixedUpdate, not inside an OnJointBreak or
             // force callback while PhysX may still be processing its islands.
@@ -224,6 +232,7 @@ namespace YxModDll.Mod
         {
             // All state is scene-local. Never carry a removed vehicle or its
             // incident budget into another level with newly spawned objects.
+            if (capturedLevel == null || capturedLevel.gameObject.scene == scene) capturedLevel = null;
             var keep = new List<AssemblyState>();
             owners.Clear();
             var dead = new List<Rigidbody>();
@@ -606,6 +615,16 @@ namespace YxModDll.Mod
             }
             Place(assembly);
             if (!RestoreLinkReferences(assembly, reactivated)) { Remove(assembly, "原版重建后仍缺失连接件，无法完整恢复"); return; }
+            // NetBody.Respawn moves the lever. The gearbox's own respawn callback
+            // also clears its latched gear before its next physics update.
+            foreach (HumanAPI.Gearbox gearbox in UnityEngine.Object.FindObjectsOfType<HumanAPI.Gearbox>())
+            {
+                if (gearbox.joint == null) continue;
+                Rigidbody lever = gearbox.joint.GetComponent<Rigidbody>();
+                AssemblyState owner;
+                if (lever != null && owners.TryGetValue(lever, out owner) && owner == assembly)
+                    gearbox.Respawn(offset);
+            }
             Debug.LogWarning("[YxMod] 物品拉丝救援开始: " + Label(assembly) + "，刚体=" + assembly.Bodies.Count + "，原因=" + assembly.Reason);
         }
 

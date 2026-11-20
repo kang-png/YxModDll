@@ -1067,25 +1067,36 @@ namespace YxModDll.Mod
             if (DrawMenuButton(name, styleButton(), chuizhijuzhong, tooltip)) callback?.Invoke();
         }
 
+        private static readonly GUIContent centeredButtonContent = new GUIContent();
+        private static readonly GUILayoutOption[] centeredButtonOptions = { GUILayout.ExpandHeight(true) };
+
         private static bool DrawMenuButton(string name, GUIStyle style, bool verticallyCentered, string tooltip)
         {
+            string text = FitTextSize(TranslateColoredText(name), style);
+            float height = GetButtonHeight(style, text);
+            bool clicked;
+            Rect buttonRect;
             if (verticallyCentered)
             {
-                GUILayout.BeginVertical();
-                GUILayout.FlexibleSpace();
+                // One expanding entry replaces a group and two flexible-space
+                // entries while keeping the button centered in its row.
+                centeredButtonContent.text = text;
+                buttonRect = GUILayoutUtility.GetRect(centeredButtonContent, style, centeredButtonOptions);
+                float centeredHeight = Mathf.Min(buttonRect.height, height);
+                buttonRect.y += (buttonRect.height - centeredHeight) * .5f;
+                buttonRect.height = centeredHeight;
+                clicked = GUI.Button(buttonRect, centeredButtonContent, style);
+            }
+            else
+            {
+                clicked = GUILayout.Button(text, style);
+                buttonRect = GUILayoutUtility.GetLastRect();
             }
 
-            bool clicked = Button(name, style);
-            Rect buttonRect = GUILayoutUtility.GetLastRect();
             if (!string.IsNullOrEmpty(tooltip) && buttonRect.Contains(Event.current.mousePosition))
                 currentTooltip = TranslateButtonText(tooltip);
 
-            if (verticallyCentered)
-            {
-                GUILayout.FlexibleSpace();
-                GUILayout.EndVertical();
-            }
-            buttonHeight = GetButtonHeight(style, FitTextSize(TranslateColoredText(name), style)) + 6;
+            buttonHeight = height + 6;
             return clicked;
         }
 
@@ -1524,7 +1535,7 @@ namespace YxModDll.Mod
             [Tip.FakeCullConflict] = "不要和触发器显示一起开",
             [Tip.Triggers] = "会显示检测区域、按钮、拉杆等交互物体。",
             [Tip.ZoneVisuals] = "包括检查点、过关点、死亡点",
-            [Tip.DecryptNearby] = "显示30米内的物品机关提示和穿墙描边，以及150米内的对应物品；自动隐藏纯人物触发区域。支持识别拨码锁各位的当前数字和目标数字，并隐藏内部重复感应区。长按Z两秒可记住视野内机关要求的物品，离开机关30米后仍可追踪；重新标记会替换目标，关闭模式清除标记。绿色表示已触发，红色表示未触发。",
+            [Tip.DecryptNearby] = "显示30米内的物品机关提示和穿墙描边，以及150米内的对应物品；自动隐藏纯人物触发区域。拨码锁和字母数字转盘显示当前值和目标值，并隐藏内部重复感应区。长按Z两秒可记住视野内机关要求的物品，离开机关30米后仍可追踪；重新标记会替换目标，关闭模式清除标记。绿色表示已触发，红色表示未触发。",
             [Tip.FindDifferentNearby] = "自动显示8米内的不同处",
             [Tip.ItemControl] = "关闭菜单后，右键瞄准物品，按住右键+J控制；滚轮向下拉近、向上拉远，松开右键释放",
             [Tip.GuestPermission] = "建议开启，以便手动赋予个别玩家房主级权限。配合使用时，建议关闭 YxMod 设置中的“房主时默认打开客机权限”选项",
@@ -1630,6 +1641,15 @@ namespace YxModDll.Mod
 
         static Dictionary<string, Dictionary<string, string>> buttonTranslations = new()
         {
+            ["关于 YxMod"] = new() { ["English"] = "About", ["Japanese"] = "このMod", ["Korean"] = "소개", ["Russian"] = "О моде", ["Spanish"] = "Acerca de" },
+            ["《人类一败涂地》娱乐模组，提供定点、传送、挂件等玩法。"] = new() { ["English"] = "A Human Fall Flat mod with saved positions, teleporting, and accessories.", ["Japanese"] = "セーブポイントやテレポート、アクセサリーなどを楽しめる Human Fall Flat の Mod です。", ["Korean"] = "위치 저장, 순간이동, 장식 아이템 등을 제공하는 Human Fall Flat 모드입니다.", ["Russian"] = "Мод для Human Fall Flat с сохранением позиций, телепортацией и аксессуарами.", ["Spanish"] = "Un mod para Human Fall Flat con puntos guardados, teletransporte y accesorios." },
+            ["支持 YxMod"] = new() { ["English"] = "Support YxMod", ["Japanese"] = "YxMod を支援", ["Korean"] = "YxMod 후원", ["Russian"] = "Поддержать YxMod", ["Spanish"] = "Apoya a YxMod" },
+            ["欢迎随手赞助，帮我分担 AI 编程工具和更新服务器的费用。"] = new() { ["English"] = "Donations help cover the cost of AI coding tools and the update server.", ["Japanese"] = "支援は AI コーディングツールと更新サーバーの費用に充てられます。", ["Korean"] = "후원금은 AI 코딩 도구와 업데이트 서버 비용에 보탬이 됩니다.", ["Russian"] = "Пожертвования помогают оплатить ИИ для программирования и сервер обновлений.", ["Spanish"] = "Las donaciones ayudan a pagar las herramientas de IA y el servidor de actualizaciones." },
+            ["模组免费使用，赞助完全自愿。"] = new() { ["English"] = "The mod is free to use. Donations are entirely optional.", ["Japanese"] = "Mod は無料で使えます。支援は任意です。", ["Korean"] = "모드는 무료이며 후원은 자유입니다.", ["Russian"] = "Мод бесплатный. Пожертвования полностью добровольны.", ["Spanish"] = "El mod es gratuito. Las donaciones son totalmente voluntarias." },
+            ["官网"] = new() { ["English"] = "Website", ["Japanese"] = "公式サイト", ["Korean"] = "웹사이트", ["Russian"] = "Сайт", ["Spanish"] = "Web" },
+            ["微信支付"] = new() { ["English"] = "WeChat Pay", ["Japanese"] = "WeChat Pay", ["Korean"] = "WeChat Pay", ["Russian"] = "WeChat Pay", ["Spanish"] = "WeChat Pay" },
+            ["支付宝"] = new() { ["English"] = "Alipay", ["Japanese"] = "Alipay", ["Korean"] = "Alipay", ["Russian"] = "Alipay", ["Spanish"] = "Alipay" },
+            ["用手机扫码，金额随意。"] = new() { ["English"] = "Scan with your phone and choose any amount.", ["Japanese"] = "スマートフォンで読み取り、お好きな金額で支援できます。", ["Korean"] = "휴대전화로 스캔하고 원하는 금액을 후원하세요.", ["Russian"] = "Отсканируйте код телефоном и выберите любую сумму.", ["Spanish"] = "Escanea con tu teléfono y elige el importe que quieras." },
             ["表情"] = new() { ["English"] = "Emoji", ["Japanese"] = "絵文字", ["Korean"] = "이모지", ["Russian"] = "Эмодзи", ["Spanish"] = "Emoji" },
             ["历史记录"] = new() { ["English"] = "History", ["Japanese"] = "履歴", ["Korean"] = "기록", ["Russian"] = "История", ["Spanish"] = "Historial" },
             ["全部表情"] = new() { ["English"] = "All Emojis", ["Japanese"] = "すべての絵文字", ["Korean"] = "모든 이모지", ["Russian"] = "Все эмодзи", ["Spanish"] = "Todos los emojis" },

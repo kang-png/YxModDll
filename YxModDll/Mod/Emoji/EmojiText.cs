@@ -108,7 +108,8 @@ namespace YxModDll.Mod.Emoji
                     int cp = EmojiUnicode.Scalar(value, i);
                     if (cp > 0xFFFF) i++;
                     else if (char.IsSurrogate((char)cp)) cp = 0xFFFD;
-                    if (!Characters.Add(cp)) continue;
+                    // Unity treats NUL as the end of the glyph request.
+                    if (cp == 0 || !Characters.Add(cp)) continue;
                     if (cp > 0xFFFF) Text.Append(char.ConvertFromUtf32(cp));
                     else Text.Append((char)cp);
                     Cached = null;
