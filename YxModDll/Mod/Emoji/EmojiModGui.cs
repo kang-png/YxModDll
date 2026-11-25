@@ -303,7 +303,8 @@ namespace YxModDll.Mod.Emoji
                 int vertical = (int)style.alignment / 3, horizontal = (int)style.alignment % 3;
                 float top = VerticalOffset(layout, style, inner.height);
                 Font font = ResolveFont(style);
-                GUI.BeginGroup(inner);
+                // Repaint-only clipping must not consume a control ID used by later inputs.
+                GUI.BeginClip(inner);
                 try
                 {
                     if (selectionFirst >= 0) foreach (var unit in layout.Units)
@@ -332,17 +333,24 @@ namespace YxModDll.Mod.Emoji
                             EmojiFont.DrawGui(font, layout.Units, ref index, x, y);
                         }
                     }
-                    if (caret >= 0 && Time.realtimeSinceStartup % 1f < .55f)
-                    {
-                        float height;
-                        Vector2 point = AlignedCaret(layout, style, inner, caret, out height);
-                        GUI.color = GUI.skin.settings.cursorColor;
-                        GUI.DrawTexture(new Rect(point.x - scroll, point.y - scrollY, 1, height), Texture2D.whiteTexture);
-                    }
+                    if (caret >= 0) DrawCaret(layout, style, inner, caret, scroll, scrollY);
                 }
-                finally { GUI.EndGroup(); }
+                finally { GUI.EndClip(); }
             }
             finally { GUI.color = original; drawing = previous; }
+        }
+
+        private static void DrawCaret(EmojiLayout layout, GUIStyle style, Rect inner, int caret, float scroll, float scrollY)
+        {
+            GUISettings settings = GUI.skin.settings;
+            float period = settings.cursorFlashSpeed;
+            if (period > 0f && Time.realtimeSinceStartup % period >= period * .5f) return;
+
+            Vector2 point = AlignedCaret(layout, style, inner, caret, out float height);
+            float width = Mathf.Min(inner.width, Mathf.Max(3f, 2f / EmojiFont.GuiPixelScale));
+            float x = Mathf.Clamp(point.x - scroll, 0f, inner.width - width);
+            GUI.color = settings.cursorColor;
+            GUI.DrawTexture(new Rect(x, point.y - scrollY, width, height), Texture2D.whiteTexture);
         }
 
         private static Vector2 AlignedCaret(EmojiLayout layout, GUIStyle style, Rect inner, int index, out float height)
@@ -467,10 +475,11 @@ namespace YxModDll.Mod.Emoji
             editors.TryGetValue(id, out state);
             bool paste = focused && e.type == EventType.KeyDown && (e.control || e.command) && e.keyCode == KeyCode.V;
             bool incoming = focused && e.type == EventType.KeyDown && char.IsSurrogate(e.character);
-            if (state == null && !ContainsEmoji(content.text) && !incoming && !(paste && ContainsEmoji(GUIUtility.systemCopyBuffer))) return true;
-            // GUILayout returns a dummy rectangle for Layout/Used. Its width
-            // must never change the real input's caret viewport or IME anchor.
-            if (e.type == EventType.Layout || e.type == EventType.Used) return false;
+            bool useNative = state == null && !ContainsEmoji(content.text) && !incoming && !(paste && ContainsEmoji(GUIUtility.systemCopyBuffer));
+            // GUILayout supplies a 1x1 placeholder during Layout/Used. Both editors
+            // must keep the real viewport or a long field scrolls past its last glyph.
+            if (e.type == EventType.Layout || e.type == EventType.Used) return depth == 0 && useNative;
+            if (useNative) return true;
             var native = (TextEditor)GUIUtility.GetStateObject(typeof(TextEditor), id);
             if (state == null)
             {

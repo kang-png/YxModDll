@@ -98,6 +98,8 @@ namespace YxModDll.Mod
             roundedSkin = Object.Instantiate(original);
             roundedSkin.name = "YxMod.RoundedSkin";
             roundedSkin.hideFlags = HideFlags.HideAndDontSave;
+            roundedSkin.settings.cursorColor = new Color32(255, 220, 96, 255);
+            roundedSkin.settings.cursorFlashSpeed = 0f;
             roundedSkin.button = Copy(original.button, 0);
             roundedSkin.box = Copy(original.box, 2);
             roundedSkin.window = Copy(original.window, 1);

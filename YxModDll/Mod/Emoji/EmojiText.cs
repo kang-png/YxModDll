@@ -146,10 +146,16 @@ namespace YxModDll.Mod.Emoji
         private static void OnTextureRebuilt(Font font) { Revision++; }
         internal static int RasterSize(EmojiStyle style, float scale)
         { return Math.Max(1, Mathf.RoundToInt(style.Size * scale)); }
-        private static float GuiMatrixScale
-        { get { float value = GUI.matrix.MultiplyVector(Vector3.up).magnitude; return value > 0 ? value : 1; } }
+        internal static float GuiPixelScale
+        {
+            get
+            {
+                float scale = GUI.matrix.MultiplyVector(Vector3.up).magnitude;
+                return (scale > 0f ? scale : 1f) * guiPixelsPerPoint();
+            }
+        }
         internal static float GuiRasterScale(Font font)
-        { return font != null && font.dynamic ? GuiMatrixScale * guiPixelsPerPoint() : 1; }
+        { return font != null && font.dynamic ? GuiPixelScale : 1; }
         internal static void Prime(Font font, List<EmojiLayout.Unit> units, float scale = 1)
         {
             if (font == null) return;

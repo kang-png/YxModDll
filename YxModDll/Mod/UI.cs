@@ -980,7 +980,7 @@ namespace YxModDll.Mod
             if (newStr != str)
             {
                 if (newStr.Length > maxChang)
-                    newStr = newStr.Substring(0, maxChang);
+                    newStr = newStr.Substring(0, Emoji.EmojiUnicode.Floor(newStr, maxChang));
 
                 str = newStr;
                 callback?.Invoke();
