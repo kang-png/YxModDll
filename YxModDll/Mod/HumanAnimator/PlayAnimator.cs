@@ -167,7 +167,8 @@ namespace YxModDll.Mod.HumanAnimator
 
                         string[] urls = {
                             "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/" + filename,
-                            "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/" + filename
+                            "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/" + filename,
+                            "https://raw.githubusercontent.com/kang-png/YxModDll-Static/main/Animator/" + filename
                         };
                         bool success = false;
                         foreach (var url in urls)
