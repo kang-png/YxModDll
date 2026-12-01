@@ -218,6 +218,8 @@
     <Compile Include="Mod\InfectMod.cs" />
     <Compile Include="Mod\HumanAnimator\DONGZUO_State.cs" />
     <Compile Include="Mod\HumanAnimator\PlayAnimator.cs" />
+    <Compile Include="Mod\HumanAnimator\EmoteWheel.cs" />
+    <Compile Include="Mod\HumanAnimator\EmoteWheelProtocol.cs" />
     <Compile Include="Mod\HumanAnimator\SmoothAnimator.cs" />
     <Compile Include="Mod\c_BeiRen.cs" />
     <Compile Include="Mod\InfectState.cs" />

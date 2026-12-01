@@ -515,7 +515,10 @@ namespace YxModDll.Patches
                 // 调用原版的动作控制（跳跃、移动等）
                 if (instance.motionControl2.enabled)
                 {
-                    instance.motionControl2.OnFixedUpdate();
+                    if (ext.animator != null && ext.animator.MovingPose)
+                        ext.animator.MoveBall();
+                    else
+                        instance.motionControl2.OnFixedUpdate();
                 }
             }
         }

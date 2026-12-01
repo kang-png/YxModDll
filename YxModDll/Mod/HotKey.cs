@@ -33,6 +33,7 @@ namespace YxModDll.Mod
             }
         }
 
+        internal static List<KuaiJieJian_Type> EmoteMenu;
         public static List<KuaiJieJian_Type> CaiDan;
         public static List<KuaiJieJian_Type> WanJiaKongZhi;
         public static List<KuaiJieJian_Type> GongNengKaiGuan;
@@ -87,6 +88,7 @@ namespace YxModDll.Mod
         private void Update()
         {
             HotKeyEditor.Update();
+            HumanAnimator.EmoteWheel.Update();
             ReplayMenu.Update();
         }
 
@@ -99,6 +101,7 @@ namespace YxModDll.Mod
         {
             HotKeyEditor.Draw();
             ReplayMenu.Draw();
+            HumanAnimator.EmoteWheel.Draw();
         }
 
         internal static void ResetNumberInput() => pendingNumber1.Clear();
@@ -106,6 +109,7 @@ namespace YxModDll.Mod
         private void OnDestroy()
         {
             HotKeyEditor.Close();
+            HumanAnimator.EmoteWheel.Close();
             ReplayMenu.Release();
             KeyboardVisual.Release();
         }
@@ -174,6 +178,7 @@ namespace YxModDll.Mod
             QuanYuanChaoRen = Bind("全员超人", "全员超人", 1, 0, new KuaiJieJian_Type(KeyCode.F5));
             QuanYuanShanXian = Bind("全员闪现", "全员闪现", 1, 0, new KuaiJieJian_Type(KeyCode.F6));
             QuanJiZiShi = Bind("拳击姿势", "拳击姿势", 1, 0, new KuaiJieJian_Type(KeyCode.R));
+            EmoteMenu = Bind("表情轮盘", "表情轮盘", 1, 0, new KuaiJieJian_Type(KeyCode.Comma));
             WuPinGuaJian = Bind("物品挂件", "物品挂件", 1, 0, new KuaiJieJian_Type(KeyCode.M));
             WuTiJingTouGenSui = Bind("物体镜头跟随", "物体镜头跟随", 1, 0, new KuaiJieJian_Type(KeyCode.None));
             AutoReach = Bind("自动伸手", "自动伸手", 1, 0, new KuaiJieJian_Type(KeyCode.L));

@@ -585,7 +585,7 @@ namespace YxModDll.Mod
 
         void Update()
         {
-            if (HotKeyEditor.BlockGameplayInput || YxModDll.Mod.Features.ReplayMenu.IsOpen || ItemPendantMenu.IsOpen)
+            if (HotKeyEditor.BlockGameplayInput || YxModDll.Mod.Features.ReplayMenu.IsOpen || HumanAnimator.EmoteWheel.IsOpen || ItemPendantMenu.IsOpen)
             {
                 if (MenuSystem.instance != null) MenuSystem.instance.EnterMenuInputMode();
                 return;
@@ -784,12 +784,12 @@ namespace YxModDll.Mod
         {
             // Unity allocates layout groups before OnGUI, including when its body returns early.
             useGUILayout = (ShowUI || HasAnyManagedWindowOpen()) && !MiniMap.IsWorldMapOpen
-                && !HotKeyEditor.IsOpen && !YxModDll.Mod.Features.ReplayMenu.IsOpen && !ItemPendantMenu.IsOpen;
+                && !HotKeyEditor.IsOpen && !YxModDll.Mod.Features.ReplayMenu.IsOpen && !ItemPendantMenu.IsOpen && !HumanAnimator.EmoteWheel.IsOpen;
         }
 
         void OnGUI()
         {
-            if (HotKeyEditor.IsOpen || YxModDll.Mod.Features.ReplayMenu.IsOpen || ItemPendantMenu.IsOpen) return;
+            if (HotKeyEditor.IsOpen || YxModDll.Mod.Features.ReplayMenu.IsOpen || HumanAnimator.EmoteWheel.IsOpen || ItemPendantMenu.IsOpen) return;
             if (MiniMap.IsWorldMapOpen) return;
             if (!ShowUI && !HasAnyManagedWindowOpen()) return;
             using (UI.BeginGuiScale())

@@ -11,14 +11,14 @@ using UnityEngine;
 namespace HffMod.Interop
 {
     [Flags]
-    public enum ModCaps : uint { None = 0, Pets = 1, YxMessages = 4, Controls = 8, HeadScale = 16, Ping = 32, SkinRelay = 64 }
+    public enum ModCaps : uint { None = 0, Pets = 1, YxMessages = 4, Controls = 8, HeadScale = 16, Ping = 32, SkinRelay = 64, EmoteWheel = 128 }
 
     [Obfuscation(Exclude = true, ApplyToMembers = true)]
     public static class ModWire
     {
         public const int Channel = 2, MaxPacket = 65536;
         public const string DiscoveryKey = "hff_mod_p2p", DiscoveryValue = "1";
-        public const byte Version = 1, Hello = 0x80, HelloAck = 0x81, Ping = 0x82, Pong = 0x83, YxMessage = 0x90;
+        public const byte Version = 1, Hello = 0x80, HelloAck = 0x81, Ping = 0x82, Pong = 0x83, YxMessage = 0x90, PlayEmote = 0x91;
         // 对齐 Gitee haoren-1/testdify e9f31f9：0x01~0x0F 共用=宠物族；0x11~0x1F 共用=TP/NTP/QD；
         // 0x20~0x2F HumanMod 独占（MOUNT/SHIFT/HS；0x21 原 Y9 已退役并保留）；0x80~0x83 共用握手；
         // 0x90~0xEF YxMod 独占。0x10 空置；PetMood/PetAnim 和 SavePoint 仅登记编号，未接入业务。
@@ -272,8 +272,10 @@ namespace HffMod.Interop
             }
             if (!peer.Negotiated || command == ModWire.PetMood || command == ModWire.PetAnim) return;
             if ((command == ModWire.PetState || command == ModWire.PetEmote) && !peer.Supports(ModCaps.Pets)) return;
-            if (command >= 0x80 && (command != ModWire.YxMessage || !peer.Supports(ModCaps.YxMessages))) return;
-            if (command == ModWire.YxMessage)
+            if (command >= 0x80 && command != ModWire.YxMessage && command != ModWire.PlayEmote) return;
+            if (command == ModWire.YxMessage && !peer.Supports(ModCaps.YxMessages)) return;
+            if (command == ModWire.PlayEmote && !peer.Supports(ModCaps.EmoteWheel)) return;
+            if (command == ModWire.YxMessage || command == ModWire.PlayEmote)
             {
                 if (args.Length < 8 || ModWire.ReadUInt(args, 0) != peer.Session || ModWire.ReadUInt(args, 4) != session) { RejectedPackets++; return; }
                 byte[] body = new byte[args.Length - 8]; Array.Copy(args, 8, body, 0, body.Length); args = body;
@@ -285,7 +287,8 @@ namespace HffMod.Interop
             if (peer == null || command == 0 || command == ModWire.PetMood || command == ModWire.PetAnim || local == 0 || !members.Contains(peer.Id)) return false;
             if (command != ModWire.Hello && command != ModWire.HelloAck && !peer.Negotiated) return false;
             if ((command == ModWire.PetState || command == ModWire.PetEmote) && !peer.Supports(ModCaps.Pets)) return false;
-            if (command == ModWire.YxMessage)
+            if (command == ModWire.PlayEmote && !peer.Supports(ModCaps.EmoteWheel)) return false;
+            if (command == ModWire.YxMessage || command == ModWire.PlayEmote)
             {
                 if (!peer.Negotiated) return false;
                 args = ModWire.Join(ModWire.UInt(session), ModWire.UInt(peer.Session), args);

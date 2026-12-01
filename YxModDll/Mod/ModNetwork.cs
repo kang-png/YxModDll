@@ -16,7 +16,7 @@ namespace YxModDll.Mod
         private void Awake()
         {
             ModChannel.Initialize("YxMod", YxMod.BanBenHao.ToString("0.0", CultureInfo.InvariantCulture) + "+p2p1",
-                ModCaps.Pets | ModCaps.YxMessages | ModCaps.Controls | ModCaps.HeadScale | ModCaps.Ping | ModCaps.SkinRelay);
+                ModCaps.Pets | ModCaps.YxMessages | ModCaps.Controls | ModCaps.HeadScale | ModCaps.Ping | ModCaps.SkinRelay | ModCaps.EmoteWheel);
             ModChannel.Message += Receive;
             ModChannel.Connected += Connected;
             ModChannel.Disconnected += Disconnected;

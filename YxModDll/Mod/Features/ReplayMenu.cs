@@ -10,7 +10,7 @@ namespace YxModDll.Mod.Features
         private static readonly ReplayWheelGesture gesture = new ReplayWheelGesture();
         internal static bool EditorOpen { get; private set; }
         internal static bool IsOpen => EditorOpen || gesture.Visible;
-        internal static bool BlockGameplayInput => IsOpen || suppressInput || ItemPendantMenu.BlockGameplayInput;
+        internal static bool BlockGameplayInput => IsOpen || suppressInput || ItemPendantMenu.BlockGameplayInput || HumanAnimator.EmoteWheel.BlockGameplayInput;
         private static bool suppressInput;
         private static int closedFrame, selectedSlot = 1;
         private static Vector2 fileScroll;
@@ -24,7 +24,15 @@ namespace YxModDll.Mod.Features
         private static GUIStyle wheelNumber, wheelName, wheelTitle, wheelHint;
         private static float WheelScale => Mathf.Min(1f, (UI.GuiScreenWidth - 24) / 560f, (UI.GuiScreenHeight - 24) / 670f);
         private static Vector2 WheelCenter => new Vector2(UI.GuiScreenWidth / 2, UI.GuiScreenHeight / 2 - 15 * WheelScale);
-        private static Vector2 Pointer => (UI.ScreenToGuiPoint(Input.mousePosition) - WheelCenter) / WheelScale;
+        internal static Vector2 WheelPointer => (UI.ScreenToGuiPoint(Input.mousePosition) - WheelCenter) / WheelScale;
+        internal static Matrix4x4 WheelMatrix
+        {
+            get
+            {
+                float scale = WheelScale;
+                return Matrix4x4.TRS(WheelCenter, Quaternion.identity, new Vector3(scale, scale, 1f));
+            }
+        }
 
         internal static void Update()
         {
@@ -37,7 +45,7 @@ namespace YxModDll.Mod.Features
             bool allowed = Application.isFocused && Game.instance != null && Human.Localplayer != null
                 && FeatureManager.enableHotkeys && !NetChat.typing && !Shell.visible
                 && MenuSystem.keyboardState == KeyboardState.None && MenuSystem.instance.state == MenuSystemState.Inactive
-                && !HotKeyEditor.BlockGameplayInput && !ItemPendantMenu.BlockGameplayInput && !MiniMap.IsWorldMapOpen && !FreeRoamCam.allowFreeRoam;
+                && !HumanAnimator.EmoteWheel.BlockGameplayInput && !HotKeyEditor.BlockGameplayInput && !ItemPendantMenu.BlockGameplayInput && !MiniMap.IsWorldMapOpen && !FreeRoamCam.allowFreeRoam;
             bool wasVisible = gesture.Visible;
             int shortcut = 0;
             if (allowed && Input.GetKey(KeyCode.U))
@@ -58,7 +66,7 @@ namespace YxModDll.Mod.Features
             }
             if (wasVisible && Input.GetKeyUp(KeyCode.U))
             {
-                int slot = ReplayWheelGesture.SlotAt(Pointer.x, Pointer.y);
+                int slot = ReplayWheelGesture.SlotAt(WheelPointer.x, WheelPointer.y);
                 Close();
                 if (slot > 0) FolderReplay.ToggleSlot(slot);
                 return;
@@ -182,12 +190,10 @@ namespace YxModDll.Mod.Features
             EnsureRing();
             Matrix4x4 previous = GUI.matrix;
             Color previousColor = GUI.color;
-            Vector2 center = WheelCenter;
-            float scale = WheelScale;
-            GUI.matrix = previous * Matrix4x4.TRS(new Vector3(center.x, center.y, 0), Quaternion.identity, new Vector3(scale, scale, 1));
+            GUI.matrix = previous * WheelMatrix;
             try
             {
-                Vector2 pointer = Pointer;
+                Vector2 pointer = WheelPointer;
                 int selected = ReplayWheelGesture.SlotAt(pointer.x, pointer.y);
                 float appear = Mathf.Clamp01((Time.unscaledTime - wheelOpenedAt) / 0.14f);
                 GUI.color = previousColor * new Color(1, 1, 1, appear);

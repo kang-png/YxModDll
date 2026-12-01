@@ -341,7 +341,7 @@ namespace YxModDll.Mod
                     UI.CreatFenGeXian();//分割线
                     GUILayout.Space(5);
 
-                    UI.CreatAnNiu_AnXia("名字设置>>", ref MingZiSheZhi, false, SetMingZiSheZhi, UI.Tip.Toggle);
+                    UI.CreatAnNiu_AnXia(MingZiSheZhi ? "名字代码：开" : "名字代码：关", ref MingZiSheZhi, false, SetMingZiSheZhi, UI.Tip.Toggle);
                     if (MingZiSheZhi)
                     {
                         UI.CreatAnNiu_AnXia("自定义代码", ref MingZiZiDingYi, false, SetMingZiZiDingYi);
@@ -441,7 +441,7 @@ namespace YxModDll.Mod
                     GUILayout.Space(5);
                     UI.CreatFenGeXian();//分割线
                     GUILayout.Space(5);
-                    UI.CreatAnNiu_AnXia("发言设置>>", ref FaYanSheZhi, false, SetFaYanSheZhi, UI.Tip.Toggle);
+                    UI.CreatAnNiu_AnXia(FaYanSheZhi ? "发言代码：开" : "发言代码：关", ref FaYanSheZhi, false, SetFaYanSheZhi, UI.Tip.Toggle);
                     if (FaYanSheZhi)
                     {
                         GUILayout.BeginHorizontal();

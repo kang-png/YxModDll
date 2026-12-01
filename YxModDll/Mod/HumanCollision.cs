@@ -128,6 +128,7 @@ namespace YxModDll.Mod
             {
                 if (rb == null) continue;
                 bool enabled = ext.bei_human == null &&
+                    (ext.animator == null || !ext.animator.MovingPose || rb == human.ragdoll.partBall.rigidbody) &&
                     (!ext.dishu || (human.ragdoll != null && rb == human.ragdoll.partHead.rigidbody));
                 if (rb.detectCollisions == enabled) continue;
                 rb.detectCollisions = enabled;

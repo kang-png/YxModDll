@@ -51,9 +51,6 @@ namespace YxModDll.Mod
             serverSupportsMenu = supported;
             if (!supported) { Close(); remoteRows = Array.Empty<Row>(); }
         }
-        private static float Scale => Mathf.Min(1f, (UI.GuiScreenWidth - 24) / 560f, (UI.GuiScreenHeight - 24) / 670f);
-        private static Vector2 Center => new Vector2(UI.GuiScreenWidth / 2, UI.GuiScreenHeight / 2 - 15 * Scale);
-        private static Vector2 Pointer => (UI.ScreenToGuiPoint(Input.mousePosition) - Center) / Scale;
 
         internal static SnapshotData Snapshot(Human human)
         {
@@ -191,7 +188,7 @@ namespace YxModDll.Mod
             {
                 if (up)
                 {
-                    int index = IndexAt(Pointer, page, rows.Length);
+                    int index = IndexAt(ReplayMenu.WheelPointer, page, rows.Length);
                     int id = index >= 0 ? rows[index].id : 0;
                     Close(); key = null;
                     if (id > 0) Drop(id);
@@ -281,10 +278,10 @@ namespace YxModDll.Mod
                 }
                 Matrix4x4 matrix = GUI.matrix; Color color = GUI.color; int depth = GUI.depth;
                 GUI.depth = -110;
-                GUI.matrix = matrix * Matrix4x4.TRS(new Vector3(Center.x, Center.y, 0), Quaternion.identity, new Vector3(Scale, Scale, 1));
+                GUI.matrix = matrix * ReplayMenu.WheelMatrix;
                 try
                 {
-                    Vector2 pointer = Pointer;
+                    Vector2 pointer = ReplayMenu.WheelPointer;
                     int selected = IndexAt(pointer, page, rows.Length);
                     float appear = Mathf.Clamp01((Time.unscaledTime - openedAt) / 0.14f);
                     ReplayMenu.DrawWheelChrome(pointer, appear, hover);

@@ -219,6 +219,10 @@ namespace YxModDll.Patches
         internal readonly List<WuTiGuaJian.Attachment> wutiGuajian = new List<WuTiGuaJian.Attachment>();
         internal Human wutiCarrier;
 
+        internal bool wheelEmote;
+        internal bool layeredY;
+        internal int previousEmoteGrabButtons;
+        internal bool interruptedHeldY;
         public bool bofangdonghua;
         public SmoothAnimator animator;
         public Human bei_human;

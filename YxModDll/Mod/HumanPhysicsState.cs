@@ -83,6 +83,7 @@ namespace YxModDll.Mod
         {
             var ext = human.GetExt();
             if (AllKinematicRequired(ext, ShadowFollowManager.IsFollowing(human))) return true;
+            if (ext.animator != null && ext.animator.MovingPose && body != human.ragdoll.partBall.rigidbody) return true;
             return (body == human.ragdoll.partHead.rigidbody && (ext.fanchibangY8 || ext.touzhuan180)) ||
                 (body == human.ragdoll.partRightLeg.rigidbody && ext.diaosigui);
         }
@@ -91,7 +92,7 @@ namespace YxModDll.Mod
         {
             return ext.dongjie || (ext.shiting && ext.shiting_active) || ext.ntp ||
                 ext.wutiCarrier != null || ext.bei_human != null || following ||
-                (ext.animator != null && ext.animator.isPlaying);
+                (ext.animator != null && ext.animator.isPlaying && !ext.animator.Layered);
         }
 
         internal sealed class MaterialState

@@ -44,6 +44,23 @@ namespace YxModDll.Mod.HumanAnimator
         private void Awake()
         {
             instance = this;
+            HffMod.Interop.ModChannel.Message += EmoteWheelProtocol.Receive;
+            UnityEngine.SceneManagement.SceneManager.activeSceneChanged += SceneChanged;
+        }
+
+        private static void SceneChanged(UnityEngine.SceneManagement.Scene previous, UnityEngine.SceneManagement.Scene next)
+        {
+            foreach (Human human in Human.all)
+                if (human != null && human.GetExt().wheelEmote) StopWheel(human, false);
+        }
+
+        private void OnDestroy()
+        {
+            foreach (Human human in Human.all)
+                if (human != null && human.GetExt().wheelEmote) StopWheel(human, false);
+            HffMod.Interop.ModChannel.Message -= EmoteWheelProtocol.Receive;
+            UnityEngine.SceneManagement.SceneManager.activeSceneChanged -= SceneChanged;
+            if (instance == this) instance = null;
         }
 
         // 从二进制文件加载动作
@@ -143,11 +160,15 @@ namespace YxModDll.Mod.HumanAnimator
                 }
                 else
                 {
-                    string filename = stateEnum.ToString().ToLower();
-                    if (_fileDownloadUrls.TryGetValue(filename, out string[] urls))
+                    string filename = stateEnum.ToString();
+                    if (Enum.IsDefined(typeof(DONGZUO_State), stateEnum))
                     {
                         Debug.Log($"📥 动画 {filename} 不存在，开始下载...");
 
+                        string[] urls = {
+                            "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/" + filename,
+                            "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/" + filename
+                        };
                         bool success = false;
                         foreach (var url in urls)
                         {
@@ -219,204 +240,116 @@ namespace YxModDll.Mod.HumanAnimator
             }
         }
 
-        // 文件下载地址字典
-        private static readonly Dictionary<string, string[]> _fileDownloadUrls = new Dictionary<string, string[]>
-        {
-            { "tuomasi", new [] { "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/TuoMaSi", "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/TuoMaSi" } },
-            { "piliwudongjie", new [] { "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/PiLiWuDongJie", "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/PiLiWuDongJie" } },
-            { "yaobaiwu", new [] { "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/YaoBaiWu", "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/YaoBaiWu" } },
-            { "yangwoqizuo", new [] { "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/YangWoQiZuo", "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/YangWoQiZuo" } },
-            { "xihawu3", new [] { "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/XiHaWu3", "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/XiHaWu3" } },
-            { "xihawu2", new [] { "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/XiHaWu2", "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/XiHaWu2" } },
-            { "xihawu", new [] { "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/XiHaWu", "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/XiHaWu" } },
-            { "touxuan", new [] { "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/TouXuan", "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/TouXuan" } },
-            { "sangbawu2", new [] { "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/SangBaWu2", "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/SangBaWu2" } },
-            { "sangbawu", new [] { "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/SangBaWu", "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/SangBaWu" } },
-            { "quanji", new [] { "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/QuanJi", "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/QuanJi" } },
-            { "qimawu", new [] { "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/QiMaWu", "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/QiMaWu" } },
-            { "mumati", new [] { "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/MuMaTi", "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/MuMaTi" } },
-            { "kaihetiao", new [] { "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/KaiHeTiao", "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/KaiHeTiao" } },
-            { "jiaochatiaoyue", new [] { "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/JiaoChaTiaoYue", "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/JiaoChaTiaoYue" } },
-            { "heiyingtaowubu", new [] { "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/HeiYingTaoWuBu", "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/HeiYingTaoWuBu" } },
-            { "fuwocheng", new [] { "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/FuWoCheng", "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/FuWoCheng" } },
-            { "diantunwu", new [] { "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/DianTunWu", "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/DianTunWu" } },
-            { "manpao", new [] { "https://gitee.com/feiyuuy2019/YxModDll-mirror/raw/master/Animator/ManPao", "https://cdn.jsdelivr.net/gh/kang-png/YxModDll-Static@main/Animator/ManPao" } }
-        };
         private static string GetPath(DONGZUO_State type)
         {
             return Path.Combine(path, type.ToString());
         }
 
-        public void Update()
+        private void Update()
         {
-            if (NetGame.isServer)
+            if (!NetGame.isServer) return;
+            foreach (Human human in Human.all)
             {
-                foreach (Human human in Human.all)
+                if (human == null || human.controls == null) continue;
+                var ext = human.GetExt();
+                int buttons = (human.controls.leftGrab ? 1 : 0) | (human.controls.rightGrab ? 2 : 0);
+                bool pressed = (buttons & ~ext.previousEmoteGrabButtons) != 0;
+                ext.previousEmoteGrabButtons = buttons;
+                if (!human.controls.unconscious) ext.interruptedHeldY = false;
+                if (ext.bofangdonghua && ext.animator != null && ext.animator.Layered)
                 {
-                    if (human.controls.unconscious)
+                    // Guests' grab presses arrive through normal player input. Also catch a
+                    // local click shorter than a physics tick, outside menu input.
+                    if (human == Human.Localplayer && !EmoteWheel.BlockGameplayInput && !NetChat.typing &&
+                        !UI_Main.ShowShuBiao && MenuSystem.instance != null && MenuSystem.instance.state == MenuSystemState.Inactive)
+                        pressed |= Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1);
+                    if (pressed)
                     {
-                        if (human.GetExt().ntp)
-                            continue;
-
-                        if (!UI_GongNeng.Y_KaiGuan)
+                        if (ext.wheelEmote) StopWheel(human);
+                        else
                         {
-                            human.GetExt().numY = 0;
-                            if (human.GetExt().bofangdonghua)
-                            {
-                                human.GetExt().bofangdonghua = false;
-                            }
+                            ext.bofangdonghua = false;
+                            ext.animator.isPlaying = false;
                         }
-                        switch (human.GetExt().numY)
-                        {
-                            case 10:
-                                if (!human.GetExt().bofangdonghua)
-                                {
-                                    human.GetExt().bofangdonghua = true;
-                                    PlayAnimationFromFile(human, DONGZUO_State.TuoMaSi);
-                                }
-                                break;
-                            case 11:
-                                if (!human.GetExt().bofangdonghua)
-                                {
-                                    human.GetExt().bofangdonghua = true;
-                                    PlayAnimationFromFile(human, DONGZUO_State.PiLiWuDongJie);
-                                }
-                                break;
-                            case 12:
-                                if (!human.GetExt().bofangdonghua)
-                                {
-                                    human.GetExt().bofangdonghua = true;
-                                    PlayAnimationFromFile(human, DONGZUO_State.JiaoChaTiaoYue);
-                                }
-                                break;
-                            case 13:
-                                if (!human.GetExt().bofangdonghua)
-                                {
-                                    human.GetExt().bofangdonghua = true;
-                                    PlayAnimationFromFile(human, DONGZUO_State.YangWoQiZuo);
-                                }
-                                break;
-                            case 14:
-                                if (!human.GetExt().bofangdonghua)
-                                {
-                                    human.GetExt().bofangdonghua = true;
-                                    PlayAnimationFromFile(human, DONGZUO_State.FuWoCheng);
-                                }
-                                break;
-                            case 15:
-                                if (!human.GetExt().bofangdonghua)
-                                {
-                                    human.GetExt().bofangdonghua = true;
-                                    PlayAnimationFromFile(human, DONGZUO_State.XiHaWu);
-                                }
-                                break;
-                            case 16:
-                                if (!human.GetExt().bofangdonghua)
-                                {
-                                    human.GetExt().bofangdonghua = true;
-                                    PlayAnimationFromFile(human, DONGZUO_State.XiHaWu2);
-                                }
-                                break;
-                            case 17:
-                                if (!human.GetExt().bofangdonghua)
-                                {
-                                    human.GetExt().bofangdonghua = true;
-                                    PlayAnimationFromFile(human, DONGZUO_State.XiHaWu3);
-                                }
-                                break;
-                            case 18:
-                                if (!human.GetExt().bofangdonghua)
-                                {
-                                    human.GetExt().bofangdonghua = true;
-                                    PlayAnimationFromFile(human, DONGZUO_State.TouXuan);
-                                }
-                                break;
-                            case 19:
-                                if (!human.GetExt().bofangdonghua)
-                                {
-                                    human.GetExt().bofangdonghua = true;
-                                    PlayAnimationFromFile(human, DONGZUO_State.MuMaTi);
-                                }
-                                break;
-                            case 20:
-                                if (!human.GetExt().bofangdonghua)
-                                {
-                                    human.GetExt().bofangdonghua = true;
-                                    PlayAnimationFromFile(human, DONGZUO_State.KaiHeTiao);
-                                }
-                                break;
-                            case 21:
-                                if (!human.GetExt().bofangdonghua)
-                                {
-                                    human.GetExt().bofangdonghua = true;
-                                    PlayAnimationFromFile(human, DONGZUO_State.YaoBaiWu);
-                                }
-                                break;
-                            case 22:
-                                if (!human.GetExt().bofangdonghua)
-                                {
-                                    human.GetExt().bofangdonghua = true;
-                                    PlayAnimationFromFile(human, DONGZUO_State.SangBaWu);
-                                }
-                                break;
-                            case 23:
-                                if (!human.GetExt().bofangdonghua)
-                                {
-                                    human.GetExt().bofangdonghua = true;
-                                    PlayAnimationFromFile(human, DONGZUO_State.SangBaWu2);
-                                }
-                                break;
-                            case 24:
-                                if (!human.GetExt().bofangdonghua)
-                                {
-                                    human.GetExt().bofangdonghua = true;
-                                    PlayAnimationFromFile(human, DONGZUO_State.DianTunWu);
-                                }
-                                break;
-                            case 25:
-                                if (!human.GetExt().bofangdonghua)
-                                {
-                                    human.GetExt().bofangdonghua = true;
-                                    PlayAnimationFromFile(human, DONGZUO_State.QuanJi);
-                                }
-                                break;
-                            case 26:
-                                if (!human.GetExt().bofangdonghua)
-                                {
-                                    human.GetExt().bofangdonghua = true;
-                                    PlayAnimationFromFile(human, DONGZUO_State.QiMaWu);
-                                }
-                                break;
-                            case 27:
-                                if (!human.GetExt().bofangdonghua)
-                                {
-                                    human.GetExt().bofangdonghua = true;
-                                    PlayAnimationFromFile(human, DONGZUO_State.HeiYingTaoWuBu);
-                                }
-                                break;
-                            case 28:
-                                if (!human.GetExt().bofangdonghua)
-                                {
-                                    human.GetExt().bofangdonghua = true;
-                                    PlayAnimationFromFile(human, DONGZUO_State.ManPao,1.5f);
-                                }
-                                break;
-                        }
-                    }
-                    else 
-                    {
-                        if (human.GetExt().bofangdonghua)
-                        {
-                            human.GetExt().bofangdonghua = false;
-                        }
+                        ext.interruptedHeldY = human.controls.unconscious;
+                        continue;
                     }
                 }
+                if (ext.wheelEmote)
+                {
+                    bool inRoom = EmoteWheelProtocol.IsHostRoom;
+                    if (inRoom && CanWheel(human) && !human.controls.unconscious &&
+                        (ext.animator != null && ext.animator.Layered || !human.controls.jump && human.controls.walkSpeed < 0.1f))
+                    {
+                        if (ext.animator != null && (ext.animator.isPlaying || loadingStates.Contains(ext.animator.state)))
+                            continue;
+                        // A failed first download should release the pending request.
+                        if (ext.animator != null && cache.TryGetValue(ext.animator.state, out var frames) && frames.Count > 0)
+                            continue;
+                    }
+                    StopWheel(human, inRoom && human.state != HumanState.Dead && human.state != HumanState.Spawning);
+                }
+
+                if (!human.controls.unconscious)
+                {
+                    ext.bofangdonghua = false;
+                    continue;
+                }
+                if (ext.ntp || ext.interruptedHeldY) continue;
+                if (!UI_GongNeng.Y_KaiGuan)
+                {
+                    ext.numY = 0;
+                    ext.bofangdonghua = false;
+                    continue;
+                }
+                if (!ext.bofangdonghua) StartNumber(human, ext.numY, ext.layeredY && ext.ZiDingYiY);
             }
-
-
-
         }
-        public void PlayAnimationFromFile(Human human, DONGZUO_State type, float speed = 1.0f, bool loop = true)
+
+        private bool StartNumber(Human human, int number, bool layered)
+        {
+            if (!EmoteCatalog.TryGet(number, out var clip)) return false;
+            human.GetExt().bofangdonghua = true;
+            float speed = clip.State == DONGZUO_State.PeakBackFlip ? 0.5f : number == 28 ? 1.5f : 1f;
+            PlayAnimationFromFile(human, clip.State, speed, layered: layered);
+            return true;
+        }
+
+        private static bool CanWheel(Human human)
+        {
+            var ext = human.GetExt();
+            return UI_GongNeng.Y_KaiGuan && ext.ZiDingYiY && !ext.ntp &&
+                human.ragdoll != null && human.state != HumanState.Dead && human.state != HumanState.Spawning;
+        }
+
+        internal static void RequestWheel(Human human, int number, bool layered)
+        {
+            if (!EmoteWheelProtocol.IsHostRoom || instance == null || human == null || human.controls == null) return;
+            var ext = human.GetExt();
+            if (number == EmoteWheelProtocol.SetYMode) { ext.layeredY = layered; return; }
+            if (number == 0) { StopWheel(human); return; }
+            if (!EmoteCatalog.TryGet(number, out _)) return;
+            if (!CanWheel(human))
+            {
+                Chat.TiShi(human.player.host, "当前角色状态或房间的自定义 Y 权限不允许播放表情。");
+                return;
+            }
+            if (human.controls.unconscious) return;
+            StopWheel(human);
+            if (ext.bofangdonghua) return;
+            ext.wheelEmote = instance.StartNumber(human, number, layered);
+        }
+
+        internal static void StopWheel(Human human, bool restorePose = true)
+        {
+            var ext = human.GetExt();
+            if (!ext.wheelEmote) return;
+            ext.wheelEmote = false;
+            ext.bofangdonghua = false;
+            if (ext.animator != null) ext.animator.FinishWheel(restorePose);
+        }
+
+        public void PlayAnimationFromFile(Human human, DONGZUO_State type, float speed = 1.0f, bool loop = true, bool layered = false)
         {
             if (human == null)
             {
@@ -438,6 +371,8 @@ namespace YxModDll.Mod.HumanAnimator
             {
                 ext.animator = animator;
             }
+            animator.isPlaying = false;
+            animator.Layered = layered;
             animator.playbackSpeed = speed;
             animator.loop = loop;
             animator.state = type;
