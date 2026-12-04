@@ -1285,7 +1285,7 @@ namespace YxModDll.Mod
             }
         }
 
-        private static bool IsWorkshopSubscribed(PublishedFileId_t fileId)
+        internal static bool IsWorkshopSubscribed(PublishedFileId_t fileId)
         {
             try
             {

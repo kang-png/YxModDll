@@ -323,13 +323,13 @@ namespace YxModDll.Mod.HumanAnimator
                 human.ragdoll != null && human.state != HumanState.Dead && human.state != HumanState.Spawning;
         }
 
-        internal static void RequestWheel(Human human, int number, bool layered)
+        internal static void RequestWheel(Human human, int number, bool layered, BoneFrameData[] frame = null)
         {
             if (!EmoteWheelProtocol.IsHostRoom || instance == null || human == null || human.controls == null) return;
             var ext = human.GetExt();
             if (number == EmoteWheelProtocol.SetYMode) { ext.layeredY = layered; return; }
-            if (number == 0) { StopWheel(human); return; }
-            if (!EmoteCatalog.TryGet(number, out _)) return;
+            if (frame == null && number == 0) { StopWheel(human); return; }
+            if (frame == null && !EmoteCatalog.TryGet(number, out _)) return;
             if (!CanWheel(human))
             {
                 Chat.TiShi(human.player.host, "当前角色状态或房间的自定义 Y 权限不允许播放表情。");
@@ -338,7 +338,12 @@ namespace YxModDll.Mod.HumanAnimator
             if (human.controls.unconscious) return;
             StopWheel(human);
             if (ext.bofangdonghua) return;
-            ext.wheelEmote = instance.StartNumber(human, number, layered);
+            if (frame == null) ext.wheelEmote = instance.StartNumber(human, number, layered);
+            else
+            {
+                ext.bofangdonghua = ext.wheelEmote = true;
+                PrepareAnimator(human, layered, 1f, false).SetPose(frame);
+            }
         }
 
         internal static void StopWheel(Human human, bool restorePose = true)
@@ -358,14 +363,13 @@ namespace YxModDll.Mod.HumanAnimator
                 return;
             }
 
+            PrepareAnimator(human, layered, speed, loop).state = type;
+        }
 
-            // ✅ 动态添加组件
+        private static SmoothAnimator PrepareAnimator(Human human, bool layered, float speed, bool loop)
+        {
             SmoothAnimator animator = human.gameObject.GetComponent<SmoothAnimator>();
-            if (animator == null)
-            {
-                animator = human.gameObject.AddComponent<SmoothAnimator>();
-
-            }
+            if (animator == null) animator = human.gameObject.AddComponent<SmoothAnimator>();
             animator.human = human;
             HumanStateExt ext = human.GetExt();
             if (ext != null)
@@ -376,9 +380,7 @@ namespace YxModDll.Mod.HumanAnimator
             animator.Layered = layered;
             animator.playbackSpeed = speed;
             animator.loop = loop;
-            animator.state = type;
-
-
+            return animator;
         }
 
     }

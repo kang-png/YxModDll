@@ -29,18 +29,40 @@ namespace YxModDll.Mod.HumanAnimator
                 actor.GetExt().layeredY = layered;
         }
 
+        internal static void SelectPose(Human actor, FavoritePose pose, bool layered)
+        {
+            if (!Available || actor == null || actor.player == null || actor.player.host != NetGame.instance.local) return;
+            if (IsHostRoom)
+                PlayAnimator.RequestWheel(actor, 0, layered, FavoritePose.Decode(pose.Data));
+            else if (!Server.Supports(ModCaps.FavoritePose))
+                RichChatService.Notice(NetGame.instance.local, "当前房主的版本不支持收藏姿势。");
+            else if (!ModChannel.Send(Server, ModWire.PlayEmote, ModWire.Join(ModWire.UInt(actor.player.netId),
+                new byte[] { PoseNumber, layered ? (byte)1 : (byte)0 }, pose.Data)))
+                RichChatService.Notice(NetGame.instance.local, "姿势请求发送失败。");
+        }
+
+        private const byte PoseNumber = 254;
         internal static void Receive(ModPeer peer, byte command, byte[] payload)
         {
-            if (command != ModWire.PlayEmote || !IsHostRoom || !Supported(peer) || payload.Length != 6 || payload[5] > 1) return;
+            if (command != ModWire.PlayEmote || !IsHostRoom || !Supported(peer) || payload == null || payload.Length < 6 || payload[5] > 1) return;
             int number = payload[4];
-            if (number != 0 && number != SetYMode && !EmoteCatalog.TryGet(number, out _)) return;
+            if (number == PoseNumber)
+            {
+                if (!peer.Supports(ModCaps.FavoritePose) || payload.Length != 6 + FavoritePose.FrameBytes) return;
+            }
+            else if (payload.Length != 6 || (number != 0 && number != SetYMode && !EmoteCatalog.TryGet(number, out _))) return;
             NetHost sender = ModChannel.FindHost(peer.Id);
             if (sender == null || !sender.isReady) return;
             uint playerId = ModWire.ReadUInt(payload, 0);
             foreach (NetPlayer player in sender.players)
             {
                 if (player == null || player.host != sender || player.netId != playerId || player.human == null) continue;
-                PlayAnimator.RequestWheel(player.human, number, payload[5] == 1);
+                if (number == PoseNumber)
+                {
+                    var frame = FavoritePose.Decode(payload, 6);
+                    if (frame != null) PlayAnimator.RequestWheel(player.human, number, payload[5] == 1, frame);
+                }
+                else PlayAnimator.RequestWheel(player.human, number, payload[5] == 1);
                 return;
             }
         }

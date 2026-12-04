@@ -31,6 +31,7 @@ namespace YxModDll.Mod
 
         private void Awake()
         {
+            ScreenshotAlbum.Install();
             TryHookSteamScreenshots();
         }
 
@@ -189,6 +190,7 @@ namespace YxModDll.Mod
 
                 camera.targetTexture = renderTexture;
                 camera.Render();
+                byte[] pose = ScreenshotPose.TryCapture(camera);
                 camera.targetTexture = previousTargetTexture;
 
                 // 64位直接读取整帧并使用Unity原生PNG编码，不再逐行跨帧保存。
@@ -201,7 +203,8 @@ namespace YxModDll.Mod
                 }
 
                 path = PrepareScreenshotPath();
-                File.WriteAllBytes(path, png);
+                using (var stream = File.Create(path))
+                    ScreenshotPose.WritePng(stream, png, pose);
                 completed = true;
 
                 if (!TryAddScreenshotToSteamLibrary(path, width, height))
@@ -270,7 +273,7 @@ namespace YxModDll.Mod
             }
         }
 
-        private static string ResolveSteamScreenshotFolder()
+        internal static string ResolveSteamScreenshotFolder()
         {
             string steamPath = ResolveSteamPath();
             uint accountId = ResolveAccountId();

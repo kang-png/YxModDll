@@ -19,7 +19,9 @@ namespace YxModDll.Mod.HumanAnimator
         private static GUIStyle title, name, hint;
         internal static bool IsOpen => heldKey != null;
         internal static bool BlockGameplayInput => IsOpen || Time.frameCount - closedFrame <= 1;
-        private static int Pages => (EmoteCatalog.Count + 8) / 9;
+        private const int FirstFavorite = 256;
+        private static int Count => EmoteCatalog.Count + FavoritePose.Items.Count;
+        private static int Pages => (Count + 8) / 9;
 
         internal static void Update()
         {
@@ -43,6 +45,8 @@ namespace YxModDll.Mod.HumanAnimator
                 }
                 heldKey = HotKey.EmoteMenu.Find(k => k != null && HotKey.IsHotKeyHeld(k));
                 if (heldKey == null) return;
+                FavoritePose.Refresh();
+                page = Mathf.Clamp(page, 0, Pages - 1);
                 owner = human;
                 room = NetGame.isClient ? NetGame.instance.server : NetGame.instance.local;
                 openedAt = Time.unscaledTime;
@@ -60,11 +64,19 @@ namespace YxModDll.Mod.HumanAnimator
             }
             float scroll = Input.GetAxis("Mouse ScrollWheel");
             if (scroll != 0) page = (page + (scroll > 0 ? -1 : 1) + Pages) % Pages;
+            int number = Choice(ReplayMenu.WheelPointer);
+            if (number >= FirstFavorite && Input.GetKeyDown(KeyCode.Delete))
+            {
+                string notice = FavoritePose.Items[number - FirstFavorite].Delete();
+                page = Mathf.Min(page, Pages - 1);
+                Close();
+                RichChatService.Notice(NetGame.instance.local, notice);
+                return;
+            }
             if (HotKey.IsHotKeyHeld(heldKey)) return;
-            Vector2 pointer = ReplayMenu.WheelPointer;
-            int number = Choice(pointer);
             Close();
-            if (number >= 0) EmoteWheelProtocol.Select(human, number, layered);
+            if (number >= FirstFavorite) EmoteWheelProtocol.SelectPose(human, FavoritePose.Items[number - FirstFavorite], layered);
+            else if (number >= 0) EmoteWheelProtocol.Select(human, number, layered);
         }
 
         private static int Choice(Vector2 pointer)
@@ -72,7 +84,16 @@ namespace YxModDll.Mod.HumanAnimator
             if (pointer.sqrMagnitude < 106f * 106f) return 0;
             int slot = ReplayWheelGesture.SlotAt(pointer.x, pointer.y);
             int index = page * 9 + slot - 1;
-            return slot > 0 && index < EmoteCatalog.Count ? EmoteCatalog.NumberAt(index) : -1;
+            return slot > 0 && index < Count ? NumberAt(index) : -1;
+        }
+
+        private static int NumberAt(int index) => index < EmoteCatalog.Count ? EmoteCatalog.NumberAt(index) :
+            FirstFavorite + index - EmoteCatalog.Count;
+
+        private static string Name(int number)
+        {
+            if (number >= FirstFavorite) return FavoritePose.Items[number - FirstFavorite].Name;
+            return EmoteCatalog.TryGet(number, out var clip) ? clip.Name : number == 0 ? "停止动作" : "取消";
         }
 
         internal static void Close()
@@ -107,17 +128,16 @@ namespace YxModDll.Mod.HumanAnimator
                     GUI.matrix = matrix * ReplayMenu.WheelMatrix;
                     Vector2 pointer = ReplayMenu.WheelPointer;
                     ReplayMenu.DrawWheelChrome(pointer, Mathf.Clamp01((Time.unscaledTime - openedAt) / 0.12f), hover);
-                    for (int i = 0; i < 9 && page * 9 + i < EmoteCatalog.Count; i++)
+                    for (int i = 0; i < 9 && page * 9 + i < Count; i++)
                     {
-                        int number = EmoteCatalog.NumberAt(page * 9 + i);
-                        EmoteCatalog.TryGet(number, out var clip);
+                        int number = NumberAt(page * 9 + i);
                         float angle = i * 40 * Mathf.Deg2Rad;
                         float x = 177 * Mathf.Sin(angle), y = -177 * Mathf.Cos(angle);
-                        UI.LabelAt(x - 60, y - 25, 120, 30, clip.Name, name);
-                        UI.LabelAt(x - 35, y + 4, 70, 21, "Y" + number, hint);
+                        UI.LabelAt(x - 60, y - 25, 120, 30, Name(number), name);
+                        UI.LabelAt(x - 35, y + 4, 70, 21, number >= FirstFavorite ? "收藏姿势" : "Y" + number, hint);
                     }
                     int choice = Choice(pointer);
-                    string selected = EmoteCatalog.TryGet(choice, out var selectedClip) ? selectedClip.Name : choice == 0 ? "停止动作" : "取消";
+                    string selected = Name(choice);
                     UI.LabelAt(-90, -60, 180, 25, "表情轮盘", hint);
                     UI.LabelAt(-96, -25, 192, 45, selected, title);
                     UI.LabelAt(-86, 26, 172, 26, $"第 {page + 1} / {Pages} 页", hint);
@@ -128,7 +148,7 @@ namespace YxModDll.Mod.HumanAnimator
                     bool layeredY = owner != null && owner.GetExt().layeredY;
                     if (UI.ButtonAt(ref yMode, layeredY ? "Y 键：叠加" : "Y 键：整身", layeredY))
                         EmoteWheelProtocol.Select(owner, EmoteWheelProtocol.SetYMode, !layeredY);
-                    UI.LabelAt(-300, 302, 600, 32, "点击切换模式　·　滚轮翻页　·　松开选择　·　右键取消", hint);
+                    UI.LabelAt(-300, 302, 600, 32, choice >= FirstFavorite ? "松开播放姿势　·　Delete 删除收藏　·　右键取消" : "点击切换模式　·　滚轮翻页　·　松开选择　·　右键取消", hint);
                     if (Event.current.isMouse || Event.current.type == EventType.ScrollWheel) Event.current.Use();
                 }
                 finally { GUI.matrix = matrix; GUI.color = color; GUI.depth = depth; }

@@ -213,18 +213,26 @@ namespace YxModDll.Mod.Emoji
         private static extern bool GetOpenFileName(ref OpenFileName dialog);
         private void PickImage()
         {
+            try
+            {
+                string path = PickImagePath("选择要上传的图片", "图片 (PNG/JPG/GIF)\0*.png;*.jpg;*.jpeg;*.gif\0");
+                if (path == null) return;
+                if (new FileInfo(path).Length > 16 * 1024 * 1024) throw new ArgumentException("图片文件不能超过 16 MiB");
+                PreviewBytes(File.ReadAllBytes(path), Path.GetFileNameWithoutExtension(path));
+            }
+            catch (Exception e) { mediaStatus = "打开图片失败：" + e.Message; }
+        }
+
+        internal static string PickImagePath(string title, string filter)
+        {
             IntPtr fileBuffer = Marshal.AllocHGlobal(32768 * 2);
             try
             {
                 Marshal.WriteInt16(fileBuffer, 0);
                 var dialog = new OpenFileName { size = Marshal.SizeOf(typeof(OpenFileName)), file = fileBuffer, maxFile = 32768,
-                    filter = "图片 (PNG/JPG/GIF)\0*.png;*.jpg;*.jpeg;*.gif\0", title = "选择要上传的图片", flags = 0x00080000 | 0x00001000 | 0x00000800 | 0x00000008 };
-                if (!GetOpenFileName(ref dialog)) return;
-                string path = Marshal.PtrToStringUni(fileBuffer);
-                if (new FileInfo(path).Length > 16 * 1024 * 1024) throw new ArgumentException("图片文件不能超过 16 MiB");
-                PreviewBytes(File.ReadAllBytes(path), Path.GetFileNameWithoutExtension(path));
+                    filter = filter, title = title, flags = 0x00080000 | 0x00001000 | 0x00000800 | 0x00000008 };
+                return GetOpenFileName(ref dialog) ? Marshal.PtrToStringUni(fileBuffer) : null;
             }
-            catch (Exception e) { mediaStatus = "打开图片失败：" + e.Message; }
             finally { Marshal.FreeHGlobal(fileBuffer); }
         }
     }

@@ -17,7 +17,6 @@ namespace YxModDll.Mod
         private Font listFont;
         private const float CardGap = 8f;
         private readonly List<PausePlayerRow> rows = new List<PausePlayerRow>();
-        private readonly Dictionary<string, Avatar> avatars = new Dictionary<string, Avatar>();
         private UpdatePlayerStatus[] slots = Array.Empty<UpdatePlayerStatus>();
         private RectTransform content;
         private ScrollRect scroll;
@@ -30,16 +29,6 @@ namespace YxModDll.Mod
         private float lastLayoutWidth = -1f;
         private int playerCount;
         private readonly Sprite[] actionIcons = new Sprite[3];
-        private Callback<PersonaStateChange_t> personaChanged;
-        private Callback<AvatarImageLoaded_t> avatarLoaded;
-
-        private sealed class Avatar
-        {
-            public int handle;
-            public Texture2D texture;
-            public float nextCheck;
-        }
-
         public void Bind(UpdatePlayerStatus[] playerSlots)
         {
             slots = playerSlots;
@@ -221,13 +210,17 @@ namespace YxModDll.Mod
             int count = showRecent ? recentPlayers.Count : users.Count;
             bool steamReady = SteamManager.Initialized;
             long now = showRecent ? DateTimeOffset.UtcNow.ToUnixTimeSeconds() : 0;
-            var activeAvatars = new HashSet<string>();
             while (rows.Count < count) rows.Add(CreateRow());
             for (int i = 0; i < rows.Count; i++)
             {
                 PausePlayerRow row = rows[i];
                 row.gameObject.SetActive(i < count);
-                if (i >= count) continue;
+                if (i >= count)
+                {
+                    row.avatarSlot.Release();
+                    row.avatar.texture = null;
+                    continue;
+                }
 
                 string name;
                 int number = i + 1;
@@ -238,8 +231,7 @@ namespace YxModDll.Mod
                     var player = recentPlayers[i];
                     row.userId = null;
                     row.avatarId = player.steamId.m_SteamID.ToString();
-                    name = steamReady ? SteamFriends.GetFriendPersonaName(player.steamId) : null;
-                    if (string.IsNullOrEmpty(name) || name == "[unknown]") name = row.avatarId;
+                    name = PersonaName(player.steamId);
                     row.detail.text = FormatLastPlayed(player.lastPlayedAt, now);
                 }
                 else
@@ -259,8 +251,7 @@ namespace YxModDll.Mod
 
                 row.fullName = number + ". " + name;
                 row.initial.text = StringInfo.GetNextTextElement(name);
-                if (row.avatarId.Length > 0) activeAvatars.Add(row.avatarId);
-                row.avatar.texture = GetAvatar(row.avatarId);
+                row.avatar.texture = row.avatarSlot.Get(row.avatarId);
                 bool hasProfile = steamReady && row.avatarId.Length > 0;
                 row.profile.interactable = hasProfile;
                 row.addFriend.interactable = hasProfile && !local && SteamFriends.GetFriendRelationship(new CSteamID(ulong.Parse(row.avatarId))) != EFriendRelationship.k_EFriendRelationshipFriend;
@@ -273,14 +264,6 @@ namespace YxModDll.Mod
             heading.text = (showRecent ? "最近一起玩过" : "玩家") + "  ·  " + count;
             emptyLabel.text = showRecent ? "暂无本游戏的同玩记录" : "等待玩家加入…";
             emptyLabel.gameObject.SetActive(count == 0);
-            // 释放当前名单中已移除的头像。
-            var removed = new List<string>();
-            foreach (var pair in avatars)
-            {
-                if (!activeAvatars.Contains(pair.Key))
-                { if (pair.Value.texture != null) Destroy(pair.Value.texture); removed.Add(pair.Key); }
-            }
-            foreach (string id in removed) avatars.Remove(id);
         }
 
         internal int ColumnCount(float width, bool lobby)
@@ -312,42 +295,6 @@ namespace YxModDll.Mod
             return null;
         }
 
-        private Texture2D GetAvatar(string userId)
-        {
-            if (!SteamManager.Initialized || !ulong.TryParse(userId, out ulong id)) return null;
-            EnsureAvatarCallbacks();
-            CSteamID steamId = new CSteamID(id);
-            if (!steamId.IsValid()) return null;
-            if (!avatars.TryGetValue(userId, out Avatar entry))
-            {
-                entry = new Avatar();
-                avatars.Add(userId, entry);
-                SteamFriends.RequestUserInformation(steamId, false);
-            }
-            if (Time.unscaledTime < entry.nextCheck) return entry.texture;
-            entry.nextCheck = Time.unscaledTime + 1f;
-            // 中/小头像可能返回有效句柄的默认问号图；仍须请求大头像触发真实图片下载。
-            // 大头像就绪后优先使用，下载期间继续显示已有的中/小头像。
-            int handle = SteamFriends.GetLargeFriendAvatar(steamId);
-            if (handle <= 0) handle = SteamFriends.GetMediumFriendAvatar(steamId);
-            if (handle <= 0) handle = SteamFriends.GetSmallFriendAvatar(steamId);
-            if (handle <= 0 || (handle == entry.handle && entry.texture != null)) return entry.texture;
-            if (!SteamUtils.GetImageSize(handle, out uint width, out uint height) || width == 0 || height == 0 || width > 256 || height > 256) return entry.texture;
-            byte[] rgba = new byte[width * height * 4];
-            if (!SteamUtils.GetImageRGBA(handle, rgba, rgba.Length)) return entry.texture;
-            // Steam 首行为图像顶部，Unity 原始纹理首行为底部。
-            FlipAvatarRows(rgba, (int)width, (int)height);
-            Texture2D texture = new Texture2D((int)width, (int)height, TextureFormat.RGBA32, false);
-            texture.name = "YxModAvatar-" + userId;
-            texture.wrapMode = TextureWrapMode.Clamp;
-            texture.LoadRawTextureData(rgba);
-            texture.Apply(false, true);
-            if (entry.texture != null) Destroy(entry.texture);
-            entry.texture = texture;
-            entry.handle = handle;
-            return texture;
-        }
-
         internal static void FlipAvatarRows(byte[] rgba, int width, int height)
         {
             int stride = width * 4;
@@ -357,6 +304,21 @@ namespace YxModDll.Mod
                     int a = y * stride + x, b = (height - y - 1) * stride + x;
                     byte value = rgba[a]; rgba[a] = rgba[b]; rgba[b] = value;
                 }
+        }
+
+        internal static string PersonaName(CSteamID steamId)
+        {
+            string name = SteamManager.Initialized ? SteamFriends.GetFriendPersonaName(steamId) : null;
+            return string.IsNullOrEmpty(name) || name == "[unknown]" ? steamId.m_SteamID.ToString() : name;
+        }
+
+        internal static string AlbumPlayerName(ulong steamId)
+        {
+            string id = steamId.ToString();
+            if (ChatManager.Instance != null)
+                foreach (var user in ChatManager.Instance.GetChatUserList())
+                    if (user.XboxUserId == id && !string.IsNullOrEmpty(user.GamerTag)) return user.GamerTag;
+            return PersonaName(new CSteamID(steamId));
         }
 
         internal static string ResolveSteamId(Human human, string fallback)
@@ -523,19 +485,6 @@ namespace YxModDll.Mod
             }
         }
 
-        private void EnsureAvatarCallbacks()
-        {
-            if (personaChanged == null) personaChanged = Callback<PersonaStateChange_t>.Create(OnPersonaChanged);
-            if (avatarLoaded == null) avatarLoaded = Callback<AvatarImageLoaded_t>.Create(OnAvatarLoaded);
-        }
-
-        private void OnPersonaChanged(PersonaStateChange_t change) => InvalidateAvatar(change.m_ulSteamID.ToString());
-        private void OnAvatarLoaded(AvatarImageLoaded_t change) => InvalidateAvatar(change.m_steamID.m_SteamID.ToString());
-        private void InvalidateAvatar(string id)
-        {
-            if (avatars.TryGetValue(id, out Avatar entry)) { entry.nextCheck = 0f; nextRefresh = 0f; }
-        }
-
         private void ShowNotice(string text) { notice = text; noticeUntil = Time.unscaledTime + 5f; }
         private void OnGUI()
         {
@@ -552,10 +501,7 @@ namespace YxModDll.Mod
 
         private void OnDestroy()
         {
-            personaChanged?.Dispose();
-            avatarLoaded?.Dispose();
-            foreach (Avatar avatar in avatars.Values) if (avatar.texture != null) Destroy(avatar.texture);
-            avatars.Clear();
+            foreach (var row in rows) row.avatarSlot.Release();
             foreach (Sprite icon in actionIcons)
                 if (icon != null) { Destroy(icon.texture); Destroy(icon); }
         }
@@ -613,6 +559,7 @@ namespace YxModDll.Mod
         internal string userId, avatarId, fullName;
         internal Text title, detail, initial;
         internal RawImage avatar;
+        internal readonly SteamAvatarSlot avatarSlot = new SteamAvatarSlot();
         internal Button addFriend, profile, kick;
     }
 }

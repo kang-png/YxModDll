@@ -1796,7 +1796,7 @@ namespace YxModDll.Mod
             OpenSteamFriendAdd(ulSteamID2);
         }
 
-        private static bool IsSteamOverlayAvailable()
+        internal static bool IsSteamOverlayAvailable()
         {
             try
             {

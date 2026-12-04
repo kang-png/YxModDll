@@ -45,6 +45,9 @@ namespace YxModDll.Mod
         private readonly List<PartBinding> parts = new List<PartBinding>();
         private readonly RagdollModel[] models = new RagdollModel[4];
 
+        internal Transform RenderBone(Transform source) =>
+            visuals.TryGetValue(source, out var visual) ? visual : source;
+
         internal static void Sync(Human human)
         {
             var visual = human.GetComponent<BodyScaleVisual>();

@@ -11,7 +11,7 @@ using UnityEngine;
 namespace HffMod.Interop
 {
     [Flags]
-    public enum ModCaps : uint { None = 0, Pets = 1, YxMessages = 4, Controls = 8, HeadScale = 16, Ping = 32, SkinRelay = 64, EmoteWheel = 128 }
+    public enum ModCaps : uint { None = 0, Pets = 1, YxMessages = 4, Controls = 8, HeadScale = 16, Ping = 32, SkinRelay = 64, EmoteWheel = 128, FavoritePose = 256 }
 
     [Obfuscation(Exclude = true, ApplyToMembers = true)]
     public static class ModWire

@@ -207,9 +207,15 @@
     <Compile Include="Mod\Emoji\EmojiTmp.cs" />
     <Compile Include="Mod\Emoji\EmojiModGui.cs" />
     <Compile Include="Mod\NameTagDepth.cs" />
+    <Compile Include="Mod\StyledNameTag.cs" />
+    <Compile Include="Mod\NameTagSymbolFont.cs" />
+    <Compile Include="Mod\SteamAvatarSlot.cs" />
     <Compile Include="Mod\HumanCollision.cs" />
     <Compile Include="Mod\HumanPhysicsState.cs" />
     <Compile Include="Mod\SteamOverlayFallbackScreenshot.cs" />
+    <Compile Include="Mod\ScreenshotPose.cs" />
+    <Compile Include="Mod\ScreenshotOutline.cs" />
+    <Compile Include="Mod\ScreenshotAlbum.cs" />
     <Compile Include="Mod\ChatLevel.cs" />
     <Compile Include="Mod\ChatRecordsUI.cs" />
     <Compile Include="Mod\BoxingGame.cs" />
@@ -218,6 +224,7 @@
     <Compile Include="Mod\InfectMod.cs" />
     <Compile Include="Mod\HumanAnimator\DONGZUO_State.cs" />
     <Compile Include="Mod\HumanAnimator\PlayAnimator.cs" />
+    <Compile Include="Mod\HumanAnimator\FavoritePose.cs" />
     <Compile Include="Mod\HumanAnimator\EmoteWheel.cs" />
     <Compile Include="Mod\HumanAnimator\EmoteWheelProtocol.cs" />
     <Compile Include="Mod\HumanAnimator\SmoothAnimator.cs" />

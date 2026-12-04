@@ -1,4 +1,4 @@
-﻿using Multiplayer;
+using Multiplayer;
 using Steamworks;
 using System;
 using System.Collections.Generic;
@@ -179,6 +179,7 @@ namespace YxModDll.Mod
 
 
         ////////UI显示设置
+        internal static bool styledNameTags = true;
         public static bool xianshimingzi;
         public static bool xianshisuduji;
         //public static bool xiaoditu;
@@ -600,6 +601,9 @@ namespace YxModDll.Mod
                     UI.Label("下次启动时上传崩溃日志，服务端保留30天。", UI.SetLabelStyle_JuZhong());
                     DrawSettingsDivider();
                     UI.Label("信息显示", UI.SetLabelStyle_JuZhong());
+                    UI.CreatAnNiu_AnXia("新版头顶名字", ref styledNameTags, false,
+                        () => PlayerPrefs.SetInt("styledNameTags", styledNameTags ? 1 : 0),
+                        "显示 Steam 头像和描边昵称。昵称可设置颜色、字号和字距。关闭后使用原版样式。");
                     UI.CreatAnNiu_AnXia("一直显示名字", ref xianshimingzi, false, XianShiMingZi);
                     UI.CreatAnNiu_AnXia("显示FPS", ref FPSCounter.showFPS, false, XianShiFPS);
                     UI.CreatAnNiu_AnXia("显示速度计", ref SpeedometerUI.showSpeedometer, false, XianShiSuDuJi, UI.Tip.Speedometer);
@@ -1692,7 +1696,8 @@ namespace YxModDll.Mod
             FPSCounter. showFPS = PlayerPrefs.GetInt("showFPS", 1) > 0;
             SpeedometerUI.ApplyEnabledState(PlayerPrefs.GetInt("showSpeedometer", 0) > 0);
             xianshisuduji = SpeedometerUI.showSpeedometer;
-            xianshimingzi = PlayerPrefs.GetInt("xianshimingzi", 1) > 0;
+            styledNameTags = PlayerPrefs.GetInt("styledNameTags", 1) > 0;
+            xianshimingzi = PlayerPrefs.GetInt("xianshimingzi", 0) > 0;
             MiniMap.ApplyEnabledState(PlayerPrefs.GetInt("SetMiniMap", 0) > 0);//显示小地图
 
             //yxmod设置

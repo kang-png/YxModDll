@@ -20,6 +20,8 @@ namespace YxModDll.Mod
         internal static void Apply(NameTag __instance)
         {
             if (__instance == null || __instance.textMesh == null || __instance.textBG == null) return;
+            if (__instance.GetComponent<StyledNameTag>() == null)
+                __instance.gameObject.AddComponent<StyledNameTag>();
             Transform background = __instance.textBG.transform;
             if (background == __instance.textMesh.transform) return;
             Vector3 textPosition = __instance.textMesh.transform.position;

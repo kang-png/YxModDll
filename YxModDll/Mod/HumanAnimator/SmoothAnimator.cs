@@ -60,6 +60,22 @@ namespace YxModDll.Mod.HumanAnimator
             }
         }
 
+        internal void SetPose(BoneFrameData[] frame)
+        {
+            _frameBoneArray = new List<BoneFrameData[]> { frame };
+            _totalFrameCount = 1;
+            _frameInterval = Time.fixedDeltaTime;
+            _holdFinalPose = true;
+            gaodu = 0;
+            isPlaying = true;
+            if (!Layered)
+            {
+                var ball = human.ragdoll.partBall;
+                JiZhunPos = ball.rigidbody.position - Vector3.up * ball.collider.bounds.extents.y;
+                JiZhunRot = Facing;
+            }
+        }
+
         private bool BindFrames()
         {
             _totalFrameCount = _frameBoneArray?.Count ?? 0;

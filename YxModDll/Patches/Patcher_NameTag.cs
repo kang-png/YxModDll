@@ -36,6 +36,10 @@ namespace YxModDll.Patches
 
         private void OnApplicationQuit() { EmojiNameTags.Release(); }
 
+        internal static bool ViewNamesPressed => (Options.controllerBindings?.ViewPlayerNames.IsPressed ?? false)
+            || (Options.keyboardBindings?.ViewPlayerNames.IsPressed ?? false);
+        internal const float NameDisplaySeconds = 5f;
+
         public static void NameTag_Update(NameTag instance)
         {
             ref bool forceShow = ref forceShowRef(instance);
@@ -85,10 +89,10 @@ namespace YxModDll.Patches
                     EnableRenderers(instance, enable: false);
                 }
             }
-            else if (ShouldDisplay(instance) && (Options.controllerBindings.ViewPlayerNames.IsPressed || Options.keyboardBindings.ViewPlayerNames.IsPressed))
+            else if (ShouldDisplay(instance) && ViewNamesPressed)
             {
                 forceShow = true;
-                currentWaitTime = 5f;
+                currentWaitTime = NameDisplaySeconds;
                 EnableRenderers(instance, enable: true);
             }
             else

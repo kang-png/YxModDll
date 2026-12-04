@@ -433,7 +433,7 @@ namespace YxModDll.Mod
             WritePngChunk(output, "IHDR", data, 0, data.Length);
         }
 
-        private static void WritePngChunk(Stream output, string type, byte[] data, int offset, int count)
+        internal static void WritePngChunk(Stream output, string type, byte[] data, int offset, int count)
         {
             byte[] typeBytes = Encoding.ASCII.GetBytes(type);
             WriteUInt32BigEndian(output, (uint)count);
@@ -485,7 +485,7 @@ namespace YxModDll.Mod
             return table;
         }
 
-        private static uint UpdateCrc(uint crc, byte[] data, int offset, int count)
+        internal static uint UpdateCrc(uint crc, byte[] data, int offset, int count)
         {
             for (int i = 0; i < count; i++)
             {
