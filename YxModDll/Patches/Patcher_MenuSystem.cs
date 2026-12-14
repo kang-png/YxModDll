@@ -3,6 +3,7 @@ using InControl;
 using Multiplayer;
 using System;
 using System.Reflection;
+using System.Threading;
 using UnityEngine;
 using UnityEngine.UI;
 using YxModDll.Mod;
@@ -21,12 +22,14 @@ namespace YxModDll.Patches
         private static FieldInfo _focusOnMouseOver;
         private static FieldInfo _inputModule;
         private static FieldInfo _populatePlayerButtonList;
+        private static SynchronizationContext unityContext;
 
 
         public static bool showshubiao;
 
         private void Awake()
         {
+            unityContext = SynchronizationContext.Current;
             _mouseMode = typeof(MenuSystem).GetField("mouseMode", BindingFlags.NonPublic | BindingFlags.Instance);
             _controllerLastInput = typeof(MenuSystem).GetField("controllerLastInput", BindingFlags.NonPublic | BindingFlags.Instance);
             _gameMainObject = typeof(MenuSystem).GetField("gameMainObject", BindingFlags.NonPublic | BindingFlags.Instance);
@@ -48,6 +51,17 @@ namespace YxModDll.Patches
         /// 改由带头像、滚动条和玩家操作图标的名单显示。
         /// </summary>
         public static void UpdateAllPlayerSlots(PopulatePlayer instance)
+        {
+            // 玩家离房通知可能来自 Steam 收包线程。组件、UI 和头像纹理都在 Unity 主线程访问。
+            if (SynchronizationContext.Current != unityContext)
+            {
+                unityContext.Post(state => RefreshPlayerSlots((PopulatePlayer)state), instance);
+                return;
+            }
+            RefreshPlayerSlots(instance);
+        }
+
+        private static void RefreshPlayerSlots(PopulatePlayer instance)
         {
             if (instance == null || ChatManager.Instance == null)
                 return;

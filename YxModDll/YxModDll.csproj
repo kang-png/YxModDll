@@ -214,6 +214,7 @@
     <Compile Include="Mod\HumanPhysicsState.cs" />
     <Compile Include="Mod\SteamOverlayFallbackScreenshot.cs" />
     <Compile Include="Mod\ScreenshotPose.cs" />
+    <Compile Include="Mod\ScreenshotWatermark.cs" />
     <Compile Include="Mod\ScreenshotOutline.cs" />
     <Compile Include="Mod\ScreenshotAlbum.cs" />
     <Compile Include="Mod\ChatLevel.cs" />
@@ -225,6 +226,7 @@
     <Compile Include="Mod\HumanAnimator\DONGZUO_State.cs" />
     <Compile Include="Mod\HumanAnimator\PlayAnimator.cs" />
     <Compile Include="Mod\HumanAnimator\FavoritePose.cs" />
+    <Compile Include="Mod\HumanAnimator\PoseScalePlayback.cs" />
     <Compile Include="Mod\HumanAnimator\EmoteWheel.cs" />
     <Compile Include="Mod\HumanAnimator\EmoteWheelProtocol.cs" />
     <Compile Include="Mod\HumanAnimator\SmoothAnimator.cs" />
@@ -324,6 +326,7 @@
     <Compile Include="Mod\ConnectedBodyRescue.cs" />
     <Compile Include="Mod\PlayerBodyRebuilder.cs" />
     <Compile Include="Mod\BodyScaleVisual.cs" />
+    <Compile Include="Mod\SpacemanWaist.cs" />
     <Compile Include="Mod\BodyScaleSync.cs" />
     <Compile Include="Mod\PlayerIceSkate.cs" />
     <Compile Include="Mod\HostNetworkScheduling.cs" />

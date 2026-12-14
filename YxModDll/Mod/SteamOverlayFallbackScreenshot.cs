@@ -196,6 +196,7 @@ namespace YxModDll.Mod
                 // 64位直接读取整帧并使用Unity原生PNG编码，不再逐行跨帧保存。
                 RenderTexture.active = renderTexture;
                 texture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                bool embedded = pose != null && EmbedForSteam(texture, pose);
                 byte[] png = ImageConversion.EncodeToPNG(texture);
                 if (png == null || png.Length == 0)
                 {
@@ -211,6 +212,7 @@ namespace YxModDll.Mod
                 {
                     UnityEngine.Debug.LogWarning(LogPrefix + "已写入截图目录，但 Steam 注册失败，可能不会立刻出现在截图管理器: " + path);
                 }
+                if (pose != null && !embedded) Notify("截图已保存，只有 PNG 原图保留了姿势信息");
             }
             finally
             {
@@ -230,6 +232,23 @@ namespace YxModDll.Mod
                 {
                     TryDeleteIncompleteScreenshot(path);
                 }
+            }
+        }
+
+        private static bool EmbedForSteam(Texture2D texture, byte[] pose)
+        {
+            // Modify a copy. The PNG chunk remains available even if the frame is too small.
+            try
+            {
+                byte[] rgb = texture.GetRawTextureData();
+                if (!ScreenshotWatermark.Embed(rgb, texture.width, texture.height, pose)) return false;
+                texture.LoadRawTextureData(rgb);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning(LogPrefix + "JPG 姿势写入失败：" + ex.Message);
+                return false;
             }
         }
 

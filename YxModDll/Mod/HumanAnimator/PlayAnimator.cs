@@ -51,7 +51,11 @@ namespace YxModDll.Mod.HumanAnimator
         private static void SceneChanged(UnityEngine.SceneManagement.Scene previous, UnityEngine.SceneManagement.Scene next)
         {
             foreach (Human human in Human.all)
-                if (human != null && human.GetExt().wheelEmote) StopWheel(human, false);
+            {
+                if (human == null) continue;
+                if (human.GetExt().wheelEmote) StopWheel(human, false);
+                else if (NetGame.isClient) PoseScalePlayback.End(human);
+            }
         }
 
         private void OnDestroy()
@@ -323,7 +327,7 @@ namespace YxModDll.Mod.HumanAnimator
                 human.ragdoll != null && human.state != HumanState.Dead && human.state != HumanState.Spawning;
         }
 
-        internal static void RequestWheel(Human human, int number, bool layered, BoneFrameData[] frame = null)
+        internal static void RequestWheel(Human human, int number, bool layered, BoneFrameData[] frame = null, float[] scales = null)
         {
             if (!EmoteWheelProtocol.IsHostRoom || instance == null || human == null || human.controls == null) return;
             var ext = human.GetExt();
@@ -343,6 +347,7 @@ namespace YxModDll.Mod.HumanAnimator
             {
                 ext.bofangdonghua = ext.wheelEmote = true;
                 PrepareAnimator(human, layered, 1f, false).SetPose(frame);
+                PoseScalePlayback.Begin(human, scales, layered);
             }
         }
 
@@ -353,6 +358,7 @@ namespace YxModDll.Mod.HumanAnimator
             ext.wheelEmote = false;
             ext.bofangdonghua = false;
             if (ext.animator != null) ext.animator.FinishWheel(restorePose);
+            PoseScalePlayback.End(human);
         }
 
         public void PlayAnimationFromFile(Human human, DONGZUO_State type, float speed = 1.0f, bool loop = true, bool layered = false)

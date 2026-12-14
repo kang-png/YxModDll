@@ -31,6 +31,7 @@ namespace YxModDll.Mod
         internal sealed class Player
         {
             internal ulong SteamId;
+            internal float BallScale; // Zero for photos recorded before ball scale was captured.
             internal string LegacyName;
             internal readonly string[] Models = new string[4];
             internal readonly Vector3[] Positions = new Vector3[BoneCount];
@@ -160,7 +161,7 @@ namespace YxModDll.Mod
         internal static Player Sample(Ragdoll ragdoll, RagdollPresetMetadata skin, ulong steamId,
             Vector3 origin, Quaternion inverseView, BodyScaleVisual visual)
         {
-            var player = new Player { SteamId = steamId };
+            var player = new Player { SteamId = steamId, BallScale = ragdoll.partBall.transform.localScale.x };
             var parts = new[] { skin?.main, skin?.head, skin?.upperBody, skin?.lowerBody };
             for (int i = 0; i < parts.Length; i++)
                 player.Models[i] = RagdollPresetPartMetadata.IsEmpty(parts[i]) ? "" : parts[i].modelPath;
@@ -200,7 +201,9 @@ namespace YxModDll.Mod
                 float extent = p.Positions.Max(v => (v - hip).magnitude);
                 bool wide = extent > 32f;
                 bool scaled = p.Scales.Any(s => (s - Vector3.one).sqrMagnitude > 0.000001f);
-                w.Write((byte)((wide ? 1 : 0) | (scaled ? 2 : 0)));
+                // Bits 2..7 are ignored by earlier readers. The ball slider uses tenths from 0.1 to 5.
+                int ball = p.BallScale >= 0.1f && p.BallScale <= 5f ? Mathf.RoundToInt(p.BallScale * 10f) : 0;
+                w.Write((byte)((wide ? 1 : 0) | (scaled ? 2 : 0) | (ball << 2)));
                 float step = wide ? extent / 32766f : 0.001f;
                 if (wide) w.Write(step);
                 for (int i = 0; i < BoneCount; i++)
@@ -307,7 +310,7 @@ namespace YxModDll.Mod
             return null;
         }
 
-        private static ScreenshotPose Decode(byte[] data)
+        internal static ScreenshotPose Decode(byte[] data)
         {
             using var stream = new MemoryStream(data, false);
             using var r = new BinaryReader(stream);
@@ -344,6 +347,7 @@ namespace YxModDll.Mod
                 for (int k = 0; k < 4; k++) p.Models[k] = r.ReadString();
                 Vector3 hip = ReadVector(r);
                 int flags = r.ReadByte();
+                p.BallScale = (flags >> 2) <= 50 ? (flags >> 2) / 10f : 0f;
                 float step = (flags & 1) != 0 ? ReadFloat(r) : 0.001f;
                 for (int k = 0; k < BoneCount; k++)
                 {

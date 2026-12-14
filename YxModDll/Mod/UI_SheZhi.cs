@@ -643,8 +643,8 @@ namespace YxModDll.Mod
                     UI.Label("性能与网络", UI.SetLabelStyle_JuZhong());
                     UI.CreatAnNiu_AnXia("渲染调度优化（重启生效）", ref EngineScheduling.Enabled, false, EngineScheduling.ApplySetting,
                         "改善多核 CPU 上的渲染任务调度开销，适用于本64位版本。关闭并重启游戏可恢复原线程配置，不减少画面物体或物理计算。");
-                    UI.CreatAnNiu_AnXia("使用自定义收包", ref useCustomSteamReceive, false, SetUseCustomSteamReceive,
-                        "默认开启，使用自定义收包和接收队列。关闭后使用游戏原版收包，超大包保护仅在自定义模式下有效。切换后重新建房或进房生效。");
+                    UI.CreatAnNiu_AnXia("房主使用自定义收包", ref useCustomSteamReceive, false, SetUseCustomSteamReceive,
+                        "默认开启，下次建房时生效。超大包保护需要开启自定义收包。加入他人的房间时使用游戏原版收包，遵循客机线程设置。");
                     UI.CreatAnNiu_AnXia("超大包保护", ref bigPacketGuardEnabled, false, SetBigPacketGuardEnabled,
                         "默认关闭，仅房主使用自定义收包时有效。检测玩家发来的超大不可靠包，提示玩家名；10秒内达到20次后强踢，但允许重新加入。不会修改或分片数据包。");
 
@@ -1953,7 +1953,7 @@ namespace YxModDll.Mod
             PlayerPrefs.SetInt("yxmodUseCustomSteamReceive", useCustomSteamReceive ? 1 : 0);
             PlayerPrefs.Save();
             if (NetGame.instance != null && NetGame.instance.local != null)
-                Chat.TiShi(NetGame.instance.local, "收包方式已保存，重新建房或进房后生效");
+                Chat.TiShi(NetGame.instance.local, "房主收包方式已保存，下次建房时生效");
         }
 
         private static void SetSafeForceGuardEnabled()

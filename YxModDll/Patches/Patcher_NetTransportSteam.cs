@@ -27,10 +27,41 @@ namespace YxModDll.Patches
         internal static void Install()
         {
             var harmony = new Harmony("yxmod.original-steam-receive");
+            // JoinGame starts the transport before the handshake sets NetGame.isClient.
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(NetGame), "JoinGame"),
+                transpiler: new HarmonyMethod(typeof(OriginalSteamReceive), nameof(RouteClientStart)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(NetTransportSteam), "HandleReliableQueue"),
+                transpiler: new HarmonyMethod(typeof(OriginalSteamReceive), nameof(RestoreReliableOwnership)));
             foreach (string name in new[] { "StartThread", "StopThread", "OnUpdate", "ReadPackets" })
                 harmony.CreateReversePatcher(AccessTools.DeclaredMethod(typeof(NetTransportSteam), name),
                     new HarmonyMethod(typeof(OriginalSteamReceive).GetMethod("Original" + name, BindingFlags.Static | BindingFlags.NonPublic)))
                     .Patch(HarmonyReversePatchType.Original);
+        }
+
+        private static IEnumerable<CodeInstruction> RouteClientStart(IEnumerable<CodeInstruction> instructions)
+        {
+            return Transpilers.MethodReplacer(instructions, AccessTools.Method(typeof(NetTransport), "StartThread"),
+                AccessTools.Method(typeof(OriginalSteamReceive), nameof(StartClientTransport)));
+        }
+
+        private static void StartClientTransport(NetTransport transport)
+        {
+            var steam = transport as NetTransportSteam;
+            if (steam == null) { transport.StartThread(); return; }
+            Patcher_NetTransportSteam.StopThread(steam);
+            Start(steam);
+        }
+
+        private static IEnumerable<CodeInstruction> RestoreReliableOwnership(IEnumerable<CodeInstruction> instructions)
+        {
+            return Transpilers.MethodReplacer(instructions, AccessTools.Method(typeof(NetGame), "OnData"),
+                AccessTools.Method(typeof(OriginalSteamReceive), nameof(DeliverReliable)));
+        }
+
+        private static void DeliverReliable(NetGame game, object connection, byte[] buffer, int tier, int bytes)
+        {
+            NetworkReceiveWorker.RestoreQueuedBuffer(buffer);
+            game.OnData(connection, buffer, tier, bytes);
         }
 
         internal static bool IsActive(NetTransportSteam instance)

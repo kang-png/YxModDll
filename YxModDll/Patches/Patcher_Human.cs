@@ -397,9 +397,9 @@ namespace YxModDll.Patches
             bool flag = Game.instance.state != GameState.PlayingLevel;
             if (isFallSpeedLimited != flag || !isFallSpeedInitialized)
             {
-                isFallSpeedInitialized = true;
-                isFallSpeedLimited = flag;
                 HumanStateExt.RestoreGameplayDrag(instance);
+                _isFallSpeedLimited.SetValue(instance, flag);
+                _isFallSpeedInitialized.SetValue(instance, true);
             }
         }
         private static void ProcessUnconscious(Human instance)

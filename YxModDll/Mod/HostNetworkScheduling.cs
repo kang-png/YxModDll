@@ -122,13 +122,17 @@ namespace YxModDll.Mod
             var harmony = new Harmony("yxmod.host-network-scheduling");
             CheckpointResetSync.Install(harmony);
             var invalidate = new HarmonyMethod(typeof(HostNetworkScheduling).GetMethod("InvalidateScopes"));
+            var beginEdit = new HarmonyMethod(typeof(HostNetworkScheduling).GetMethod(nameof(BeginScopeEdit)));
+            var endEdit = new HarmonyMethod(typeof(HostNetworkScheduling).GetMethod(nameof(EndScopeEdit)));
             foreach (string name in new[] { "OnEnable", "OnDisable", "AssignNetId" })
-                harmony.Patch(AccessTools.DeclaredMethod(typeof(NetScope), name), postfix: invalidate);
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(NetScope), name), prefix: beginEdit, finalizer: endEdit);
             // SpawnPlayer writes netId directly after Instantiate/OnEnable.
             harmony.Patch(AccessTools.DeclaredMethod(typeof(NetPlayer), "SpawnPlayer"), postfix: invalidate);
             var fence = new HarmonyMethod(typeof(HostNetworkScheduling).GetMethod("BeforeScopeMutation"));
-            foreach (string name in new[] { "OnDisable", "Populate", "AddIdentity", "RemoveIdentity", "StartNetwork" })
+            foreach (string name in new[] { "Populate", "AddIdentity", "RemoveIdentity", "StartNetwork" })
                 harmony.Patch(AccessTools.DeclaredMethod(typeof(NetScope), name), prefix: fence);
+            fence.priority = Priority.First;
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(NetScope), "OnDisable"), prefix: fence);
             // In-level PauseLeave calls NetGame.LeaveGame rather than StopServer.
             // DestroyEverything then discards pools: no worker may retain them.
             harmony.Patch(AccessTools.DeclaredMethod(typeof(NetGame), "DestroyEverything"), prefix: new HarmonyMethod(typeof(HostNetworkScheduling).GetMethod("BeforeDestroyNetwork")));
@@ -139,18 +143,30 @@ namespace YxModDll.Mod
             // or destroys scene objects. No Unity object is read by this fence.
             if (Thread.CurrentThread.ManagedThreadId == mainThreadId) WaitIdle();
         }
-        public static void InvalidateScopes() { scopeIndexValid = false; scopes.Clear(); }
+        // An original receiver may look up an ID while Unity edits NetScope.all.
+        public static void BeginScopeEdit(out bool __state) { __state = false; Monitor.Enter(scopes, ref __state); }
+        public static void EndScopeEdit(bool __state)
+        {
+            if (!__state) return;
+            scopeIndexValid = false;
+            scopes.Clear();
+            Monitor.Exit(scopes);
+        }
+        public static void InvalidateScopes() { lock (scopes) { scopeIndexValid = false; scopes.Clear(); } }
         public static NetScope FindScope(uint id)
         {
-            if (!scopeIndexValid)
+            lock (scopes)
             {
-                scopes.Clear();
-                for (int i = 0; i < NetScope.all.Count; i++)
-                    if (!scopes.ContainsKey(NetScope.all[i].netId)) scopes.Add(NetScope.all[i].netId, NetScope.all[i]);
-                scopeIndexValid = true; ScopeIndexBuilds++;
+                if (!scopeIndexValid)
+                {
+                    scopes.Clear();
+                    for (int i = 0; i < NetScope.all.Count; i++)
+                        if (!scopes.ContainsKey(NetScope.all[i].netId)) scopes.Add(NetScope.all[i].netId, NetScope.all[i]);
+                    scopeIndexValid = true; ScopeIndexBuilds++;
+                }
+                NetScope scope;
+                return scopes.TryGetValue(id, out scope) ? scope : null;
             }
-            NetScope scope;
-            return scopes.TryGetValue(id, out scope) ? scope : null;
         }
         public static void StartQueue(NetNotificationQueue owner)
         {

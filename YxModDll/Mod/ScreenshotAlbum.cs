@@ -43,7 +43,8 @@ namespace YxModDll.Mod
         private bool subscribed;
         private CallResult<RemoteStorageSubscribePublishedFileResult_t> subscription;
         private const float WorkshopRowHeight = 40;
-        private bool HasWorkshopItem => pose != null && pose.HasMapInfo && pose.WorkshopId != 0 && pose.WorkshopId != ulong.MaxValue;
+        private bool HasWorkshopItem => pose != null && pose.HasMapInfo && pose.WorkshopId != 0
+            && pose.WorkshopId != ulong.MaxValue && SteamManager.Initialized;
 
         internal static void Install()
         {
@@ -178,6 +179,7 @@ namespace YxModDll.Mod
             {
                 var folder = new DirectoryInfo(SteamOverlayFallbackScreenshot.ResolveSteamScreenshotFolder());
                 if (!folder.Exists) return;
+                // JPGs need a full decode. Only list those verified during this session.
                 foreach (var file in folder.EnumerateFiles("*.png").OrderByDescending(f => f.LastWriteTimeUtc))
                 {
                     try
@@ -199,9 +201,20 @@ namespace YxModDll.Mod
             {
                 byte[] bytes = File.ReadAllBytes(file.FullName);
                 pose = ScreenshotPose.ReadPng(bytes);
-                if (pose == null) { status = "这张 PNG 没有 YxMod 截图信息"; return; }
+                bool jpeg = bytes.Length >= 2 && bytes[0] == 0xff && bytes[1] == 0xd8;
+                if (pose == null && !jpeg) throw new InvalidDataException("这张图片没有 YxMod 截图信息");
                 photo = new Texture2D(2, 2, TextureFormat.RGBA32, false, false);
-                if (!ImageConversion.LoadImage(photo, bytes, true)) throw new InvalidDataException("图片解码失败");
+                if (!ImageConversion.LoadImage(photo, bytes, !jpeg)) throw new InvalidDataException("图片解码失败");
+                if (jpeg)
+                {
+                    byte[] data = ScreenshotWatermark.Read(photo.GetRawTextureData(), photo.width, photo.height);
+                    if (data == null) throw new InvalidDataException("未读到完整姿势，请使用新版 YxMod 截取的 Steam 原图");
+                    pose = ScreenshotPose.Decode(data);
+                    photo.Apply(false, true);
+                    if (!files.Any(f => string.Equals(Path.ChangeExtension(f.FullName, null),
+                        Path.ChangeExtension(file.FullName, null), StringComparison.OrdinalIgnoreCase)))
+                        files.Insert(0, file);
+                }
                 selected = file.Name;
                 if (HasWorkshopItem) subscribed = UI_HuanTu.IsWorkshopSubscribed(new PublishedFileId_t(pose.WorkshopId));
                 // The lobby can replace its map repository while the album is open.
@@ -339,9 +352,9 @@ namespace YxModDll.Mod
             float rightWidth = Mathf.Max(90, screen.width - margin - x);
             GUI.Label(new Rect(margin, top, left, 58), "截图相册", titleStyle);
             float y = top + 76;
-            if (MenuAction(new Rect(margin, y, left, 50), "打开 PNG", fileStyle))
+            if (MenuAction(new Rect(margin, y, left, 50), "打开 PNG / JPG", fileStyle))
             {
-                string path = Emoji.EmojiManager.PickImagePath("查看截图", "PNG 图片\0*.png\0");
+                string path = Emoji.EmojiManager.PickImagePath("查看截图", "截图 (PNG/JPG)\0*.png;*.jpg;*.jpeg\0");
                 if (!string.IsNullOrEmpty(path)) Open(new FileInfo(path));
                 return;
             }
@@ -365,7 +378,7 @@ namespace YxModDll.Mod
             {
                 var note = new Rect(view.x, view.y, view.width, 46);
                 Fill(note, new Color(1, 1, 1, 0.80f));
-                GUI.Label(new Rect(note.x + 14, note.y, note.width - 28, note.height), status ?? "还没有带截图信息的 PNG", labelStyle);
+                GUI.Label(new Rect(note.x + 14, note.y, note.width - 28, note.height), status ?? "可打开本地 PNG 或从 Steam 下载的 JPG 原图", labelStyle);
                 view.yMin += 51;
             }
             const int rowHeight = 48;

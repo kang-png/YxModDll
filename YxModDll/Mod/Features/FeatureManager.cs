@@ -541,6 +541,7 @@ namespace YxModDll.Mod.Features
             Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_CheckpointSave), HarmonyOwnerId);
             Harmony.CreateAndPatchAll(typeof(SessionMapPointPatches), HarmonyOwnerId);
             Harmony.CreateAndPatchAll(typeof(SkinSyncPatches), HarmonyOwnerId);
+            Harmony.CreateAndPatchAll(typeof(SpacemanWaist), HarmonyOwnerId);
             Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_SteamRichPresence), HarmonyOwnerId);
             //物体列表补丁注册
             Harmony.CreateAndPatchAll(typeof(YxModDll.Patches.Patcher_Level), HarmonyOwnerId);
@@ -890,7 +891,7 @@ namespace YxModDll.Mod.Features
             //}
             if (lastHumanCount != Human.all.Count)
             {
-                IgnoreCollisionUpdate();
+                HumanCollision.RefreshRoster();
                 lastHumanCount = Human.all.Count;
             }
             //if (NetGame.isServer || NetGame.isClient)
@@ -1295,6 +1296,14 @@ namespace YxModDll.Mod.Features
             }
         }
 
+
+        [HarmonyPostfix, HarmonyPatch(typeof(Human), "OnEnable")]
+        private static void OnHumanEnabled(Human __instance)
+        {
+            // A respawn can replace a player between updates without changing the count.
+            HumanCollision.Invalidate(__instance);
+            lastHumanCount = -1;
+        }
 
         public void IgnoreCollisionUpdate()
         {

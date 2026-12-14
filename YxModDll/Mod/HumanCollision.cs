@@ -45,7 +45,17 @@ namespace YxModDll.Mod
             }
         }
 
+        internal static void RefreshRoster()
+        {
+            foreach (Human human in Human.all) RefreshHuman(human, true);
+        }
+
         internal static void Update(Human human)
+        {
+            RefreshHuman(human, false);
+        }
+
+        private static void RefreshHuman(Human human, bool refreshingRoster)
         {
             if (human == null) return;
             if (lastGlobalIgnore != FeatureManager.ignoreCollision ||
@@ -61,8 +71,15 @@ namespace YxModDll.Mod
                 !ext.collisionRefreshPending && ext.collisionRagdoll == human.ragdoll) return;
 
             RememberState(human);
+            var own = OwnColliders(human);
             foreach (var other in Human.all)
-                if (other != human) Apply(human, other);
+            {
+                if (other == null || other == human) continue;
+                // When several players arrive together, the later player handles their shared pair.
+                if (refreshingRoster && (!HumanStateExtHelper.TryGetExt(other, out var otherState) ||
+                    !otherState.collisionStateInitialized || otherState.collisionRefreshPending)) continue;
+                SetPairs(own, OwnColliders(other), ShouldIgnore(human, other));
+            }
         }
 
         internal static void Invalidate(Human human)
@@ -95,8 +112,11 @@ namespace YxModDll.Mod
         internal static void Set(Human first, Human second, bool ignore)
         {
             if (first == null || second == null || first == second) return;
-            var left = OwnColliders(first);
-            var right = OwnColliders(second);
+            SetPairs(OwnColliders(first), OwnColliders(second), ignore);
+        }
+
+        private static void SetPairs(List<Collider> left, List<Collider> right, bool ignore)
+        {
             foreach (var a in left) foreach (var b in right)
                 Physics.IgnoreCollision(a, b, ignore || temporaryPairs.ContainsKey(PairKey(a, b)));
         }

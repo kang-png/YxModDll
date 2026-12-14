@@ -89,8 +89,7 @@ namespace YxModDll.Mod
                     // App clears NetStream's registry during a map load. This queue
                     // still owns its packet; restore that ownership before OnData
                     // borrows it. Never increment an existing reference a second time.
-                    lock (bufferPoolGate)
-                        if (!bufferReferences.ContainsKey(packet.Buffer)) NetStream.ReuseBuffer(packet.Buffer);
+                    RestoreQueuedBuffer(packet.Buffer);
                     if (packet.Raw)
                         Patcher_NetTransportSteam.ProcessPacket(transport, packet.Remote, packet.Buffer, packet.Tier, packet.Bytes, packet.Channel, false);
                     else
@@ -102,6 +101,11 @@ namespace YxModDll.Mod
                 catch (Exception error) { UnityEngine.Debug.LogError("[YxMod] 后台收包队列已隔离坏包：" + error); }
                 Delivered++;
             }
+        }
+        internal static void RestoreQueuedBuffer(byte[] buffer)
+        {
+            lock (bufferPoolGate)
+                if (!bufferReferences.ContainsKey(buffer)) NetStream.ReuseBuffer(buffer);
         }
         public void Dispose()
         {

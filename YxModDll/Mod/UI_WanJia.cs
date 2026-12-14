@@ -3601,7 +3601,7 @@ namespace YxModDll.Mod
             }
         }
 
-        private static void ScaleSync(Human human,
+        internal static void ScaleSync(Human human,
     float? head = null, float? torso = null, float? leftArm = null, float? rightArm = null,
     float? leftLeg = null, float? rightLeg = null, float? ball = null)
         {
@@ -3635,7 +3635,7 @@ namespace YxModDll.Mod
             }
             // 客机 → 请求主机转发
             else if (NetGame.isClient && YxMod.YxModServer &&
-                (YxMod.KeJiQuanXian || KeJiZiJi() || IsDeveloperClient()))
+                (YxMod.KeJiQuanXian || human.player?.host == NetGame.instance.local || IsDeveloperClient()))
             {
                 Chat.SendYxModMsgClient(Chat.YxModMsgStr("scale"), BuildHumanScaleMessage(human));
             }
