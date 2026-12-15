@@ -761,7 +761,7 @@ namespace YxModDll.Mod.Features
             }
         }
 
-        private static void EnsureVisualResources()
+        internal static void EnsureVisualResources()
         {
             if (cubePrimitive != null && cylinderPrimitive != null && spherePrimitive != null && markPrefab != null && fakeMaterial != null && translucentMaterial != null && glMaterial != null)
             {

@@ -40,15 +40,7 @@ namespace YxModDll.Mod
         public static bool IsClosingChuanSong = false; // 标记：是否正在关闭传送UI
         public static bool ShuBiaoChuanSong; // 鼠标点击传送开关
 
-        public static List<GameObject> 碰撞真渲染无 = new List<GameObject>();
-        public static List<GameObject> 碰撞真渲染假 = new List<GameObject>();
-        public static List<GameObject> 渲染真碰撞无 = new List<GameObject>();
-        public static List<GameObject> 渲染真碰撞假 = new List<GameObject>();
-        public static List<GameObject> 渲染真碰撞真触发真 = new List<GameObject>();
-        public static List<GameObject> 渲染真碰撞真图层非碰撞图层 = new List<GameObject>();
         public static List<GameObject> 解密模式已修改 = new List<GameObject>();
-        public static GameObject boxGameObject;
-        public static GameObject sphereGameObject;
 
         public static void CreatUI()//创建菜单功能区
         {
@@ -734,175 +726,28 @@ namespace YxModDll.Mod
         }
         public static void ZhenJiaTiChu_Mod()///真假剔除
         {
-            if (YxMod.IsHideAndSeek)
+            if (YxMod.IsHideAndSeek || Game.currentLevel == null)
             {
+                ResetFakeCulling();
                 return;
             }
             if (ZhenJiaTiChu)
             {
-                if (碰撞真渲染假.Count <= 0 && 碰撞真渲染无.Count <= 0 && 渲染真碰撞假.Count <= 0 && 渲染真碰撞无.Count <= 0 && 渲染真碰撞真触发真.Count <= 0 && 渲染真碰撞真图层非碰撞图层.Count <= 0)
-                {
-                    //ZhenJiaTiChu=true;
-                    MeshRenderer[] componentsInChildren = (UnityEngine.Object.FindObjectOfType<BuiltinLevel>()).gameObject.GetComponentsInChildren<MeshRenderer>();
-                    foreach (MeshRenderer meshRenderer in componentsInChildren)
-                    {
-                        if (meshRenderer.enabled && meshRenderer.gameObject.GetComponent<Collider>() == null)
-                        {
-                            meshRenderer.enabled = false;
-                            渲染真碰撞无.Add(meshRenderer.gameObject);
-                        }
-                        else if (meshRenderer.enabled && !meshRenderer.gameObject.GetComponent<Collider>().enabled)
-                        {
-                            meshRenderer.enabled = false;
-                            渲染真碰撞假.Add(meshRenderer.gameObject);
-                        }
-                        else if (meshRenderer.enabled && meshRenderer.gameObject.GetComponent<Collider>().enabled && meshRenderer.gameObject.GetComponent<Collider>().isTrigger)
-                        {
-                            meshRenderer.enabled = false;
-                            渲染真碰撞真触发真.Add(meshRenderer.gameObject);
-                        }
-                        else if (meshRenderer.enabled && meshRenderer.gameObject.GetComponent<Collider>().enabled && !meshRenderer.gameObject.GetComponent<Collider>().isTrigger && !GameObjectLayerTest(meshRenderer.gameObject))
-                        {
-                            meshRenderer.enabled = false;
-                            渲染真碰撞真触发真.Add(meshRenderer.gameObject);
-                        }
-                    }
-                    Collider[] componentsInChildren2 = UnityEngine.Object.FindObjectOfType<BuiltinLevel>().gameObject.GetComponentsInChildren<Collider>(includeInactive: true);
-                    foreach (Collider collider in componentsInChildren2)
-                    {
-                        if (!collider.enabled || collider.isTrigger || !GameObjectLayerTest(collider.gameObject))
-                        {
-                            continue;
-                        }
-                        if (collider.gameObject.GetComponent<MeshRenderer>() != null)
-                        {
-                            if (!collider.GetComponent<MeshRenderer>().enabled)
-                            {
-                                collider.GetComponent<MeshRenderer>().enabled = true;
-                                碰撞真渲染假.Add(collider.gameObject);
-                            }
-                            continue;
-                        }
-                        if (collider.gameObject.GetComponent<MeshRenderer>() == null)
-                        {
-                            collider.gameObject.AddComponent<MeshRenderer>();
-                        }
-                        if (collider.gameObject.GetComponent<MeshFilter>() == null)
-                        {
-                            collider.gameObject.AddComponent<MeshFilter>();
-                        }
-                        if (collider as MeshCollider)
-                        {
-                            collider.gameObject.GetComponent<MeshFilter>().sharedMesh = ((MeshCollider)collider).sharedMesh;
-                        }
-                        if (collider as BoxCollider)
-                        {
-                            if (boxGameObject == null)
-                            {
-                                boxGameObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                            }
-                            collider.gameObject.GetComponent<MeshFilter>().sharedMesh = boxGameObject.GetComponent<MeshFilter>().sharedMesh;
-                        }
-                        if (collider as SphereCollider)
-                        {
-                            if (sphereGameObject == null)
-                            {
-                                sphereGameObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                            }
-                            collider.gameObject.GetComponent<MeshFilter>().sharedMesh = sphereGameObject.GetComponent<MeshFilter>().sharedMesh;
-                        }
-                        碰撞真渲染无.Add(collider.gameObject);
-                    }
-                    //Debug.Log(string.Concat(new object[12]
-                    //{
-                    //"碰撞真渲染假=", 碰撞真渲染假.Count, " 碰撞真渲染无=", 碰撞真渲染无.Count, " 渲染真碰撞假=", 渲染真碰撞假.Count, " 渲染真碰撞无=", 渲染真碰撞无.Count, " 渲染真碰撞真触发真=", 渲染真碰撞真触发真.Count,
-                    //" 渲染真碰撞真图层非碰撞图层=", 渲染真碰撞真图层非碰撞图层.Count
-                    //}));
-                }
-
-                Chat.TiShi(NetGame.instance.local, "真假剔除已打开");
-                return;
+                FakeCulling.Apply(Game.currentLevel);
             }
-            //ZhenJiaTiChu = false;
-            Chat.TiShi(NetGame.instance.local, "真假剔除已关闭");
-            foreach (GameObject item in 碰撞真渲染假)
+            else
             {
-                try
-                {
-                    item.GetComponent<MeshRenderer>().enabled = false;
-                }
-                catch
-                {
-                    break;
-                }
+                ResetFakeCulling();
             }
-            碰撞真渲染假.Clear();
-            foreach (GameObject item2 in 碰撞真渲染无)
-            {
-                try
-                {
-                    item2.GetComponent<MeshRenderer>().enabled = false;
-                }
-                catch
-                {
-                    break;
-                }
-            }
-            碰撞真渲染无.Clear();
-            foreach (GameObject item3 in 渲染真碰撞假)
-            {
-                try
-                {
-                    item3.GetComponent<MeshRenderer>().enabled = true;
-                }
-                catch
-                {
-                    break;
-                }
-            }
-            渲染真碰撞假.Clear();
-            foreach (GameObject item4 in 渲染真碰撞无)
-            {
-                try
-                {
-                    item4.GetComponent<MeshRenderer>().enabled = true;
-                }
-                catch
-                {
-                    break;
-                }
-            }
-            渲染真碰撞无.Clear();
-            foreach (GameObject item5 in 渲染真碰撞真触发真)
-            {
-                try
-                {
-                    item5.GetComponent<MeshRenderer>().enabled = true;
-                }
-                catch
-                {
-                    break;
-                }
-            }
-            渲染真碰撞真触发真.Clear();
-            foreach (GameObject item6 in 渲染真碰撞真图层非碰撞图层)
-            {
-                try
-                {
-                    item6.GetComponent<MeshRenderer>().enabled = true;
-                }
-                catch
-                {
-                    break;
-                }
-            }
-            渲染真碰撞真图层非碰撞图层.Clear();
-            //Debug.Log(string.Concat(new object[12]
-            //{
-            //    "碰撞真渲染假=", 碰撞真渲染假.Count, " 碰撞真渲染无=", 碰撞真渲染无.Count, " 渲染真碰撞假=", 渲染真碰撞假.Count, " 渲染真碰撞无=", 渲染真碰撞无.Count, " 渲染真碰撞真触发真=", 渲染真碰撞真触发真.Count,
-            //    " 渲染真碰撞真图层非碰撞图层=", 渲染真碰撞真图层非碰撞图层.Count
-            //}));
+            Chat.TiShi(NetGame.instance.local, ZhenJiaTiChu ? "真假剔除已打开" : "真假剔除已关闭");
         }
+
+        internal static void ResetFakeCulling()
+        {
+            ZhenJiaTiChu = false;
+            FakeCulling.Restore();
+        }
+
         public static void JieMiMoShi_Mod()
         {
             if (JieMiMoShi)
@@ -989,14 +834,6 @@ namespace YxModDll.Mod
                 : "已关闭全屏内容屏蔽，已恢复显示");
         }
 
-        public static bool GameObjectLayerTest(GameObject gameObject)
-        {
-            if (gameObject.layer != 1 && gameObject.layer != 1 && gameObject.layer != 4 && gameObject.layer != 8 && gameObject.layer != 11 && gameObject.layer != 12 && gameObject.layer != 15 && gameObject.layer != 17)
-            {
-                return gameObject.layer != 19;
-            }
-            return false;
-        }
         private static void JieSuoChengJiu_CaiDan()
         {
             if(JieSuoChengJiu)

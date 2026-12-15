@@ -304,6 +304,7 @@ namespace YxModDll.Mod
         {
             if (instance == this)
             {
+                UI_CaiDan.ResetFakeCulling();
                 instance = null;
             }
         }
@@ -629,9 +630,9 @@ namespace YxModDll.Mod
 
             DingDian.Update();//个人定点
             KuaiJieJian_Update();//up ifg 快捷键
-            if (NetGame.isLocal)
+            if (UI_CaiDan.ZhenJiaTiChu && (IsHideAndSeek || Game.currentLevel == null || Game.currentLevel != FakeCulling.ActiveLevel))
             {
-                UI_CaiDan.ZhenJiaTiChu = false;
+                UI_CaiDan.ResetFakeCulling();
             }
             UpdateNetworkModeFlags();
             CheckBlacklistPlayersIfNeeded();

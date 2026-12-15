@@ -116,6 +116,14 @@
       <HintPath>libs\UnityEngine.ScreenCaptureModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="UnityEngine.TerrainModule">
+      <HintPath>libs\UnityEngine.TerrainModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TerrainPhysicsModule">
+      <HintPath>libs\UnityEngine.TerrainPhysicsModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="UnityEngine.TextRenderingModule">
       <HintPath>libs\UnityEngine.TextRenderingModule.dll</HintPath>
       <Private>False</Private>
@@ -260,6 +268,7 @@
     <Compile Include="Mod\Features\LevelRepository2.cs" />
     <Compile Include="Mod\Features\HumanAttribute.cs" />
     <Compile Include="Mod\Features\INodeDisplay.cs" />
+    <Compile Include="Mod\Features\FakeCulling.cs" />
     <Compile Include="Mod\Features\FeatureManager.cs" />
     <Compile Include="Mod\Features\HitboxDisplay.cs" />
     <Compile Include="Mod\Features\FolderReplay.cs" />
