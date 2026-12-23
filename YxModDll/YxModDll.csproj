@@ -184,6 +184,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="EntryPoint.cs" />
+    <Compile Include="Extensions\YxExtensionContract.cs" />
+    <Compile Include="Mod\ExtensionManager.cs" />
     <Compile Include="Mod\CrashLogStore.cs" />
     <Compile Include="Mod\CrashReportClient.cs" />
     <Compile Include="Mod\Pets\*.cs" />

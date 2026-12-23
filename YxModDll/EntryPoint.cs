@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -36,6 +36,7 @@ namespace Doorstop
                 UnityEngine.Object.DontDestroyOnLoad(host);
                 host.AddComponent<YxModDll.Mod.CrashReportClient>();
                 host.AddComponent<YxModDll.Mod.RuntimeComponents>();
+                host.AddComponent<YxModDll.Mod.ExtensionManager>();
                 host.AddComponent<YxModDll.Mod.YxMod>();
                 host.AddComponent<YxModDll.Mod.Emoji.EmojiGameUi>();
 
