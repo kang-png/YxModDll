@@ -69,8 +69,21 @@ namespace YxModDll.Patches
             lock (sessions) return sessions.Contains(instance);
         }
 
+        internal static void StopAll()
+        {
+            // StopThread joins the original Worker. Never hold its session lock while joining.
+            NetTransportSteam[] active;
+            lock (sessions)
+            {
+                active = new NetTransportSteam[sessions.Count];
+                sessions.CopyTo(active);
+            }
+            foreach (var transport in active) Stop(transport);
+        }
+
         internal static void Start(NetTransportSteam instance)
         {
+            if (Patcher_NetTransportSteam.Quitting) return;
             lock (sessions) sessions.Add(instance);
             OriginalStartThread(instance);
         }
@@ -202,8 +215,23 @@ namespace YxModDll.Patches
 
 
 
+        internal static volatile bool Quitting;
+
+        [Obfuscation(Exclude = true)]
+        private void OnApplicationQuit()
+        {
+            // A direct game exit can skip NetGame.DestroyEverything. Stop before
+            // SteamManager.OnDestroy tears down the native Steam interfaces.
+            Quitting = true;
+            OriginalSteamReceive.StopAll();
+            foreach (var transport in new List<NetTransportSteam>(NetworkReceiveWorker.Active.Keys))
+                StopThread(transport);
+            HostNetworkScheduling.StopAll();
+        }
+
         public static void StartThread(NetTransportSteam instance)
         {
+            if (Quitting) return;
             StopThread(instance);
             if (PlayerPrefs.GetInt("yxmodUseCustomSteamReceive", 1) == 0)
             {
@@ -239,6 +267,7 @@ namespace YxModDll.Patches
 
         public static void OnUpdate(NetTransportSteam instance)
         {
+            if (Quitting) return;
             if (OriginalSteamReceive.IsActive(instance))
             {
                 if (!NetGame.isNetStarting && !NetGame.isNetStarted)
@@ -483,6 +512,8 @@ namespace YxModDll.Patches
 
         public static void ReadPackets(NetTransportSteam instance, bool multithreaded)
         {
+            // The original worker sleeps before reading and checks its kill flag afterwards.
+            if (Quitting || (multithreaded && !NetGame.isNetStarting && !NetGame.isNetStarted)) return;
             if (OriginalSteamReceive.IsActive(instance))
             {
                 OriginalSteamReceive.Read(instance, multithreaded);
@@ -491,7 +522,8 @@ namespace YxModDll.Patches
             for (int channel = 0; channel < 2; channel++)
             {
                 uint packetSize;
-                while (SteamNetworking.IsP2PPacketAvailable(out packetSize, channel) && (NetGame.isNetStarting || NetGame.isNetStarted))
+                while (!Quitting && (NetGame.isNetStarting || NetGame.isNetStarted)
+                    && SteamNetworking.IsP2PPacketAvailable(out packetSize, channel))
                 {
                     int tier = NetStream.CalculateTierForSize((int)packetSize);
                     byte[] buffer = NetStream.AllocateBuffer(tier);

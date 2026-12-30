@@ -3043,6 +3043,21 @@ namespace YxModDll.Mod.Features
             return true;
         }
 
+        [HarmonyPatch(typeof(IgnoreCollisionOverlap), "OnEnable")]
+        [HarmonyPrefix]
+        public static bool CanIgnoreCollisionOverlap(IgnoreCollisionOverlap __instance)
+        {
+            // Some workshop maps leave the overlap volume unassigned.
+            return __instance.volumeCollider != null;
+        }
+
+        [HarmonyPatch(typeof(NetSceneManager), "ResetLevel")]
+        [HarmonyPrefix]
+        public static bool Prefix_NetSceneManagerResetLevel()
+        {
+            return Prefix_NetSceneManagerEnterCheckpoint();
+        }
+
         [HarmonyPatch(typeof(NetSceneManager), "EnterCheckpoint")]
         [HarmonyPrefix]
         public static bool Prefix_NetSceneManagerEnterCheckpoint()
@@ -3159,15 +3174,11 @@ namespace YxModDll.Mod.Features
         [HarmonyPrefix]
         public static bool SafeAddForceAtPosition(Rigidbody body, ref Vector3 force, ref Vector3 position)
         {
-            if (ConnectedBodyRescue.BlocksForce(body)) return false;
+            if (body == null || ConnectedBodyRescue.BlocksForce(body)) return false;
             if (!IsSafeForceIncidentDetectionEnabled(true))
             {
-                return true;
-            }
-
-            if (body == null)
-            {
-                return false;
+                // The original compares coordinates with == float.NaN, which never matches.
+                return !float.IsNaN(position.x) && !float.IsNaN(position.y) && !float.IsNaN(position.z);
             }
 
             Human componentInParent = body.GetComponentInParent<Human>();

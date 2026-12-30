@@ -67,6 +67,7 @@ namespace YxModDll.Mod
         private bool _resolverInstalled;
         private IYxExtension _current;
         private Thread _updateThread;
+        private volatile bool _quitting;
 
         private void Start()
         {
@@ -90,6 +91,9 @@ namespace YxModDll.Mod
 
         private void OnApplicationQuit()
         {
+            _quitting = true;
+            if (_updateThread != null && _updateThread.IsAlive && !_updateThread.Join(750))
+                AppendHostLog("update worker still stopping");
             try { if (_current != null) _current.Shutdown(); }
             catch (Exception ex) { AppendHostLog("shutdown exception: " + ex.Message); }
             try { if (_resolverInstalled) AppDomain.CurrentDomain.AssemblyResolve -= OnAssemblyResolve; }
@@ -103,21 +107,39 @@ namespace YxModDll.Mod
             Log("host api v" + HostApiVersion + " starting; installRoot=" + _installRoot);
             ExtensionManifest active;
             string activeDir;
-            bool haveLocal = TryFindInstalled(out active, out activeDir);
-            if (!haveLocal)
+            if (TryFindInstalled(out active, out activeDir))
             {
-                Log("no installed extension; first-time bootstrap (Gitee -> GitHub -> CDN mirrors)");
-                if (!BootstrapSynchronous(out active, out activeDir))
-                {
-                    Warn("bootstrap unavailable this launch (offline or mirrors unreachable); YxMod continues normally and will retry next launch.");
-                    return;
-                }
+                Log("installed extension found: id=" + active.Id + " version=" + active.Version + " dir=" + activeDir);
+                Activate(active, activeDir);
             }
             else
             {
-                Log("installed extension found: id=" + active.Id + " version=" + active.Version + " dir=" + activeDir);
+                Log("no installed extension; bootstrapping in background");
+                StartCoroutine(InstallFirstVersion());
             }
+        }
 
+        private System.Collections.IEnumerator InstallFirstVersion()
+        {
+            ExtensionManifest manifest = null;
+            string directory = null;
+            _updateThread = new Thread(delegate() { InstallPackage(out manifest, out directory); });
+            _updateThread.IsBackground = true;
+            _updateThread.Name = "YxModExtensionInstall";
+            _updateThread.Start();
+            while (!_updateThread.Join(0)) yield return null;
+            if (_quitting) yield break;
+            if (manifest == null)
+            {
+                Warn("bootstrap unavailable; will retry next launch");
+                yield break;
+            }
+            // Harmony and Unity object creation must stay on the main thread.
+            Activate(manifest, directory);
+        }
+
+        private void Activate(ExtensionManifest active, string activeDir)
+        {
             IYxExtension loaded;
             if (TryLoadAndInitialize(active, activeDir, out loaded))
             {
@@ -142,7 +164,7 @@ namespace YxModDll.Mod
             }
         }
 
-        private bool BootstrapSynchronous(out ExtensionManifest manifest, out string directory)
+        private void InstallPackage(out ExtensionManifest manifest, out string directory)
         {
             manifest = null;
             directory = null;
@@ -150,42 +172,42 @@ namespace YxModDll.Mod
             {
                 int mirror;
                 ExtensionManifest remote;
-                if (!TryFetchBestManifest(Log, out remote, out mirror))
+                if (!TryFetchBestManifest(AppendHostLog, out remote, out mirror))
                 {
-                    Warn("could not read extension manifest from any mirror");
-                    return false;
+                    AppendHostLog("could not read extension manifest from any mirror");
+                    return;
                 }
                 if (remote.MinHost > HostApiVersion)
                 {
-                    Warn("extension manifest requires host v" + remote.MinHost + " but this YxMod host is v" + HostApiVersion + "; skipped");
-                    return false;
+                    AppendHostLog("extension manifest requires host v" + remote.MinHost + " but this YxMod host is v" + HostApiVersion + "; skipped");
+                    return;
                 }
                 string zipPath;
-                if (!TryDownloadPackage(remote, Log, out zipPath))
+                if (!TryDownloadPackage(remote, AppendHostLog, out zipPath))
                 {
-                    Warn("could not download verified extension package");
-                    return false;
+                    AppendHostLog("could not download verified extension package");
+                    return;
                 }
                 string dir = VersionDirFor(remote);
-                if (!EnsureExtracted(remote, zipPath, dir, Log))
+                if (!EnsureExtracted(remote, zipPath, dir, AppendHostLog))
                 {
-                    Warn("extension package extraction/validation failed");
-                    return false;
+                    AppendHostLog("extension package extraction/validation failed");
+                    return;
                 }
                 manifest = remote;
                 directory = dir;
-                return true;
             }
             catch (Exception ex)
             {
-                Warn("synchronous bootstrap exception: " + ex.Message);
-                return false;
+                AppendHostLog("bootstrap exception: " + ex.Message);
+                return;
             }
         }
 
         private void StartBackgroundUpdate(ExtensionManifest active)
         {
-            if (_updateThread != null) return;
+            // A first install already checked every mirror this launch.
+            if (_updateThread != null || _quitting) return;
             string activeVersion = active.Version;
             string activeSha = active.PackageSha256;
             _updateThread = new Thread(delegate() { BackgroundUpdateWorker(activeVersion, activeSha); });
@@ -446,7 +468,7 @@ namespace YxModDll.Mod
             best = null;
             bestMirror = -1;
             string tempDir = Path.GetTempPath();
-            for (int i = 0; i < MirrorTemplates.Length; i++)
+            for (int i = 0; !_quitting && i < MirrorTemplates.Length; i++)
             {
                 string temp = Path.Combine(tempDir, "yxmod_ext_manifest_" + Guid.NewGuid().ToString("N") + ".json");
                 try
@@ -503,7 +525,7 @@ namespace YxModDll.Mod
                     }
                     try { File.Delete(zip); } catch { }
                 }
-                for (int i = 0; i < MirrorTemplates.Length; i++)
+                for (int i = 0; !_quitting && i < MirrorTemplates.Length; i++)
                 {
                     string temp = zip + ".tmp";
                     try
@@ -514,6 +536,7 @@ namespace YxModDll.Mod
                         string err;
                         if (!RunCurl(url, temp, 5, 120, out err))
                         {
+                            if (File.Exists(temp)) File.Delete(temp);
                             log("package mirror[" + i + "] failed: " + err);
                             continue;
                         }
@@ -704,7 +727,7 @@ namespace YxModDll.Mod
 
         // Runs curl.exe (available on supported Windows versions) so TLS/proxies match the rest of YxMod.
         // No UnityEngine calls are made here; safe for both main thread bootstrap and worker updates.
-        private static bool RunCurl(string url, string outFile, int connectTimeoutSeconds, int maxTimeSeconds, out string error)
+        private bool RunCurl(string url, string outFile, int connectTimeoutSeconds, int maxTimeSeconds, out string error)
         {
             error = "";
             try
@@ -719,28 +742,24 @@ namespace YxModDll.Mod
                 psi.UseShellExecute = false;
                 psi.CreateNoWindow = true;
                 psi.WindowStyle = ProcessWindowStyle.Hidden;
-                psi.RedirectStandardError = true;
-                psi.RedirectStandardOutput = true;
+                // curl writes the body directly to disk. Avoid Mono pipe-reader threads
+                // that can outlive Unity shutdown when a child holds an inherited handle.
                 using (Process p = new Process())
                 {
                     p.StartInfo = psi;
+                    if (_quitting) { error = "shutting down"; return false; }
                     if (!p.Start()) { error = "curl start failed"; return false; }
-                    string err = "";
-                    Thread errReader = new Thread(delegate() { try { err = p.StandardError.ReadToEnd(); } catch { } });
-                    errReader.IsBackground = true;
-                    errReader.Start();
-                    int waitMs = (maxTimeSeconds + 10) * 1000;
-                    if (!p.WaitForExit(waitMs))
+                    Stopwatch timer = Stopwatch.StartNew();
+                    while (!p.WaitForExit(100))
                     {
-                        try { p.Kill(); } catch { }
-                        error = "curl timed out after " + maxTimeSeconds + "s";
+                        if (!_quitting && timer.ElapsedMilliseconds < (maxTimeSeconds + 10) * 1000) continue;
+                        if (!p.HasExited) p.Kill();
+                        error = _quitting ? "shutting down" : "curl timed out";
                         return false;
                     }
-                    errReader.Join(1000);
                     if (p.ExitCode != 0)
                     {
-                        error = "curl exit=" + p.ExitCode + " " + (err ?? "").Trim().Replace("\r", " ").Replace("\n", " ");
-                        if (error.Length > 240) error = error.Substring(0, 240);
+                        error = "curl exit=" + p.ExitCode;
                         return false;
                     }
                 }
